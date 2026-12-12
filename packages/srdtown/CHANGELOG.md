@@ -1,5 +1,24 @@
 # srdtown
 
+## 1.2.0
+
+### Minor Changes
+
+- [#130](https://github.com/jrvs-works/srdtown/pull/130) [`0aeb1f4`](https://github.com/jrvs-works/srdtown/commit/0aeb1f4b3cbc7f8d5a462c0f25dd78571225ffad) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Adds the SRD.town stamp, `<st-srdtown-stamp>` (with React, Vue and Astro wrappers): the book-town in a squircle frame and "SRD.town", one colour, linking to srd.town; `mark-only` shows the book-town alone for a narrow row. `<st-footer>` now draws it between the slotted stamps and JRVS.works, so a site that rolls dice reads Rolls by RANDSUM, SRD.town, JRVS.works; `stamp-target` reaches it too, and it is the footer's `srdtown-stamp` part.
+
+### Patch Changes
+
+- Updated dependencies [[`0aeb1f4`](https://github.com/jrvs-works/srdtown/commit/0aeb1f4b3cbc7f8d5a462c0f25dd78571225ffad)]:
+  - @srdtown/ui@1.2.0
+  - @srdtown/api@1.2.0
+  - @srdtown/astro@1.2.0
+  - @srdtown/bot@1.2.0
+  - @srdtown/core@1.2.0
+  - @srdtown/gates@1.2.0
+  - @srdtown/kith@1.2.0
+  - @srdtown/rules@1.2.0
+  - @srdtown/worker@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes
