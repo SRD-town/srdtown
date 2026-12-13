@@ -131,22 +131,6 @@ export const useListing = (kind: string, id: string) =>
     retry: false,
   });
 
-/** One section of the site's own copy, from the words table. */
-export interface Copy {
-  title: string | null;
-  kicker: string | null;
-  body: string | null;
-}
-
-/** The site's own copy by slug; a page falls back to its built-in words for anything missing. */
-export const useCopy = () =>
-  useQuery({
-    queryKey: ["copy"],
-    queryFn: () => api<{ copy: Record<string, Copy> }>("/api/v1/copy"),
-    staleTime: 60_000,
-    select: (data) => data.copy,
-  });
-
 export const useGames = () =>
   useQuery({ queryKey: ["games"], queryFn: () => api<{ games: CatalogEntry[] }>("/api/v1/games") });
 
@@ -205,7 +189,7 @@ export function useIntent() {
 export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<Pick<Listing, "visibility" | "tagline" | "pitch" | "heroUrl" | "soundUrl">>) =>
+    mutationFn: (patch: Pick<Listing, "visibility">) =>
       api(
         `/api/campaigns/${encodeURIComponent(listing.id)}/listing`,
         { method: "PATCH", body: patch },
@@ -549,4 +533,98 @@ export function useSuggestionRead() {
       api<{ read: boolean }>(`/api/v1/suggestions/${encodeURIComponent(suggestionId)}`, { method: "PUT", body: { read } }),
     onSettled: refresh,
   });
+}
+
+/** A table you may run (`/me/tables`): you GM it, or you run its circle. */
+export interface TableToRun {
+  id: string;
+  circleId: string;
+  name: string;
+  state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+  role: "gm" | "organiser";
+}
+
+export const useMyTables = (enabled = true) =>
+  useQuery({
+    queryKey: ["my-tables"],
+    enabled,
+    queryFn: () => api<{ tables: TableToRun[] }>("/api/v1/me/tables"),
+    select: (data) => data.tables,
+    // Who runs what changes rarely, and asking may ask Discord once per circle.
+    staleTime: 5 * 60_000,
+  });
+
+/** A table's own words, as its page shows them; the Table Page tab writes them. */
+export interface GameWords {
+  tagline: string | null;
+  system: string | null;
+  pitch: string | null;
+  heroUrl: string | null;
+  logoUrl: string | null;
+  soundUrl: string | null;
+}
+
+export const useGameWords = (id: string) =>
+  useQuery({
+    queryKey: ["game-words", id],
+    queryFn: () => api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`),
+    retry: false,
+    // The form keeps its own copy while it is open; a refetch on focus would only race it.
+    refetchOnWindowFocus: false,
+  });
+
+export function useGameWordsEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<GameWords>) =>
+      api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`, { method: "PUT", body: patch }),
+    onSuccess: (words) => {
+      client.setQueryData(["game-words", id], words);
+      // Everywhere its page's words show: its home base, its listing, the hub's cards.
+      void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["home"] });
+      void client.invalidateQueries({ queryKey: ["homes"] });
+      void client.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+}
+
+/** A file's type by its name, for a browser that gives none (Windows often doesn't for .m4a or .ogg). */
+const BY_EXTENSION: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+};
+
+/** Keeps a file for a table's page and answers where it is served (`/media/<key>`). */
+export async function uploadMedia(id: string, file: File): Promise<string> {
+  const byName = BY_EXTENSION[file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase()];
+  const type = file.type && file.type !== "application/octet-stream" ? file.type : (byName ?? "application/octet-stream");
+  const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(id)}/media`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": type },
+    body: file,
+  });
+  const text = await response.text();
+  let parsed: unknown = {};
+  try {
+    parsed = text ? JSON.parse(text) : {};
+  } catch {
+    // Not Kith's JSON: the edge's own page, a file too big for it.
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, errorMessage(parsed) ?? (response.status === 413 ? "That file is too big." : `Kith answered ${response.status}.`));
+  }
+  const url = (parsed as { url?: unknown }).url;
+  if (typeof url !== "string") throw new ApiError(response.status, "Kith didn't say where it kept that file.");
+  return url;
 }

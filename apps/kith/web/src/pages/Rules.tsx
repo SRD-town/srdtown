@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
-import { useCopy } from "../api.ts";
-import { Markdown } from "../markdown.tsx";
 
 /**
- * Kith's rules, as Jrvs wrote them (2026-11-22). Publishing a `conduct` section
- * in the CMS replaces them; until then these are the words.
+ * Kith's rules, as Jrvs wrote them (2026-11-22). Site copy, so a change to
+ * them is a pull request.
  */
 const RULES: { title: string; body: ReactNode }[] = [
   {
@@ -41,27 +39,20 @@ const RULES: { title: string; body: ReactNode }[] = [
 
 /** The code of conduct, for everyone signed in. */
 export function Rules() {
-  const copy = useCopy().data?.conduct;
   return (
     <main className="page" style={{ maxWidth: 720 }}>
       <div className="stack" style={{ gap: 8 }}>
-        <h1 style={{ fontSize: 32 }}>{copy?.title ?? "The rules"}</h1>
-        {copy?.body ? null : <p className="muted">How we play together at Kith.town.</p>}
+        <h1 style={{ fontSize: 32 }}>The rules</h1>
+        <p className="muted">How we play together at Kith.town.</p>
       </div>
-      {copy?.body ? (
-        <div className="rules-copy">
-          <Markdown source={copy.body} />
-        </div>
-      ) : (
-        <ol className="rules">
-          {RULES.map((rule) => (
-            <li key={rule.title}>
-              <h2>{rule.title}</h2>
-              <p>{rule.body}</p>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol className="rules">
+        {RULES.map((rule) => (
+          <li key={rule.title}>
+            <h2>{rule.title}</h2>
+            <p>{rule.body}</p>
+          </li>
+        ))}
+      </ol>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { ApiError, useCancelSession, useCharacter, useHome, useMe, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
+import { ApiError, useCancelSession, useCharacter, useHome, useMe, useMyTables, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
 import { AgendaRow } from "../components/AgendaRow.tsx";
 import { SignupButtons } from "../components/SignupButtons.tsx";
 import { ToPage } from "../components/To.tsx";
@@ -292,6 +292,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
           <SuggestionBox slug={home.slug} />
         </aside>
       </div>
+      <EditPageLink id={listing.id} maybe={canEdit || member} />
       {canEdit ? <ListingEditor listing={listing} /> : null}
     </main>
     <StopSign slug={home.slug} game={listing.name} />
@@ -514,4 +515,21 @@ function CancelSession({ row }: { row: Row }) {
       {cancel.error ? <p className="notice error" style={{ flex: "1 1 100%" }}>{cancel.error.message}</p> : null}
     </div>
   );
+}
+
+/**
+ * For whoever runs this table: the way to what its page says. Asked of the
+ * dashboard's list (canAct), and only by somebody who could be on it: an
+ * organiser, or somebody at the table, where its GMs are.
+ */
+function EditPageLink({ id, maybe }: { id: string; maybe: boolean }) {
+  const runs = (useMyTables(maybe).data ?? []).some((t) => t.id === id);
+  return runs ? (
+    <p className="muted" style={{ fontSize: 13 }}>
+      You run this table.{" "}
+      <Link to="/tables/$id" params={{ id }}>
+        Change what its page says
+      </Link>
+    </p>
+  ) : null;
 }

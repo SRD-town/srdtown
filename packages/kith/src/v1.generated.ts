@@ -1134,6 +1134,321 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tables you may run: the ones you GM, and every table in a circle you run */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your tables */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tables: components["schemas"]["TableToRun"][];
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a table's page says about it, for whoever runs it */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its words */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameWords"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Rewrite a table's page: the fields sent change, null or empty clears one, the rest stay */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description At most 140 characters. */
+                        tagline?: string | null;
+                        /** @description The game it plays, at most 80 characters. */
+                        system?: string | null;
+                        /** @description Markdown, at most 8000 characters. */
+                        pitch?: string | null;
+                        /** @description `/media/<key>` from an upload, or an https link. */
+                        heroUrl?: string | null;
+                        /** @description `/media/<key>` from an upload, or an https link. */
+                        logoUrl?: string | null;
+                        /** @description `/media/<key>` from an upload, or an https link. */
+                        soundUrl?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Its words, saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameWords"];
+                    };
+                };
+                /** @description Not words Kith keeps */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Its address is a board game's too, or not one its page can be read by */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep an image or a sound for a table's page; the answer is where it is served
+         * @description Send the file itself as the body, with its own type (image/png, image/jpeg, image/webp, image/gif, image/avif, audio/mpeg, audio/mp4, audio/ogg, audio/wav), at most 20 MB.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                    "image/gif": string;
+                    "image/avif": string;
+                    "audio/mpeg": string;
+                    "audio/mp4": string;
+                    "audio/ogg": string;
+                    "audio/wav": string;
+                };
+            };
+            responses: {
+                /** @description Kept */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description `/media/<key>`, never changing. */
+                            url: string;
+                        };
+                    };
+                };
+                /** @description Empty, or too big */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a type Kith keeps */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Kith has nowhere to keep files */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session": {
         parameters: {
             query?: never;
@@ -1431,7 +1746,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The site's own words, by slug, as written in the CMS */
+        /** The site's own words, by slug, as kept in Kith's code */
         get: {
             parameters: {
                 query?: never;
@@ -2550,6 +2865,31 @@ export type components = {
             author: components["schemas"]["Person"] | null;
             /** @description Only the day is known: an anonymous one. */
             dayOnly: boolean;
+        };
+        TableToRun: {
+            id: string;
+            circleId: string;
+            name: string;
+            /** @enum {string} */
+            state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+            /**
+             * @description Why you may: you GM it, or you run its circle.
+             * @enum {string}
+             */
+            role: "gm" | "organiser";
+        };
+        GameWords: {
+            tagline: string | null;
+            /** @description The game it plays, as its page names it: "Daggerheart". */
+            system: string | null;
+            /** @description Markdown. */
+            pitch: string | null;
+            /** @description Its page's image: `/media/<key>` on Kith, or an https link. */
+            heroUrl: string | null;
+            /** @description Its crest, beside its name. */
+            logoUrl: string | null;
+            /** @description What its page plays: an uploaded file, or a SoundCloud or YouTube link. */
+            soundUrl: string | null;
         };
         SiteSession: {
             /** @enum {boolean} */

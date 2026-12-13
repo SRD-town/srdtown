@@ -4,7 +4,7 @@ import type { Env } from "../env.ts";
 
 /**
  * Every word a visitor reads (docs/CMS.md): the entries of a collection
- * (`games`, `characters`, `pages`, `links`, `sections`), kept in D1's `words`
+ * (`games`, `characters`, `pages`, `links`), kept in D1's `words`
  * table, and the media they name, kept in the `MEDIA` R2 bucket. They came
  * from EmDash (kith-cms), which is retired; each entry keeps the shape EmDash
  * gave it, so src/cms/content.ts reads it as before.
@@ -103,6 +103,8 @@ async function fromR2(env: Env, id: string, request?: Request): Promise<Response
     if (type) headers.set("content-type", type);
   }
   headers.set("etag", object.httpEtag);
+  // A file is what its type says and nothing more: never sniffed into a page on Kith's origin.
+  headers.set("x-content-type-options", "nosniff");
   headers.set("accept-ranges", "bytes");
   const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
   // A range that is the whole file (or one R2 widened to it) is a plain 200.

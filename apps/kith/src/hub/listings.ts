@@ -5,7 +5,8 @@ import { circleOf } from "../circles/index.ts";
 import type { Visibility } from "../db/schema.ts";
 import { personFrom, type Person } from "./people.ts";
 import { canSee, type Viewer } from "./visibility.ts";
-import { cmsGame, toMarkdown } from "../cms/content.ts";
+import { cmsGame } from "../cms/content.ts";
+import { campaignWordsOf } from "../cms/game-words.ts";
 import { siteVisibility } from "../projection/staging.ts";
 import { isProvisional } from "./server-door.ts";
 import { channelLink } from "./game-role.ts";
@@ -132,9 +133,8 @@ async function campaignListing(
   if (!canSee(siteVisibility(campaign.visibility, campaign.staging), viewer, isMember)) return undefined;
 
   const gm = members.find((m) => m.member.role === "gm");
-  // Its words come from the words table (docs/CMS.md), field by field; D1's copy
-  // fills in whatever EmDash doesn't say, until it is moved over.
-  const words = await cmsGame(env, campaign.id);
+  // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
+  const words = await campaignWordsOf(env, await cmsGame(env, campaign.id), campaign);
   return {
     kind: "campaign",
     id: campaign.id,
@@ -143,13 +143,7 @@ async function campaignListing(
     visibility: campaign.visibility,
     open: campaign.state === "FORMING",
     game: gameOf(game),
-    tagline: words?.tagline ?? campaign.tagline,
-    // D1's pitch is plain text: each line stays its own line under Markdown.
-    pitch: (words && toMarkdown(words.pitch)) || (campaign.pitch?.replace(/\n+/g, "\n\n") ?? null),
-    heroUrl: words?.heroUrl ?? campaign.heroUrl,
-    logoUrl: words?.coverUrl ?? null,
-    system: words?.system ?? null,
-    soundUrl: words?.soundUrl ?? campaign.soundUrl,
+    ...words,
     lead: gm ? personFrom(gm.user) : null,
     capacity: campaign.capacity,
     // While forming, the seats are the signups; once it runs, the roster.

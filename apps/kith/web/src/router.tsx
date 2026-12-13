@@ -17,6 +17,8 @@ import { Broken, NotFound } from "./pages/NotFound.tsx";
 import { Rules } from "./pages/Rules.tsx";
 import { Dashboard } from "./components/Dashboard.tsx";
 import { Inbox } from "./pages/Inbox.tsx";
+import { Tables } from "./pages/Tables.tsx";
+import { TablePage } from "./pages/TablePage.tsx";
 
 /**
  * Every page here wears the site header, and every one of them is for people
@@ -113,6 +115,9 @@ const agendaSearch = (search: Record<string, unknown>): AgendaSearch => ({
   ...(typeof search.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? { month: search.month } : {}),
 });
 const agenda = createRoute({ getParentRoute: () => dashboard, path: "/agenda", component: Agenda, validateSearch: agendaSearch });
+/** The tables you run, and each one's tabs: what its page says first. */
+const tables = createRoute({ getParentRoute: () => dashboard, path: "/tables", component: Tables });
+const tablePage = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id", component: TablePage });
 const coc = createRoute({ getParentRoute: () => shell, path: "/coc", component: Rules });
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
@@ -141,7 +146,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

@@ -17,7 +17,7 @@ import { isMemberOf } from "../hub/membership.ts";
 import { linksFor, pageFor, pagesFor } from "../hub/knowledge.ts";
 import { answerSession, signUpForming, type Refused } from "../api/v1/writes.ts";
 import type { InteractionUser } from "../discord/types.ts";
-import { cmsSections, toMarkdown } from "../cms/content.ts";
+import { SITE_COPY } from "../site-copy.ts";
 import { serverStatusFor } from "../hub/server-door.ts";
 import { addClaim, normaliseUsername } from "../hub/interest-claims.ts";
 import { track } from "../obs/funnel.ts";
@@ -134,14 +134,8 @@ export function hubRoutes() {
 
   hub.get("/games", async (c) => c.json({ games: await catalog(c.env, c.get("viewer")) }));
 
-  /** The site's own copy, kept in the words table's sections (docs/CMS.md), by slug. */
-  hub.get("/copy", async (c) => {
-    const sections = await cmsSections(c.env);
-    const copy = Object.fromEntries(
-      Object.values(sections).map((s) => [s.slug, { title: s.title ?? null, kicker: s.kicker ?? null, body: toMarkdown(s.body) || null }]),
-    );
-    return c.json({ copy });
-  });
+  /** The site's own copy, kept in Kith's code (src/site-copy.ts), by slug. */
+  hub.get("/copy", (c) => c.json({ copy: SITE_COPY }));
 
   /** The hub: one card per game the viewer may see. */
   hub.get("/homes", async (c) => c.json({ asOf: unixNow(), games: await gamesFor(c.env, c.get("viewer")) }));

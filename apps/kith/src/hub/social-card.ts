@@ -1,5 +1,5 @@
 import type { Env } from "../env.ts";
-import { cmsGame, toMarkdown } from "../cms/content.ts";
+import { catalogWords } from "../cms/content.ts";
 import { catalog } from "./catalog.ts";
 import { mediaKeyOf } from "./game-app.ts";
 import { listingFor } from "./listings.ts";
@@ -39,11 +39,11 @@ export async function socialCard(env: Env, slug: string): Promise<SocialCard | u
   }
   const game = (await catalog(env, ANONYMOUS)).find((g) => g.id === slug && g.category === "board");
   if (game) {
-    const words = await cmsGame(env, slug);
+    const words = await catalogWords(env, slug);
     return {
       slug,
       title: game.name,
-      description: describe(game.summary, words ? toMarkdown(words.pitch) : null),
+      description: describe(game.summary, words?.pitch || null),
       image: imageOf(words?.heroUrl ?? game.coverUrl),
     };
   }

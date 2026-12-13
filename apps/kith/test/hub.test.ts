@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import { SITE_COPY } from "../src/site-copy.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../src/db/index.ts";
@@ -270,22 +271,19 @@ describe("saying in or out from the site", () => {
 });
 
 describe("organisers writing a listing", () => {
-  it("is organisers only, takes https links only, and is audited", async () => {
-    const refused = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1001"), { pitch: "x" });
+  it("is organisers only, sets who may see it, leaves its words to the Table Page tab, and is audited", async () => {
+    const refused = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1001"), { visibility: "members" });
     expect(refused.status).toBe(403);
 
     roles["1003"] = [ORGANISER_ROLE];
-    const plain = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), { heroUrl: "http://example.com/a.jpg" });
-    expect(plain.status).toBe(400);
+    for (const words of [{ pitch: "A drowned town." }, { heroUrl: "https://example.com/a.jpg" }, { tagline: "x" }, { soundUrl: "https://example.com/a.mp3" }]) {
+      expect((await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), words)).status).toBe(400);
+    }
 
-    const ok = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), {
-      heroUrl: "https://example.com/a.jpg",
-      soundUrl: "https://example.com/a.mp3",
-      pitch: "  A drowned town.  ",
-    });
+    const ok = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), { visibility: "members" });
     expect(ok.status).toBe(200);
     const row = await db(env).select().from(schema.campaigns).all();
-    expect(row.find((c) => c.id === "hollowmere")).toMatchObject({ pitch: "A drowned town.", heroUrl: "https://example.com/a.jpg" });
+    expect(row.find((c) => c.id === "hollowmere")).toMatchObject({ visibility: "members" });
     const audit = await db(env).select().from(schema.auditLog).all();
     expect(audit.map((a) => a.action)).toContain("campaign.listing");
   });
@@ -372,14 +370,11 @@ describe("each game's home base", () => {
     }
   });
 
-  it("serves the site's own copy from its words, and nothing when it is not there", async () => {
-    expect(await (await call("GET", "/api/hub/copy")).json()).toEqual({ copy: {} });
-    await setWords({
-      sections: [{ slug: "home", data: { title: "Every game we run", kicker: "Kith", body: [{ _type: "block", style: "normal", children: [{ text: "Pull up a chair." }] }] } }],
-    });
+  it("serves the site's own copy from its code, whatever the words table holds", async () => {
+    await setWords({ sections: [{ slug: "home", data: { title: "An old EmDash heading" } }] });
     try {
       const { copy } = (await (await call("GET", "/api/hub/copy")).json()) as { copy: Record<string, unknown> };
-      expect(copy.home).toEqual({ title: "Every game we run", kicker: "Kith", body: "Pull up a chair." });
+      expect(copy).toEqual(SITE_COPY);
     } finally {
       await setWords(null);
     }
@@ -736,7 +731,7 @@ describe("the site's views under /api/v1", () => {
 
   it("finds what it compares: the CMS's words, a page", async () => {
     const copy = (await body("/api/v1/copy")) as { json: { copy: Record<string, unknown> } };
-    expect(copy.json.copy.home).toMatchObject({ title: "Every game we run" });
+    expect(copy.json.copy.home).toMatchObject({ title: SITE_COPY.home.title });
     expect(await body("/api/v1/tables/campaign/hollowmere/pages/house-rules")).toMatchObject({ status: 200 });
     expect(await body("/api/v1/tables/campaign/secret/pages/x")).toMatchObject({ status: 404 });
   });

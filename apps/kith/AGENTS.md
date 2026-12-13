@@ -20,13 +20,14 @@ rules that are easy to violate by accident.
   that came *from* that message. The one exception is the cutover strip-components step.
 - **Kith's database is the source of truth.** Discord and Google are projections. Never
   read state back out of a Discord message.
-- **Words live in D1's `words` table; state lives in its own tables.** Every word a
-  visitor reads (game copy, characters, knowledge pages, links, the site's own copy) is
+- **Words live in D1's `words` table; state lives in its own tables.** Every word people
+  write about their own tables (game copy, characters, knowledge pages, links) is
   an entry of a collection in `words`, read through `src/cms/`; media are in the `MEDIA`
   R2 bucket. EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
   rule reads (rosters, attendance, schedules, signups, visibility of a table) stays in
   its own tables. A player's own character stays on their roster row, and a session's
-  episode name on the session row. `docs/CMS.md`.
+  episode name on the session row. The site's own copy (its front page, the games hub)
+  is neither: it is code, in `src/site-copy.ts`, and changes by pull request. `docs/CMS.md`.
 - **Discord is the only identity system.** `identify` scope only; never request `guilds`.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its owner
   and organisers, which Kith stores, its server's organiser role, read with the bot token

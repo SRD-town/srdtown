@@ -72,6 +72,29 @@ export function refused(c: Context<V1Env>, outcome: Refused) {
 }
 
 /**
+ * A file sent as itself (an upload), signed in and from this origin. Its type
+ * is never one a cross-origin page may send without a preflight this origin
+ * never answers, which the route checks against what it keeps.
+ */
+export const uploadGuard: MiddlewareHandler<V1Env> = async (c, next) => {
+  const refusedOrigin = foreignOrigin(c);
+  if (refusedOrigin) return refusedOrigin;
+  if (!c.get("userId")) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+  await next();
+  return undefined;
+};
+
+/** The half of the write guard that asks where a request came from. */
+function foreignOrigin(c: Context<V1Env>) {
+  const fetchSite = c.req.header("sec-fetch-site");
+  const from = c.req.header("origin");
+  if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {
+    return refuse(c, "forbidden", "That did not come from Kith.");
+  }
+  return undefined;
+}
+
+/**
  * Writes come only from this origin. The cookie is SameSite=Lax, which a
  * sibling subdomain still gets sent, so a write must be exactly JSON (no page
  * sends that cross-origin without a preflight this origin never answers) and,
@@ -80,10 +103,5 @@ export function refused(c: Context<V1Env>, outcome: Refused) {
 function foreignWrite(c: Context<V1Env>) {
   const mediaType = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (mediaType !== "application/json") return refuse(c, "unsupported", "Send JSON.");
-  const fetchSite = c.req.header("sec-fetch-site");
-  const from = c.req.header("origin");
-  if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {
-    return refuse(c, "forbidden", "That did not come from Kith.");
-  }
-  return undefined;
+  return foreignOrigin(c);
 }

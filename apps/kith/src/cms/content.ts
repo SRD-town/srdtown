@@ -16,9 +16,16 @@ const vis = (v: unknown): Vis => (v === "public" || v === "organisers" ? v : "me
 /** EmDash's media prefix; Kith serves the same files at `/media/<key>`. */
 const MEDIA_PREFIX = "/_emdash/api/media/file/";
 
-/** An image or file field, as a URL on Kith (`/media/<key>`), or an external URL as it is. */
+/**
+ * An image or file field, as a URL on Kith (`/media/<key>`), or an external URL
+ * as it is. A string is what the dashboard writes: `/media/<key>` for a file
+ * uploaded to the MEDIA bucket, or an https link.
+ */
 export function mediaUrl(v: unknown): string | undefined {
-  if (typeof v === "string") return /^https:\/\//.test(v) ? v : undefined;
+  if (typeof v === "string") {
+    if (v.startsWith("/media/")) return MEDIA_KEY.test(v.slice("/media/".length)) ? v : undefined;
+    return /^https:\/\//.test(v) ? v : undefined;
+  }
   if (!v || typeof v !== "object") return undefined;
   const m = v as { src?: unknown; meta?: { storageKey?: unknown } };
   const src = str(m.src);
@@ -66,11 +73,22 @@ export interface CmsGame {
   system?: string | undefined;
   tagline?: string | undefined;
   summary?: string | undefined;
-  pitch: PortableText;
+  /**
+   * The pitch as Markdown. EmDash wrote Portable Text; the dashboard's Table
+   * Page tab writes Markdown, which is what the site renders.
+   */
+  pitch: string;
   heroUrl?: string | undefined;
   coverUrl?: string | undefined;
   soundUrl?: string | undefined;
   visibility: Vis;
+  /** What the entry says it is, if it says: an imported entry may not. */
+  declared: "campaign" | "board_game" | undefined;
+  /**
+   * Written by a campaign's Table Page tab: the campaign's words, whole, and
+   * never a catalog game's, though a game's id may be the same slug.
+   */
+  fromTablePage: boolean;
 }
 
 /** A slug Kith can use as an id: what `slugify` makes (src/db/seed-sql.ts). */
@@ -86,13 +104,24 @@ export function toGame(e: CmsEntry): CmsGame | null {
     system: str(e.data.system),
     tagline: str(e.data.tagline),
     summary: str(e.data.summary),
-    pitch: pt(e.data.pitch),
+    pitch: typeof e.data.pitch === "string" ? e.data.pitch.trim() : toMarkdown(pt(e.data.pitch)),
     heroUrl: mediaUrl(e.data.hero),
     coverUrl: mediaUrl(e.data.cover),
     // An uploaded file wins; otherwise a link, such as a SoundCloud track or a YouTube video.
     soundUrl: mediaUrl(e.data.sound) ?? mediaUrl(str(e.data.sound_link)),
     visibility: vis(e.data.visibility),
+    declared: e.data.category === "board_game" || e.data.category === "campaign" ? e.data.category : undefined,
+    fromTablePage: e.data.kith === "table",
   };
+}
+
+/**
+ * A catalog game's own words: never a campaign's Table Page, which shares the
+ * collection and may share a game's id.
+ */
+export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {
+  const game = await cmsGame(env, slug);
+  return game && !game.fromTablePage ? game : undefined;
 }
 
 export async function cmsGames(env: Env): Promise<CmsGame[]> {
@@ -200,24 +229,6 @@ export async function linksForGame(env: Env, game: string): Promise<CmsLink[]> {
     .map(toLink)
     .filter((l): l is CmsLink => l !== null && l.game === game)
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
-}
-
-// --- Site copy ---------------------------------------------------------------
-
-export interface CmsSection {
-  slug: string;
-  title?: string | undefined;
-  kicker?: string | undefined;
-  body: PortableText;
-}
-
-export async function cmsSections(env: Env): Promise<Record<string, CmsSection>> {
-  const out: Record<string, CmsSection> = {};
-  for (const e of await published(env, "sections")) {
-    // Each field stands alone: the site falls back to its own wording field by field.
-    out[e.slug] = { slug: e.slug, title: str(e.data.title), kicker: str(e.data.kicker), body: pt(e.data.body) };
-  }
-  return out;
 }
 
 // --- Portable Text as Markdown -------------------------------------------------
