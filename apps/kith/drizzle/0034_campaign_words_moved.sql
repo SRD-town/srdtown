@@ -11,8 +11,9 @@ SELECT 'games', c.`id`, coalesce(c.`circle_id`, 'kith'),
     'title', c.`name`,
     'category', 'campaign',
     'tagline', c.`tagline`,
-    -- D1's pitch is plain text, one line each: Markdown wants a blank line between.
-    'pitch', replace(c.`pitch`, char(10), char(10) || char(10)),
+    -- D1's pitch is plain text, one line each: Markdown wants a blank line between
+    -- (each run of line breaks becomes one, as the page read it).
+    'pitch', replace(replace(replace(replace(replace(c.`pitch`, char(13), ''), char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10), char(10) || char(10)),
     'hero', c.`hero_url`,
     'sound', c.`sound_url`
   ),
@@ -30,7 +31,7 @@ WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'c
   AND coalesce(trim(json_extract(`data`, '$.tagline')), '') = ''
   AND (SELECT `tagline` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
 --> statement-breakpoint
-UPDATE `words` SET `data` = json_set(`data`, '$.pitch', (SELECT replace(`pitch`, char(10), char(10) || char(10)) FROM `campaigns` WHERE `id` = `words`.`slug`))
+UPDATE `words` SET `data` = json_set(`data`, '$.pitch', (SELECT replace(replace(replace(replace(replace(`pitch`, char(13), ''), char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10), char(10) || char(10)) FROM `campaigns` WHERE `id` = `words`.`slug`))
 WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
   AND (CASE json_type(`data`, '$.pitch')
     WHEN 'text' THEN trim(json_extract(`data`, '$.pitch')) = ''
@@ -43,20 +44,26 @@ WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'c
 UPDATE `words` SET `data` = json_set(`data`, '$.hero', (SELECT `hero_url` FROM `campaigns` WHERE `id` = `words`.`slug`))
 WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
   AND (CASE json_type(`data`, '$.hero')
-      WHEN 'text' THEN json_extract(`data`, '$.hero') NOT LIKE 'https://_%' AND json_extract(`data`, '$.hero') NOT LIKE '/media/_%'
-      WHEN 'object' THEN coalesce(json_extract(`data`, '$.hero.src'), '') NOT LIKE 'https://_%'
-        AND coalesce(json_extract(`data`, '$.hero.src'), '') NOT LIKE '/_emdash/api/media/file/_%'
-        AND coalesce(json_extract(`data`, '$.hero.meta.storageKey'), '') = ''
+      WHEN 'text' THEN NOT (json_extract(`data`, '$.hero') GLOB 'https://?*' OR json_extract(`data`, '$.hero') GLOB '/media/?*')
+      WHEN 'object' THEN NOT (
+        coalesce(json_extract(`data`, '$.hero.src'), '') GLOB 'https://?*'
+        OR coalesce(json_extract(`data`, '$.hero.src'), '') GLOB '/_emdash/api/media/file/?*'
+        OR coalesce(json_extract(`data`, '$.hero.src'), '') GLOB 'http*://*/_emdash/api/media/file/?*'
+        OR coalesce(json_extract(`data`, '$.hero.meta.storageKey'), '') <> ''
+      )
       ELSE 1 END)
   AND (SELECT `hero_url` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
 --> statement-breakpoint
 UPDATE `words` SET `data` = json_remove(json_set(`data`, '$.sound', (SELECT `sound_url` FROM `campaigns` WHERE `id` = `words`.`slug`)), '$.sound_link')
 WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
   AND (CASE json_type(`data`, '$.sound')
-      WHEN 'text' THEN json_extract(`data`, '$.sound') NOT LIKE 'https://_%' AND json_extract(`data`, '$.sound') NOT LIKE '/media/_%'
-      WHEN 'object' THEN coalesce(json_extract(`data`, '$.sound.src'), '') NOT LIKE 'https://_%'
-        AND coalesce(json_extract(`data`, '$.sound.src'), '') NOT LIKE '/_emdash/api/media/file/_%'
-        AND coalesce(json_extract(`data`, '$.sound.meta.storageKey'), '') = ''
+      WHEN 'text' THEN NOT (json_extract(`data`, '$.sound') GLOB 'https://?*' OR json_extract(`data`, '$.sound') GLOB '/media/?*')
+      WHEN 'object' THEN NOT (
+        coalesce(json_extract(`data`, '$.sound.src'), '') GLOB 'https://?*'
+        OR coalesce(json_extract(`data`, '$.sound.src'), '') GLOB '/_emdash/api/media/file/?*'
+        OR coalesce(json_extract(`data`, '$.sound.src'), '') GLOB 'http*://*/_emdash/api/media/file/?*'
+        OR coalesce(json_extract(`data`, '$.sound.meta.storageKey'), '') <> ''
+      )
       ELSE 1 END)
   AND coalesce(trim(json_extract(`data`, '$.sound_link')), '') = ''
   AND (SELECT `sound_url` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
