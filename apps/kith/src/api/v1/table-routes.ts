@@ -1,0 +1,171 @@
+import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { eq } from "drizzle-orm";
+import { circleOf } from "../../circles/index.ts";
+import { GAME_WORD_LIMITS, InvalidWords, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload } from "../../cms/game-words.ts";
+import { db, schema } from "../../db/index.ts";
+import type { Env } from "../../env.ts";
+import { canAct } from "../../hub/visibility.ts";
+import { Id, body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } from "./http.ts";
+import { meFor } from "./me.ts";
+import { GameWords, TableToRun, type TableToRun as Table } from "./schemas.ts";
+
+/**
+ * The dashboard's Tables: the tables you may run, and each one's Table Page
+ * tab, where its own words (tagline, pitch, art) are written. Who may is
+ * `canAct` on the campaign, asked afresh on every read and write: its GMs and
+ * whoever runs its circle. Anybody else is told there is no such table, as on
+ * every other read.
+ */
+const tablesRoute = createRoute({
+  method: "get",
+  path: "/me/tables",
+  summary: "The tables you may run: the ones you GM, and every table in a circle you run",
+  responses: { 200: json(z.object({ tables: z.array(TableToRun) }), "Your tables"), 401: refusal("Not signed in") },
+});
+
+const wordsRoute = createRoute({
+  method: "get",
+  path: "/campaigns/{id}/words",
+  summary: "What a table's page says about it, for whoever runs it",
+  request: { params: Id },
+  responses: {
+    200: json(GameWords, "Its words"),
+    400: refusal("A malformed id"),
+    401: refusal("Not signed in"),
+    404: refusal("Not a table you run"),
+  },
+});
+
+const optional = (schema: z.ZodTypeAny, description: string) => schema.nullable().optional().openapi({ description });
+
+const putWordsRoute = createRoute({
+  method: "put",
+  path: "/campaigns/{id}/words",
+  middleware: [writeGuard] as const,
+  summary: "Rewrite a table's page: the fields sent change, null or empty clears one, the rest stay",
+  request: {
+    params: Id,
+    ...body(
+      z.object({
+        tagline: optional(z.string().max(GAME_WORD_LIMITS.tagline), `At most ${GAME_WORD_LIMITS.tagline} characters.`),
+        system: optional(z.string().max(GAME_WORD_LIMITS.system), "The game it plays."),
+        pitch: optional(z.string().max(GAME_WORD_LIMITS.pitch), "Markdown."),
+        heroUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
+        logoUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
+        soundUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
+      }),
+    ),
+  },
+  responses: {
+    200: json(GameWords, "Its words, saved"),
+    400: refusal("Not words Kith keeps"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a table you run"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const mediaRoute = createRoute({
+  method: "post",
+  path: "/campaigns/{id}/media",
+  middleware: [uploadGuard] as const,
+  summary: "Keep an image or a sound for a table's page; the answer is where it is served",
+  description: `Send the file itself as the body, with its own type (${UPLOAD_TYPES.join(", ")}), at most 20 MB.`,
+  request: {
+    params: Id,
+    body: {
+      content: Object.fromEntries(UPLOAD_TYPES.map((type) => [type, { schema: z.string().openapi({ format: "binary" }) }])),
+      required: true,
+    },
+  },
+  responses: {
+    201: json(z.object({ url: z.string().openapi({ description: "`/media/<key>`, never changing." }) }), "Kept"),
+    400: refusal("Empty, or too big"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a table you run"),
+    415: refusal("Not a type Kith keeps"),
+    503: refusal("Kith has nowhere to keep files"),
+  },
+});
+
+const STATE_ORDER = { RUNNING: 0, FORMING: 1, HIATUS: 2, CONCLUDED: 3 } as const;
+
+/** The tables `canAct` lets this person run, from the circles they run and the tables they GM. */
+export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
+  const d = db(env);
+  const me = await meFor(env, userId);
+  const running = new Set((me?.circles ?? []).filter((c) => c.role !== "member").map((c) => c.id));
+  const seats = await d
+    .select({ campaignId: schema.campaignMembers.campaignId, role: schema.campaignMembers.role })
+    .from(schema.campaignMembers)
+    .where(eq(schema.campaignMembers.userId, userId))
+    .all();
+  const gm = new Set(seats.filter((s) => s.role === "gm").map((s) => s.campaignId));
+
+  const campaigns = await d.select().from(schema.campaigns).all();
+  return campaigns
+    .flatMap((c): Table[] => {
+      const circleId = circleOf(c);
+      const role = running.has(circleId) ? "organiser" : gm.has(c.id) ? "gm" : null;
+      return role ? [{ id: c.id, circleId, name: c.name, state: c.state as Table["state"], role }] : [];
+    })
+    .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.name.localeCompare(b.name));
+}
+
+/** The campaign, when this person may run it. */
+async function campaignToRun(env: Env, id: string, userId: string | undefined) {
+  if (!userId) return undefined;
+  const campaign = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get();
+  if (!campaign) return undefined;
+  return (await canAct(env, userId, { circleId: circleOf(campaign), campaignId: campaign.id })) ? campaign : undefined;
+}
+
+const NOT_YOURS = "Kith has no table here that you run.";
+
+export function tableRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(tablesRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    return c.json({ tables: await tablesOf(c.env, userId) }, 200);
+  });
+
+  v1.openapi(wordsRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    return c.json(await gameWordsOf(c.env, campaign), 200);
+  });
+
+  v1.openapi(putWordsRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    try {
+      return c.json(await putGameWords(c.env, campaign, c.req.valid("json"), userId), 200);
+    } catch (error) {
+      if (error instanceof InvalidWords) return refuse(c, "invalid", error.message);
+      throw error;
+    }
+  });
+
+  v1.openapi(mediaRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+    if (!UPLOAD_TYPES.includes(type)) return refuse(c, "unsupported", `Kith keeps ${UPLOAD_TYPES.join(", ")}.`);
+    const length = Number(c.req.header("content-length") ?? 0);
+    if (length > MAX_UPLOAD_BYTES) return refuse(c, "invalid", "That file is over 20 MB.");
+    try {
+      const url = await upload(c.env, type, await c.req.arrayBuffer(), userId, campaign.id);
+      if (!url) return c.json({ error: { code: "internal" as const, message: "Kith has nowhere to keep files." } }, 503);
+      return c.json({ url }, 201);
+    } catch (error) {
+      if (error instanceof InvalidWords) return refuse(c, "invalid", error.message);
+      throw error;
+    }
+  });
+}

@@ -131,22 +131,6 @@ export const useListing = (kind: string, id: string) =>
     retry: false,
   });
 
-/** One section of the site's own copy, from the words table. */
-export interface Copy {
-  title: string | null;
-  kicker: string | null;
-  body: string | null;
-}
-
-/** The site's own copy by slug; a page falls back to its built-in words for anything missing. */
-export const useCopy = () =>
-  useQuery({
-    queryKey: ["copy"],
-    queryFn: () => api<{ copy: Record<string, Copy> }>("/api/v1/copy"),
-    staleTime: 60_000,
-    select: (data) => data.copy,
-  });
-
 export const useGames = () =>
   useQuery({ queryKey: ["games"], queryFn: () => api<{ games: CatalogEntry[] }>("/api/v1/games") });
 
@@ -549,4 +533,67 @@ export function useSuggestionRead() {
       api<{ read: boolean }>(`/api/v1/suggestions/${encodeURIComponent(suggestionId)}`, { method: "PUT", body: { read } }),
     onSettled: refresh,
   });
+}
+
+/** A table you may run (`/me/tables`): you GM it, or you run its circle. */
+export interface TableToRun {
+  id: string;
+  circleId: string;
+  name: string;
+  state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+  role: "gm" | "organiser";
+}
+
+export const useMyTables = () =>
+  useQuery({
+    queryKey: ["my-tables"],
+    queryFn: () => api<{ tables: TableToRun[] }>("/api/v1/me/tables"),
+    select: (data) => data.tables,
+  });
+
+/** A table's own words, as its page shows them; the Table Page tab writes them. */
+export interface GameWords {
+  tagline: string | null;
+  system: string | null;
+  pitch: string | null;
+  heroUrl: string | null;
+  logoUrl: string | null;
+  soundUrl: string | null;
+}
+
+export const useGameWords = (id: string) =>
+  useQuery({
+    queryKey: ["game-words", id],
+    queryFn: () => api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`),
+    retry: false,
+  });
+
+export function useGameWordsEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<GameWords>) =>
+      api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`, { method: "PUT", body: patch }),
+    onSuccess: (words) => {
+      client.setQueryData(["game-words", id], words);
+      // Everywhere its page's words show: its home base, its listing, the hub's cards.
+      void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["home"] });
+      void client.invalidateQueries({ queryKey: ["homes"] });
+      void client.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+}
+
+/** Keeps a file for a table's page and answers where it is served (`/media/<key>`). */
+export async function uploadMedia(id: string, file: File): Promise<string> {
+  const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(id)}/media`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": file.type || "application/octet-stream" },
+    body: file,
+  });
+  const text = await response.text();
+  const parsed = text ? (JSON.parse(text) as unknown) : {};
+  if (!response.ok) throw new ApiError(response.status, errorMessage(parsed) ?? `Kith answered ${response.status}.`);
+  return (parsed as { url: string }).url;
 }

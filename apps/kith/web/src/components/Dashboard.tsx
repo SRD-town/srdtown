@@ -1,15 +1,17 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { useInbox } from "../api.ts";
+import { useInbox, useMyTables } from "../api.ts";
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
- * are. Inbox is what waits on you; Agenda is what is coming. The frame sits
+ * are. Inbox is what waits on you; Agenda is what is coming; Tables, shown
+ * once you run one, is what you can change about the tables you run. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
  */
 export function Dashboard() {
   const inbox = useInbox();
   const waiting = inbox.data?.items.length ?? 0;
+  const runsATable = (useMyTables().data?.length ?? 0) > 0;
   return (
     <div className="dash">
       <nav aria-label="Dashboard" className="dash-nav">
@@ -24,6 +26,11 @@ export function Dashboard() {
         <Link to="/agenda" activeProps={{ "aria-current": "page" }}>
           Agenda
         </Link>
+        {runsATable ? (
+          <Link to="/tables" activeProps={{ "aria-current": "page" }}>
+            Tables
+          </Link>
+        ) : null}
       </nav>
       <Outlet />
     </div>

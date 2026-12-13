@@ -20,6 +20,7 @@ import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1En
 import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
+import { tableRoutes } from "./table-routes.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -286,6 +287,7 @@ export function v1Routes() {
   });
 
   inboxRoutes(v1);
+  tableRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);
 

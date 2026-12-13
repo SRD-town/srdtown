@@ -1,7 +1,7 @@
 # Kith's words
 
-Every word a visitor reads on kith.town (a game's name, tagline, pitch and
-art, characters, knowledge pages and links, the site's own copy) is kept in
+Every word people write about their own tables on kith.town (a game's name,
+tagline, pitch and art, characters, knowledge pages and links) is kept in
 D1's `words` table, and every file those words name is kept in the R2 bucket
 `kith-emdash-media`, bound to the Worker as `MEDIA` and served at
 `/media/<key>`.
@@ -14,7 +14,7 @@ from this repo.
 ## The shape
 
 One row per entry: its `collection` (`games`, `characters`, `pages`,
-`links`, `sections`), its `slug`, its circle, its `position` in the
+`links`), its `slug`, its circle, its `position` in the
 collection, and its fields in `data`, kept as EmDash shaped them, so
 `src/cms/content.ts` reads them as it always did. Media fields still name
 EmDash's paths (`/_emdash/api/media/file/<key>`); `mediaUrl` turns them into
@@ -25,14 +25,21 @@ EmDash's paths (`/_emdash/api/media/file/<key>`); `mediaUrl` turns them into
 | Games: name, category, system, tagline, summary, pitch, hero, cover, sound | Campaigns as things that are scheduled: cadence, quorum, capacity, Discord channel and role |
 | Characters: name, sheet link, game, player       | Rosters: who is on a table, and as what role        |
 | Knowledge pages and links, with who may see them | Sessions, attendance, signups, polls               |
-| The site's own copy (`sections`)                 | Users, feeds, settings, the audit log, jobs        |
+|                                                  | Users, feeds, settings, the audit log, jobs        |
 
 The rule of thumb: if a rule reads it (attendance, quorum, who sees a table),
-it is a state table. If a person reads it, it is `words`.
+it is a state table. If a person writes it about their table, it is `words`.
 
-**Nothing writes `words` yet.** A new campaign gets its D1 row when it is
-created, and no `words` entry: its page shows D1's name and its own pages
-until the dashboard's editors write words for it.
+**The site's own copy is neither.** The front page's and the games hub's
+words are code, in `src/site-copy.ts` (served at `/api/v1/copy` and imported
+by the site), and the code of conduct is in `web/src/pages/Rules.tsx`. A
+change to them is a pull request. They were `sections` entries imported from
+EmDash until 13 December 2026, when they moved into the code word for word;
+the old `sections` rows are still in D1, and nothing reads them.
+
+**A table's words are written in the dashboard.** A new campaign gets its D1
+row when it is created, and no `words` entry: its page shows D1's name and
+its own pages until somebody saves its Table Page tab.
 
 **A character belongs to a game and a player.** `game` is the game's slug and
 `player` is the player's Discord username or user id. A player can write
@@ -52,10 +59,20 @@ in D1 by hand shows within that.
 
 ## Editing
 
-Until the dashboard's Table Page tab and Site words page land (phase 11,
-steps 5 and 8), the words imported from EmDash can't be edited on the site.
-They are rows in D1, so an urgent fix is an UPDATE on `words` (keep `data`'s
-shape).
+A table's page (its tagline, the game it plays, its pitch, image, crest and
+sound) is edited in the dashboard's Table Page tab, `/tables/<id>`, by whoever
+may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
+writes the `games` entry whose slug is the campaign's id
+(`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable
+Text is read as Markdown), and each file as `/media/<key>` or an https link.
+The first save copies whatever was showing from D1's older columns
+(`campaigns.tagline`, `pitch`, `hero_url`, `sound_url`) into the entry and
+clears them, so the entry is the one copy. Uploads go to the `MEDIA` bucket
+under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
+in the audit log as `campaign.words`.
+
+Characters, imported knowledge pages and links have no editor yet; an urgent
+fix to one is an UPDATE on `words` (keep `data`'s shape).
 
 ## Taking down kith-cms
 

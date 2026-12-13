@@ -2,7 +2,7 @@ import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { HOME_CIRCLE } from "../../circles/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { eq } from "drizzle-orm";
-import { cmsSections, toMarkdown } from "../../cms/content.ts";
+import { SITE_COPY } from "../../site-copy.ts";
 import { agendaFor } from "../../hub/agenda.ts";
 import { catalog } from "../../hub/catalog.ts";
 import { gamesFor, homeBase } from "../../hub/home-base.ts";
@@ -94,7 +94,7 @@ const gamesRoute = createRoute({
 const copyRoute = createRoute({
   method: "get",
   path: "/copy",
-  summary: "The site's own words, by slug, as written in the CMS",
+  summary: "The site's own words, by slug, as kept in Kith's code",
   responses: { 200: json(z.object({ copy: z.record(z.string(), Copy) }), "The copy") },
 });
 
@@ -200,16 +200,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     return c.json({ games: games.map((g) => CatalogEntry.parse(g)) }, 200);
   });
 
-  v1.openapi(copyRoute, async (c) => {
-    const sections = await cmsSections(c.env);
-    const copy = Object.fromEntries(
-      Object.values(sections).map((s) => [
-        s.slug,
-        { title: s.title ?? null, kicker: s.kicker ?? null, body: toMarkdown(s.body) || null },
-      ]),
-    );
-    return c.json({ copy }, 200);
-  });
+  v1.openapi(copyRoute, (c) => c.json({ copy: SITE_COPY }, 200));
 
   v1.openapi(homesRoute, async (c) => {
     const games = await gamesFor(c.env, await viewer(c.env, c.get("userId")));

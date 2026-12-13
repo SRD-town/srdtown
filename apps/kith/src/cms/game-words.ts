@@ -1,0 +1,179 @@
+import { and, eq, sql } from "drizzle-orm";
+import { circleOf } from "../circles/index.ts";
+import { db, schema } from "../db/index.ts";
+import type { Env } from "../env.ts";
+import { MEDIA_KEY, resetCmsCache } from "./client.ts";
+import { toGame } from "./content.ts";
+
+/**
+ * A table's own words, as the dashboard's Table Page tab edits them: what its
+ * page says about it (docs/CMS.md). They are the table's people's to write:
+ * whoever may act on the campaign (`canAct`), never site copy, which is code
+ * (src/site-copy.ts).
+ *
+ * They are the `games` entry of the words table whose slug is the campaign's
+ * id. A campaign that has none yet reads its older D1 columns
+ * (`campaigns.tagline` and the rest); the first save writes the entry with
+ * what was showing and clears those columns, so the entry is the one place a
+ * table's words are kept from then on and clearing a field really clears it.
+ */
+export interface GameWords {
+  tagline: string | null;
+  system: string | null;
+  /** Markdown. */
+  pitch: string | null;
+  heroUrl: string | null;
+  /** A campaign's crest, shown beside its name. */
+  logoUrl: string | null;
+  soundUrl: string | null;
+}
+
+export const GAME_WORD_LIMITS = { tagline: 140, system: 80, pitch: 8000 } as const;
+const FIELDS = ["tagline", "system", "pitch", "heroUrl", "logoUrl", "soundUrl"] as const;
+
+export class InvalidWords extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidWords";
+  }
+}
+
+type CampaignRow = typeof schema.campaigns.$inferSelect;
+
+async function entryOf(env: Env, slug: string) {
+  return db(env)
+    .select()
+    .from(schema.words)
+    .where(and(eq(schema.words.collection, "games"), eq(schema.words.slug, slug)))
+    .get();
+}
+
+/** What the campaign's page says about it now: its words entry, field by field over D1's older copy. */
+export async function gameWordsOf(env: Env, campaign: CampaignRow): Promise<GameWords> {
+  const entry = await entryOf(env, campaign.id);
+  const game = entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
+  return {
+    tagline: game?.tagline ?? campaign.tagline ?? null,
+    system: game?.system ?? null,
+    pitch: game?.pitch || campaign.pitch?.replace(/\n+/g, "\n\n") || null,
+    heroUrl: game?.heroUrl ?? campaign.heroUrl ?? null,
+    logoUrl: game?.coverUrl ?? null,
+    soundUrl: game?.soundUrl ?? campaign.soundUrl ?? null,
+  };
+}
+
+/** A string, trimmed; empty or null clears it. */
+function text(value: unknown, key: string, max: number): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") throw new InvalidWords(`${key} is text`);
+  const trimmed = value.trim();
+  if (trimmed.length > max) throw new InvalidWords(`${key} is at most ${max} characters`);
+  return trimmed || null;
+}
+
+/** A file uploaded to Kith (`/media/<key>`) or an https link; empty or null clears it. */
+function link(value: unknown, key: string): string | null {
+  const v = text(value, key, 2000);
+  if (v === null) return null;
+  if (v.startsWith("/media/") && MEDIA_KEY.test(v.slice("/media/".length))) return v;
+  if (/^https:\/\/[^\s]+$/.test(v)) return v;
+  throw new InvalidWords(`${key} is an https link or a file uploaded to Kith`);
+}
+
+/**
+ * Saves the fields given (a missing field is left as it is) and answers what
+ * the page says now. The entry keeps EmDash's shape where it already has one:
+ * `title`, `category` and `visibility` are left alone, and each field is
+ * written under the name `toGame` reads.
+ */
+export async function putGameWords(
+  env: Env,
+  campaign: CampaignRow,
+  patch: Partial<Record<(typeof FIELDS)[number], unknown>>,
+  actor: string,
+): Promise<GameWords> {
+  const now = await gameWordsOf(env, campaign);
+  const next: GameWords = { ...now };
+  if (patch.tagline !== undefined) next.tagline = text(patch.tagline, "tagline", GAME_WORD_LIMITS.tagline);
+  if (patch.system !== undefined) next.system = text(patch.system, "system", GAME_WORD_LIMITS.system);
+  if (patch.pitch !== undefined) next.pitch = text(patch.pitch, "pitch", GAME_WORD_LIMITS.pitch);
+  if (patch.heroUrl !== undefined) next.heroUrl = link(patch.heroUrl, "heroUrl");
+  if (patch.logoUrl !== undefined) next.logoUrl = link(patch.logoUrl, "logoUrl");
+  if (patch.soundUrl !== undefined) next.soundUrl = link(patch.soundUrl, "soundUrl");
+
+  const changed = FIELDS.filter((f) => next[f] !== now[f]);
+  if (changed.length === 0) return now;
+
+  const entry = await entryOf(env, campaign.id);
+  const data: Record<string, unknown> = { ...(entry?.data ?? {}) };
+  data.title ??= campaign.name;
+  data.category ??= "campaign";
+  data.tagline = next.tagline;
+  data.system = next.system;
+  data.pitch = next.pitch;
+  data.hero = next.heroUrl;
+  data.cover = next.logoUrl;
+  // An uploaded sound and a link were two fields in EmDash; one string now.
+  data.sound = next.soundUrl;
+  delete data.sound_link;
+
+  const d = db(env);
+  await d.batch([
+    d
+      .insert(schema.words)
+      .values({ collection: "games", slug: campaign.id, circleId: circleOf(campaign), data })
+      .onConflictDoUpdate({
+        target: [schema.words.collection, schema.words.slug],
+        set: { data, updatedAt: sql`(unixepoch())` },
+      }),
+    // The entry is the one copy from now on (see above).
+    d
+      .update(schema.campaigns)
+      .set({ tagline: null, pitch: null, heroUrl: null, soundUrl: null, updatedAt: sql`(unixepoch())` })
+      .where(eq(schema.campaigns.id, campaign.id)),
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actor,
+      action: "campaign.words",
+      targetType: "campaign",
+      targetId: campaign.id,
+      detail: { changed, after: Object.fromEntries(changed.map((f) => [f, next[f]])) },
+    }),
+  ]);
+  resetCmsCache();
+  return next;
+}
+
+/** What an upload may be, by its type, and the extension its key gets. */
+const UPLOADS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+};
+export const UPLOAD_TYPES = Object.keys(UPLOADS);
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Keeps a file in the MEDIA bucket under a fresh key, so a copy at
+ * `/media/<key>` never changes, and answers that path. Null when the bucket
+ * isn't bound.
+ */
+export async function upload(env: Env, type: string, body: ArrayBuffer, actor: string, campaignId: string): Promise<string | null> {
+  const ext = UPLOADS[type];
+  if (!ext) throw new InvalidWords(`Kith keeps ${UPLOAD_TYPES.join(", ")}`);
+  if (body.byteLength === 0) throw new InvalidWords("That file is empty");
+  if (body.byteLength > MAX_UPLOAD_BYTES) throw new InvalidWords("That file is over 20 MB");
+  if (!env.MEDIA) return null;
+  const key = `${crypto.randomUUID()}.${ext}`;
+  await env.MEDIA.put(key, body, {
+    httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" },
+    customMetadata: { campaign: campaignId, by: actor },
+  });
+  return `/media/${key}`;
+}

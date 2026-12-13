@@ -91,7 +91,7 @@ export const circleSettings = sqliteTable(
 
 /**
  * Every word a visitor reads, moved out of EmDash (docs/CMS.md): one row per
- * entry of a collection (`games`, `characters`, `pages`, `links`, `sections`),
+ * entry of a collection (`games`, `characters`, `pages`, `links`),
  * with the entry's fields as EmDash shaped them, so src/cms/content.ts reads
  * a row exactly as it read an entry. `position` keeps EmDash's order;
  * `source_id` is an imported entry's EmDash id.

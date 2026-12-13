@@ -412,3 +412,33 @@ export const SiteSession = z
     }),
   ])
   .openapi("SiteSession");
+
+/** A table you may run: you GM it, or you run its circle. */
+export const TableToRun = z
+  .object({
+    id: z.string(),
+    circleId: z.string(),
+    name: z.string(),
+    state: z.enum(["FORMING", "RUNNING", "HIATUS", "CONCLUDED"]),
+    role: z.enum(["gm", "organiser"]).openapi({ description: "Why you may: you GM it, or you run its circle." }),
+  })
+  .openapi("TableToRun");
+
+const wordLink = z.string().nullable();
+
+/**
+ * A table's own words, as its page shows them: written by whoever runs it, in
+ * the dashboard's Table Page tab. Never the site's own copy.
+ */
+export const GameWords = z
+  .object({
+    tagline: z.string().nullable(),
+    system: z.string().nullable().openapi({ description: 'The game it plays, as its page names it: "Daggerheart".' }),
+    pitch: z.string().nullable().openapi({ description: "Markdown." }),
+    heroUrl: wordLink.openapi({ description: "Its page's image: `/media/<key>` on Kith, or an https link." }),
+    logoUrl: wordLink.openapi({ description: "Its crest, beside its name." }),
+    soundUrl: wordLink.openapi({ description: "What its page plays: an uploaded file, or a SoundCloud or YouTube link." }),
+  })
+  .openapi("GameWords");
+export type GameWords = z.infer<typeof GameWords>;
+export type TableToRun = z.infer<typeof TableToRun>;

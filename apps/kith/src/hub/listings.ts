@@ -5,7 +5,7 @@ import { circleOf } from "../circles/index.ts";
 import type { Visibility } from "../db/schema.ts";
 import { personFrom, type Person } from "./people.ts";
 import { canSee, type Viewer } from "./visibility.ts";
-import { cmsGame, toMarkdown } from "../cms/content.ts";
+import { cmsGame } from "../cms/content.ts";
 import { siteVisibility } from "../projection/staging.ts";
 import { isProvisional } from "./server-door.ts";
 import { channelLink } from "./game-role.ts";
@@ -145,7 +145,7 @@ async function campaignListing(
     game: gameOf(game),
     tagline: words?.tagline ?? campaign.tagline,
     // D1's pitch is plain text: each line stays its own line under Markdown.
-    pitch: (words && toMarkdown(words.pitch)) || (campaign.pitch?.replace(/\n+/g, "\n\n") ?? null),
+    pitch: words?.pitch || (campaign.pitch?.replace(/\n+/g, "\n\n") ?? null),
     heroUrl: words?.heroUrl ?? campaign.heroUrl,
     logoUrl: words?.coverUrl ?? null,
     system: words?.system ?? null,

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useCopy, useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from "../api.ts";
+import { SITE_COPY } from "../../../src/site-copy.ts";
+import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from "../api.ts";
 import { Markdown } from "../markdown.tsx";
 import { CatalogEditor } from "../components/CatalogEditor.tsx";
 import { inDays, leadLine, stamp } from "../format.ts";
@@ -24,7 +25,7 @@ const STATE_LABEL: Record<string, string> = {
 export function Games() {
   const me = useMe().data;
   const homes = useHomes();
-  const copy = useCopy().data?.games;
+  const copy = SITE_COPY.games;
   const all = homes.data?.games ?? [];
   const live = all.filter((g) => g.state !== "CONCLUDED");
   const groups: [string, GameSummary[]][] = [
@@ -35,14 +36,10 @@ export function Games() {
   return (
     <main className="page">
       <div className="stack" style={{ gap: 8 }}>
-        <h1 style={{ fontSize: 32 }}>{copy?.title ?? "Games"}</h1>
-        {copy?.body ? (
-          <div className="muted">
-            <Markdown source={copy.body} />
-          </div>
-        ) : (
-          <p className="muted">Every table we run. Each one has a home base with who plays whom and when it meets next.</p>
-        )}
+        <h1 style={{ fontSize: 32 }}>{copy.title}</h1>
+        <div className="muted">
+          <Markdown source={copy.body} />
+        </div>
       </div>
       {homes.isError ? (
         <div className="notice error">

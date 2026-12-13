@@ -4,7 +4,7 @@ import type { Env } from "../env.ts";
 
 /**
  * Every word a visitor reads (docs/CMS.md): the entries of a collection
- * (`games`, `characters`, `pages`, `links`, `sections`), kept in D1's `words`
+ * (`games`, `characters`, `pages`, `links`), kept in D1's `words`
  * table, and the media they name, kept in the `MEDIA` R2 bucket. They came
  * from EmDash (kith-cms), which is retired; each entry keeps the shape EmDash
  * gave it, so src/cms/content.ts reads it as before.

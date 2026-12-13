@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import { SITE_COPY } from "../src/site-copy.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../src/db/index.ts";
@@ -372,14 +373,11 @@ describe("each game's home base", () => {
     }
   });
 
-  it("serves the site's own copy from its words, and nothing when it is not there", async () => {
-    expect(await (await call("GET", "/api/hub/copy")).json()).toEqual({ copy: {} });
-    await setWords({
-      sections: [{ slug: "home", data: { title: "Every game we run", kicker: "Kith", body: [{ _type: "block", style: "normal", children: [{ text: "Pull up a chair." }] }] } }],
-    });
+  it("serves the site's own copy from its code, whatever the words table holds", async () => {
+    await setWords({ sections: [{ slug: "home", data: { title: "An old EmDash heading" } }] });
     try {
       const { copy } = (await (await call("GET", "/api/hub/copy")).json()) as { copy: Record<string, unknown> };
-      expect(copy.home).toEqual({ title: "Every game we run", kicker: "Kith", body: "Pull up a chair." });
+      expect(copy).toEqual(SITE_COPY);
     } finally {
       await setWords(null);
     }
@@ -736,7 +734,7 @@ describe("the site's views under /api/v1", () => {
 
   it("finds what it compares: the CMS's words, a page", async () => {
     const copy = (await body("/api/v1/copy")) as { json: { copy: Record<string, unknown> } };
-    expect(copy.json.copy.home).toMatchObject({ title: "Every game we run" });
+    expect(copy.json.copy.home).toMatchObject({ title: SITE_COPY.home.title });
     expect(await body("/api/v1/tables/campaign/hollowmere/pages/house-rules")).toMatchObject({ status: 200 });
     expect(await body("/api/v1/tables/campaign/secret/pages/x")).toMatchObject({ status: 404 });
   });
