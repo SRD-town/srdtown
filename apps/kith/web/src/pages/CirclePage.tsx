@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@srdtown/ui/react/button";
 import { useCircleOrganisers, useCircles, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
@@ -52,6 +53,7 @@ export function CirclePage() {
   const { circles } = useCirclesIRun();
   const circle = circles.find((c) => c.id === id);
   const navigate = useNavigate();
+  const client = useQueryClient();
   const me = useMe().data;
   const myId = me?.signedIn ? me.user.id : undefined;
   const organisers = useCircleOrganisers(id);
@@ -111,8 +113,16 @@ export function CirclePage() {
                   <Button type="button" disabled={edit.isPending} onClick={() =>
                       edit.mutate(
                         { userId: person.id, remove: true },
-                        // Once you stop running it, the page is no longer yours.
-                        { onSuccess: () => (person.id === myId ? void navigate({ to: "/circles" }) : undefined) },
+                        {
+                          // Once you stop running it, the page is no longer yours: leave it, read
+                          // from your circles as refetched, unless you still run it (its server's role).
+                          onSuccess: () => {
+                            if (person.id !== myId) return;
+                            const now = client.getQueryData<{ circles: Circle[] }>(["circles"])?.circles ?? [];
+                            if (now.some((c) => c.id === id && c.role !== "member")) return;
+                            void navigate({ to: now.some((c) => c.role !== "member") ? "/circles" : "/inbox" });
+                          },
+                        },
                       )
                     }
                   >

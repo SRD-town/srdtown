@@ -35,7 +35,7 @@ const addRoute = createRoute({
   request: { params: OrganiserParams },
   responses: {
     200: json(CircleOrganisers, "Who runs it now"),
-    400: refusal("Not a Discord id"),
+    400: refusal("Not a Discord id, or a malformed circle id"),
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
     404: refusal("Not a circle you run"),

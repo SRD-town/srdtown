@@ -3628,7 +3628,7 @@
             }
           },
           "400": {
-            "description": "Not a Discord id",
+            "description": "Not a Discord id, or a malformed circle id",
             "content": {
               "application/json": {
                 "schema": {

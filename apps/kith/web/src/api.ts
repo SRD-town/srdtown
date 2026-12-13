@@ -653,11 +653,12 @@ export function useOrganiserEdit(id: string) {
         method: remove ? "DELETE" : "PUT",
         body: {},
       }),
-    onSuccess: (now) => {
+    onSuccess: async (now) => {
       client.setQueryData(["circle-organisers", id], now);
       // Somebody's role in the circle, and the tables they may run, changed with it.
-      void client.invalidateQueries({ queryKey: ["circles"] });
       void client.invalidateQueries({ queryKey: ["my-tables"] });
+      // Awaited, so a caller's own onSuccess reads the circles as they are now.
+      await client.invalidateQueries({ queryKey: ["circles"] });
     },
   });
 }

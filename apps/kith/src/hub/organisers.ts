@@ -76,7 +76,8 @@ export async function organisersOf(env: Env, circleId: string): Promise<CircleOr
     circle?.ownerUserId ? people(env, [circle.ownerUserId]) : Promise.resolve([]),
     people(
       env,
-      rows.map((r) => r.userId),
+      // An organiser who has since become its owner shows once, as its owner.
+      rows.map((r) => r.userId).filter((userId) => userId !== circle?.ownerUserId),
     ),
     people(
       env,

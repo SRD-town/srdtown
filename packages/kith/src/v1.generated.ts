@@ -1544,7 +1544,7 @@ export type paths = {
                         "application/json": components["schemas"]["CircleOrganisers"];
                     };
                 };
-                /** @description Not a Discord id */
+                /** @description Not a Discord id, or a malformed circle id */
                 400: {
                     headers: {
                         [name: string]: unknown;

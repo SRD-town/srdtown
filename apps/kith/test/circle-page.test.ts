@@ -130,6 +130,9 @@ describe("the Circle page", () => {
   it("never stores the owner as an organiser", async () => {
     const res = await call("PUT", `/circles/${FIRST_CIRCLE_ID}/organisers/owner-1`, await as("owner-1"), {});
     expect(((await res.json()) as Organisers).organisers).toEqual([]);
+    // And one who has since become its owner shows once, as its owner.
+    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "owner-1" });
+    expect(((await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/organisers`, await as("owner-1"))).json()) as Organisers).organisers).toEqual([]);
   });
 
   it("removes an organiser, and they stop running it", async () => {
