@@ -59,8 +59,8 @@ async function entryOf(env: Env, slug: string) {
 
 /** What a campaign's page says: its readable words entry alone, or else D1's older columns. */
 export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow): GameWords {
-  // A board game's entry under the same slug is the game's, not the campaign's.
-  if (game?.category === "campaign") {
+  // An entry marked a board game's under the same slug is the game's, not the campaign's.
+  if (game && game.category !== "board_game") {
     return {
       tagline: game.tagline ?? null,
       system: game.system ?? null,

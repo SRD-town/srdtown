@@ -1,4 +1,6 @@
 import type { Env } from "../env.ts";
+import { eq } from "drizzle-orm";
+import { db, schema } from "../db/index.ts";
 import { MEDIA_KEY, published, type CmsEntry } from "./client.ts";
 
 /**
@@ -107,13 +109,13 @@ export function toGame(e: CmsEntry): CmsGame | null {
 }
 
 /**
- * A board game's own words. A campaign's entry (its Table Page) shares the
- * collection, and a campaign's id may be a catalog game's too: it is never a
- * game's card, cover or art.
+ * A catalog game's own words. A campaign's entry (its Table Page) shares the
+ * collection, and a campaign's id may be a catalog game's too: an entry under
+ * a campaign's id is the campaign's, never a game's card, cover or art.
  */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {
-  const game = await cmsGame(env, slug);
-  return game?.category === "board_game" ? game : undefined;
+  const campaign = await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.id, slug)).get();
+  return campaign ? undefined : cmsGame(env, slug);
 }
 
 export async function cmsGames(env: Env): Promise<CmsGame[]> {
