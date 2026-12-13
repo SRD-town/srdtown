@@ -23,7 +23,9 @@ export async function catalog(env: Env, viewer: Viewer): Promise<CatalogEntry[]>
   // A game's summary and cover are kept in the words table when it has an entry.
   // A campaign's entry (its Table Page) shares the collection and may share a game's id: never a card's.
   const campaigns = new Set((await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).all()).map((c) => c.id));
-  const words = new Map((await cmsGames(env)).filter((w) => !campaigns.has(w.slug)).map((w) => [w.slug, w]));
+  const words = new Map(
+    (await cmsGames(env)).filter((w) => w.category === "board_game" || !campaigns.has(w.slug)).map((w) => [w.slug, w]),
+  );
   return rows.map((g) => ({
     id: g.id,
     name: g.name,

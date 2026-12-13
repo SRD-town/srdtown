@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { ApiError, useCancelSession, useCharacter, useHome, useMe, useMyTables, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
+import { ApiError, useCancelSession, useCharacter, useHome, useMe, type CampaignHome, type GameSummary, type HomeBase, type Listing, type AgendaRow as Row, type Seat } from "../api.ts";
 import { AgendaRow } from "../components/AgendaRow.tsx";
 import { SignupButtons } from "../components/SignupButtons.tsx";
 import { ToPage } from "../components/To.tsx";
@@ -292,7 +292,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
           <SuggestionBox slug={home.slug} />
         </aside>
       </div>
-      <EditPageLink id={listing.id} />
+      <EditPageLink id={listing.id} lead={listing.lead?.id ?? null} canEdit={canEdit} />
       {canEdit ? <ListingEditor listing={listing} /> : null}
     </main>
     <StopSign slug={home.slug} game={listing.name} />
@@ -517,10 +517,14 @@ function CancelSession({ row }: { row: Row }) {
   );
 }
 
-/** For whoever runs this table (canAct, by the dashboard's list): the way to what its page says. */
-function EditPageLink({ id }: { id: string }) {
-  const signedIn = useMe().data?.signedIn === true;
-  const runs = (useMyTables(signedIn).data ?? []).some((t) => t.id === id);
+/**
+ * For whoever runs this table: the way to what its page says. Its lead GM, or
+ * an organiser; read off the page itself, so a visit asks Kith nothing more
+ * (the Table Page tab asks canAct afresh).
+ */
+function EditPageLink({ id, lead, canEdit }: { id: string; lead: string | null; canEdit: boolean }) {
+  const me = useMe().data;
+  const runs = canEdit || (me?.signedIn === true && lead !== null && me.user.id === lead);
   return runs ? (
     <p className="muted" style={{ fontSize: 13 }}>
       You run this table.{" "}

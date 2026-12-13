@@ -111,11 +111,14 @@ export function toGame(e: CmsEntry): CmsGame | null {
 /**
  * A catalog game's own words. A campaign's entry (its Table Page) shares the
  * collection, and a campaign's id may be a catalog game's too: an entry under
- * a campaign's id is the campaign's, never a game's card, cover or art.
+ * a campaign's id is the campaign's, never a game's card, cover or art, unless
+ * it is marked a board game's (the rule `campaignWords` reads by).
  */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {
+  const game = await cmsGame(env, slug);
+  if (!game || game.category === "board_game") return game;
   const campaign = await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.id, slug)).get();
-  return campaign ? undefined : cmsGame(env, slug);
+  return campaign ? undefined : game;
 }
 
 export async function cmsGames(env: Env): Promise<CmsGame[]> {
