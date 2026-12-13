@@ -189,7 +189,7 @@ export function useIntent() {
 export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<Pick<Listing, "visibility" | "tagline" | "pitch" | "heroUrl" | "soundUrl">>) =>
+    mutationFn: (patch: Pick<Listing, "visibility">) =>
       api(
         `/api/campaigns/${encodeURIComponent(listing.id)}/listing`,
         { method: "PATCH", body: patch },
@@ -549,6 +549,8 @@ export const useMyTables = () =>
     queryKey: ["my-tables"],
     queryFn: () => api<{ tables: TableToRun[] }>("/api/v1/me/tables"),
     select: (data) => data.tables,
+    // Who runs what changes rarely, and asking may ask Discord once per circle.
+    staleTime: 5 * 60_000,
   });
 
 /** A table's own words, as its page shows them; the Table Page tab writes them. */
@@ -566,6 +568,8 @@ export const useGameWords = (id: string) =>
     queryKey: ["game-words", id],
     queryFn: () => api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`),
     retry: false,
+    // The form keeps its own copy while it is open; a refetch on focus would only race it.
+    refetchOnWindowFocus: false,
   });
 
 export function useGameWordsEdit(id: string) {

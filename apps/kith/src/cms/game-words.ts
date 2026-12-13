@@ -85,7 +85,12 @@ function link(value: unknown, key: string): string | null {
   const v = text(value, key, 2000);
   if (v === null) return null;
   if (v.startsWith("/media/") && MEDIA_KEY.test(v.slice("/media/".length))) return v;
-  if (/^https:\/\/[^\s]+$/.test(v)) return v;
+  try {
+    const parsed = new URL(v);
+    if (parsed.protocol === "https:" && parsed.hostname) return parsed.href;
+  } catch {
+    // Not a URL at all: refused below.
+  }
   throw new InvalidWords(`${key} is an https link or a file uploaded to Kith`);
 }
 
@@ -128,7 +133,8 @@ export async function putGameWords(
   // A new entry is written whole. An existing one has only those keys set in
   // place (json_set), so two saves of different fields at once both stand.
   const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...fields };
-  let merged = sql`${schema.words.data}`;
+  // An entry without a title is one toGame ignores; give it the campaign's, so it shows once D1's copy is cleared.
+  let merged = sql`json_insert(${schema.words.data}, '$.title', ${campaign.name}, '$.category', 'campaign')`;
   for (const [key, value] of Object.entries(fields)) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
   // An uploaded sound and a link were two fields in EmDash; one string now.
   if ("sound" in fields) merged = sql`json_remove(${merged}, '$.sound_link')`;

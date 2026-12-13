@@ -60,8 +60,10 @@ const draftOf = (w: GameWords): Draft => ({
 function WordsForm({ id, words }: { id: string; words: GameWords }) {
   const edit = useGameWordsEdit(id);
   const [draft, setDraft] = useState<Draft>(() => draftOf(words));
+  // What the draft was made from: a refetch of the words while it is open must
+  // not make somebody else's save read as this person's edit.
+  const [saved0, setSaved0] = useState<Draft>(() => draftOf(words));
   const [saved, setSaved] = useState(false);
-  const saved0 = draftOf(words);
   const changed = (Object.keys(draft) as (keyof Draft)[]).filter((k) => draft[k] !== saved0[k]);
   const set = (key: keyof Draft) => (value: string) => {
     setSaved(false);
@@ -80,6 +82,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     edit.mutate(patch, {
       onSuccess: (now) => {
         setDraft(draftOf(now));
+        setSaved0(draftOf(now));
         setSaved(true);
       },
     });
@@ -89,7 +92,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
         <span>What its page says</span>
-        <span role="status">{saved ? "Saved" : changed.length ? "Not saved yet" : ""}</span>
+        <span role="status">{saved ? "Saved. Its page shows it within half a minute." : changed.length ? "Not saved yet" : ""}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="row">

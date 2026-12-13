@@ -35,6 +35,8 @@ function call(method: string, path: string, cookie?: string, body?: unknown, hea
       method,
       headers: {
         ...(body === undefined || raw ? {} : { "content-type": "application/json" }),
+        // A browser sends a file's length; the Worker refuses an upload without one.
+        ...(raw ? { "content-length": String(body.byteLength) } : {}),
         ...(cookie ? { cookie } : {}),
         ...headers,
       },
@@ -170,9 +172,16 @@ describe("a table's words", () => {
     });
   });
 
+  it("gives an entry with no title the campaign's, so clearing D1's copy never blanks its page", async () => {
+    await setWords({ games: [{ slug: "hollowmere", data: { tagline: "" } }] });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
+    expect(await res.json()).toMatchObject({ tagline: "Old tagline", system: "Daggerheart", pitch: "Line one\n\nLine two" });
+    expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.tagline).toBe("Old tagline");
+  });
+
   it("refuses what it doesn't keep", async () => {
     const cookie = await as("gm-1");
-    for (const body of [{ heroUrl: "http://plain.example/x.png" }, { heroUrl: "/media/../secret" }, { tagline: "x".repeat(141) }]) {
+    for (const body of [{ heroUrl: "http://plain.example/x.png" }, { heroUrl: "https://" }, { heroUrl: "/media/../secret" }, { tagline: "x".repeat(141) }]) {
       const res = await call("PUT", "/campaigns/hollowmere/words", cookie, body);
       expect(res.status).toBe(400);
     }
@@ -210,5 +219,6 @@ describe("POST /api/v1/campaigns/{id}/media", () => {
       (await call("POST", "/campaigns/hollowmere/media", await as("gm-1"), png, { "content-type": "image/png", "sec-fetch-site": "cross-site" })).status,
     ).toBe(403);
     expect((await call("POST", "/campaigns/hollowmere/media", await as("gm-1"), png, { "content-type": "text/html" })).status).toBe(415);
+    expect((await call("POST", "/campaigns/hollowmere/media", await as("gm-1"), png, { "content-type": "image/png", "content-length": "" })).status).toBe(400);
   });
 });

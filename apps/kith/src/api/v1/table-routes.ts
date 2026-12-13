@@ -1,5 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { circleOf } from "../../circles/index.ts";
 import { GAME_WORD_LIMITS, InvalidWords, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload, uploadType } from "../../cms/game-words.ts";
 import { db, schema } from "../../db/index.ts";
@@ -96,15 +96,29 @@ export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
   const d = db(env);
   const campaigns = await d.select().from(schema.campaigns).all();
   // Whoever runs a circle runs every table in it: canAct, asked once per circle.
+  // A failed Discord lookup is a circle not run, so one guild can't take the list down.
   const circles = [...new Set(campaigns.map(circleOf))];
   const runs = new Set<string>();
-  for (const circleId of circles) if (await canAct(env, userId, { circleId })) runs.add(circleId);
+  for (const circleId of circles) {
+    const may = await canAct(env, userId, { circleId }).catch((error: unknown) => {
+      console.error("me/tables: canAct failed", circleId, error);
+      return false;
+    });
+    if (may) runs.add(circleId);
+  }
+  // The rest: the tables canAct lets them run as their GM (answered from Kith's own rows).
   const seats = await d
-    .select({ campaignId: schema.campaignMembers.campaignId, role: schema.campaignMembers.role })
+    .select({ campaignId: schema.campaignMembers.campaignId })
     .from(schema.campaignMembers)
-    .where(eq(schema.campaignMembers.userId, userId))
+    .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, "gm")))
     .all();
-  const gm = new Set(seats.filter((s) => s.role === "gm").map((s) => s.campaignId));
+  const gm = new Set<string>();
+  for (const { campaignId } of seats) {
+    const campaign = campaigns.find((c) => c.id === campaignId);
+    if (campaign && !runs.has(circleOf(campaign)) && (await canAct(env, userId, { circleId: circleOf(campaign), campaignId }).catch(() => false))) {
+      gm.add(campaignId);
+    }
+  }
 
   return campaigns
     .flatMap((c): Table[] => {
@@ -158,7 +172,9 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
     if (!campaign) return refuse(c, "not_found", NOT_YOURS);
     const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (!uploadType(type)) return refuse(c, "unsupported", `Kith keeps ${UPLOAD_TYPES.join(", ")}.`);
-    const length = Number(c.req.header("content-length") ?? 0);
+    // Its length up front, so a file too big is refused before it is read.
+    const length = Number(c.req.header("content-length"));
+    if (!Number.isFinite(length) || length <= 0) return refuse(c, "invalid", "Send the file with its length.");
     if (length > MAX_UPLOAD_BYTES) return refuse(c, "invalid", "That file is over 20 MB.");
     try {
       const url = await upload(c.env, type, await c.req.arrayBuffer(), userId, campaign.id);

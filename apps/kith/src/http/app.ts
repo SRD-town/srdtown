@@ -370,9 +370,10 @@ export function createApp() {
    * afterwards.
    */
   /**
-   * The site's words about a table: who may see it, the tagline and pitch, the
-   * hero image and the sound its splash page plays. Organisers only, under the
-   * gate above; nothing here touches the schedule.
+   * Who may see a table. Organisers only, under the gate above; nothing here
+   * touches the schedule. Its words (tagline, pitch, image, sound) are written
+   * in the dashboard's Table Page tab (`/api/v1/campaigns/:id/words`), and
+   * this refuses them.
    */
   app.patch("/api/campaigns/:id/listing", async (c) =>
     refusable(c, async () => {
