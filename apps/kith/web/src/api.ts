@@ -544,9 +544,10 @@ export interface TableToRun {
   role: "gm" | "organiser";
 }
 
-export const useMyTables = () =>
+export const useMyTables = (enabled = true) =>
   useQuery({
     queryKey: ["my-tables"],
+    enabled,
     queryFn: () => api<{ tables: TableToRun[] }>("/api/v1/me/tables"),
     select: (data) => data.tables,
     // Who runs what changes rarely, and asking may ask Discord once per circle.
@@ -614,7 +615,16 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
     body: file,
   });
   const text = await response.text();
-  const parsed = text ? (JSON.parse(text) as unknown) : {};
-  if (!response.ok) throw new ApiError(response.status, errorMessage(parsed) ?? `Kith answered ${response.status}.`);
-  return (parsed as { url: string }).url;
+  let parsed: unknown = {};
+  try {
+    parsed = text ? JSON.parse(text) : {};
+  } catch {
+    // Not Kith's JSON: the edge's own page, a file too big for it.
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, errorMessage(parsed) ?? (response.status === 413 ? "That file is too big." : `Kith answered ${response.status}.`));
+  }
+  const url = (parsed as { url?: unknown }).url;
+  if (typeof url !== "string") throw new ApiError(response.status, "Kith didn't say where it kept that file.");
+  return url;
 }

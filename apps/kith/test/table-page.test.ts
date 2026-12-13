@@ -167,7 +167,6 @@ describe("a table's words", () => {
       title: "Hollowmere",
       category: "campaign",
       visibility: "public",
-      kith: "table",
       tagline: "Rewritten",
       sound_link: "https://soundcloud.com/x/y",
     });
@@ -187,7 +186,15 @@ describe("a table's words", () => {
   });
 
   it("moves D1's words into the entries in migration 0034, where an entry says nothing itself", async () => {
-    await setWords({ games: [{ slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [], sound_link: "https://soundcloud.com/a/b" } }] });
+    await setWords({
+      games: [
+        { slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [{ _type: "block", children: [{ text: " " }] }], hero: { src: "" }, sound_link: "https://soundcloud.com/a/b" } },
+        // A board game under a campaign's id is the game's, and never takes the campaign's words.
+        { slug: "elsewhere", data: { title: "Elsewhere", category: "board_game" } },
+      ],
+    });
+    await env.DB.prepare("UPDATE campaigns SET tagline = 'Not the game''s' WHERE id = 'elsewhere'").run();
+    await env.DB.prepare("UPDATE campaigns SET hero_url = 'https://d1.example/h.png' WHERE id = 'ashfall'").run();
     await env.DB.prepare("UPDATE campaigns SET tagline = 'D1 tagline', pitch = 'One\nTwo', sound_url = 'https://d1.example/s.mp3' WHERE id = 'ashfall'").run();
     const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0034_"));
     for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
@@ -203,9 +210,22 @@ describe("a table's words", () => {
       sound: null,
     });
     // An existing entry keeps what it says, and takes D1's where it says nothing.
-    expect(await data("ashfall")).toEqual({ title: "Ashfall", tagline: "Its own", pitch: "One\n\nTwo", sound_link: "https://soundcloud.com/a/b" });
-    // A campaign with no words anywhere gets no entry.
-    expect(await data("elsewhere")).toBeUndefined();
+    expect(await data("ashfall")).toEqual({
+      title: "Ashfall",
+      tagline: "Its own",
+      pitch: "One\n\nTwo",
+      hero: "https://d1.example/h.png",
+      sound_link: "https://soundcloud.com/a/b",
+    });
+    expect(await data("elsewhere")).toEqual({ title: "Elsewhere", category: "board_game" });
+  });
+
+  it("refuses a table whose address is a board game's entry, rather than writing over the game", async () => {
+    await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere the board game", category: "board_game", summary: "Tiles." } }] });
+    expect(await (await call("GET", "/campaigns/hollowmere/words", await as("gm-1"))).json()).toMatchObject({ tagline: "Old tagline" });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { tagline: "Mine" });
+    expect(res.status).toBe(409);
+    expect((await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get())?.data).toMatchObject({ category: "board_game" });
   });
 
   it("refuses what it doesn't keep", async () => {

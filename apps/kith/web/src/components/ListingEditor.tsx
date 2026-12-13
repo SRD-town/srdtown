@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
 import { useListingEdit, type Listing, type Visibility } from "../api.ts";
 import { SubmitButton } from "./SubmitButton.tsx";
 
 /**
  * What organisers see at the foot of a game's page. A campaign's words are kept
  * in the words table (docs/CMS.md) and written in the dashboard's Table Page
- * tab, so this sets only who may see it, and points there.
+ * tab, so this sets only who may see it.
  */
 export function ListingEditor({ listing }: { listing: Listing }) {
   return <VisibilityEditor listing={listing} />;
@@ -42,13 +41,6 @@ function VisibilityEditor({ listing }: { listing: Listing }) {
           </SubmitButton>
         </div>
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
-        <p className="muted" style={{ fontSize: 13 }}>
-          Its tagline, pitch and art are written in the dashboard:{" "}
-          <Link to="/tables/$id" params={{ id: listing.id }}>
-            change what its page says
-          </Link>
-          .
-        </p>
       </div>
     </form>
   );

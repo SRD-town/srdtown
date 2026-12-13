@@ -3,7 +3,7 @@ import { circleOf } from "../circles/index.ts";
 import { db, schema } from "../db/index.ts";
 import type { Env } from "../env.ts";
 import { MEDIA_KEY, resetCmsCache } from "./client.ts";
-import { toGame, type CmsGame } from "./content.ts";
+import { GAME_SLUG, toGame, type CmsGame } from "./content.ts";
 
 /**
  * A table's own words, as the dashboard's Table Page tab edits them: what its
@@ -59,7 +59,8 @@ async function entryOf(env: Env, slug: string) {
 
 /** What a campaign's page says: its readable words entry alone, or else D1's older columns. */
 export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow): GameWords {
-  if (game) {
+  // A board game's entry under the same slug is the game's, not the campaign's.
+  if (game?.category === "campaign") {
     return {
       tagline: game.tagline ?? null,
       system: game.system ?? null,
@@ -82,6 +83,14 @@ export function campaignWords(game: CmsGame | null | undefined, campaign: Campai
 
 const readable = (entry: Awaited<ReturnType<typeof entryOf>>) =>
   entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
+
+/** A campaign whose words can't be kept: its address is a board game's entry, or no slug the site reads. */
+export class WordsConflict extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WordsConflict";
+  }
+}
 
 /** What the campaign's page says about it now, read fresh. */
 export async function gameWordsOf(env: Env, campaign: CampaignRow): Promise<GameWords> {
@@ -135,16 +144,18 @@ export async function putGameWords(
   const changed = FIELDS.filter((f) => next[f] !== now[f]);
   if (changed.length === 0) return now;
 
+  if (!GAME_SLUG.test(campaign.id)) throw new WordsConflict("This table's address can't carry words: ask Jrvs to give it a plain one");
   const entry = await entryOf(env, campaign.id);
+  if (readable(entry)?.category === "board_game") throw new WordsConflict("This table's address is a board game's too: ask Jrvs to rename one of them");
   const set = (fields: readonly (typeof FIELDS)[number][]) => Object.fromEntries(fields.map((f) => [KEY[f], next[f]]));
   // A new entry, or one toGame can't read (no title), is written whole from
   // what the page showed and what changed, never from an unread entry's
   // leftovers. A readable one has only its changed keys set in place
   // (json_set), so two saves of different fields at once both stand; so does a
   // new entry that another save made first.
-  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", kith: "table", ...set(FIELDS) };
+  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...set(FIELDS) };
   const whole = entry !== undefined && !readable(entry);
-  let merged = sql`json_set(${schema.words.data}, '$.kith', 'table')`;
+  let merged = sql`${schema.words.data}`;
   for (const [key, value] of Object.entries(set(changed))) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
   // An uploaded sound and a link were two fields in EmDash; one string now.
   if (changed.includes("soundUrl")) merged = sql`json_remove(${merged}, '$.sound_link')`;

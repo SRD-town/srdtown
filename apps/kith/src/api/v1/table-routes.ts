@@ -1,7 +1,7 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import { circleOf } from "../../circles/index.ts";
-import { GAME_WORD_LIMITS, InvalidWords, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload, uploadType } from "../../cms/game-words.ts";
+import { GAME_WORD_LIMITS, InvalidWords, WordsConflict, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload, uploadType } from "../../cms/game-words.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Env } from "../../env.ts";
 import { canAct } from "../../hub/visibility.ts";
@@ -62,6 +62,7 @@ const putWordsRoute = createRoute({
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
     404: refusal("Not a table you run"),
+    409: refusal("Its address is a board game's too, or not one its page can be read by"),
     415: refusal("Not JSON"),
   },
 });
@@ -170,6 +171,7 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
       return c.json(await putGameWords(c.env, campaign, c.req.valid("json"), userId), 200);
     } catch (error) {
       if (error instanceof InvalidWords) return refuse(c, "invalid", error.message);
+      if (error instanceof WordsConflict) return refuse(c, "conflict", error.message);
       throw error;
     }
   });

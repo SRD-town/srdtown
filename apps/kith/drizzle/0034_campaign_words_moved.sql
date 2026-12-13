@@ -21,24 +21,37 @@ FROM `campaigns` c
 WHERE (c.`tagline` IS NOT NULL OR c.`pitch` IS NOT NULL OR c.`hero_url` IS NOT NULL OR c.`sound_url` IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM `words` w WHERE w.`collection` = 'games' AND w.`slug` = c.`id`);
 --> statement-breakpoint
--- An entry that already exists takes D1's value wherever it says nothing itself.
+-- An existing campaign entry (never a board game's under the same slug) takes
+-- D1's value wherever it says nothing itself, as the page read it: a blank
+-- tagline, a pitch with no words in it, a file field with no file.
 UPDATE `words` SET `data` = json_set(`data`, '$.tagline', (SELECT `tagline` FROM `campaigns` WHERE `id` = `words`.`slug`))
-WHERE `collection` = 'games'
+WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
   AND coalesce(trim(json_extract(`data`, '$.tagline')), '') = ''
   AND (SELECT `tagline` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
 --> statement-breakpoint
 UPDATE `words` SET `data` = json_set(`data`, '$.pitch', (SELECT replace(`pitch`, char(10), char(10) || char(10)) FROM `campaigns` WHERE `id` = `words`.`slug`))
-WHERE `collection` = 'games'
-  AND coalesce(json_extract(`data`, '$.pitch'), '') IN ('', '[]')
+WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
+  AND (CASE json_type(`data`, '$.pitch')
+    WHEN 'text' THEN trim(json_extract(`data`, '$.pitch')) = ''
+    WHEN 'array' THEN NOT EXISTS (
+      SELECT 1 FROM json_tree(`words`.`data`, '$.pitch') t WHERE t.`key` = 'text' AND t.`type` = 'text' AND trim(t.`atom`) <> ''
+    )
+    ELSE 1 END)
   AND (SELECT `pitch` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
 --> statement-breakpoint
 UPDATE `words` SET `data` = json_set(`data`, '$.hero', (SELECT `hero_url` FROM `campaigns` WHERE `id` = `words`.`slug`))
-WHERE `collection` = 'games'
-  AND coalesce(json_extract(`data`, '$.hero'), '') = ''
+WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
+  AND (CASE json_type(`data`, '$.hero')
+      WHEN 'text' THEN trim(json_extract(`data`, '$.hero')) = ''
+      WHEN 'object' THEN coalesce(json_extract(`data`, '$.hero.src'), '') = '' AND coalesce(json_extract(`data`, '$.hero.meta.storageKey'), '') = ''
+      ELSE 1 END)
   AND (SELECT `hero_url` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;
 --> statement-breakpoint
-UPDATE `words` SET `data` = json_set(`data`, '$.sound', (SELECT `sound_url` FROM `campaigns` WHERE `id` = `words`.`slug`))
-WHERE `collection` = 'games'
-  AND coalesce(json_extract(`data`, '$.sound'), '') = ''
-  AND coalesce(json_extract(`data`, '$.sound_link'), '') = ''
+UPDATE `words` SET `data` = json_remove(json_set(`data`, '$.sound', (SELECT `sound_url` FROM `campaigns` WHERE `id` = `words`.`slug`)), '$.sound_link')
+WHERE `collection` = 'games' AND coalesce(json_extract(`data`, '$.category'), 'campaign') <> 'board_game'
+  AND (CASE json_type(`data`, '$.sound')
+      WHEN 'text' THEN trim(json_extract(`data`, '$.sound')) = ''
+      WHEN 'object' THEN coalesce(json_extract(`data`, '$.sound.src'), '') = '' AND coalesce(json_extract(`data`, '$.sound.meta.storageKey'), '') = ''
+      ELSE 1 END)
+  AND coalesce(trim(json_extract(`data`, '$.sound_link')), '') = ''
   AND (SELECT `sound_url` FROM `campaigns` WHERE `id` = `words`.`slug`) IS NOT NULL;

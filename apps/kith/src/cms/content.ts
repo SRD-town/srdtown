@@ -82,11 +82,6 @@ export interface CmsGame {
   coverUrl?: string | undefined;
   soundUrl?: string | undefined;
   visibility: Vis;
-  /**
-   * Written in a campaign's Table Page tab: a campaign's own words, never a
-   * catalog game's, though a game's id may be the same slug.
-   */
-  fromTablePage: boolean;
 }
 
 /** A slug Kith can use as an id: what `slugify` makes (src/db/seed-sql.ts). */
@@ -108,14 +103,17 @@ export function toGame(e: CmsEntry): CmsGame | null {
     // An uploaded file wins; otherwise a link, such as a SoundCloud track or a YouTube video.
     soundUrl: mediaUrl(e.data.sound) ?? mediaUrl(str(e.data.sound_link)),
     visibility: vis(e.data.visibility),
-    fromTablePage: e.data.kith === "table",
   };
 }
 
-/** A catalog game's own words: never a campaign's Table Page, which may share its slug. */
+/**
+ * A board game's own words. A campaign's entry (its Table Page) shares the
+ * collection, and a campaign's id may be a catalog game's too: it is never a
+ * game's card, cover or art.
+ */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {
   const game = await cmsGame(env, slug);
-  return game && !game.fromTablePage ? game : undefined;
+  return game?.category === "board_game" ? game : undefined;
 }
 
 export async function cmsGames(env: Env): Promise<CmsGame[]> {

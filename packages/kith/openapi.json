@@ -3311,6 +3311,16 @@
               }
             }
           },
+          "409": {
+            "description": "Its address is a board game's too, or not one its page can be read by",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "415": {
             "description": "Not JSON",
             "content": {
