@@ -149,6 +149,7 @@ describe("the Circle page", () => {
     const cookie = await as("org-2");
     const last = await call("DELETE", "/circles/second/organisers/org-2", cookie, {});
     expect(last.status).toBe(409);
+    expect(await db(env).select().from(schema.auditLog).all()).toEqual([]);
     expect(ids(await db(env).select({ id: schema.circleOrganisers.userId }).from(schema.circleOrganisers).where(eq(schema.circleOrganisers.circleId, "second")).all())).toEqual(["org-2"]);
     expect((await call("PUT", "/circles/second/organisers/gm-1", cookie, {})).status).toBe(200);
     expect((await call("DELETE", "/circles/second/organisers/org-2", cookie, {})).status).toBe(200);

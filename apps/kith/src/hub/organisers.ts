@@ -101,14 +101,15 @@ export async function addOrganiser(env: Env, circleId: string, userId: string, a
   if (!known && !SNOWFLAKE.test(userId)) throw new OrganiserRefused("invalid", "That isn't a Discord id: it's a long number, from Copy User ID in Discord.");
   const circle = await d.select({ ownerUserId: schema.circles.ownerUserId }).from(schema.circles).where(eq(schema.circles.id, circleId)).get();
   if (circle?.ownerUserId === userId) return;
-  const added = await d
-    .insert(schema.circleOrganisers)
-    .values({ circleId, userId, addedBy: actor })
-    .onConflictDoNothing()
-    .returning({ userId: schema.circleOrganisers.userId });
-  if (added.length === 0) return;
-  await audit(env, "circle.organiser.add", circleId, userId, actor);
-  forgetOrganiser(circleId, userId);
+  try {
+    // The change and its audit row commit together, or not at all.
+    await d.batch([
+      d.insert(schema.circleOrganisers).values({ circleId, userId, addedBy: actor }).onConflictDoNothing(),
+      audited(env, "circle.organiser.add", circleId, userId, actor),
+    ]);
+  } finally {
+    forgetOrganiser(circleId, userId);
+  }
 }
 
 /** Stops somebody running the circle, unless no owner or other organiser would be left. */
@@ -121,16 +122,15 @@ export async function removeOrganiser(env: Env, circleId: string, userId: string
   // Kith keeps is left. A server role doesn't count here, since nobody may hold it.
   const leftToRun = sql`(exists (select 1 from circles where id = ${circleId} and owner_user_id is not null)
     or exists (select 1 from circle_organisers where circle_id = ${circleId} and user_id <> ${userId}))`;
-  const gone = await d
-    .delete(schema.circleOrganisers)
-    .where(and(where, leftToRun))
-    .returning({ userId: schema.circleOrganisers.userId });
-  if (gone.length === 0) {
-    if (!(await d.select().from(schema.circleOrganisers).where(where).get())) return;
+  try {
+    // The change and its audit row commit together, or not at all.
+    await d.batch([d.delete(schema.circleOrganisers).where(and(where, leftToRun)), audited(env, "circle.organiser.remove", circleId, userId, actor)]);
+  } finally {
+    forgetOrganiser(circleId, userId);
+  }
+  if (await d.select().from(schema.circleOrganisers).where(where).get()) {
     throw new OrganiserRefused("conflict", "They're the last one who runs this circle: add somebody else first.");
   }
-  await audit(env, "circle.organiser.remove", circleId, userId, actor);
-  forgetOrganiser(circleId, userId);
 }
 
 /** Whether the circle's server role lets its holders run it: a role, and a server to read it in (`isAdministered`). */
@@ -141,8 +141,21 @@ async function roleCounts(env: Env, circleId: string): Promise<boolean> {
   );
 }
 
-async function audit(env: Env, action: string, circleId: string, userId: string, actor: string) {
-  await db(env)
-    .insert(schema.auditLog)
-    .values({ id: crypto.randomUUID(), actorUserId: actor, action, targetType: "circle", targetId: circleId, detail: { userId } });
+/** The audit row for the statement before it in a batch: written only when that statement changed a row. */
+function audited(env: Env, action: string, circleId: string, userId: string, actor: string) {
+  const d = db(env);
+  return d.insert(schema.auditLog).select(
+    d
+      .select({
+        id: sql<string>`${crypto.randomUUID()}`.as("id"),
+        actorUserId: sql<string>`${actor}`.as("actor_user_id"),
+        action: sql<string>`${action}`.as("action"),
+        targetType: sql<string>`'circle'`.as("target_type"),
+        targetId: schema.circles.id,
+        detail: sql<string>`${JSON.stringify({ userId })}`.as("detail"),
+        createdAt: sql<number>`(unixepoch())`.as("created_at"),
+      })
+      .from(schema.circles)
+      .where(and(eq(schema.circles.id, circleId), sql`changes() > 0`)),
+  );
 }
