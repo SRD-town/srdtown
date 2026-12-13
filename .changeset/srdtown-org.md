@@ -11,4 +11,4 @@
 '@srdtown/worker': patch
 ---
 
-Point the repository links at the new GitHub home, srdtown/srdtown.
+Point the repository links at the new GitHub home, SRD-town/srdtown.

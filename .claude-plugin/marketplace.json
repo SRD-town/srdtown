@@ -14,7 +14,7 @@
       "source": "./plugins/srdtown",
       "description": "Shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (session install, generated-file guard, typecheck) for JRVS.works repos",
       "homepage": "https://srd.town",
-      "repository": "https://github.com/srdtown/srdtown",
+      "repository": "https://github.com/SRD-town/srdtown",
       "license": "MIT",
       "keywords": ["srdtown", "jrvs-works", "agents", "hooks", "bun", "cloudflare-workers"],
       "category": "development"

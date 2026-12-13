@@ -80,7 +80,7 @@ describe('manifests', () => {
     const base = readJson(join(PLUGIN, 'base-settings.json'))
     expect(base.enabledPlugins).toEqual({ 'srdtown@srdtown': true })
     expect(base.extraKnownMarketplaces).toEqual({
-      srdtown: { source: { source: 'github', repo: 'srdtown/srdtown' } }
+      srdtown: { source: { source: 'github', repo: 'SRD-town/srdtown' } }
     })
   })
 

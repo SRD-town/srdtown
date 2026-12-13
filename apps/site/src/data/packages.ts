@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 // Astro bundles this module, so its import.meta.url moves. astro.config.mjs,
 // which is not bundled, sets SRD_TOWN_ROOT to apps/site wherever Astro starts.
 const PACKAGES = resolve(process.env.SRD_TOWN_ROOT ?? process.cwd(), '../../packages')
-const REPO = 'https://github.com/srdtown/srdtown'
+const REPO = 'https://github.com/SRD-town/srdtown'
 
 export interface KitPackage {
   /** The folder and the page slug: `ui` for @srdtown/ui. */

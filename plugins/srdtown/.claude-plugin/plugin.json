@@ -8,7 +8,7 @@
     "url": "https://jrvs.works"
   },
   "homepage": "https://srd.town",
-  "repository": "https://github.com/srdtown/srdtown",
+  "repository": "https://github.com/SRD-town/srdtown",
   "license": "MIT",
   "keywords": ["srdtown", "jrvs-works", "agents", "hooks", "bun"]
 }
