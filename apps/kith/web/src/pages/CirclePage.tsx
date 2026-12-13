@@ -1,0 +1,167 @@
+import { useState, type FormEvent } from "react";
+import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
+import { Button } from "@srdtown/ui/react/button";
+import { useCircleOrganisers, useCircles, useOrganiserEdit, type Circle, type Person } from "../api.ts";
+import { GetJarvis } from "../components/GetJarvis.tsx";
+import { SubmitButton } from "../components/SubmitButton.tsx";
+
+/** The circles you run: the ones you own or organise, by Kith's word or your server's role. */
+export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
+  const circles = useCircles();
+  return { circles: (circles.data ?? []).filter((c) => c.role !== "member"), loaded: !circles.isPending };
+}
+
+/** `/circles`: straight to the one circle you run, or a pick of them. */
+export function Circles() {
+  const { circles, loaded } = useCirclesIRun();
+  if (circles.length === 1) return <Navigate to="/circles/$id" params={{ id: circles[0]!.id }} replace />;
+  return (
+    <main className="page dash-page">
+      <div className="page-head">
+        <div className="stack" style={{ gap: 4 }}>
+          <h1>Circles</h1>
+          <p className="muted" style={{ fontSize: 13 }}>
+            The circles you run, and who runs them with you.
+          </p>
+        </div>
+      </div>
+      {loaded && circles.length === 0 ? <p className="empty">You don't run a circle.</p> : null}
+      {circles.length ? (
+        <ul className="table-list">
+          {circles.map((circle) => (
+            <li key={circle.id}>
+              <Link to="/circles/$id" params={{ id: circle.id }}>
+                <span className="table-list-name">{circle.name}</span>
+                <span className="muted">{circle.role === "owner" ? "Yours" : "You organise it"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </main>
+  );
+}
+
+/**
+ * One circle you run: its owner, and the organisers who run it beside them.
+ * Anybody who runs it can let somebody else run it, or stop them, except the
+ * last one left.
+ */
+export function CirclePage() {
+  const { id } = useParams({ from: "/shell/dashboard/circles/$id" });
+  const { circles } = useCirclesIRun();
+  const circle = circles.find((c) => c.id === id);
+  const navigate = useNavigate();
+  const organisers = useCircleOrganisers(id);
+  const edit = useOrganiserEdit(id);
+  const data = organisers.data;
+
+  return (
+    <main className="page dash-page">
+      <div className="page-head">
+        <div className="stack" style={{ gap: 4 }}>
+          {circles.length > 1 ? (
+            <label className="muted" style={{ fontSize: 13 }}>
+              Circle{" "}
+              <select value={id} onChange={(e) => void navigate({ to: "/circles/$id", params: { id: e.target.value } })}>
+                {circles.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <h1>{circle?.name ?? "A circle"}</h1>
+        </div>
+      </div>
+      {organisers.isError ? (
+        <div className="notice error">
+          <p>{organisers.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {edit.isError ? (
+        <div className="notice error" role="alert">
+          <p>{edit.error.message}</p>
+        </div>
+      ) : null}
+      {data ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Who runs it</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 16 }}>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Whoever runs a circle can add its games, change its settings and answer for any of its tables.
+              {data.role ? " Anybody holding its server's organiser role can too." : ""}
+            </p>
+            <ul className="people-list">
+              {data.owner ? (
+                <li>
+                  <Face person={data.owner} />
+                  <span className="muted">Owner</span>
+                </li>
+              ) : null}
+              {data.organisers.map((person) => (
+                <li key={person.id}>
+                  <Face person={person} />
+                  <Button type="button" disabled={edit.isPending} onClick={() => edit.mutate({ userId: person.id, remove: true })}>
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {data.organisers.length === 0 ? <p className="empty">Nobody organises it beside its owner yet.</p> : null}
+            <AddOrganiser candidates={data.candidates} busy={edit.isPending} add={(userId) => edit.mutate({ userId })} />
+          </div>
+        </section>
+      ) : null}
+    </main>
+  );
+}
+
+function Face({ person }: { person: Person }) {
+  return (
+    <span className="person">
+      {person.avatarUrl ? <img src={person.avatarUrl} alt="" width={28} height={28} /> : null}
+      <span>{person.name}</span>
+    </span>
+  );
+}
+
+/** One of the people at its tables, or anybody by their Discord id (they may not have signed in yet). */
+function AddOrganiser({ candidates, busy, add }: { candidates: Person[]; busy: boolean; add: (userId: string) => void }) {
+  const [picked, setPicked] = useState("");
+  const [typed, setTyped] = useState("");
+  const userId = typed.trim() || picked;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!userId) return;
+    add(userId);
+    setPicked("");
+    setTyped("");
+  };
+  return (
+    <form className="row" style={{ alignItems: "flex-end" }} onSubmit={submit}>
+      {candidates.length ? (
+        <div className="field" style={{ flex: "1 1 220px" }}>
+          <label htmlFor="add-organiser-pick">Somebody at its tables</label>
+          <select id="add-organiser-pick" value={picked} onChange={(e) => setPicked(e.target.value)}>
+            <option value="">Pick somebody</option>
+            {candidates.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <div className="field" style={{ flex: "1 1 220px" }}>
+        <label htmlFor="add-organiser-id">{candidates.length ? "Or their Discord id" : "Their Discord id"}</label>
+        <input id="add-organiser-id" inputMode="numeric" value={typed} placeholder="Copy User ID, in Discord" onChange={(e) => setTyped(e.target.value)} />
+      </div>
+      <SubmitButton disabled={busy || !userId}>Add organiser</SubmitButton>
+    </form>
+  );
+}

@@ -628,3 +628,36 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
   if (typeof url !== "string") throw new ApiError(response.status, "Kith didn't say where it kept that file.");
   return url;
 }
+
+/** Who runs a circle beside its owner. Mirrors `CircleOrganisers` in src/api/v1/schemas.ts. */
+export interface CircleOrganisers {
+  owner: Person | null;
+  organisers: Person[];
+  candidates: Person[];
+  role: boolean;
+}
+
+export const useCircleOrganisers = (id: string) =>
+  useQuery({
+    queryKey: ["circle-organisers", id],
+    queryFn: () => api<CircleOrganisers>(`/api/v1/circles/${encodeURIComponent(id)}/organisers`),
+    retry: false,
+  });
+
+/** Adds or removes one of a circle's organisers; the answer is who runs it now. */
+export function useOrganiserEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, remove }: { userId: string; remove?: boolean }) =>
+      api<CircleOrganisers>(`/api/v1/circles/${encodeURIComponent(id)}/organisers/${encodeURIComponent(userId)}`, {
+        method: remove ? "DELETE" : "PUT",
+        body: {},
+      }),
+    onSuccess: (now) => {
+      client.setQueryData(["circle-organisers", id], now);
+      // Somebody's role in the circle, and the tables they may run, changed with it.
+      void client.invalidateQueries({ queryKey: ["circles"] });
+      void client.invalidateQueries({ queryKey: ["my-tables"] });
+    },
+  });
+}
