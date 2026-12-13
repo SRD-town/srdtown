@@ -75,8 +75,9 @@ campaign's id is the campaign's, and never a catalog game's card or art; one
 marked `category: "board_game"` stays the game's, and the tab refuses to
 write over it. Uploads go to the `MEDIA` bucket
 under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
-in the audit log as `campaign.words`. A save sets only the fields it changes
-in the entry, so two people saving different fields at once both stand.
+in the audit log as `campaign.words`. Once a table has a readable entry, a save sets
+only the fields it changes, so two people saving different fields at once
+both stand (its first save writes the entry whole).
 Uploads are audited as `campaign.media`. Other
 isolates show it within the 30-second cache. An upload that is never saved, or
 an image replaced later, stays in the bucket: keys are never reused, and

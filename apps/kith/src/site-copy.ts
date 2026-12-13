@@ -5,8 +5,10 @@
  * (a game's tagline, pitch and art) are theirs to edit in the dashboard.
  *
  * Moved here on 13 December 2026 from the `sections` entries imported from
- * EmDash, word for word. The site imports this file too, so `/v1/copy` and the
- * pages can't disagree.
+ * EmDash, word for word: kith.town's `/api/v1/copy` served `home`, `games`
+ * and `agenda`, and nothing else (no `conduct`, so the rules page kept its
+ * own). The site imports this file too, so `/v1/copy` and the pages can't
+ * disagree.
  */
 export interface SiteCopy {
   title: string | null;

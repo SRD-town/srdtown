@@ -188,7 +188,7 @@ describe("a table's words", () => {
   it("moves D1's words into the entries in migration 0034, where an entry says nothing itself", async () => {
     await setWords({
       games: [
-        { slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [{ _type: "block", children: [{ text: " " }] }], hero: { src: "" }, sound_link: "https://soundcloud.com/a/b" } },
+        { slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [{ _type: "block", children: [{ text: " " }] }], hero: "http://plain.example/h.png", sound_link: "https://soundcloud.com/a/b" } },
         // A board game under a campaign's id is the game's, and never takes the campaign's words.
         { slug: "elsewhere", data: { title: "Elsewhere", category: "board_game" } },
       ],
