@@ -50,6 +50,11 @@ export function Circles() {
  */
 export function CirclePage() {
   const { id } = useParams({ from: "/shell/dashboard/circles/$id" });
+  // Keyed by the circle, so moving to another one starts afresh: no pick, typed id or error carried over.
+  return <CircleBody key={id} id={id} />;
+}
+
+function CircleBody({ id }: { id: string }) {
   const { circles } = useCirclesIRun();
   const circle = circles.find((c) => c.id === id);
   const navigate = useNavigate();
@@ -114,13 +119,13 @@ export function CirclePage() {
                       edit.mutate(
                         { userId: person.id, remove: true },
                         {
-                          // Once you stop running it, the page is no longer yours: leave it, read
-                          // from your circles as refetched, unless you still run it (its server's role).
+                          // Once you stop running it as Kith's organiser, the page is no longer
+                          // yours to stay on: leave it for your other circles, or your inbox. (A
+                          // holder of its server's role can open it again from Circle.)
                           onSuccess: () => {
                             if (person.id !== myId) return;
                             const now = client.getQueryData<{ circles: Circle[] }>(["circles"])?.circles ?? [];
-                            if (now.some((c) => c.id === id && c.role !== "member")) return;
-                            void navigate({ to: now.some((c) => c.role !== "member") ? "/circles" : "/inbox" });
+                            void navigate({ to: now.some((c) => c.id !== id && c.role !== "member") ? "/circles" : "/inbox" });
                           },
                         },
                       )

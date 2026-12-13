@@ -42,8 +42,9 @@ async function people(env: Env, ids: string[]): Promise<Person[]> {
   for (let i = 0; i < ids.length; i += 90) {
     rows.push(...(await db(env).select().from(schema.users).where(inArray(schema.users.discordId, ids.slice(i, i + 90))).all()));
   }
+  const byId = new Map(rows.map((r) => [r.discordId, r]));
   return ids.map((id) => {
-    const row = rows.find((r) => r.discordId === id);
+    const row = byId.get(id);
     return row ? personFrom(row) : { id, name: `Discord user ${id}`, avatarUrl: defaultAvatarUrl(id) };
   });
 }
