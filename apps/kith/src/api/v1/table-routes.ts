@@ -134,7 +134,12 @@ async function campaignToRun(env: Env, id: string, userId: string | undefined) {
   if (!userId) return undefined;
   const campaign = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get();
   if (!campaign) return undefined;
-  return (await canAct(env, userId, { circleId: circleOf(campaign), campaignId: campaign.id })) ? campaign : undefined;
+  // A failed Discord lookup is a refusal, as on the Tables list, never a 500.
+  const may = await canAct(env, userId, { circleId: circleOf(campaign), campaignId: campaign.id }).catch((error: unknown) => {
+    console.error("campaignToRun: canAct failed", campaign.id, error);
+    return false;
+  });
+  return may ? campaign : undefined;
 }
 
 const NOT_YOURS = "Kith has no table here that you run.";

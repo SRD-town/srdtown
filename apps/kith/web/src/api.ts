@@ -581,6 +581,7 @@ export function useGameWordsEdit(id: string) {
       client.setQueryData(["game-words", id], words);
       // Everywhere its page's words show: its home base, its listing, the hub's cards.
       void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
       void client.invalidateQueries({ queryKey: ["home"] });
       void client.invalidateQueries({ queryKey: ["homes"] });
       void client.invalidateQueries({ queryKey: ["games"] });

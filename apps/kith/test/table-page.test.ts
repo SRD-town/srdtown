@@ -179,6 +179,16 @@ describe("a table's words", () => {
     expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.tagline).toBe("Old tagline");
   });
 
+  it("takes over D1's copy where an imported entry is empty, and leaves its other leftovers behind when it had no title", async () => {
+    await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "", pitch: [] } }] });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
+    expect(await res.json()).toMatchObject({ tagline: "Old tagline", pitch: "Line one\n\nLine two", system: "Daggerheart" });
+
+    await setWords({ games: [{ slug: "hollowmere", data: { cover: "https://old.example/crest.png" } }] });
+    const again = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
+    expect(await again.json()).toMatchObject({ system: "Daggerheart", logoUrl: null });
+  });
+
   it("refuses what it doesn't keep", async () => {
     const cookie = await as("gm-1");
     for (const body of [{ heroUrl: "http://plain.example/x.png" }, { heroUrl: "https://" }, { heroUrl: "/media/../secret" }, { tagline: "x".repeat(141) }]) {

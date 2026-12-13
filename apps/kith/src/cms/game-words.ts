@@ -127,17 +127,24 @@ export async function putGameWords(
   if (!own?.pitch && campaign.pitch) fallback.push("pitch");
   if (!own?.heroUrl && campaign.heroUrl) fallback.push("heroUrl");
   if (!own?.soundUrl && campaign.soundUrl) fallback.push("soundUrl");
-  const written = [...new Set([...changed, ...fallback])];
-  const fields: Record<string, string | null> = Object.fromEntries(written.map((f) => [KEY[f], next[f]]));
+  const set = (fields: readonly (typeof FIELDS)[number][]) => Object.fromEntries(fields.map((f) => [KEY[f], next[f]]));
 
-  // A new entry is written whole. An existing one has only those keys set in
-  // place (json_set), so two saves of different fields at once both stand.
-  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...fields };
-  // An entry without a title is one toGame ignores; give it the campaign's, so it shows once D1's copy is cleared.
-  let merged = sql`json_insert(${schema.words.data}, '$.title', ${campaign.name}, '$.category', 'campaign')`;
-  for (const [key, value] of Object.entries(fields)) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
+  // An entry toGame ignores (no title) is rewritten whole, from what the page
+  // showed and what changed, never from its leftovers. A new entry is written
+  // whole too; if another save made it first, the merge below applies instead.
+  const whole = entry !== undefined && !own;
+  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...set(FIELDS) };
+  // An existing entry has only its changed keys set in place (json_set), so two
+  // saves of different fields at once both stand. A field it takes over from
+  // D1 is set only where the entry is still empty, so it never undoes a save that beat it.
+  let merged = sql`${schema.words.data}`;
+  for (const [key, value] of Object.entries(set(changed))) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
+  for (const [key, value] of Object.entries(set(fallback.filter((f) => !changed.includes(f))))) {
+    const path = "$." + key;
+    merged = sql`(CASE WHEN coalesce(json_extract(${schema.words.data}, ${path}), '') IN ('', '[]') THEN json_set(${merged}, ${path}, ${value}) ELSE ${merged} END)`;
+  }
   // An uploaded sound and a link were two fields in EmDash; one string now.
-  if ("sound" in fields) merged = sql`json_remove(${merged}, '$.sound_link')`;
+  if (changed.includes("soundUrl")) merged = sql`json_remove(${merged}, '$.sound_link')`;
 
   const d = db(env);
   await d.batch([
@@ -146,7 +153,7 @@ export async function putGameWords(
       .values({ collection: "games", slug: campaign.id, circleId: circleOf(campaign), data })
       .onConflictDoUpdate({
         target: [schema.words.collection, schema.words.slug],
-        set: { data: merged, updatedAt: sql`(unixepoch())` },
+        set: { data: whole ? data : merged, updatedAt: sql`(unixepoch())` },
       }),
     // The entry is the one copy from now on (see above).
     d
@@ -216,5 +223,8 @@ export async function upload(env: Env, sent: string, body: ArrayBuffer, actor: s
     httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" },
     customMetadata: { campaign: campaignId, by: actor },
   });
+  await db(env)
+    .insert(schema.auditLog)
+    .values({ id: crypto.randomUUID(), actorUserId: actor, action: "campaign.media", targetType: "campaign", targetId: campaignId, detail: { key, type, bytes: body.byteLength } });
   return `/media/${key}`;
 }
