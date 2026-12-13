@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { Button } from "@srdtown/ui/react/button";
-import { useCircleOrganisers, useCircles, useOrganiserEdit, type Circle, type Person } from "../api.ts";
+import { useCircleOrganisers, useCircles, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
@@ -52,6 +52,8 @@ export function CirclePage() {
   const { circles } = useCirclesIRun();
   const circle = circles.find((c) => c.id === id);
   const navigate = useNavigate();
+  const me = useMe().data;
+  const myId = me?.signedIn ? me.user.id : undefined;
   const organisers = useCircleOrganisers(id);
   const edit = useOrganiserEdit(id);
   const data = organisers.data;
@@ -106,14 +108,21 @@ export function CirclePage() {
               {data.organisers.map((person) => (
                 <li key={person.id}>
                   <Face person={person} />
-                  <Button type="button" disabled={edit.isPending} onClick={() => edit.mutate({ userId: person.id, remove: true })}>
+                  <Button type="button" disabled={edit.isPending} onClick={() =>
+                      edit.mutate(
+                        { userId: person.id, remove: true },
+                        // Once you stop running it, the page is no longer yours.
+                        { onSuccess: () => (person.id === myId ? void navigate({ to: "/circles" }) : undefined) },
+                      )
+                    }
+                  >
                     Remove
                   </Button>
                 </li>
               ))}
             </ul>
             {data.organisers.length === 0 ? <p className="empty">Nobody organises it beside its owner yet.</p> : null}
-            <AddOrganiser candidates={data.candidates} busy={edit.isPending} add={(userId) => edit.mutate({ userId })} />
+            <AddOrganiser candidates={data.candidates} busy={edit.isPending} add={(userId, done) => edit.mutate({ userId }, { onSuccess: done })} />
           </div>
         </section>
       ) : null}
@@ -131,23 +140,30 @@ function Face({ person }: { person: Person }) {
 }
 
 /** One of the people at its tables, or anybody by their Discord id (they may not have signed in yet). */
-function AddOrganiser({ candidates, busy, add }: { candidates: Person[]; busy: boolean; add: (userId: string) => void }) {
+function AddOrganiser({ candidates, busy, add }: { candidates: Person[]; busy: boolean; add: (userId: string, done: () => void) => void }) {
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState("");
   const userId = typed.trim() || picked;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!userId) return;
-    add(userId);
-    setPicked("");
-    setTyped("");
+    // Cleared only once it's added, so a refused id is still there to fix.
+    add(userId, () => {
+      setPicked("");
+      setTyped("");
+    });
   };
   return (
     <form className="row" style={{ alignItems: "flex-end" }} onSubmit={submit}>
       {candidates.length ? (
         <div className="field" style={{ flex: "1 1 220px" }}>
           <label htmlFor="add-organiser-pick">Somebody at its tables</label>
-          <select id="add-organiser-pick" value={picked} onChange={(e) => setPicked(e.target.value)}>
+          <select id="add-organiser-pick" value={picked} onChange={(e) => {
+              // One or the other: picking somebody clears a typed id.
+              setPicked(e.target.value);
+              setTyped("");
+            }}
+          >
             <option value="">Pick somebody</option>
             {candidates.map((person) => (
               <option key={person.id} value={person.id}>
@@ -159,7 +175,11 @@ function AddOrganiser({ candidates, busy, add }: { candidates: Person[]; busy: b
       ) : null}
       <div className="field" style={{ flex: "1 1 220px" }}>
         <label htmlFor="add-organiser-id">{candidates.length ? "Or their Discord id" : "Their Discord id"}</label>
-        <input id="add-organiser-id" inputMode="numeric" value={typed} placeholder="Copy User ID, in Discord" onChange={(e) => setTyped(e.target.value)} />
+        <input id="add-organiser-id" inputMode="numeric" value={typed} placeholder="Copy User ID, in Discord" onChange={(e) => {
+            setTyped(e.target.value);
+            setPicked("");
+          }}
+        />
       </div>
       <SubmitButton disabled={busy || !userId}>Add organiser</SubmitButton>
     </form>

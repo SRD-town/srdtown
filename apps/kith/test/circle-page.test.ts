@@ -7,6 +7,7 @@ import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { forgetOrganisers } from "../src/http/hub.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
+import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { resetSettings } from "./reset-settings.ts";
 
 /**
@@ -149,6 +150,40 @@ describe("the Circle page", () => {
     expect((await call("PUT", "/circles/second/organisers/gm-1", cookie, {})).status).toBe(200);
     expect((await call("DELETE", "/circles/second/organisers/org-2", cookie, {})).status).toBe(200);
     expect((await call("GET", "/circles/second/organisers", cookie)).status).toBe(404);
+  });
+
+  it("reads a big circle: more tables and people than D1 binds in one statement", async () => {
+    const many = Array.from({ length: 220 }, (_, i) => `big-${String(i).padStart(3, "0")}`);
+    for (let i = 0; i < many.length; i += 5) {
+      const part = many.slice(i, i + 5);
+      await db(env).insert(schema.users).values(part.map((id) => ({ discordId: id, username: id, feedToken: `t${id}` })));
+      await db(env).insert(schema.campaigns).values(part.map((id) => ({ id, name: id, kind: "run" as const, circleId: FIRST_CIRCLE_ID, state: "RUNNING" as const })));
+      await db(env).insert(schema.campaignMembers).values(part.map((id) => ({ campaignId: id, userId: id, role: "player" as const })));
+      // The first half run it; everybody sits at a table of its.
+      if (i < 110) await db(env).insert(schema.circleOrganisers).values(part.map((id) => ({ circleId: FIRST_CIRCLE_ID, userId: id })));
+    }
+    const res = await call("GET", `/circles/${FIRST_CIRCLE_ID}/organisers`, await as("owner-1"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Organisers;
+    expect(body.organisers).toHaveLength(110);
+    expect(ids(body.candidates).sort()).toEqual([...many.slice(110), "gm-1", "p-1"]);
+  });
+
+  it("says a server role counts only when the circle has a server to read it in", async () => {
+    const cookie = await as("owner-1");
+    await setSetting(env, SETTING_KEYS.organiserRoleId, "role-1", FIRST_CIRCLE_ID);
+    expect(((await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/organisers`, cookie)).json()) as Organisers).role).toBe(false);
+    await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
+    expect(((await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/organisers`, cookie)).json()) as Organisers).role).toBe(true);
+  });
+
+  it("removes the last organiser when the server's role still runs the circle", async () => {
+    await setSetting(env, SETTING_KEYS.organiserRoleId, "role-1", "second");
+    await setSetting(env, SETTING_KEYS.guildId, "g2", "second");
+    expect((await call("DELETE", "/circles/second/organisers/org-2", await as("owner-1"), {})).status).toBe(404);
+    await db(env).insert(schema.circleOrganisers).values({ circleId: "second", userId: "gm-1" });
+    expect((await call("DELETE", "/circles/second/organisers/org-2", await as("gm-1"), {})).status).toBe(200);
+    expect((await call("DELETE", "/circles/second/organisers/gm-1", await as("gm-1"), {})).status).toBe(200);
   });
 
   it("is a write only from Kith itself", async () => {

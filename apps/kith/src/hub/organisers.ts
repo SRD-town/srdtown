@@ -1,5 +1,5 @@
-import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
-import { circleOf } from "../circles/index.ts";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { FIRST_CIRCLE_ID } from "../circles/index.ts";
 import { db, schema } from "../db/index.ts";
 import { SETTING_KEYS, getSetting } from "../db/settings.ts";
 import type { Env } from "../env.ts";
@@ -17,7 +17,7 @@ export interface CircleOrganisers {
   organisers: Person[];
   /** People at the circle's tables who don't run it yet: the quick picks. */
   candidates: Person[];
-  /** Whether the circle's server has an organiser role, which also lets its holders run it. */
+  /** Whether the circle's server has an organiser role (and a server to read it in), which also lets its holders run it. */
   role: boolean;
 }
 
@@ -37,7 +37,11 @@ export class OrganiserRefused extends Error {
 /** People by id: Kith's own row where it has one, a plain Discord id where it doesn't. */
 async function people(env: Env, ids: string[]): Promise<Person[]> {
   if (ids.length === 0) return [];
-  const rows = await db(env).select().from(schema.users).where(inArray(schema.users.discordId, ids)).all();
+  // D1 binds at most 100 values a statement, and a circle can be bigger.
+  const rows: (typeof schema.users.$inferSelect)[] = [];
+  for (let i = 0; i < ids.length; i += 90) {
+    rows.push(...(await db(env).select().from(schema.users).where(inArray(schema.users.discordId, ids.slice(i, i + 90))).all()));
+  }
   return ids.map((id) => {
     const row = rows.find((r) => r.discordId === id);
     return row ? personFrom(row) : { id, name: `Discord user ${id}`, avatarUrl: defaultAvatarUrl(id) };
@@ -55,19 +59,18 @@ export async function organisersOf(env: Env, circleId: string): Promise<CircleOr
     .all();
   const running = [circle?.ownerUserId, ...rows.map((r) => r.userId)].filter((id): id is string => Boolean(id));
 
-  // The circle's campaigns, read whole so a null circle still counts as the first's (circleOf).
-  const campaigns = (await d.select().from(schema.campaigns).all()).filter((c) => circleOf(c) === circleId).map((c) => c.id);
-  const seated = campaigns.length
-    ? await d
-        .selectDistinct({ userId: schema.campaignMembers.userId })
-        .from(schema.campaignMembers)
-        .where(
-          running.length
-            ? and(inArray(schema.campaignMembers.campaignId, campaigns), notInArray(schema.campaignMembers.userId, running))
-            : inArray(schema.campaignMembers.campaignId, campaigns),
-        )
-        .all()
-    : [];
+  // Everybody seated at the circle's tables, by a join rather than a list of
+  // ids (D1 binds at most 100 values). A campaign with no circle is the first's (circleOf).
+  const inCircle =
+    circleId === FIRST_CIRCLE_ID ? or(eq(schema.campaigns.circleId, circleId), isNull(schema.campaigns.circleId)) : eq(schema.campaigns.circleId, circleId);
+  const seated = (
+    await d
+      .selectDistinct({ userId: schema.campaignMembers.userId })
+      .from(schema.campaignMembers)
+      .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
+      .where(inCircle)
+      .all()
+  ).filter((r) => !running.includes(r.userId));
 
   const [owner, organisers, candidates] = await Promise.all([
     circle?.ownerUserId ? people(env, [circle.ownerUserId]) : Promise.resolve([]),
@@ -84,7 +87,7 @@ export async function organisersOf(env: Env, circleId: string): Promise<CircleOr
     owner: owner[0] ?? null,
     organisers,
     candidates: candidates.sort((a, b) => a.name.localeCompare(b.name)),
-    role: Boolean(await getSetting<string>(env, SETTING_KEYS.organiserRoleId, circleId)),
+    role: await roleCounts(env, circleId),
   };
 }
 
@@ -110,25 +113,27 @@ export async function removeOrganiser(env: Env, circleId: string, userId: string
   const d = db(env);
   const where = and(eq(schema.circleOrganisers.circleId, circleId), eq(schema.circleOrganisers.userId, userId));
   if (!(await d.select().from(schema.circleOrganisers).where(where).get())) return;
-  if (!(await administeredWithout(env, circleId, userId))) {
+  // One statement decides and deletes, so two organisers removing each other at
+  // once can't both pass: the row goes only while an owner, another organiser
+  // or a server role is left to run the circle.
+  const leftToRun = (await roleCounts(env, circleId))
+    ? sql`1`
+    : sql`(exists (select 1 from circles where id = ${circleId} and owner_user_id is not null)
+        or exists (select 1 from circle_organisers where circle_id = ${circleId} and user_id <> ${userId}))`;
+  const gone = await d
+    .delete(schema.circleOrganisers)
+    .where(and(where, leftToRun))
+    .returning({ userId: schema.circleOrganisers.userId });
+  if (gone.length === 0) {
+    if (!(await d.select().from(schema.circleOrganisers).where(where).get())) return;
     throw new OrganiserRefused("conflict", "They're the last one who runs this circle: add somebody else first.");
   }
-  await d.delete(schema.circleOrganisers).where(where);
   await audit(env, "circle.organiser.remove", circleId, userId, actor);
   forgetOrganiser(circleId, userId);
 }
 
-/** `isAdministered`, as it would read with this one organiser gone. */
-async function administeredWithout(env: Env, circleId: string, userId: string): Promise<boolean> {
-  const d = db(env);
-  const circle = await d.select({ ownerUserId: schema.circles.ownerUserId }).from(schema.circles).where(eq(schema.circles.id, circleId)).get();
-  if (circle?.ownerUserId) return true;
-  const other = await d
-    .select({ userId: schema.circleOrganisers.userId })
-    .from(schema.circleOrganisers)
-    .where(and(eq(schema.circleOrganisers.circleId, circleId), ne(schema.circleOrganisers.userId, userId)))
-    .get();
-  if (other) return true;
+/** Whether the circle's server role lets its holders run it: a role, and a server to read it in (`isAdministered`). */
+async function roleCounts(env: Env, circleId: string): Promise<boolean> {
   return (
     Boolean(await getSetting<string>(env, SETTING_KEYS.organiserRoleId, circleId)) &&
     Boolean(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))
