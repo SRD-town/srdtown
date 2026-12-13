@@ -21,17 +21,17 @@ The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town
 For yourself, in any repo:
 
 ```
-/plugin install srdtown --marketplace jrvs-works/srdtown
+/plugin install srdtown --marketplace srdtown/srdtown
 ```
 
-On a Claude Code older than 2.1.275: `/plugin marketplace add jrvs-works/srdtown`, then `/plugin install srdtown@srdtown`.
+On a Claude Code older than 2.1.275: `/plugin marketplace add srdtown/srdtown`, then `/plugin install srdtown@srdtown`.
 
 For everyone working in a repo, add to the repo's `.claude/settings.json`:
 
 ```json
 {
   "extraKnownMarketplaces": {
-    "srdtown": { "source": { "source": "github", "repo": "jrvs-works/srdtown" } }
+    "srdtown": { "source": { "source": "github", "repo": "srdtown/srdtown" } }
   },
   "enabledPlugins": { "srdtown@srdtown": true }
 }
