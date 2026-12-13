@@ -69,7 +69,11 @@ The first save copies whatever was showing from D1's older columns
 (`campaigns.tagline`, `pitch`, `hero_url`, `sound_url`) into the entry and
 clears them, so the entry is the one copy. Uploads go to the `MEDIA` bucket
 under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
-in the audit log as `campaign.words`.
+in the audit log as `campaign.words`. A save sets only the fields it changes
+in the entry, so two people saving different fields at once both stand. Other
+isolates show it within the 30-second cache. An upload that is never saved, or
+an image replaced later, stays in the bucket: keys are never reused, and
+nothing sweeps them yet.
 
 Characters, imported knowledge pages and links have no editor yet; an urgent
 fix to one is an UPDATE on `words` (keep `data`'s shape).

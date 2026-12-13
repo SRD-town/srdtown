@@ -37,14 +37,15 @@ export async function updateListing(
   actor: string,
 ): Promise<boolean> {
   const set: Record<string, unknown> = {};
+  // A table's words are its words entry now (src/cms/game-words.ts); writing
+  // D1's older columns here would be hidden behind it.
+  if ([input.tagline, input.pitch, input.heroUrl, input.soundUrl].some((v) => v !== undefined)) {
+    throw new InvalidListing("A table's tagline, pitch, image and sound are written in its Table Page tab in the dashboard");
+  }
   if (input.visibility !== undefined) {
     if (!isVisibility(input.visibility)) throw new InvalidListing("visibility is public, members or organisers");
     set.visibility = input.visibility;
   }
-  text(set, "tagline", input.tagline, 140);
-  text(set, "pitch", input.pitch, 2000);
-  url(set, "heroUrl", input.heroUrl);
-  url(set, "soundUrl", input.soundUrl);
   if (Object.keys(set).length === 0) throw new InvalidListing("nothing to change");
 
   const table = schema.campaigns;

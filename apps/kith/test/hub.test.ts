@@ -271,22 +271,19 @@ describe("saying in or out from the site", () => {
 });
 
 describe("organisers writing a listing", () => {
-  it("is organisers only, takes https links only, and is audited", async () => {
-    const refused = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1001"), { pitch: "x" });
+  it("is organisers only, sets who may see it, leaves its words to the Table Page tab, and is audited", async () => {
+    const refused = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1001"), { visibility: "members" });
     expect(refused.status).toBe(403);
 
     roles["1003"] = [ORGANISER_ROLE];
-    const plain = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), { heroUrl: "http://example.com/a.jpg" });
-    expect(plain.status).toBe(400);
+    for (const words of [{ pitch: "A drowned town." }, { heroUrl: "https://example.com/a.jpg" }, { tagline: "x" }, { soundUrl: "https://example.com/a.mp3" }]) {
+      expect((await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), words)).status).toBe(400);
+    }
 
-    const ok = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), {
-      heroUrl: "https://example.com/a.jpg",
-      soundUrl: "https://example.com/a.mp3",
-      pitch: "  A drowned town.  ",
-    });
+    const ok = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), { visibility: "members" });
     expect(ok.status).toBe(200);
     const row = await db(env).select().from(schema.campaigns).all();
-    expect(row.find((c) => c.id === "hollowmere")).toMatchObject({ pitch: "A drowned town.", heroUrl: "https://example.com/a.jpg" });
+    expect(row.find((c) => c.id === "hollowmere")).toMatchObject({ visibility: "members" });
     const audit = await db(env).select().from(schema.auditLog).all();
     expect(audit.map((a) => a.action)).toContain("campaign.listing");
   });

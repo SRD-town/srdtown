@@ -159,7 +159,15 @@ describe("a table's words", () => {
     expect(await res.json()).toMatchObject({ tagline: "Rewritten", soundUrl: "https://soundcloud.com/x/y" });
     const entry = await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get();
     expect(entry?.sourceId).toBe("em-1");
-    expect(entry?.data).toMatchObject({ title: "Hollowmere", visibility: "public", tagline: "Rewritten", sound: "https://soundcloud.com/x/y" });
+    // Only what changed is written, and the pitch it showed from D1: its other fields stay as EmDash left them.
+    expect(entry?.data).toEqual({
+      title: "Hollowmere",
+      category: "campaign",
+      visibility: "public",
+      tagline: "Rewritten",
+      pitch: "Line one\n\nLine two",
+      sound_link: "https://soundcloud.com/x/y",
+    });
   });
 
   it("refuses what it doesn't keep", async () => {
@@ -184,6 +192,15 @@ describe("POST /api/v1/campaigns/{id}/media", () => {
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
+  });
+
+  it("takes the other names browsers give a type, and keeps it under its own", async () => {
+    const res = await call("POST", "/campaigns/hollowmere/media", await as("gm-1"), png, { "content-type": "audio/x-m4a" });
+    expect(res.status).toBe(201);
+    const { url } = (await res.json()) as { url: string };
+    expect(url).toMatch(/\.m4a$/);
+    const served = await app.fetch(new Request(`https://kith.test${url}`), testEnv());
+    expect(served.headers.get("content-type")).toBe("audio/mp4");
   });
 
   it("refuses a stranger, another site, and a type it doesn't keep", async () => {

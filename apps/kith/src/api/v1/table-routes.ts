@@ -1,12 +1,11 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { eq } from "drizzle-orm";
 import { circleOf } from "../../circles/index.ts";
-import { GAME_WORD_LIMITS, InvalidWords, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload } from "../../cms/game-words.ts";
+import { GAME_WORD_LIMITS, InvalidWords, MAX_UPLOAD_BYTES, UPLOAD_TYPES, gameWordsOf, putGameWords, upload, uploadType } from "../../cms/game-words.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Env } from "../../env.ts";
 import { canAct } from "../../hub/visibility.ts";
 import { Id, body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } from "./http.ts";
-import { meFor } from "./me.ts";
 import { GameWords, TableToRun, type TableToRun as Table } from "./schemas.ts";
 
 /**
@@ -95,8 +94,11 @@ const STATE_ORDER = { RUNNING: 0, FORMING: 1, HIATUS: 2, CONCLUDED: 3 } as const
 /** The tables `canAct` lets this person run, from the circles they run and the tables they GM. */
 export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
   const d = db(env);
-  const me = await meFor(env, userId);
-  const running = new Set((me?.circles ?? []).filter((c) => c.role !== "member").map((c) => c.id));
+  const campaigns = await d.select().from(schema.campaigns).all();
+  // Whoever runs a circle runs every table in it: canAct, asked once per circle.
+  const circles = [...new Set(campaigns.map(circleOf))];
+  const runs = new Set<string>();
+  for (const circleId of circles) if (await canAct(env, userId, { circleId })) runs.add(circleId);
   const seats = await d
     .select({ campaignId: schema.campaignMembers.campaignId, role: schema.campaignMembers.role })
     .from(schema.campaignMembers)
@@ -104,11 +106,10 @@ export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
     .all();
   const gm = new Set(seats.filter((s) => s.role === "gm").map((s) => s.campaignId));
 
-  const campaigns = await d.select().from(schema.campaigns).all();
   return campaigns
     .flatMap((c): Table[] => {
       const circleId = circleOf(c);
-      const role = running.has(circleId) ? "organiser" : gm.has(c.id) ? "gm" : null;
+      const role = runs.has(circleId) ? "organiser" : gm.has(c.id) ? "gm" : null;
       return role ? [{ id: c.id, circleId, name: c.name, state: c.state as Table["state"], role }] : [];
     })
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.name.localeCompare(b.name));
@@ -156,7 +157,7 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
     const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
     if (!campaign) return refuse(c, "not_found", NOT_YOURS);
     const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-    if (!UPLOAD_TYPES.includes(type)) return refuse(c, "unsupported", `Kith keeps ${UPLOAD_TYPES.join(", ")}.`);
+    if (!uploadType(type)) return refuse(c, "unsupported", `Kith keeps ${UPLOAD_TYPES.join(", ")}.`);
     const length = Number(c.req.header("content-length") ?? 0);
     if (length > MAX_UPLOAD_BYTES) return refuse(c, "invalid", "That file is over 20 MB.");
     try {

@@ -30,6 +30,15 @@ export interface GameWords {
 
 export const GAME_WORD_LIMITS = { tagline: 140, system: 80, pitch: 8000 } as const;
 const FIELDS = ["tagline", "system", "pitch", "heroUrl", "logoUrl", "soundUrl"] as const;
+/** Where each field is kept in an entry's `data`: the names EmDash gave them, which `toGame` reads. */
+const KEY: Record<(typeof FIELDS)[number], string> = {
+  tagline: "tagline",
+  system: "system",
+  pitch: "pitch",
+  heroUrl: "hero",
+  logoUrl: "cover",
+  soundUrl: "sound",
+};
 
 export class InvalidWords extends Error {
   constructor(message: string) {
@@ -104,18 +113,25 @@ export async function putGameWords(
   const changed = FIELDS.filter((f) => next[f] !== now[f]);
   if (changed.length === 0) return now;
 
+  // What is written: the fields that changed, and any field that was showing
+  // D1's older copy, which the entry takes over as those columns are cleared.
   const entry = await entryOf(env, campaign.id);
-  const data: Record<string, unknown> = { ...(entry?.data ?? {}) };
-  data.title ??= campaign.name;
-  data.category ??= "campaign";
-  data.tagline = next.tagline;
-  data.system = next.system;
-  data.pitch = next.pitch;
-  data.hero = next.heroUrl;
-  data.cover = next.logoUrl;
+  const own = entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
+  const fallback: (typeof FIELDS)[number][] = [];
+  if (!own?.tagline && campaign.tagline) fallback.push("tagline");
+  if (!own?.pitch && campaign.pitch) fallback.push("pitch");
+  if (!own?.heroUrl && campaign.heroUrl) fallback.push("heroUrl");
+  if (!own?.soundUrl && campaign.soundUrl) fallback.push("soundUrl");
+  const written = [...new Set([...changed, ...fallback])];
+  const fields: Record<string, string | null> = Object.fromEntries(written.map((f) => [KEY[f], next[f]]));
+
+  // A new entry is written whole. An existing one has only those keys set in
+  // place (json_set), so two saves of different fields at once both stand.
+  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...fields };
+  let merged = sql`${schema.words.data}`;
+  for (const [key, value] of Object.entries(fields)) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
   // An uploaded sound and a link were two fields in EmDash; one string now.
-  data.sound = next.soundUrl;
-  delete data.sound_link;
+  if ("sound" in fields) merged = sql`json_remove(${merged}, '$.sound_link')`;
 
   const d = db(env);
   await d.batch([
@@ -124,7 +140,7 @@ export async function putGameWords(
       .values({ collection: "games", slug: campaign.id, circleId: circleOf(campaign), data })
       .onConflictDoUpdate({
         target: [schema.words.collection, schema.words.slug],
-        set: { data, updatedAt: sql`(unixepoch())` },
+        set: { data: merged, updatedAt: sql`(unixepoch())` },
       }),
     // The entry is the one copy from now on (see above).
     d
@@ -141,7 +157,25 @@ export async function putGameWords(
     }),
   ]);
   resetCmsCache();
-  return next;
+  // Read back, so a field another save just wrote shows too.
+  return gameWordsOf(env, { ...campaign, tagline: null, pitch: null, heroUrl: null, soundUrl: null });
+}
+
+/** Other names browsers give the same types (Safari's `audio/x-m4a`), and what Kith stores them as. */
+const ALIASES: Record<string, string> = {
+  "image/jpg": "image/jpeg",
+  "audio/mp3": "audio/mpeg",
+  "audio/x-m4a": "audio/mp4",
+  "audio/m4a": "audio/mp4",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+};
+
+/** An upload's type as Kith stores it, or undefined when Kith doesn't keep it. */
+export function uploadType(type: string): string | undefined {
+  const canonical = ALIASES[type] ?? type;
+  return UPLOADS[canonical] ? canonical : undefined;
 }
 
 /** What an upload may be, by its type, and the extension its key gets. */
@@ -164,9 +198,10 @@ export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
  * `/media/<key>` never changes, and answers that path. Null when the bucket
  * isn't bound.
  */
-export async function upload(env: Env, type: string, body: ArrayBuffer, actor: string, campaignId: string): Promise<string | null> {
-  const ext = UPLOADS[type];
-  if (!ext) throw new InvalidWords(`Kith keeps ${UPLOAD_TYPES.join(", ")}`);
+export async function upload(env: Env, sent: string, body: ArrayBuffer, actor: string, campaignId: string): Promise<string | null> {
+  const type = uploadType(sent);
+  if (!type) throw new InvalidWords(`Kith keeps ${UPLOAD_TYPES.join(", ")}`);
+  const ext = UPLOADS[type]!;
   if (body.byteLength === 0) throw new InvalidWords("That file is empty");
   if (body.byteLength > MAX_UPLOAD_BYTES) throw new InvalidWords("That file is over 20 MB");
   if (!env.MEDIA) return null;
