@@ -82,9 +82,10 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     edit.mutate(patch, {
       onSuccess: (now) => {
         const fresh = draftOf(now);
-        // Only the fields this save sent: anything typed while it was on its way stays.
+        // Only the fields this save sent, and only where they still read as sent:
+        // anything typed while it was on its way stays.
         const sent = Object.keys(patch) as (keyof Draft)[];
-        setDraft((d) => ({ ...d, ...Object.fromEntries(sent.map((k) => [k, fresh[k]])) }));
+        setDraft((d) => ({ ...d, ...Object.fromEntries(sent.filter((k) => d[k] === patch[k]).map((k) => [k, fresh[k]])) }));
         setSaved0((b) => ({ ...b, ...Object.fromEntries(sent.map((k) => [k, fresh[k]])) }));
         setSaved(true);
       },

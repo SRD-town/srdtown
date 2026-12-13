@@ -222,7 +222,10 @@ describe("a table's words", () => {
   it("refuses to take over an entry that doesn't say it's a campaign's when a catalog game has that id", async () => {
     await env.DB.prepare("INSERT OR IGNORE INTO games (id, name, category, circle_id) VALUES ('hollowmere', 'Hollowmere', 'ttrpg', 'kith')").run();
     try {
-      await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", summary: "The game." } }] });
+      await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "The game." } }] });
+      // Nor read as the campaign's: its page and Table Page leave the game's words out.
+      const read = (await (await call("GET", "/campaigns/hollowmere/words", await as("gm-1"))).json()) as { tagline: string | null };
+      expect(read.tagline).not.toBe("The game.");
       expect((await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { tagline: "Mine" })).status).toBe(409);
       await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", category: "campaign" } }] });
       expect((await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { tagline: "Mine" })).status).toBe(200);

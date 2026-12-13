@@ -59,9 +59,11 @@ async function entryOf(env: Env, slug: string) {
 }
 
 /** What a campaign's page says: its marked entry alone, or its entry field by field over D1's older columns. */
-export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow): GameWords {
-  // An entry that says it is a board game's is the game's, not the campaign's.
-  const own = game?.declared === "board_game" ? undefined : game;
+export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow, catalogHasIt = false): GameWords {
+  // An unmarked entry that may be a catalog game's (it says so, or doesn't
+  // say and a game has that id) is the game's, not the campaign's: the same
+  // rule a save goes by.
+  const own = game && !game.fromTablePage && (game.declared === "board_game" || (game.declared !== "campaign" && catalogHasIt)) ? undefined : game;
   if (own?.fromTablePage) {
     return {
       tagline: own.tagline ?? null,
@@ -94,9 +96,19 @@ export class WordsConflict extends Error {
   }
 }
 
+async function catalogHas(env: Env, id: string): Promise<boolean> {
+  return (await db(env).select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, id)).get()) !== undefined;
+}
+
+/** `campaignWords`, asking the catalog only when the entry leaves it open. */
+export async function campaignWordsOf(env: Env, game: CmsGame | null | undefined, campaign: CampaignRow): Promise<GameWords> {
+  const open = game && !game.fromTablePage && game.declared === undefined;
+  return campaignWords(game, campaign, open ? await catalogHas(env, campaign.id) : false);
+}
+
 /** What the campaign's page says about it now, read fresh. */
 export async function gameWordsOf(env: Env, campaign: CampaignRow): Promise<GameWords> {
-  return campaignWords(readable(await entryOf(env, campaign.id)), campaign);
+  return campaignWordsOf(env, readable(await entryOf(env, campaign.id)), campaign);
 }
 
 /** A string, trimmed; empty or null clears it. */
@@ -149,12 +161,10 @@ export async function putGameWords(
   if (!GAME_SLUG.test(campaign.id)) throw new WordsConflict("This table's address can't carry words: ask Jrvs to give it a plain one");
   const entry = await entryOf(env, campaign.id);
   // An entry that may be a catalog game's (it says so, or doesn't say and a game has that id) is never taken over.
-  const gameHasIt = async () =>
-    (await db(env).select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, campaign.id)).get()) !== undefined;
   if (
     entry &&
     entry.data.kith !== "table" &&
-    (entry.data.category === "board_game" || (entry.data.category !== "campaign" && (await gameHasIt())))
+    (entry.data.category === "board_game" || (entry.data.category !== "campaign" && (await catalogHas(env, campaign.id))))
   ) {
     throw new WordsConflict("This table's address is a game's in the catalog too: ask Jrvs to rename one of them");
   }

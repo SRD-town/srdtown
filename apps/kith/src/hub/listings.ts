@@ -6,7 +6,7 @@ import type { Visibility } from "../db/schema.ts";
 import { personFrom, type Person } from "./people.ts";
 import { canSee, type Viewer } from "./visibility.ts";
 import { cmsGame } from "../cms/content.ts";
-import { campaignWords } from "../cms/game-words.ts";
+import { campaignWordsOf } from "../cms/game-words.ts";
 import { siteVisibility } from "../projection/staging.ts";
 import { isProvisional } from "./server-door.ts";
 import { channelLink } from "./game-role.ts";
@@ -134,7 +134,7 @@ async function campaignListing(
 
   const gm = members.find((m) => m.member.role === "gm");
   // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
-  const words = campaignWords(await cmsGame(env, campaign.id), campaign);
+  const words = await campaignWordsOf(env, await cmsGame(env, campaign.id), campaign);
   return {
     kind: "campaign",
     id: campaign.id,
