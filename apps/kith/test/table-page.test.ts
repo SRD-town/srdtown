@@ -140,10 +140,11 @@ describe("a table's words", () => {
       heroUrl: "/media/abc.def.png",
     });
 
-    // The entry is the one copy now: D1's older columns are cleared, so clearing a field sticks.
-    const row = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, "hollowmere")).get();
-    expect(row).toMatchObject({ tagline: null, pitch: null });
+    // The entry is the one copy now, made whole from what the page showed: clearing a field sticks,
+    // and D1's older column is left alone, for recovery.
     await call("PUT", "/campaigns/hollowmere/words", cookie, { tagline: "" });
+    const row = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, "hollowmere")).get();
+    expect(row?.tagline).toBe("Old tagline");
     expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.tagline).toBeNull();
 
     const audit = await db(env).select().from(schema.auditLog).all();
@@ -161,13 +162,13 @@ describe("a table's words", () => {
     expect(await res.json()).toMatchObject({ tagline: "Rewritten", soundUrl: "https://soundcloud.com/x/y" });
     const entry = await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get();
     expect(entry?.sourceId).toBe("em-1");
-    // Only what changed is written, and the pitch it showed from D1: its other fields stay as EmDash left them.
+    // Only what changed is written: its other fields stay as EmDash left them.
     expect(entry?.data).toEqual({
       title: "Hollowmere",
       category: "campaign",
       visibility: "public",
+      kith: "table",
       tagline: "Rewritten",
-      pitch: "Line one\n\nLine two",
       sound_link: "https://soundcloud.com/x/y",
     });
   });
@@ -179,14 +180,32 @@ describe("a table's words", () => {
     expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.tagline).toBe("Old tagline");
   });
 
-  it("takes over D1's copy where an imported entry is empty, and leaves its other leftovers behind when it had no title", async () => {
-    await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", tagline: "", pitch: [] } }] });
-    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
-    expect(await res.json()).toMatchObject({ tagline: "Old tagline", pitch: "Line one\n\nLine two", system: "Daggerheart" });
-
+  it("leaves an entry's leftovers behind when it had no title", async () => {
     await setWords({ games: [{ slug: "hollowmere", data: { cover: "https://old.example/crest.png" } }] });
-    const again = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
-    expect(await again.json()).toMatchObject({ system: "Daggerheart", logoUrl: null });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
+    expect(await res.json()).toMatchObject({ system: "Daggerheart", tagline: "Old tagline", logoUrl: null });
+  });
+
+  it("moves D1's words into the entries in migration 0034, where an entry says nothing itself", async () => {
+    await setWords({ games: [{ slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [], sound_link: "https://soundcloud.com/a/b" } }] });
+    await env.DB.prepare("UPDATE campaigns SET tagline = 'D1 tagline', pitch = 'One\nTwo', sound_url = 'https://d1.example/s.mp3' WHERE id = 'ashfall'").run();
+    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0034_"));
+    for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
+
+    const data = async (slug: string) => (await db(env).select().from(schema.words).where(eq(schema.words.slug, slug)).get())?.data;
+    // A campaign with no entry gets one, whole.
+    expect(await data("hollowmere")).toEqual({
+      title: "Hollowmere",
+      category: "campaign",
+      tagline: "Old tagline",
+      pitch: "Line one\n\nLine two",
+      hero: null,
+      sound: null,
+    });
+    // An existing entry keeps what it says, and takes D1's where it says nothing.
+    expect(await data("ashfall")).toEqual({ title: "Ashfall", tagline: "Its own", pitch: "One\n\nTwo", sound_link: "https://soundcloud.com/a/b" });
+    // A campaign with no words anywhere gets no entry.
+    expect(await data("elsewhere")).toBeUndefined();
   });
 
   it("refuses what it doesn't keep", async () => {

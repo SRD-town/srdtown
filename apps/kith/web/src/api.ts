@@ -589,12 +589,28 @@ export function useGameWordsEdit(id: string) {
   });
 }
 
+/** A file's type by its name, for a browser that gives none (Windows often doesn't for .m4a or .ogg). */
+const BY_EXTENSION: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  wav: "audio/wav",
+};
+
 /** Keeps a file for a table's page and answers where it is served (`/media/<key>`). */
 export async function uploadMedia(id: string, file: File): Promise<string> {
+  const byName = BY_EXTENSION[file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase()];
+  const type = file.type && file.type !== "application/octet-stream" ? file.type : (byName ?? "application/octet-stream");
   const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(id)}/media`, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": file.type || "application/octet-stream" },
+    headers: { "content-type": type },
     body: file,
   });
   const text = await response.text();

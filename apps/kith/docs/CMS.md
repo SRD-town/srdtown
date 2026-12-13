@@ -65,12 +65,18 @@ may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
 writes the `games` entry whose slug is the campaign's id
 (`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable
 Text is read as Markdown), and each file as `/media/<key>` or an https link.
-The first save copies whatever was showing from D1's older columns
-(`campaigns.tagline`, `pitch`, `hero_url`, `sound_url`) into the entry and
-clears them, so the entry is the one copy. Uploads go to the `MEDIA` bucket
+Migration 0034 moved D1's older columns
+(`campaigns.tagline`, `pitch`, `hero_url`, `sound_url`) into each campaign's
+entry wherever the entry said nothing itself, and a campaign with a readable
+entry is read from it alone; the columns stay in D1, unread, for recovery. A
+campaign with no entry still reads them until its first save, which writes
+its entry whole from what was showing. Entries the tab writes carry
+`kith: "table"`, so a catalog game with the same slug never takes a
+campaign's words. Uploads go to the `MEDIA` bucket
 under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
 in the audit log as `campaign.words`. A save sets only the fields it changes
-in the entry, so two people saving different fields at once both stand. Other
+in the entry, so two people saving different fields at once both stand.
+Uploads are audited as `campaign.media`. Other
 isolates show it within the 30-second cache. An upload that is never saved, or
 an image replaced later, stays in the bucket: keys are never reused, and
 nothing sweeps them yet.

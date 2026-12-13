@@ -1,6 +1,6 @@
 import type { Env } from "../env.ts";
 import { MEDIA_KEY } from "../cms/client.ts";
-import { cmsGame } from "../cms/content.ts";
+import { catalogWords } from "../cms/content.ts";
 import { catalog } from "./catalog.ts";
 import { listingFor } from "./listings.ts";
 import type { Viewer } from "./visibility.ts";
@@ -61,7 +61,7 @@ export async function gameApp(env: Env, slug: string, viewer: Viewer): Promise<G
   }
   const game = (await catalog(env, viewer)).find((g) => g.id === slug && g.category === "board");
   if (game) {
-    const hero = (await cmsGame(env, slug))?.heroUrl;
+    const hero = (await catalogWords(env, slug))?.heroUrl;
     return { slug, name: game.name, description: game.summary, iconKey: mediaKeyOf(hero) };
   }
   return undefined;

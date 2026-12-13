@@ -3218,7 +3218,6 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 140,
                     "description": "At most 140 characters."
                   },
                   "system": {
@@ -3226,23 +3225,20 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 80,
-                    "description": "The game it plays."
+                    "description": "The game it plays, at most 80 characters."
                   },
                   "pitch": {
                     "type": [
                       "string",
                       "null"
                     ],
-                    "maxLength": 8000,
-                    "description": "Markdown."
+                    "description": "Markdown, at most 8000 characters."
                   },
                   "heroUrl": {
                     "type": [
                       "string",
                       "null"
                     ],
-                    "maxLength": 2000,
                     "description": "`/media/<key>` from an upload, or an https link."
                   },
                   "logoUrl": {
@@ -3250,7 +3246,6 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 2000,
                     "description": "`/media/<key>` from an upload, or an https link."
                   },
                   "soundUrl": {
@@ -3258,7 +3253,6 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 2000,
                     "description": "`/media/<key>` from an upload, or an https link."
                   }
                 }

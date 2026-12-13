@@ -46,12 +46,13 @@ const putWordsRoute = createRoute({
     params: Id,
     ...body(
       z.object({
-        tagline: optional(z.string().max(GAME_WORD_LIMITS.tagline), `At most ${GAME_WORD_LIMITS.tagline} characters.`),
-        system: optional(z.string().max(GAME_WORD_LIMITS.system), "The game it plays."),
-        pitch: optional(z.string().max(GAME_WORD_LIMITS.pitch), "Markdown."),
-        heroUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
-        logoUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
-        soundUrl: optional(z.string().max(2000), "`/media/<key>` from an upload, or an https link."),
+        // The limits are checked once trimmed (src/cms/game-words.ts), so a pasted trailing space never counts.
+        tagline: optional(z.string(), `At most ${GAME_WORD_LIMITS.tagline} characters.`),
+        system: optional(z.string(), `The game it plays, at most ${GAME_WORD_LIMITS.system} characters.`),
+        pitch: optional(z.string(), `Markdown, at most ${GAME_WORD_LIMITS.pitch} characters.`),
+        heroUrl: optional(z.string(), "`/media/<key>` from an upload, or an https link."),
+        logoUrl: optional(z.string(), "`/media/<key>` from an upload, or an https link."),
+        soundUrl: optional(z.string(), "`/media/<key>` from an upload, or an https link."),
       }),
     ),
   },
@@ -99,13 +100,15 @@ export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
   // A failed Discord lookup is a circle not run, so one guild can't take the list down.
   const circles = [...new Set(campaigns.map(circleOf))];
   const runs = new Set<string>();
-  for (const circleId of circles) {
-    const may = await canAct(env, userId, { circleId }).catch((error: unknown) => {
-      console.error("me/tables: canAct failed", circleId, error);
-      return false;
-    });
-    if (may) runs.add(circleId);
-  }
+  await Promise.all(
+    circles.map(async (circleId) => {
+      const may = await canAct(env, userId, { circleId }).catch((error: unknown) => {
+        console.error("me/tables: canAct failed", circleId, error);
+        return false;
+      });
+      if (may) runs.add(circleId);
+    }),
+  );
   // The rest: the tables canAct lets them run as their GM (answered from Kith's own rows).
   const seats = await d
     .select({ campaignId: schema.campaignMembers.campaignId })

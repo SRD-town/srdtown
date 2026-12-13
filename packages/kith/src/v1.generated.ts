@@ -1253,9 +1253,9 @@ export type paths = {
                     "application/json": {
                         /** @description At most 140 characters. */
                         tagline?: string | null;
-                        /** @description The game it plays. */
+                        /** @description The game it plays, at most 80 characters. */
                         system?: string | null;
-                        /** @description Markdown. */
+                        /** @description Markdown, at most 8000 characters. */
                         pitch?: string | null;
                         /** @description `/media/<key>` from an upload, or an https link. */
                         heroUrl?: string | null;

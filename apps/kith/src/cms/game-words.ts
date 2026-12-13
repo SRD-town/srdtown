@@ -3,7 +3,7 @@ import { circleOf } from "../circles/index.ts";
 import { db, schema } from "../db/index.ts";
 import type { Env } from "../env.ts";
 import { MEDIA_KEY, resetCmsCache } from "./client.ts";
-import { toGame } from "./content.ts";
+import { toGame, type CmsGame } from "./content.ts";
 
 /**
  * A table's own words, as the dashboard's Table Page tab edits them: what its
@@ -12,10 +12,10 @@ import { toGame } from "./content.ts";
  * (src/site-copy.ts).
  *
  * They are the `games` entry of the words table whose slug is the campaign's
- * id. A campaign that has none yet reads its older D1 columns
- * (`campaigns.tagline` and the rest); the first save writes the entry with
- * what was showing and clears those columns, so the entry is the one place a
- * table's words are kept from then on and clearing a field really clears it.
+ * id. A campaign that has one is read from it alone (migration 0034 moved
+ * D1's older columns, `campaigns.tagline` and the rest, into the entries); one
+ * with none still reads those columns, and its first save makes its entry
+ * from what was showing.
  */
 export interface GameWords {
   tagline: string | null;
@@ -57,18 +57,35 @@ async function entryOf(env: Env, slug: string) {
     .get();
 }
 
-/** What the campaign's page says about it now: its words entry, field by field over D1's older copy. */
-export async function gameWordsOf(env: Env, campaign: CampaignRow): Promise<GameWords> {
-  const entry = await entryOf(env, campaign.id);
-  const game = entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
+/** What a campaign's page says: its readable words entry alone, or else D1's older columns. */
+export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow): GameWords {
+  if (game) {
+    return {
+      tagline: game.tagline ?? null,
+      system: game.system ?? null,
+      pitch: game.pitch || null,
+      heroUrl: game.heroUrl ?? null,
+      logoUrl: game.coverUrl ?? null,
+      soundUrl: game.soundUrl ?? null,
+    };
+  }
   return {
-    tagline: game?.tagline ?? campaign.tagline ?? null,
-    system: game?.system ?? null,
-    pitch: game?.pitch || campaign.pitch?.replace(/\n+/g, "\n\n") || null,
-    heroUrl: game?.heroUrl ?? campaign.heroUrl ?? null,
-    logoUrl: game?.coverUrl ?? null,
-    soundUrl: game?.soundUrl ?? campaign.soundUrl ?? null,
+    tagline: campaign.tagline ?? null,
+    system: null,
+    // D1's pitch is plain text: each line stays its own line under Markdown.
+    pitch: campaign.pitch?.replace(/\n+/g, "\n\n") || null,
+    heroUrl: campaign.heroUrl ?? null,
+    logoUrl: null,
+    soundUrl: campaign.soundUrl ?? null,
   };
+}
+
+const readable = (entry: Awaited<ReturnType<typeof entryOf>>) =>
+  entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
+
+/** What the campaign's page says about it now, read fresh. */
+export async function gameWordsOf(env: Env, campaign: CampaignRow): Promise<GameWords> {
+  return campaignWords(readable(await entryOf(env, campaign.id)), campaign);
 }
 
 /** A string, trimmed; empty or null clears it. */
@@ -118,31 +135,17 @@ export async function putGameWords(
   const changed = FIELDS.filter((f) => next[f] !== now[f]);
   if (changed.length === 0) return now;
 
-  // What is written: the fields that changed, and any field that was showing
-  // D1's older copy, which the entry takes over as those columns are cleared.
   const entry = await entryOf(env, campaign.id);
-  const own = entry ? toGame({ id: entry.slug, slug: entry.slug, data: entry.data, updatedAt: entry.updatedAt }) : null;
-  const fallback: (typeof FIELDS)[number][] = [];
-  if (!own?.tagline && campaign.tagline) fallback.push("tagline");
-  if (!own?.pitch && campaign.pitch) fallback.push("pitch");
-  if (!own?.heroUrl && campaign.heroUrl) fallback.push("heroUrl");
-  if (!own?.soundUrl && campaign.soundUrl) fallback.push("soundUrl");
   const set = (fields: readonly (typeof FIELDS)[number][]) => Object.fromEntries(fields.map((f) => [KEY[f], next[f]]));
-
-  // An entry toGame ignores (no title) is rewritten whole, from what the page
-  // showed and what changed, never from its leftovers. A new entry is written
-  // whole too; if another save made it first, the merge below applies instead.
-  const whole = entry !== undefined && !own;
-  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...set(FIELDS) };
-  // An existing entry has only its changed keys set in place (json_set), so two
-  // saves of different fields at once both stand. A field it takes over from
-  // D1 is set only where the entry is still empty, so it never undoes a save that beat it.
-  let merged = sql`${schema.words.data}`;
+  // A new entry, or one toGame can't read (no title), is written whole from
+  // what the page showed and what changed, never from an unread entry's
+  // leftovers. A readable one has only its changed keys set in place
+  // (json_set), so two saves of different fields at once both stand; so does a
+  // new entry that another save made first.
+  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", kith: "table", ...set(FIELDS) };
+  const whole = entry !== undefined && !readable(entry);
+  let merged = sql`json_set(${schema.words.data}, '$.kith', 'table')`;
   for (const [key, value] of Object.entries(set(changed))) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
-  for (const [key, value] of Object.entries(set(fallback.filter((f) => !changed.includes(f))))) {
-    const path = "$." + key;
-    merged = sql`(CASE WHEN coalesce(json_extract(${schema.words.data}, ${path}), '') IN ('', '[]') THEN json_set(${merged}, ${path}, ${value}) ELSE ${merged} END)`;
-  }
   // An uploaded sound and a link were two fields in EmDash; one string now.
   if (changed.includes("soundUrl")) merged = sql`json_remove(${merged}, '$.sound_link')`;
 
@@ -155,11 +158,6 @@ export async function putGameWords(
         target: [schema.words.collection, schema.words.slug],
         set: { data: whole ? data : merged, updatedAt: sql`(unixepoch())` },
       }),
-    // The entry is the one copy from now on (see above).
-    d
-      .update(schema.campaigns)
-      .set({ tagline: null, pitch: null, heroUrl: null, soundUrl: null, updatedAt: sql`(unixepoch())` })
-      .where(eq(schema.campaigns.id, campaign.id)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
@@ -171,7 +169,7 @@ export async function putGameWords(
   ]);
   resetCmsCache();
   // Read back, so a field another save just wrote shows too.
-  return gameWordsOf(env, { ...campaign, tagline: null, pitch: null, heroUrl: null, soundUrl: null });
+  return gameWordsOf(env, campaign);
 }
 
 /** Other names browsers give the same types (Safari's `audio/x-m4a`), and what Kith stores them as. */
@@ -183,6 +181,10 @@ const ALIASES: Record<string, string> = {
   "audio/x-wav": "audio/wav",
   "audio/wave": "audio/wav",
   "audio/vnd.wave": "audio/wav",
+  "audio/x-mp3": "audio/mpeg",
+  "audio/x-mpeg": "audio/mpeg",
+  "audio/vorbis": "audio/ogg",
+  "application/ogg": "audio/ogg",
 };
 
 /** An upload's type as Kith stores it, or undefined when Kith doesn't keep it. */

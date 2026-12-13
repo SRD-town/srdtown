@@ -81,8 +81,11 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     const patch = Object.fromEntries(changed.map((k) => [k, draft[k]])) as Partial<GameWords>;
     edit.mutate(patch, {
       onSuccess: (now) => {
-        setDraft(draftOf(now));
-        setSaved0(draftOf(now));
+        const fresh = draftOf(now);
+        // Only the fields this save sent: anything typed while it was on its way stays.
+        const sent = Object.keys(patch) as (keyof Draft)[];
+        setDraft((d) => ({ ...d, ...Object.fromEntries(sent.map((k) => [k, fresh[k]])) }));
+        setSaved0((b) => ({ ...b, ...Object.fromEntries(sent.map((k) => [k, fresh[k]])) }));
         setSaved(true);
       },
     });
