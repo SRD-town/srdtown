@@ -10,7 +10,8 @@ import { type Person, defaultAvatarUrl, personFrom } from "./people.ts";
  * A circle's Circle page: who runs it beside its owner. The rows are
  * `circle_organisers`; who may read or change them is `canAct` on the circle,
  * asked by the route. Each change is in the audit log. A circle always keeps
- * somebody to run it (`isAdministered`): its last organiser can't be removed.
+ * somebody Kith names to run it: with no owner, its last organiser can't be
+ * removed, whatever its server's role (nobody may hold that).
  */
 export interface CircleOrganisers {
   owner: Person | null;
@@ -110,18 +111,16 @@ export async function addOrganiser(env: Env, circleId: string, userId: string, a
   forgetOrganiser(circleId, userId);
 }
 
-/** Stops somebody running the circle, unless nobody would be left to. */
+/** Stops somebody running the circle, unless no owner or other organiser would be left. */
 export async function removeOrganiser(env: Env, circleId: string, userId: string, actor: string): Promise<void> {
   const d = db(env);
   const where = and(eq(schema.circleOrganisers.circleId, circleId), eq(schema.circleOrganisers.userId, userId));
   if (!(await d.select().from(schema.circleOrganisers).where(where).get())) return;
   // One statement decides and deletes, so two organisers removing each other at
-  // once can't both pass: the row goes only while an owner, another organiser
-  // or a server role is left to run the circle.
-  const leftToRun = (await roleCounts(env, circleId))
-    ? sql`1`
-    : sql`(exists (select 1 from circles where id = ${circleId} and owner_user_id is not null)
-        or exists (select 1 from circle_organisers where circle_id = ${circleId} and user_id <> ${userId}))`;
+  // once can't both pass: the row goes only while an owner or another organiser
+  // Kith keeps is left. A server role doesn't count here, since nobody may hold it.
+  const leftToRun = sql`(exists (select 1 from circles where id = ${circleId} and owner_user_id is not null)
+    or exists (select 1 from circle_organisers where circle_id = ${circleId} and user_id <> ${userId}))`;
   const gone = await d
     .delete(schema.circleOrganisers)
     .where(and(where, leftToRun))

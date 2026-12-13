@@ -180,13 +180,13 @@ describe("the Circle page", () => {
     expect(((await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/organisers`, cookie)).json()) as Organisers).role).toBe(true);
   });
 
-  it("removes the last organiser when the server's role still runs the circle", async () => {
+  it("keeps the last organiser even when the server has an organiser role, which nobody may hold", async () => {
     await setSetting(env, SETTING_KEYS.organiserRoleId, "role-1", "second");
     await setSetting(env, SETTING_KEYS.guildId, "g2", "second");
-    expect((await call("DELETE", "/circles/second/organisers/org-2", await as("owner-1"), {})).status).toBe(404);
+    expect((await call("DELETE", "/circles/second/organisers/org-2", await as("org-2"), {})).status).toBe(409);
     await db(env).insert(schema.circleOrganisers).values({ circleId: "second", userId: "gm-1" });
     expect((await call("DELETE", "/circles/second/organisers/org-2", await as("gm-1"), {})).status).toBe(200);
-    expect((await call("DELETE", "/circles/second/organisers/gm-1", await as("gm-1"), {})).status).toBe(200);
+    expect((await call("DELETE", "/circles/second/organisers/gm-1", await as("gm-1"), {})).status).toBe(409);
   });
 
   it("is a write only from Kith itself", async () => {
