@@ -219,6 +219,18 @@ describe("a table's words", () => {
     expect((await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get())?.data).toMatchObject({ category: "board_game" });
   });
 
+  it("refuses to take over an entry that doesn't say it's a campaign's when a catalog game has that id", async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO games (id, name, category, circle_id) VALUES ('hollowmere', 'Hollowmere', 'ttrpg', 'kith')").run();
+    try {
+      await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", summary: "The game." } }] });
+      expect((await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { tagline: "Mine" })).status).toBe(409);
+      await setWords({ games: [{ slug: "hollowmere", data: { title: "Hollowmere", category: "campaign" } }] });
+      expect((await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { tagline: "Mine" })).status).toBe(200);
+    } finally {
+      await env.DB.prepare("DELETE FROM games WHERE id = 'hollowmere'").run();
+    }
+  });
+
   it("refuses what it doesn't keep", async () => {
     const cookie = await as("gm-1");
     for (const body of [{ heroUrl: "http://plain.example/x.png" }, { heroUrl: "https://" }, { heroUrl: "/media/../secret" }, { tagline: "x".repeat(141) }]) {

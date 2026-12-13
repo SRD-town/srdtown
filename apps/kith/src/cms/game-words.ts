@@ -148,7 +148,16 @@ export async function putGameWords(
 
   if (!GAME_SLUG.test(campaign.id)) throw new WordsConflict("This table's address can't carry words: ask Jrvs to give it a plain one");
   const entry = await entryOf(env, campaign.id);
-  if (entry?.data.category === "board_game") throw new WordsConflict("This table's address is a board game's too: ask Jrvs to rename one of them");
+  // An entry that may be a catalog game's (it says so, or doesn't say and a game has that id) is never taken over.
+  const gameHasIt = async () =>
+    (await db(env).select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, campaign.id)).get()) !== undefined;
+  if (
+    entry &&
+    entry.data.kith !== "table" &&
+    (entry.data.category === "board_game" || (entry.data.category !== "campaign" && (await gameHasIt())))
+  ) {
+    throw new WordsConflict("This table's address is a game's in the catalog too: ask Jrvs to rename one of them");
+  }
   const set = (fields: readonly (typeof FIELDS)[number][], from: GameWords) => Object.fromEntries(fields.map((f) => [KEY[f], from[f]]));
   const where = and(eq(schema.words.collection, "games"), eq(schema.words.slug, campaign.id));
 
