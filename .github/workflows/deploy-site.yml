@@ -5,7 +5,7 @@
 #
 # It runs the shared Deploy from jrvs-works/ci: only main's green head ships,
 # one deploy at a time, and CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID come
-# from the jrvs-works-ci 1Password Environment (org secret
+# from the srd-town-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID). A missing
 # credential fails the run, never a silent skip. To redeploy, re-run the last
 # green run.

@@ -10,7 +10,7 @@
 #
 # The deploy is apps/kith/bin/deploy (build the site, apply D1
 # migrations, wrangler deploy). CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-# come from the jrvs-works-ci 1Password Environment (org secret
+# come from the srd-town-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID), and every key named
 # KITH_<NAME> there becomes the Worker secret <NAME>. It verifies
 # https://kith.town/healthz. A missing credential is a red deploy, never a
