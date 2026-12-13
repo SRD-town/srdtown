@@ -9,8 +9,8 @@ set -euo pipefail
 
 target="${1:-production}"
 [ "$target" = "production" ] || { echo "bin/deploy: Kith has only production, not '$target'" >&2; exit 2; }
-: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the jrvs-works-ci 1Password Environment, loaded by the shared Deploy)}"
-: "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a key in the jrvs-works-ci 1Password Environment, loaded by the shared Deploy)}"
+: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the srd-town-ci 1Password Environment, loaded by the shared Deploy)}"
+: "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a key in the srd-town-ci 1Password Environment, loaded by the shared Deploy)}"
 
 bun run build
 bunx wrangler d1 migrations apply orrey --remote

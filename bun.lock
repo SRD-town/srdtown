@@ -93,14 +93,14 @@
     },
     "packages/api": {
       "name": "@srdtown/api",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "dependencies": {
         "@srdtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@srdtown/astro",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.4",
         "@srdtown/api": "workspace:^",
@@ -118,7 +118,7 @@
     },
     "packages/bot": {
       "name": "@srdtown/bot",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "dependencies": {
         "@randsum/discord": "0.2.0",
         "@randsum/roller": "~5.1.0",
@@ -129,29 +129,29 @@
     },
     "packages/core": {
       "name": "@srdtown/core",
-      "version": "1.0.0",
+      "version": "1.2.0",
     },
     "packages/gates": {
       "name": "@srdtown/gates",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "bin": {
         "srdtown-gates": "./dist/bin.js",
       },
     },
     "packages/kith": {
       "name": "@srdtown/kith",
-      "version": "1.0.0",
+      "version": "1.2.0",
     },
     "packages/rules": {
       "name": "@srdtown/rules",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "bin": {
         "srdtown-rules": "./dist/bin.js",
       },
     },
     "packages/srdtown": {
       "name": "srdtown",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "bin": {
         "srdtown": "./bin/srdtown.js",
       },
@@ -183,7 +183,7 @@
     },
     "packages/ui": {
       "name": "@srdtown/ui",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "dependencies": {
         "@srdtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -216,7 +216,7 @@
     },
     "packages/worker": {
       "name": "@srdtown/worker",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "dependencies": {
         "arctic": "3.7.0",
       },

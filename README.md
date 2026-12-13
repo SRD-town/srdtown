@@ -25,7 +25,7 @@ Every package shares one version, so a site never mixes them. A site that uses m
 
 ## The agent plugin
 
-[`plugins/srdtown`](plugins/srdtown) is the Claude Code plugin every JRVS.works repo enables: shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (install on session start, guard generated files, typecheck after an edit). It ships from this repo's marketplace, not npm: `/plugin install srdtown --marketplace jrvs-works/srdtown`, or the two settings keys in its README.
+[`plugins/srdtown`](plugins/srdtown) is the Claude Code plugin every JRVS.works repo enables: shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (install on session start, guard generated files, typecheck after an edit). It ships from this repo's marketplace, not npm: `/plugin install srdtown --marketplace SRD-town/srdtown`, or the two settings keys in its README.
 
 ## srd.town
 

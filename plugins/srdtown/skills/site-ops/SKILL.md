@@ -16,7 +16,7 @@ win where it differs.
 
 - Secrets live in 1Password, vault **JrvsWorks**, as
   `op://JrvsWorks/<product>-<item>` (`kith-*`, `susrd-*`, `duality-*`,
-  `vellum-*`). CI reads them from the `jrvs-works-ci` 1Password Environment.
+  `vellum-*`). CI reads them from the `srd-town-ci` 1Password Environment.
   Never put one in the repo, a PR, an issue or a log.
 - **Pipe a secret in on stdin; never pass it as an argument**: a failing
   command can echo its whole command line.

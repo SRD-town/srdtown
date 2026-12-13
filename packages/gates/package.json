@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jrvs-works/srdtown.git",
+    "url": "git+https://github.com/SRD-town/srdtown.git",
     "directory": "packages/gates"
   },
   "homepage": "https://srd.town",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "jrvs-works/srdtown" }],
+  "changelog": ["@changesets/changelog-github", { "repo": "SRD-town/srdtown" }],
   "commit": false,
   "fixed": [["@srdtown/*", "srdtown"]],
   "linked": [],
