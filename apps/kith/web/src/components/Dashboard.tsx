@@ -1,10 +1,12 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useInbox, useMyTables } from "../api.ts";
+import { useCirclesIRun } from "../pages/CirclePage.tsx";
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
  * are. Inbox is what waits on you; Agenda is what is coming; Tables, shown
- * once you run one, is what you can change about the tables you run. The frame sits
+ * once you run one, is what you can change about the tables you run; Circle,
+ * shown once you run one, is who runs it with you. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
  */
@@ -12,6 +14,7 @@ export function Dashboard() {
   const inbox = useInbox();
   const waiting = inbox.data?.items.length ?? 0;
   const runsATable = (useMyTables().data?.length ?? 0) > 0;
+  const runsACircle = useCirclesIRun().circles.length > 0;
   return (
     <div className="dash">
       <nav aria-label="Dashboard" className="dash-nav">
@@ -29,6 +32,11 @@ export function Dashboard() {
         {runsATable ? (
           <Link to="/tables" activeProps={{ "aria-current": "page" }}>
             Tables
+          </Link>
+        ) : null}
+        {runsACircle ? (
+          <Link to="/circles" activeProps={{ "aria-current": "page" }}>
+            Circle
           </Link>
         ) : null}
       </nav>

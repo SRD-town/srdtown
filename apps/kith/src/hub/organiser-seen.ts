@@ -32,6 +32,11 @@ export async function organiserSeenIn(env: Env, userId: string, circleId: string
   }
 }
 
+/** Forget one person's flag in one circle, after Kith adds or removes them as its organiser. */
+export function forgetOrganiser(circleId: string, userId: string): void {
+  organiserSeen.delete(`${circleId}:${userId}`);
+}
+
 /** For tests: forget every remembered organiser flag. */
 export function forgetOrganisers(): void {
   organiserSeen.clear();

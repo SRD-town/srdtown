@@ -442,3 +442,13 @@ export const GameWords = z
   .openapi("GameWords");
 export type GameWords = z.infer<typeof GameWords>;
 export type TableToRun = z.infer<typeof TableToRun>;
+
+/** Who runs a circle beside its owner, for its Circle page. */
+export const CircleOrganisers = z
+  .object({
+    owner: orNull(Person).openapi({ description: "Who connected its server." }),
+    organisers: z.array(Person).openapi({ description: "The people Kith lets run it beside its owner." }),
+    candidates: z.array(Person).openapi({ description: "People at its tables who don't run it yet." }),
+    role: z.boolean().openapi({ description: "Whether its server's organiser role also lets its holders run it." }),
+  })
+  .openapi("CircleOrganisers");
