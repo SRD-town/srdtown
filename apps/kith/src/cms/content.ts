@@ -1,6 +1,4 @@
 import type { Env } from "../env.ts";
-import { eq } from "drizzle-orm";
-import { db, schema } from "../db/index.ts";
 import { MEDIA_KEY, published, type CmsEntry } from "./client.ts";
 
 /**
@@ -84,6 +82,13 @@ export interface CmsGame {
   coverUrl?: string | undefined;
   soundUrl?: string | undefined;
   visibility: Vis;
+  /** What the entry says it is, if it says: an imported entry may not. */
+  declared: "campaign" | "board_game" | undefined;
+  /**
+   * Written by a campaign's Table Page tab: the campaign's words, whole, and
+   * never a catalog game's, though a game's id may be the same slug.
+   */
+  fromTablePage: boolean;
 }
 
 /** A slug Kith can use as an id: what `slugify` makes (src/db/seed-sql.ts). */
@@ -105,20 +110,18 @@ export function toGame(e: CmsEntry): CmsGame | null {
     // An uploaded file wins; otherwise a link, such as a SoundCloud track or a YouTube video.
     soundUrl: mediaUrl(e.data.sound) ?? mediaUrl(str(e.data.sound_link)),
     visibility: vis(e.data.visibility),
+    declared: e.data.category === "board_game" || e.data.category === "campaign" ? e.data.category : undefined,
+    fromTablePage: e.data.kith === "table",
   };
 }
 
 /**
- * A catalog game's own words. A campaign's entry (its Table Page) shares the
- * collection, and a campaign's id may be a catalog game's too: an entry under
- * a campaign's id is the campaign's, never a game's card, cover or art, unless
- * it is marked a board game's (the rule `campaignWords` reads by).
+ * A catalog game's own words: never a campaign's Table Page, which shares the
+ * collection and may share a game's id.
  */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {
   const game = await cmsGame(env, slug);
-  if (!game || game.category === "board_game") return game;
-  const campaign = await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.id, slug)).get();
-  return campaign ? undefined : game;
+  return game && !game.fromTablePage ? game : undefined;
 }
 
 export async function cmsGames(env: Env): Promise<CmsGame[]> {

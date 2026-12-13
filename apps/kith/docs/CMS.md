@@ -65,19 +65,18 @@ may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
 writes the `games` entry whose slug is the campaign's id
 (`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable
 Text is read as Markdown), and each file as `/media/<key>` or an https link.
-Migration 0034 moved D1's older columns
-(`campaigns.tagline`, `pitch`, `hero_url`, `sound_url`) into each campaign's
-entry wherever the entry said nothing itself, and a campaign with a readable
-entry is read from it alone; the columns stay in D1, unread, for recovery. A
-campaign with no entry still reads them until its first save, which writes
-its entry whole from what was showing. An entry under a
-campaign's id is the campaign's, and never a catalog game's card or art; one
-marked `category: "board_game"` stays the game's, and the tab refuses to
-write over it. Uploads go to the `MEDIA` bucket
+Until a table's first save, its page reads the
+entry field by field, with D1's older columns (`campaigns.tagline`, `pitch`,
+`hero_url`, `sound_url`) filling whatever it doesn't say, as it always has.
+The first save writes what was showing into the entry and marks it
+(`kith: "table"`); a marked entry is read alone, so clearing a field sticks.
+The columns are left in D1, for recovery. A marked entry is never a catalog
+game's card or art, though a game's id may be the same slug, and the tab
+refuses to write over an entry marked `category: "board_game"`. Uploads go to the `MEDIA` bucket
 under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
-in the audit log as `campaign.words`. Once a table has a readable entry, a save sets
-only the fields it changes, so two people saving different fields at once
-both stand (its first save writes the entry whole).
+in the audit log as `campaign.words`. A save sets only the fields it changes (the
+take-over happens once, and only while the entry is unmarked), so two people
+saving different fields at once both stand.
 Uploads are audited as `campaign.media`. Other
 isolates show it within the 30-second cache. An upload that is never saved, or
 an image replaced later, stays in the bucket: keys are never reused, and

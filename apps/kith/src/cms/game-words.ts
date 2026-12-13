@@ -12,10 +12,11 @@ import { GAME_SLUG, toGame, type CmsGame } from "./content.ts";
  * (src/site-copy.ts).
  *
  * They are the `games` entry of the words table whose slug is the campaign's
- * id. A campaign that has one is read from it alone (migration 0034 moved
- * D1's older columns, `campaigns.tagline` and the rest, into the entries); one
- * with none still reads those columns, and its first save makes its entry
- * from what was showing.
+ * id. Until the tab first saves it, the page reads it field by field, with
+ * D1's older columns (`campaigns.tagline` and the rest) filling whatever it
+ * doesn't say, as it always has. The first save writes what was showing into
+ * the entry and marks it (`kith: "table"`); a marked entry is read alone, so
+ * clearing a field sticks. The columns are left as they are, for recovery.
  */
 export interface GameWords {
   tagline: string | null;
@@ -57,27 +58,28 @@ async function entryOf(env: Env, slug: string) {
     .get();
 }
 
-/** What a campaign's page says: its readable words entry alone, or else D1's older columns. */
+/** What a campaign's page says: its marked entry alone, or its entry field by field over D1's older columns. */
 export function campaignWords(game: CmsGame | null | undefined, campaign: CampaignRow): GameWords {
-  // An entry marked a board game's under the same slug is the game's, not the campaign's.
-  if (game && game.category !== "board_game") {
+  // An entry that says it is a board game's is the game's, not the campaign's.
+  const own = game?.declared === "board_game" ? undefined : game;
+  if (own?.fromTablePage) {
     return {
-      tagline: game.tagline ?? null,
-      system: game.system ?? null,
-      pitch: game.pitch || null,
-      heroUrl: game.heroUrl ?? null,
-      logoUrl: game.coverUrl ?? null,
-      soundUrl: game.soundUrl ?? null,
+      tagline: own.tagline ?? null,
+      system: own.system ?? null,
+      pitch: own.pitch || null,
+      heroUrl: own.heroUrl ?? null,
+      logoUrl: own.coverUrl ?? null,
+      soundUrl: own.soundUrl ?? null,
     };
   }
   return {
-    tagline: campaign.tagline ?? null,
-    system: null,
+    tagline: own?.tagline ?? campaign.tagline ?? null,
+    system: own?.system ?? null,
     // D1's pitch is plain text: each line stays its own line under Markdown.
-    pitch: campaign.pitch?.replace(/\n+/g, "\n\n") || null,
-    heroUrl: campaign.heroUrl ?? null,
-    logoUrl: null,
-    soundUrl: campaign.soundUrl ?? null,
+    pitch: own?.pitch || campaign.pitch?.replace(/\n+/g, "\n\n") || null,
+    heroUrl: own?.heroUrl ?? campaign.heroUrl ?? null,
+    logoUrl: own?.coverUrl ?? null,
+    soundUrl: own?.soundUrl ?? campaign.soundUrl ?? null,
   };
 }
 
@@ -146,38 +148,53 @@ export async function putGameWords(
 
   if (!GAME_SLUG.test(campaign.id)) throw new WordsConflict("This table's address can't carry words: ask Jrvs to give it a plain one");
   const entry = await entryOf(env, campaign.id);
-  if (readable(entry)?.category === "board_game") throw new WordsConflict("This table's address is a board game's too: ask Jrvs to rename one of them");
-  const set = (fields: readonly (typeof FIELDS)[number][]) => Object.fromEntries(fields.map((f) => [KEY[f], next[f]]));
-  // A new entry, or one toGame can't read (no title), is written whole from
-  // what the page showed and what changed, never from an unread entry's
-  // leftovers. A readable one has only its changed keys set in place
-  // (json_set), so two saves of different fields at once both stand; so does a
-  // new entry that another save made first.
-  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", ...set(FIELDS) };
-  const whole = entry !== undefined && !readable(entry);
-  let merged = sql`${schema.words.data}`;
-  for (const [key, value] of Object.entries(set(changed))) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
+  if (entry?.data.category === "board_game") throw new WordsConflict("This table's address is a board game's too: ask Jrvs to rename one of them");
+  const set = (fields: readonly (typeof FIELDS)[number][], from: GameWords) => Object.fromEntries(fields.map((f) => [KEY[f], from[f]]));
+  const where = and(eq(schema.words.collection, "games"), eq(schema.words.slug, campaign.id));
+
+  // The take-over, on the first save: the entry becomes what the page showed
+  // (its own fields, D1's where it said nothing), marked, so from now on it is
+  // read alone. Only while unmarked, so a save that got there first is never
+  // undone. An entry the page couldn't read at all (no title) is replaced, so
+  // its leftovers never surface.
+  const takeOver = entry && entry.data.kith !== "table"
+    ? (readable(entry)
+        ? { ...entry.data, ...set(FIELDS, now), kith: "table" }
+        : { title: campaign.name, category: "campaign", kith: "table", ...set(FIELDS, now) })
+    : null;
+  // Then this save's own fields, set in place (json_set), so two saves of
+  // different fields at once both stand. A new entry is written whole.
+  const data: Record<string, unknown> = { title: campaign.name, category: "campaign", kith: "table", ...set(FIELDS, next) };
+  let merged = sql`json_set(${schema.words.data}, '$.kith', 'table')`;
+  for (const [key, value] of Object.entries(set(changed, next))) merged = sql`json_set(${merged}, ${"$." + key}, ${value})`;
   // An uploaded sound and a link were two fields in EmDash; one string now.
   if (changed.includes("soundUrl")) merged = sql`json_remove(${merged}, '$.sound_link')`;
 
   const d = db(env);
-  await d.batch([
-    d
-      .insert(schema.words)
-      .values({ collection: "games", slug: campaign.id, circleId: circleOf(campaign), data })
-      .onConflictDoUpdate({
-        target: [schema.words.collection, schema.words.slug],
-        set: { data: whole ? data : merged, updatedAt: sql`(unixepoch())` },
-      }),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actor,
-      action: "campaign.words",
-      targetType: "campaign",
-      targetId: campaign.id,
-      detail: { changed, after: Object.fromEntries(changed.map((f) => [f, next[f]])) },
-    }),
-  ]);
+  const upsert = d
+    .insert(schema.words)
+    .values({ collection: "games", slug: campaign.id, circleId: circleOf(campaign), data })
+    .onConflictDoUpdate({
+      target: [schema.words.collection, schema.words.slug],
+      set: { data: merged, updatedAt: sql`(unixepoch())` },
+    });
+  const audit = d.insert(schema.auditLog).values({
+    id: crypto.randomUUID(),
+    actorUserId: actor,
+    action: "campaign.words",
+    targetType: "campaign",
+    targetId: campaign.id,
+    detail: { changed, after: Object.fromEntries(changed.map((f) => [f, next[f]])) },
+  });
+  if (takeOver) {
+    const take = d
+      .update(schema.words)
+      .set({ data: takeOver, updatedAt: sql`(unixepoch())` })
+      .where(and(where, sql`json_extract(${schema.words.data}, '$.kith') IS NOT 'table'`));
+    await d.batch([take, upsert, audit]);
+  } else {
+    await d.batch([upsert, audit]);
+  }
   resetCmsCache();
   // Read back, so a field another save just wrote shows too.
   return gameWordsOf(env, campaign);

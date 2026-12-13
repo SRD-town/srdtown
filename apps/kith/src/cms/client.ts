@@ -105,7 +105,6 @@ async function fromR2(env: Env, id: string, request?: Request): Promise<Response
   headers.set("etag", object.httpEtag);
   // A file is what its type says and nothing more: never sniffed into a page on Kith's origin.
   headers.set("x-content-type-options", "nosniff");
-  headers.set("content-security-policy", "default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
   headers.set("accept-ranges", "bytes");
   const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
   // A range that is the whole file (or one R2 widened to it) is a plain 200.

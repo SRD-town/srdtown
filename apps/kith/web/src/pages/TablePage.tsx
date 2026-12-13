@@ -105,7 +105,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
           </div>
           <div className="field" style={{ flex: "0 1 220px" }}>
             <label htmlFor="tw-system">The game it plays</label>
-            <input id="tw-system" value={draft.system} maxLength={80} placeholder="Daggerheart" onChange={(e) => set("system")(e.target.value)} />
+            <input id="tw-system" value={draft.system} maxLength={80} onChange={(e) => set("system")(e.target.value)} />
           </div>
         </div>
         <div className="row" style={{ alignItems: "stretch" }}>

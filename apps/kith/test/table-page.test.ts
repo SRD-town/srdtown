@@ -126,17 +126,17 @@ describe("a table's words", () => {
     const cookie = await as("gm-1");
     const res = await call("PUT", "/campaigns/hollowmere/words", cookie, {
       pitch: "A drowned town.\n\n**Bring a lantern.**",
-      system: "Daggerheart",
+      system: "Lanternlight",
       heroUrl: "/media/abc.def.png",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ tagline: "Old tagline", system: "Daggerheart", heroUrl: "/media/abc.def.png" });
+    expect(await res.json()).toMatchObject({ tagline: "Old tagline", system: "Lanternlight", heroUrl: "/media/abc.def.png" });
 
     const listing = await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS);
     expect(listing).toMatchObject({
       tagline: "Old tagline",
       pitch: "A drowned town.\n\n**Bring a lantern.**",
-      system: "Daggerheart",
+      system: "Lanternlight",
       heroUrl: "/media/abc.def.png",
     });
 
@@ -162,62 +162,53 @@ describe("a table's words", () => {
     expect(await res.json()).toMatchObject({ tagline: "Rewritten", soundUrl: "https://soundcloud.com/x/y" });
     const entry = await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get();
     expect(entry?.sourceId).toBe("em-1");
-    // Only what changed is written: its other fields stay as EmDash left them.
+    // What its page showed is taken over, then the change: its other fields stay as EmDash left them.
     expect(entry?.data).toEqual({
       title: "Hollowmere",
       category: "campaign",
       visibility: "public",
+      kith: "table",
       tagline: "Rewritten",
+      system: null,
+      pitch: "Line one\n\nLine two",
+      hero: null,
+      cover: null,
+      sound: "https://soundcloud.com/x/y",
       sound_link: "https://soundcloud.com/x/y",
     });
   });
 
   it("gives an entry with no title the campaign's, so clearing D1's copy never blanks its page", async () => {
     await setWords({ games: [{ slug: "hollowmere", data: { tagline: "" } }] });
-    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
-    expect(await res.json()).toMatchObject({ tagline: "Old tagline", system: "Daggerheart", pitch: "Line one\n\nLine two" });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Lanternlight" });
+    expect(await res.json()).toMatchObject({ tagline: "Old tagline", system: "Lanternlight", pitch: "Line one\n\nLine two" });
     expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.tagline).toBe("Old tagline");
   });
 
   it("leaves an entry's leftovers behind when it had no title", async () => {
     await setWords({ games: [{ slug: "hollowmere", data: { cover: "https://old.example/crest.png" } }] });
-    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Daggerheart" });
-    expect(await res.json()).toMatchObject({ system: "Daggerheart", tagline: "Old tagline", logoUrl: null });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Lanternlight" });
+    expect(await res.json()).toMatchObject({ system: "Lanternlight", tagline: "Old tagline", logoUrl: null });
   });
 
-  it("moves D1's words into the entries in migration 0034, where an entry says nothing itself", async () => {
+  it("takes over what its page showed on the first save, D1's words where the entry said nothing", async () => {
     await setWords({
       games: [
-        { slug: "ashfall", data: { title: "Ashfall", tagline: "Its own", pitch: [{ _type: "block", children: [{ text: " " }] }], hero: "http://plain.example/h.png", sound_link: "https://soundcloud.com/a/b" } },
-        // A board game under a campaign's id is the game's, and never takes the campaign's words.
-        { slug: "elsewhere", data: { title: "Elsewhere", category: "board_game" } },
+        { slug: "hollowmere", data: { title: "Hollowmere", tagline: "", pitch: [{ _type: "block", children: [{ text: " " }] }], hero: "http://plain.example/h.png", visibility: "public" } },
       ],
     });
-    await env.DB.prepare("UPDATE campaigns SET tagline = 'Not the game''s' WHERE id = 'elsewhere'").run();
-    await env.DB.prepare("UPDATE campaigns SET hero_url = 'https://d1.example/h.png' WHERE id = 'ashfall'").run();
-    await env.DB.prepare("UPDATE campaigns SET tagline = 'D1 tagline', pitch = 'One\nTwo', sound_url = 'https://d1.example/s.mp3' WHERE id = 'ashfall'").run();
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0034_"));
-    for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
+    await env.DB.prepare("UPDATE campaigns SET hero_url = 'https://d1.example/h.png' WHERE id = 'hollowmere'").run();
+    // Before any save, the page reads the entry field by field over D1, as it always has.
+    expect(await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS)).toMatchObject({ tagline: "Old tagline", heroUrl: "https://d1.example/h.png" });
 
-    const data = async (slug: string) => (await db(env).select().from(schema.words).where(eq(schema.words.slug, slug)).get())?.data;
-    // A campaign with no entry gets one, whole.
-    expect(await data("hollowmere")).toEqual({
-      title: "Hollowmere",
-      category: "campaign",
-      tagline: "Old tagline",
-      pitch: "Line one\n\nLine two",
-      hero: null,
-      sound: null,
-    });
-    // An existing entry keeps what it says, and takes D1's where it says nothing.
-    expect(await data("ashfall")).toEqual({
-      title: "Ashfall",
-      tagline: "Its own",
-      pitch: "One\n\nTwo",
-      hero: "https://d1.example/h.png",
-      sound_link: "https://soundcloud.com/a/b",
-    });
-    expect(await data("elsewhere")).toEqual({ title: "Elsewhere", category: "board_game" });
+    const res = await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { system: "Lanternlight" });
+    expect(await res.json()).toMatchObject({ tagline: "Old tagline", pitch: "Line one\n\nLine two", heroUrl: "https://d1.example/h.png", system: "Lanternlight" });
+    const entry = await db(env).select().from(schema.words).where(eq(schema.words.slug, "hollowmere")).get();
+    expect(entry?.data).toMatchObject({ kith: "table", visibility: "public", tagline: "Old tagline", hero: "https://d1.example/h.png" });
+
+    // Marked, it is read alone: a cleared field stays cleared, whatever D1 says.
+    await call("PUT", "/campaigns/hollowmere/words", await as("gm-1"), { heroUrl: "" });
+    expect((await listingFor(env as Env, "campaign", "hollowmere", ANONYMOUS))?.heroUrl).toBeNull();
   });
 
   it("refuses a table whose address is a board game's entry, rather than writing over the game", async () => {
