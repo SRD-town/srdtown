@@ -3,7 +3,7 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { mintFeedToken } from "../db/users.ts";
 import { InvalidCampaign } from "./write.ts";
-import { stagingIsSettled } from "../projection/staging.ts";
+import { circleIsStaging, stagingIsSettled } from "../projection/staging.ts";
 import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
 
 /**
@@ -204,6 +204,11 @@ export async function putGame(
   circleId: string = HOME_CIRCLE,
 ): Promise<string> {
   validateGame(input);
+  // Everything made in a test circle is a test, and stays one.
+  if (await circleIsStaging(env, circleId)) {
+    if (input.staging === false) throw new InvalidGame("its circle is a test circle, so it stays a test");
+    input = { ...input, staging: true };
+  }
 
   const gameId = id ?? slug(input.name);
   const before = await db(env)

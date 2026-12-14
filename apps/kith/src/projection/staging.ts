@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { FIRST_CIRCLE_ID } from "../circles/index.ts";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import type { Visibility } from "../db/schema.ts";
@@ -28,6 +29,11 @@ import type { ProjectionTarget } from "./target.ts";
  * A test is chosen before anything is scheduled and then stays
  * what it is (`stagingIsSettled`), so nothing already posted is left behind in
  * the wrong place.
+ *
+ * A **test circle** (`circles.staging`) is a second server connected for
+ * testing: everything made in it is a test, and since its scheduling channel
+ * is a test server's, a test there falls back to it when the circle names no
+ * Staging channel. Kith's own circle is never one.
  */
 export function isStaging(target: Pick<ProjectionTarget, "campaign">): boolean {
   return target.campaign?.staging === 1;
@@ -68,11 +74,81 @@ export async function isStagingParent(
  * to post".
  */
 export async function schedulingChannel(env: Env, staging: boolean, circleId: string): Promise<string | undefined> {
-  return getSetting<string>(
+  const channel = await getSetting<string>(
     env,
     staging ? SETTING_KEYS.stagingChannelId : SETTING_KEYS.schedulingChannelId,
     circleId,
   );
+  if (channel || !staging || !(await circleIsStaging(env, circleId))) return channel;
+  // A test circle's server is a test server: its scheduling channel is safe.
+  return getSetting<string>(env, SETTING_KEYS.schedulingChannelId, circleId);
+}
+
+/** Whether a circle is a test circle: everything made in it is a test. */
+export async function circleIsStaging(env: Env, circleId: string): Promise<boolean> {
+  const row = await db(env)
+    .select({ staging: schema.circles.staging })
+    .from(schema.circles)
+    .where(eq(schema.circles.id, circleId))
+    .get();
+  return row?.staging === 1;
+}
+
+export class CircleStagingRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CircleStagingRefused";
+  }
+}
+
+/**
+ * Make a circle a test circle, or a real one again, under `actor`'s name.
+ *
+ * Only before any of its tables or games has anything scheduled, for the same
+ * reason as `stagingIsSettled`. Becoming a test makes every table and game in
+ * it a test too. Becoming real changes none of them: a test stays a test until
+ * somebody turns it into a real one on its own page. Kith's own circle is
+ * never a test.
+ */
+export async function setCircleStaging(env: Env, circleId: string, staging: boolean, actor: string): Promise<void> {
+  if (circleId === FIRST_CIRCLE_ID) throw new CircleStagingRefused("Kith's own circle can't be a test circle.");
+  const d = db(env);
+  const circle = await d.select().from(schema.circles).where(eq(schema.circles.id, circleId)).get();
+  if (!circle) throw new CircleStagingRefused("There is no such circle.");
+  if ((circle.staging === 1) === staging) return;
+
+  const [campaigns, games] = await Promise.all([
+    d.select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.circleId, circleId)).all(),
+    d.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.circleId, circleId)).all(),
+  ]);
+  for (const { id } of campaigns) {
+    if (await stagingIsSettled(env, { campaignId: id })) {
+      throw new CircleStagingRefused("One of its tables already has sessions or a poll, so the circle stays as it is.");
+    }
+  }
+  for (const { id } of games) {
+    if (await stagingIsSettled(env, { gameId: id })) {
+      throw new CircleStagingRefused("One of its games already has a poll, so the circle stays as it is.");
+    }
+  }
+
+  await d.batch([
+    d.update(schema.circles).set({ staging: staging ? 1 : 0, updatedAt: sql`(unixepoch())` }).where(eq(schema.circles.id, circleId)),
+    ...(staging
+      ? [
+          d.update(schema.campaigns).set({ staging: 1 }).where(eq(schema.campaigns.circleId, circleId)),
+          d.update(schema.games).set({ staging: 1 }).where(eq(schema.games.circleId, circleId)),
+        ]
+      : []),
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actor,
+      action: "circle.staging",
+      targetType: "circle",
+      targetId: circleId,
+      detail: { before: circle.staging === 1, after: staging },
+    }),
+  ]);
 }
 
 /** Whether a test may be published to this surface at all. Real games always may. */

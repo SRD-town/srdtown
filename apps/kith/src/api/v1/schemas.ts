@@ -48,6 +48,7 @@ export const Circle = z
     slug: z.string(),
     timezone: z.string().openapi({ description: "An IANA zone, the circle's clock." }),
     role: CircleRole,
+    staging: z.boolean().openapi({ description: "A test circle: everything made in it is a test, kept off the site, Google and the real server." }),
   })
   .openapi("Circle");
 

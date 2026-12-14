@@ -8,6 +8,8 @@ import {
   useCircleSettingEdit,
   useCircleSettings,
   useCircleSignups,
+  useCircleStaging,
+  useCircles,
   useDoorAnswer,
   type CircleSetting,
   type DoorEntry,
@@ -47,7 +49,45 @@ export function CircleSettingsTab() {
           </div>
         </section>
       ) : null}
+      {settings.data && id !== FIRST_CIRCLE_ID ? <TestCircle id={id} /> : null}
     </CircleFrame>
+  );
+}
+
+/** Kith's own circle, which is never a test: `FIRST_CIRCLE_ID` in src/db/schema.ts. */
+const FIRST_CIRCLE_ID = "kith";
+
+/**
+ * Whether a circle is a test circle: a second server connected so Kith can be
+ * watched working without its tables reaching anybody. Settled once any of its
+ * tables has something scheduled, so the switch says why when it is refused.
+ */
+function TestCircle({ id }: { id: string }) {
+  const circle = useCircles().data?.find((c) => c.id === id);
+  const staging = useCircleStaging(id);
+  if (!circle) return null;
+  return (
+    <section className="panel">
+      <div className="panel-head label">
+        <span>Test circle</span>
+      </div>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <label className="check">
+          <input type="checkbox" checked={circle.staging} disabled={staging.isPending} onChange={(e) => staging.mutate(e.target.checked)} /> This
+          circle is for testing
+        </label>
+        <p className="muted">
+          Every table and game in a test circle is a test: only its organisers see it on the site, nothing goes on the Kith calendar, and its posts
+          go to its Staging channel, or its scheduling channel when it has none. It can only change before any of its tables has something
+          scheduled.
+        </p>
+        {staging.error ? (
+          <p className="notice error" role="alert">
+            {staging.error.message}
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

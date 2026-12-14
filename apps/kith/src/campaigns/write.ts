@@ -2,8 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { slugify } from "../db/seed-sql.ts";
-import { stagingIsSettled } from "../projection/staging.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
+import { circleIsStaging, stagingIsSettled } from "../projection/staging.ts";
+import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
 
 /**
  * Creating and editing a campaign, with the audit row in the same batch as the
@@ -110,6 +110,8 @@ export async function createCampaign(
     throw new InvalidCampaign("a campaign needs a kind: run, play or tracked");
   }
   validate(input);
+  // Everything made in a test circle is a test.
+  if (await circleIsStaging(env, circleId)) input = { ...input, staging: true };
 
   const id = slugify(input.name);
   const existing = await db(env)
@@ -164,6 +166,9 @@ export async function updateCampaign(
 
   const changes = columns(input);
   if (Object.keys(changes).length === 0) return;
+  if (changes.staging === 0 && (await circleIsStaging(env, circleOf(before)))) {
+    throw new InvalidCampaign("its circle is a test circle, so it stays a test");
+  }
   if (
     changes.staging !== undefined &&
     changes.staging !== before.staging &&
