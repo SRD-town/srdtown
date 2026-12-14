@@ -272,6 +272,8 @@ describe("somebody at the door", () => {
       .insert(schema.campaigns)
       .values({ id: "hush", name: "Hush (test)", kind: "run", circleId: umbra!.circleId, state: umbra!.state, staging: 1 });
     await db(env).insert(schema.signups).values({ targetType: "campaign_forming", targetId: "hush", userId: "stranger", state: "interested" });
+    const [waiting] = await inbox("gm-1");
+    expect(waiting).toMatchObject({ kind: "door", tables: ["Age of Umbra", "one other table"] });
     const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
     const body = (await res.json()) as { kept: string[] };
     expect(body.kept).not.toContain("Hush (test)");

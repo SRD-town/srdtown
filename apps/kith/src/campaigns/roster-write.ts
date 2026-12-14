@@ -240,16 +240,20 @@ export async function putGame(
   };
 
   const d = db(env);
+  // A game is made in the circle that asked. An edit keeps the circle it
+  // has: `row` carries none, so the update never moves it. A new game is a
+  // plain insert, so two made at once under one slug can't write over each
+  // other: the second fails on the key, and the batch with its audit row.
+  const insert = d.insert(schema.games).values({ id: gameId, circleId, ...row });
+  const write =
+    id === undefined
+      ? insert
+      : insert.onConflictDoUpdate({
+          target: schema.games.id,
+          set: { ...row, updatedAt: sql`(unixepoch())` },
+        });
   await d.batch([
-    d
-      .insert(schema.games)
-      // A game is made in the circle that asked. An edit keeps the circle it
-      // has: `row` carries none, so the update never moves it.
-      .values({ id: gameId, circleId, ...row })
-      .onConflictDoUpdate({
-        target: schema.games.id,
-        set: { ...row, updatedAt: sql`(unixepoch())` },
-      }),
+    write,
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
@@ -258,7 +262,11 @@ export async function putGame(
       targetId: gameId,
       detail: { before: before ?? null, after: row },
     }),
-  ]);
+  ]).catch((error: unknown) => {
+    const said = `${String(error)} ${String((error as { cause?: unknown }).cause ?? "")}`;
+    if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) throw new GameExists();
+    throw error;
+  });
 
   return gameId;
 }

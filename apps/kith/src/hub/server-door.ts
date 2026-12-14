@@ -338,12 +338,12 @@ async function giveBackPlaces(env: Env, userId: string, deciderId: string): Prom
 }
 
 /**
- * The tables still held, as whoever turned them away may see them: by name
+ * Tables somebody holds a place at, as whoever answers their door may see them: by name
  * where the table is public and not a test, or theirs to run (`canAct`);
  * any other is only counted, so a hidden or test table, or another circle's,
  * is never named to them.
  */
-async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]): Promise<string[]> {
+export async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]): Promise<string[]> {
   if (kept.length === 0) return [];
   const rows = await db(env)
     .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId, staging: schema.campaigns.staging, visibility: schema.campaigns.visibility })
@@ -356,7 +356,9 @@ async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]): Promis
   for (const signup of kept) {
     const row = byId.get(signup.id);
     const open = row !== undefined && row.staging === 0 && row.visibility === "public";
-    if (open || (row && (await canAct(env, deciderId, { circleId: circleOf(row), campaignId: row.id })))) named.push(signup.name);
+    // Discord failing to say whether they hold the role reads as "can't see": the table is counted, not named, and the answer still goes through.
+    const runs = !open && row ? await canAct(env, deciderId, { circleId: circleOf(row), campaignId: row.id }).catch(() => false) : false;
+    if (open || runs) named.push(signup.name);
     else hidden++;
   }
   if (hidden > 0) named.push(hidden === 1 ? "one other table" : `${hidden} other tables`);

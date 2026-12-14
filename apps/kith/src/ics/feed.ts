@@ -35,12 +35,16 @@ export async function feedFor(
     .get();
   if (!holder) return undefined;
 
-  const campaigns = await db(env)
-    .select({ id: schema.campaignMembers.campaignId })
+  // A test table reaches nobody's calendar but its GMs': players on its roster
+  // are testers, and a subscribed feed is a calendar, not the site.
+  const onRosters = await db(env)
+    .select({ id: schema.campaignMembers.campaignId, role: schema.campaignMembers.role, staging: schema.campaigns.staging })
     .from(schema.campaignMembers)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignMembers.campaignId))
     .where(eq(schema.campaignMembers.userId, holder.discordId))
-    .all()
-    .then((rows) => rows.map((row) => row.id));
+    .all();
+  const campaigns = onRosters.filter(feedShows).map((row) => row.id);
+  if (campaignId !== undefined && onRosters.some((row) => row.id === campaignId && !feedShows(row))) return undefined;
 
   // One campaign's feed is for whoever the site would show the campaign to:
   // its roster, or anybody at all once it is public. Read as a plain member,
@@ -73,6 +77,11 @@ export async function feedFor(
     name: campaignId === undefined ? "Kith" : `Kith — ${campaignId}`,
     events,
   };
+}
+
+/** Whether a roster place puts a table in someone's feeds: any table but a test one, which only its GMs get. */
+export function feedShows(row: { role: string; staging: number }): boolean {
+  return row.staging === 0 || row.role === "gm";
 }
 
 /**

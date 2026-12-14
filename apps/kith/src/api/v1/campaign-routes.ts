@@ -159,12 +159,25 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (WIRING.some((key) => edit[key] !== undefined) && !(await runsCircle(c.env, userId, circleId))) {
       return refuse(c, "forbidden", "Only whoever runs its circle can change its Discord channels, its role or whether it is a test.");
     }
-    if (edit.gameId) {
-      const game = await db(c.env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, edit.gameId)).get();
-      if (!game || circleOf(game) !== circleId) return refuse(c, "invalid", "That isn't one of its circle's games.");
+    const gameId = edit.gameId ?? campaign.gameId;
+    if (gameId && (edit.gameId || edit.staging !== undefined)) {
+      const game = await db(c.env)
+        .select({ circleId: schema.games.circleId, staging: schema.games.staging })
+        .from(schema.games)
+        .where(eq(schema.games.id, gameId))
+        .get();
+      if (edit.gameId && (!game || circleOf(game) !== circleId)) return refuse(c, "invalid", "That isn't one of its circle's games.");
+      // A test game is played at test tables, and only there: either way round, its posts would land in the wrong channel.
+      const testTable = edit.staging ?? campaign.staging === 1;
+      if (game && (game.staging === 1) !== testTable) {
+        return refuse(c, "invalid", testTable ? "A test table plays a test game." : "A test game is played only at a test table.");
+      }
     }
-    // A table's channels and role are its own circle's, never another circle's.
-    if (await claimedElsewhere(c.env, circleId, [edit.discordChannelId, edit.discordRoleId, edit.discordVoiceChannelId])) {
+    // A table's channels and role are its own circle's, never another circle's. Only the ids this edit changes are asked.
+    const newIds = (["discordChannelId", "discordRoleId", "discordVoiceChannelId"] as const)
+      .filter((key) => edit[key] !== undefined && edit[key] !== campaign[key])
+      .map((key) => edit[key]);
+    if (await claimedElsewhere(c.env, circleId, newIds)) {
       return refuse(c, "invalid", "That channel or role is another circle's. Pick one in this circle's own server.");
     }
     try {

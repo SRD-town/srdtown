@@ -9,7 +9,7 @@ import { gmOf } from "../../campaigns/roster.ts";
 import { attendanceRows } from "../../attendance/rows.ts";
 import { quorumOf } from "../../attendance/quorum.ts";
 import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts";
-import { decidersFor, signupsOf } from "../../hub/server-door.ts";
+import { decidersFor, namedFor, signupsOf } from "../../hub/server-door.ts";
 import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
 import { personFrom } from "../../hub/people.ts";
@@ -187,7 +187,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
       circleId: HOME_CIRCLE,
       table: null,
       person: personFrom(user),
-      tables: signups.map((s) => s.name),
+      tables: await namedFor(env, userId, signups),
     });
   }
   return out;

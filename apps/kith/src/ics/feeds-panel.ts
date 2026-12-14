@@ -1,8 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import { circleOf } from "../circles/index.ts";
-import { canAct } from "../hub/visibility.ts";
+import { feedShows } from "./feed.ts";
 
 /**
  * The holder's own feed URLs, and the rotate.
@@ -50,18 +49,14 @@ export async function feedsPanel(
   if (!holder) return undefined;
 
   const onRosters = await db(env)
-    .select({ id: schema.campaigns.id, name: schema.campaigns.name, circleId: schema.campaigns.circleId, staging: schema.campaigns.staging })
+    .select({ id: schema.campaigns.id, name: schema.campaigns.name, role: schema.campaignMembers.role, staging: schema.campaigns.staging })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
     .where(eq(schema.campaignMembers.userId, userId))
     .orderBy(asc(schema.campaigns.name))
     .all();
-  // A test table is organisers-only on the site, its feed included: a player on
-  // its roster isn't shown it unless they may run it.
-  const shown = await Promise.all(
-    onRosters.map(async (c) => c.staging === 0 || (await canAct(env, userId, { circleId: circleOf(c), campaignId: c.id }).catch(() => false))),
-  );
-  const campaigns = onRosters.filter((_, i) => shown[i]);
+  // The same tables the feeds themselves carry: a test table only for its GMs.
+  const campaigns = onRosters.filter(feedShows);
 
   // Built from the request's own origin. A hardcoded host is a URL that is wrong
   // on every environment but one, and the person copying it has no way to tell.

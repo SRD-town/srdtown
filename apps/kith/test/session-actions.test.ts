@@ -138,6 +138,14 @@ describe("a session's own actions", () => {
     expect(poll?.discordChannelId).toBe("chan-staging");
   });
 
+  it("posts a table's poll in its own channel, as the bot's modal does", async () => {
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-real", FIRST_CIRCLE_ID);
+    await env.DB.prepare("UPDATE campaigns SET discord_channel_id = 'chan-table' WHERE id = 'hollowmere'").run();
+    const res = await call("POST", "/sessions/h-next/poll", await as("gm-1"), { dates: "2027-01-09 19:00\n2027-01-16 19:00" });
+    const { id } = (await res.json()) as { id: string };
+    expect((await db(env).select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get())?.discordChannelId).toBe("chan-table");
+  });
+
   it("opens a date poll to move it, once, and refuses days it can't read", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
     const cookie = await as("gm-1");
