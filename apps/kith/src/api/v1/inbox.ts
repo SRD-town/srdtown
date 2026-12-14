@@ -103,9 +103,17 @@ async function hearsAbout(
   return hears;
 }
 
-/** Discord answering with an error (even across the governor's RPC boundary); anything else stands. */
+/**
+ * Discord out of reach: it answered with an error (a DiscordError, even across
+ * the governor's RPC), the request to it never landed (fetch failing), or the
+ * governor that queues it failed. The database failing, or a bug, is none of
+ * these, and stands.
+ */
 function isDiscordFailure(error: unknown): boolean {
-  return asDiscordFailure(error) !== undefined;
+  if (asDiscordFailure(error) !== undefined) return true;
+  const said = `${String(error)} ${String((error as { cause?: unknown } | null)?.cause ?? "")}`;
+  if (/D1_|SQLITE/i.test(said)) return false;
+  return /fetch failed|network|Durable Object|timed out|Unexpected token|JSON/i.test(said);
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {

@@ -342,6 +342,17 @@ describe("stop signs and suggestions", () => {
     expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
   });
 
+  it("still answer while Discord can't be reached at all", async () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    expect((await call("GET", "/me/inbox", await as("p-1"))).status).toBe(200);
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
   it("never shows somebody their own stop sign", async () => {
     await db(env).update(schema.stopSigns).set({ userId: "gm-1" }).where(eq(schema.stopSigns.id, "stop-1"));
     expect(await kinds("gm-1")).toEqual(["suggestion:idea-1"]);
