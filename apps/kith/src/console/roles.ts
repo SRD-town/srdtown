@@ -44,6 +44,16 @@ export async function holdsOrganiserRole(env: Env, circleId: string, userId: str
   } catch (error) {
     // Not in the guild is an answer, not a failure: they are not an organiser.
     if (isUnknownMember(error)) return false;
-    throw error;
+    // Anything else is Discord, or the governor in front of it, out of reach:
+    // tagged, so a caller can tell "can't say" from Kith's own failures.
+    throw new RoleUnreadable(error);
+  }
+}
+
+/** Discord couldn't be asked whether somebody holds a circle's role. Its `cause` is why. */
+export class RoleUnreadable extends Error {
+  constructor(cause: unknown) {
+    super("Discord couldn't say who holds the organiser role", { cause });
+    this.name = "RoleUnreadable";
   }
 }

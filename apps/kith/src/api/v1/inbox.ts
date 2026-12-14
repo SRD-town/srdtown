@@ -12,7 +12,7 @@ import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts"
 import { decidersFor, namedFor, signupsOf } from "../../hub/server-door.ts";
 import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
-import { asDiscordFailure } from "../../discord/rest.ts";
+import { RoleUnreadable } from "../../console/roles.ts";
 import { personFrom } from "../../hub/people.ts";
 import type { Inbox, InboxItem } from "./schemas.ts";
 
@@ -104,16 +104,12 @@ async function hearsAbout(
 }
 
 /**
- * Discord out of reach: it answered with an error (a DiscordError, even across
- * the governor's RPC), the request to it never landed (fetch failing), or the
- * governor that queues it failed. The database failing, or a bug, is none of
- * these, and stands.
+ * Discord out of reach while reading the organiser role (`RoleUnreadable`,
+ * tagged where the role is read). The database failing, or a bug, is not
+ * that, and stands.
  */
 function isDiscordFailure(error: unknown): boolean {
-  if (asDiscordFailure(error) !== undefined) return true;
-  const said = `${String(error)} ${String((error as { cause?: unknown } | null)?.cause ?? "")}`;
-  if (/D1_|SQLITE/i.test(said)) return false;
-  return /fetch failed|network|Durable Object|timed out|Unexpected token|JSON/i.test(said);
+  return error instanceof RoleUnreadable;
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
