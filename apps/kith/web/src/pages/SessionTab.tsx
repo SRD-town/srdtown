@@ -1,0 +1,191 @@
+import { useState, type FormEvent } from "react";
+import { useParams } from "@tanstack/react-router";
+import { Button } from "@srdtown/ui/react/button";
+import { Confirm } from "@srdtown/ui/react/confirm";
+import { useSessionAct, useSessionPlan, type SessionAct, type SessionPlan } from "../api.ts";
+import { GetJarvis } from "../components/GetJarvis.tsx";
+import { SubmitButton } from "../components/SubmitButton.tsx";
+import { onDay, stamp, time } from "../format.ts";
+import { TableFrame } from "./TablePage.tsx";
+
+const STATE: Record<string, string> = {
+  SCHEDULED: "Scheduled",
+  CONFIRMED: "On",
+  JEOPARDY: "On hold",
+  LOCKED: "Locked",
+  PLAYED: "Played",
+  CANCELLED: "Called off",
+};
+
+const INTENT = { in: "In", out: "Can't make it", maybe: "Maybe" } as const;
+
+/** The asks before an action that can't be taken back. */
+const ASK: Record<"lock" | "cancel" | "never", { heading: string; message: string; label: string; danger?: true }> = {
+  lock: { heading: "Lock it?", message: "Answers stop moving it, and nothing unlocks it.", label: "Lock it" },
+  cancel: { heading: "Call it off?", message: "Kith posts that it's off and takes it off everyone's calendar.", label: "Call it off", danger: true },
+  never: { heading: "It never happened?", message: "It was marked played but didn't happen. No notice goes out, and its register is wiped.", label: "It never happened", danger: true },
+};
+
+/**
+ * One session of a table you run: who has said what, and what you can do with
+ * it (move it with a date poll, lock it, call it off, or say a played one never
+ * happened).
+ */
+export function SessionTab() {
+  const { id, sessionId } = useParams({ from: "/shell/dashboard/tables/$id/sessions/$sessionId" });
+  const plan = useSessionPlan(sessionId);
+  return (
+    <TableFrame id={id}>
+      {plan.isError ? (
+        <div className="notice error">
+          <p>{plan.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {plan.data ? <SessionBody plan={plan.data} /> : null}
+    </TableFrame>
+  );
+}
+
+function SessionBody({ plan }: { plan: SessionPlan }) {
+  const act = useSessionAct(plan.sessionId, plan.campaignId);
+  const [asking, setAsking] = useState<"lock" | "cancel" | "never" | null>(null);
+  const ask = asking ? ASK[asking] : null;
+  const run = (action: SessionAct) => act.mutate(action);
+  const q = plan.quorum;
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-head label">
+          <span>{plan.title}</span>
+          <span className="muted">{STATE[plan.state] ?? plan.state}</span>
+        </div>
+        <div className="panel-body stack" style={{ gap: 12 }}>
+          <p>
+            {onDay(plan.startsAt)}, {time(plan.startsAt)} to {time(plan.endsAt)}
+            {plan.location ? ` · ${plan.location}` : ""}
+          </p>
+          <p className="muted" style={{ fontSize: 13 }}>
+            {q.rule === "unanimous"
+              ? q.met
+                ? "Nobody has said they can't make it."
+                : "Somebody can't make it, so it's on hold."
+              : `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ""}.`}
+            {plan.threadUrl ? (
+              <>
+                {" "}
+                <a href={plan.threadUrl}>Its thread</a>
+              </>
+            ) : null}
+            {plan.eventUrl ? (
+              <>
+                {" · "}
+                <a href={plan.eventUrl}>Its event</a>
+              </>
+            ) : null}
+            {plan.sync.state === "failing" ? ` · Calendar sync failing: ${plan.sync.lastError ?? "no reason given"}` : ""}
+          </p>
+          {act.isError ? (
+            <p className="notice error" role="alert">
+              {act.error.message}
+            </p>
+          ) : null}
+          <div className="row">
+            {plan.can.lock ? (
+              <Button type="button" disabled={act.isPending} onClick={() => setAsking("lock")}>
+                Lock it
+              </Button>
+            ) : null}
+            {plan.can.cancel ? (
+              <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setAsking("cancel")}>
+                Call it off
+              </Button>
+            ) : null}
+            {plan.can.neverHappened ? (
+              <Button type="button" variant="danger" disabled={act.isPending} onClick={() => setAsking("never")}>
+                It never happened
+              </Button>
+            ) : null}
+          </div>
+          {plan.openPollIds.length ? <p className="muted">A date poll is open to move it.</p> : null}
+          {plan.can.poll ? <PollForm busy={act.isPending} open={(dates, done) => act.mutate({ act: "poll", dates }, { onSuccess: done })} /> : null}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head label">
+          <span>Who's coming</span>
+        </div>
+        <div className="panel-body">
+          {plan.roster.length ? (
+            <ul className="people-list">
+              {plan.roster.map((r) => (
+                <li key={r.userId}>
+                  <span>{r.name}</span>
+                  <span className="muted">
+                    {r.attended === null ? (r.intent ? INTENT[r.intent] : "Not heard from") : r.attended ? "Came" : "Didn't come"}
+                    {r.note ? ` · ${r.note}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty">Nobody is on its roster.</p>
+          )}
+        </div>
+      </section>
+      {plan.logs.length ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Written down</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 12 }}>
+            {plan.logs.map((log) => (
+              <div key={log.id} className="stack" style={{ gap: 2 }}>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {log.authorName}, {stamp(log.createdAt)}
+                </span>
+                <p style={{ whiteSpace: "pre-wrap" }}>{log.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <Confirm
+        open={ask !== null}
+        heading={ask?.heading ?? ""}
+        message={ask?.message ?? ""}
+        confirmLabel={ask?.label ?? ""}
+        cancelLabel="Not yet"
+        {...(ask?.danger ? { danger: true } : {})}
+        onStConfirm={() => {
+          const which = asking;
+          setAsking(null);
+          if (which === "lock") run({ act: "lock" });
+          if (which === "cancel") run({ act: "cancel" });
+          if (which === "never") run({ act: "cancel", played: true });
+        }}
+        onStCancel={() => setAsking(null)}
+      />
+    </>
+  );
+}
+
+/** Another date: the days that might work, one per line, as Discord's modal takes them. */
+function PollForm({ busy, open }: { busy: boolean; open: (dates: string, done: () => void) => void }) {
+  const [dates, setDates] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (dates.trim()) open(dates.trim(), () => setDates(""));
+  };
+  return (
+    <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="poll-dates">Find another date: the days that might work, one per line</label>
+        <textarea id="poll-dates" rows={3} value={dates} placeholder={"Fri 9 Jan 19:00\nSat 10 Jan 14:00"} onChange={(e) => setDates(e.target.value)} />
+      </div>
+      <div className="row">
+        <SubmitButton disabled={busy || !dates.trim()}>Open a date poll</SubmitButton>
+      </div>
+    </form>
+  );
+}

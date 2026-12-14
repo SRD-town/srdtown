@@ -632,3 +632,33 @@ export const SignupFunnel = z
     pages: z.array(z.object({ target: z.string(), signedOut: z.number(), signedIn: z.number(), signups: z.number() })),
   })
   .openapi("SignupFunnel");
+
+/** A session, for whoever runs its table. Mirrors `SessionDetail` in src/console/session-detail.ts, with what they can do. */
+export const SessionPlan = z
+  .object({
+    sessionId: z.string(),
+    title: z.string(),
+    startsAt: z.number().int(),
+    endsAt: z.number().int(),
+    state: z.string(),
+    location: z.string().nullable(),
+    campaignId: z.string().nullable(),
+    quorum: Quorum,
+    roster: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        intent: z.enum(["in", "out", "maybe"]).nullable().openapi({ description: "Null is not heard from, never the same as out." }),
+        attended: z.boolean().nullable(),
+        corrected: z.boolean(),
+        note: z.string().nullable(),
+      }),
+    ),
+    threadUrl: z.string().nullable(),
+    eventUrl: z.string().nullable(),
+    sync: z.object({ state: z.enum(["not-projected", "synced", "failing"]), syncedAt: z.number().int().nullable(), lastError: z.string().nullable() }),
+    logs: z.array(z.object({ id: z.number().int(), author: z.string(), authorName: z.string(), body: z.string(), createdAt: z.number().int() })),
+    can: z.object({ poll: z.boolean(), lock: z.boolean(), cancel: z.boolean(), neverHappened: z.boolean() }),
+    openPollIds: z.array(z.string()).openapi({ description: "The date polls open on it now." }),
+  })
+  .openapi("SessionPlan");

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useIntent, type AgendaRow as Row, type Intent } from "../api.ts";
 import { time } from "../format.ts";
 import { TallySquares } from "./Squares.tsx";
@@ -70,7 +71,16 @@ export function AgendaRow({
           </span>
         </div>
       ) : null}
-      {row.role === "gm" ? <span className="pill lead">You run it</span> : null}
+      {row.role === "gm" ? (
+        row.campaignId ? (
+          // Where its GM moves it, locks it or calls it off.
+          <Link className="pill lead" to="/tables/$id/sessions/$sessionId" params={{ id: row.campaignId, sessionId: row.sessionId }}>
+            You run it
+          </Link>
+        ) : (
+          <span className="pill lead">You run it</span>
+        )
+      ) : null}
       <span className={`pill ${status.tone}`}>{status.label}</span>
       {answer && row.canAnswer && taking && simple ? (
         row.myIntent === "out" ? (

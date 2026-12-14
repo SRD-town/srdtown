@@ -1,4 +1,4 @@
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { onDay, stamp } from "../format.ts";
@@ -108,7 +108,9 @@ export function RecordTab() {
                 <ul className="plan-list">
                   {data.sessions.map((s) => (
                     <li key={s.sessionId}>
-                      <strong>{s.number !== null ? `Session ${s.number}` : "A session"}</strong>
+                      <Link to="/tables/$id/sessions/$sessionId" params={{ id, sessionId: s.sessionId }}>
+                        <strong>{s.number !== null ? `Session ${s.number}` : "A session"}</strong>
+                      </Link>
                       <span className="muted num">
                         {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ""}
                         {s.unrecorded ? `, ${s.unrecorded} not written down` : ""}

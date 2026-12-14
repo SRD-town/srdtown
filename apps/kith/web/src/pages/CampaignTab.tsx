@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { Button } from "@srdtown/ui/react/button";
 import { Confirm } from "@srdtown/ui/react/confirm";
 import { useCampaignEdit, useCampaignPlan, useCampaignTransition, type CampaignEdit, type CampaignPlan, type CampaignState } from "../api.ts";
@@ -122,7 +122,9 @@ function ComingUp({ plan }: { plan: CampaignPlan }) {
           <ul className="plan-list">
             {plan.upcoming.map((s) => (
               <li key={s.sessionId}>
-                <strong>{s.title}</strong>
+                <Link to="/tables/$id/sessions/$sessionId" params={{ id: plan.id, sessionId: s.sessionId }}>
+                  <strong>{s.title}</strong>
+                </Link>
                 <span className="muted">
                   {s.dayLabel}
                   {s.inJeopardy ? " · On hold" : ""}

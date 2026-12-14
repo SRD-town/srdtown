@@ -28,6 +28,7 @@ import { rosterRoutes } from "./roster-routes.ts";
 import { recordRoutes } from "./record-routes.ts";
 import { circleGamesRoutes } from "./circle-games-routes.ts";
 import { circleAdminRoutes } from "./circle-admin-routes.ts";
+import { sessionRoutes } from "./session-routes.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -310,6 +311,7 @@ export function v1Routes() {
   recordRoutes(v1);
   circleGamesRoutes(v1);
   circleAdminRoutes(v1);
+  sessionRoutes(v1);
   circleRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);
