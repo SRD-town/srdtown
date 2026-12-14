@@ -36,18 +36,19 @@ export async function holdsOrganiserRole(env: Env, circleId: string, userId: str
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId);
   if (!roleId || !guildId) return undefined;
 
+  let member: Awaited<ReturnType<typeof getGuildMember>>;
   try {
-    const member = await throughGovernor(env, guildId, () =>
-      getGuildMember(env, guildId, userId),
-    );
-    return member.roles.includes(roleId);
+    member = await throughGovernor(env, guildId, () => getGuildMember(env, guildId, userId));
   } catch (error) {
     // Not in the guild is an answer, not a failure: they are not an organiser.
     if (isUnknownMember(error)) return false;
-    // Anything else is Discord, or the governor in front of it, out of reach:
-    // tagged, so a caller can tell "can't say" from Kith's own failures.
+    // Anything else is the request to Discord, or the governor in front of it,
+    // failing: tagged, so a caller can tell "can't say" from Kith's own
+    // failures. Only the request is in this `try`; what Kith does with the
+    // answer is not, so a bug there stands as itself.
     throw new RoleUnreadable(error);
   }
+  return member.roles.includes(roleId);
 }
 
 /** Discord couldn't be asked whether somebody holds a circle's role. Its `cause` is why. */
