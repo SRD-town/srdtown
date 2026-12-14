@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { legacyRedirect } from "./legacy-host.ts";
+import { API_HOSTS, tokenDoorFetch } from "../api/token-door.ts";
 import type { Env } from "../env.ts";
 import { verifyDiscordRequest } from "../discord/verify.ts";
 import { handleInteraction } from "../discord/interactions.ts";
@@ -47,8 +48,24 @@ function withQuery(path: string, key: string, value: string): string {
 
 const LEGACY_DIRECTORY = "/api/hub/campaigns";
 
+/** The request's execution context, or none (a test's bare `app.fetch`). */
+function executionOf(c: { executionCtx: unknown }) {
+  try {
+    return c.executionCtx as Parameters<typeof tokenDoorFetch>[2];
+  } catch {
+    return undefined;
+  }
+}
+
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>();
+
+  // api.kith.town is the token door, and nothing else (src/api/token-door.ts).
+  app.use("*", async (c, next) => {
+    if (API_HOSTS.includes(new URL(c.req.url).hostname)) return tokenDoorFetch(c.req.raw, c.env, executionOf(c));
+    await next();
+    return undefined;
+  });
 
   app.use("*", async (c, next) => {
     const to = legacyRedirect(c.req.method, new URL(c.req.url));

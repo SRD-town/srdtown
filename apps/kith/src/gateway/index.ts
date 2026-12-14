@@ -2,6 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { Hono } from "hono";
 import type { Env } from "../env.ts";
 import { v1Routes } from "../api/v1/routes.ts";
+import { OTHER_DOOR_REFUSAL, otherDoorAllows } from "../api/doors.ts";
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -24,19 +25,6 @@ export const GATEWAY_SITES: ReadonlySet<string> = new Set(["salvageunion", "dual
 /** The header a site names its signed-in person in: their Discord id. */
 export const VIEWER_HEADER = "kith-viewer";
 
-/**
- * The writes a site may make for its person: their own answers, nothing that
- * runs a table. Anything else that is not a read answers 403.
- */
-const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
-  ["PUT", /^\/sessions\/[^/]+\/rsvp$/],
-  ["PUT", /^\/polls\/[^/]+\/response$/],
-  ["PUT", /^\/campaigns\/[^/]+\/signup$/],
-  ["PUT", /^\/homes\/[^/]+\/character$/],
-  ["POST", /^\/homes\/[^/]+\/stop$/],
-  ["POST", /^\/homes\/[^/]+\/suggestions$/],
-];
-
 const SNOWFLAKE = /^\d{17,20}$/;
 
 type Code = "invalid" | "forbidden" | "not_found";
@@ -50,10 +38,7 @@ export function siteOf(props: unknown): string | undefined {
 }
 
 /** May a gateway caller make this request at all, before `/v1` reads it. */
-export function gatewayAllows(method: string, path: string): boolean {
-  if (method === "GET" || method === "HEAD") return true;
-  return PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path));
-}
+export const gatewayAllows: (method: string, path: string) => boolean = otherDoorAllows;
 
 /** One request through the gateway, for the site its binding names. */
 export async function gatewayFetch(request: Request, env: Env, ctx: ExecutionContext, props: unknown): Promise<Response> {
@@ -64,7 +49,7 @@ export async function gatewayFetch(request: Request, env: Env, ctx: ExecutionCon
   if (!url.pathname.startsWith("/v1/")) return refuse("not_found", "No such route.");
   const path = url.pathname.slice("/v1".length);
   if (!gatewayAllows(request.method, path)) {
-    return refuse("forbidden", "Through the gateway, Kith takes a player's own answers only. Run a table on kith.town.");
+    return refuse("forbidden", OTHER_DOOR_REFUSAL);
   }
 
   const viewer = request.headers.get(VIEWER_HEADER) ?? undefined;

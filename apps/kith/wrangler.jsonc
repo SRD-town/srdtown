@@ -20,7 +20,9 @@
   "routes": [
     { "pattern": "kith.town", "custom_domain": true },
     { "pattern": "kith.alxjrvs.com", "custom_domain": true },
-    { "pattern": "orrey.alxjrvs.com", "custom_domain": true }
+    { "pattern": "orrey.alxjrvs.com", "custom_domain": true },
+    // The token door, /v1 for anybody's program (src/api/token-door.ts).
+    { "pattern": "api.kith.town", "custom_domain": true }
   ],
   "workers_dev": true,
 

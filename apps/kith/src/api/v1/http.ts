@@ -12,7 +12,7 @@ export type V1Env = { Bindings: Env; Variables: { userId: string | undefined; vi
  * the sign-in cookie) or a sister site's, through the KithGateway service
  * binding (`src/gateway/`), named by the binding.
  */
-export type Via = "site" | `gateway:${string}`;
+export type Via = "site" | "token" | `gateway:${string}`;
 
 type Code = z.infer<typeof ErrorBody>["error"]["code"];
 const STATUS = {

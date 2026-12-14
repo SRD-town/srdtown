@@ -28,6 +28,10 @@ const kith = kithGateway(env.KITH, discordId) // leave the id out for what anybo
 const agenda = await kith.agenda()
 ```
 
-Kith lets in only the sites it names, and through the gateway it takes every read and a player's own answers (a session, a poll, a sign-up); running a table stays on kith.town. A token door for everybody else follows.
+Kith lets in only the sites it names, and through the gateway it takes every read and a player's own answers (a session, a poll, a sign-up); running a table stays on kith.town. Anybody else's program uses a token, made on [their Profile](https://kith.town/profile), at `api.kith.town/v1`, with the same reads and answers:
+
+```ts
+const kith = kithClient({ baseUrl: 'https://api.kith.town/v1', headers: { authorization: `Bearer ${token}` } })
+```
 
 MIT. Part of [SRD.town](https://srd.town).
