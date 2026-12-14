@@ -350,7 +350,7 @@ export async function namedFor(
   env: Env,
   deciderId: string,
   kept: HeldSignup[],
-  runsCircle: Map<string, Promise<boolean>> = new Map(),
+  runsCircle?: (circleId: string) => Promise<boolean>,
 ): Promise<string[]> {
   if (kept.length === 0) return [];
   const rows = await db(env)
@@ -360,15 +360,18 @@ export async function namedFor(
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
   // Whether they run each circle is asked once per circle (once per page, when
-  // the caller shares `runsCircle` across calls), Discord's role
+  // the caller passes its own `runsCircle`), Discord's role
   // included; a table's own GMs are then `canAct` from Kith's rows alone (no
   // roles passed, so no second Discord call). Discord failing reads as "can't
   // see": the table is counted, not named, and the answer still goes through.
-  const runs = (circleId: string) => {
-    let asked = runsCircle.get(circleId);
-    if (!asked) runsCircle.set(circleId, (asked = canAct(env, deciderId, { circleId }).catch(() => false)));
-    return asked;
-  };
+  const asked = new Map<string, Promise<boolean>>();
+  const runs =
+    runsCircle ??
+    ((circleId: string) => {
+      let answer = asked.get(circleId);
+      if (!answer) asked.set(circleId, (answer = canAct(env, deciderId, { circleId }).catch(() => false)));
+      return answer;
+    });
   const named: string[] = [];
   let hidden = 0;
   for (const signup of kept) {

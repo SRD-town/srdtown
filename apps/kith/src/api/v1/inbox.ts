@@ -61,7 +61,8 @@ function actsMemo(env: Env, userId: string) {
     const key = `${circleId}:${campaignId ?? ""}`;
     let answer = memo.get(key);
     if (!answer) {
-      answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId });
+      // Discord failing reads as "not theirs" for every reader of the page, never as a broken inbox.
+      answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId }).catch(() => false);
       memo.set(key, answer);
     }
     return answer;
@@ -175,18 +176,11 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .orderBy(desc(schema.serverRequests.createdAt))
     .all();
   const out: Item[] = [];
-  // One answer per circle for this whole page, however many are at the door,
-  // asked only once somebody is: the home circle's is the page's own `acts`.
-  // Discord failing reads as "not theirs", never as a broken inbox.
-  const runsCircle = new Map<string, Promise<boolean>>();
-  const runsHome = () => {
-    let asked = runsCircle.get(HOME_CIRCLE);
-    if (!asked) runsCircle.set(HOME_CIRCLE, (asked = acts(HOME_CIRCLE).catch(() => false)));
-    return asked;
-  };
+  // Every circle is asked through the page's own `acts`, once for the whole
+  // page however many are at the door, and only once somebody is.
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
-    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await runsHome());
+    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
     if (!mine) continue;
     const signups = await signupsOf(env, request.userId);
     out.push({
@@ -196,7 +190,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
       circleId: HOME_CIRCLE,
       table: null,
       person: personFrom(user),
-      tables: await namedFor(env, userId, signups, runsCircle),
+      tables: await namedFor(env, userId, signups, (circleId) => acts(circleId)),
     });
   }
   return out;
