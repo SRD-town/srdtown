@@ -14,6 +14,20 @@ const { campaigns } = await kith.campaigns()
 await kith.rsvp(sessionId, { intent: 'in', note: 'running late' })
 ```
 
-Today `/v1` is signed in with kith.town's own cookie, so the client works from kith.town's pages. A service-binding door for the JRVS.works sites and a token door for everybody else follow.
+On kith.town's pages `/v1` is signed in with Kith's own cookie. A sister site's Worker reaches it through the KithGateway service binding instead, as the person the site signed in with Discord:
+
+```jsonc
+// the site's wrangler.jsonc
+"services": [{ "binding": "KITH", "service": "kith", "entrypoint": "KithGateway", "props": { "site": "<its name>" } }]
+```
+
+```ts
+import { kithGateway } from '@srdtown/kith'
+
+const kith = kithGateway(env.KITH, discordId) // leave the id out for what anybody may read
+const agenda = await kith.agenda()
+```
+
+Kith lets in only the sites it names, and through the gateway it shows what a player sees and takes their own answers (a session, a poll, a sign-up); running a table stays on kith.town. A token door for everybody else follows.
 
 MIT. Part of [SRD.town](https://srd.town).

@@ -110,6 +110,29 @@ const CODES: readonly ErrorCode[] = [
   'internal'
 ]
 
+/** A service binding to Kith's KithGateway entrypoint, as a Worker sees it. */
+export interface KithBinding {
+  fetch(request: Request): Promise<Response>
+}
+
+/** The header the gateway reads the signed-in person from: their Discord id. */
+export const KITH_VIEWER_HEADER = 'kith-viewer'
+
+/**
+ * Kith's `/v1` through the KithGateway service binding, for a sister site's
+ * Worker, as the person it signed in with Discord (`viewer`, their Discord id;
+ * leave it out for what anybody may read). The gateway answers what a player reads and
+ * a player's own answers; running a table stays on kith.town.
+ */
+export function kithGateway(binding: KithBinding, viewer?: string): KithClient {
+  return kithClient({
+    baseUrl: 'https://kith/v1',
+    fetch: request => binding.fetch(request),
+    // An empty id goes through, so the gateway refuses it rather than reading it as nobody.
+    ...(viewer !== undefined ? { headers: { [KITH_VIEWER_HEADER]: viewer } } : {})
+  })
+}
+
 export function kithClient(options: KithClientOptions = {}): KithClient {
   const given = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '')
   // A relative base (`/api/v1`) is the page's own origin, as fetch would read it; off a page there is none.

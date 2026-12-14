@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import doc from '../openapi.json'
-import { KithError, kithClient } from '../src/index'
+import { KITH_VIEWER_HEADER, KithError, kithClient, kithGateway } from '../src/index'
 
 type Seen = { method: string; url: string; headers: Headers; body: string }
 
@@ -113,5 +113,20 @@ describe('the contract', () => {
         .catch((e: KithError) => e.code)
       expect(known).toBe(code)
     }
+  })
+})
+
+describe('kithGateway', () => {
+  test('calls the binding under /v1, naming the person', async () => {
+    const f = fake(200, { campaigns: [] })
+    await kithGateway({ fetch: f.fetch }, '300000000000000003').campaigns()
+    expect(f.seen[0]?.url).toBe('https://kith/v1/campaigns')
+    expect(f.seen[0]?.headers.get(KITH_VIEWER_HEADER)).toBe('300000000000000003')
+  })
+
+  test('names nobody when it is given nobody', async () => {
+    const f = fake(200, { id: 'c1' })
+    await kithGateway({ fetch: f.fetch }).campaign('c1')
+    expect(f.seen[0]?.headers.has(KITH_VIEWER_HEADER)).toBe(false)
   })
 })
