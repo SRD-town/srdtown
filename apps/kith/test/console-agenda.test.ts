@@ -2,9 +2,8 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { createApp } from "../src/http/app.ts";
-import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { agendaBetween, windowAround } from "../src/console/agenda.ts";
+import { agendaFor } from "../src/hub/agenda.ts";
 import { upcomingWithTotal } from "../src/commands/upcoming.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
@@ -16,33 +15,13 @@ import { resetSettings } from "./reset-settings.ts";
  * count at all, and that "no reply" is a roster fact rather than a zero — plus
  * that `/upcoming` now reads this and gets the same numbers it always did.
  */
-const app = createApp();
 const realFetch = globalThis.fetch;
 const ORGANISER_ROLE = "role-organiser";
 const NOW = new Date("2037-11-01T12:00:00Z");
 const START = Math.floor(NOW.getTime() / 1000);
 const DAY = 86_400;
-
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: "a-secret",
-    DISCORD_APPLICATION_ID: "app-1",
-    DISCORD_CLIENT_SECRET: "shh",
-    DISCORD_BOT_TOKEN: "bot-token",
-  };
-}
-
-async function get(path: string, withCookie = true) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      headers: withCookie
-        ? { cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), "1001", new Date())}` }
-        : {},
-    }),
-    consoleEnv(),
-  );
-}
+/** The site's agenda as somebody who may see every table. */
+const ORGANISER = { userId: "1001", organiser: true };
 
 async function person(id: string) {
   await db(env)
@@ -235,39 +214,6 @@ describe("jeopardy", () => {
   });
 });
 
-describe("the route", () => {
-  it("answers the envelope", async () => {
-    await campaign("umbra");
-    await session("a", "umbra", START + DAY);
-
-    const res = await get(`/api/agenda?from=${START}&to=${START + 30 * DAY}`);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { asOf: number; rows: { sessionId: string }[] };
-    expect(typeof body.asOf).toBe("number");
-    expect(body.rows.map((row) => row.sessionId)).toEqual(["a"]);
-  });
-
-  it("takes a window, and defaults to the fortnight ahead", async () => {
-    await campaign("umbra");
-    await session("far", "umbra", START + 60 * DAY);
-
-    // The default is a fortnight from *now*, which this session is well past.
-    expect(((await (await get("/api/agenda")).json()) as { rows: [] }).rows).toEqual([]);
-
-    const res = await get(`/api/agenda?from=${START}&to=${START + 90 * DAY}`);
-    expect(((await res.json()) as { rows: { sessionId: string }[] }).rows).toHaveLength(1);
-  });
-
-  it("refuses a window that is not one", async () => {
-    expect((await get(`/api/agenda?from=${START}&to=${START}`)).status).toBe(400);
-    expect((await get("/api/agenda?from=not&to=a-number")).status).toBe(400);
-  });
-
-  it("is behind the same gate as everything else", async () => {
-    expect((await get("/api/agenda", false)).status).toBe(401);
-  });
-});
-
 describe("what /upcoming gets from it", () => {
   it("is the same numbers, from the one query", async () => {
     await campaign("umbra", { quorum: 2 });
@@ -334,8 +280,7 @@ describe("grouping by day", () => {
     const at = Date.parse("2037-11-07T23:30:00Z") / 1000;
     await session("s", "umbra", at);
 
-    const res = await get(`/api/agenda?from=${START}&to=${START + 30 * DAY}`);
-    const body = (await res.json()) as { rows: { day: string }[] };
+    const body = await agendaFor(env, ORGANISER, "public", NOW, 30);
 
     // Already the 8th in Auckland. Two people in two zones must not see a
     // session fall on different days — the guild's zone is the one that decides.
@@ -348,8 +293,7 @@ describe("grouping by day", () => {
 
     // `SETTING_DEFAULTS` names Europe/London, and a default stated next to its
     // key is not the same thing as a silent UTC.
-    const res = await get(`/api/agenda?from=${START}&to=${START + 30 * DAY}`);
-    const body = (await res.json()) as { rows: { day: string }[] };
+    const body = await agendaFor(env, ORGANISER, "public", NOW, 30);
     expect(body.rows[0]?.day).toBe("2037-11-07");
   });
 });

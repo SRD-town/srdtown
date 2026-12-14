@@ -2,8 +2,6 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { createApp } from "../src/http/app.ts";
-import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import {
   auditActors,
   auditLine,
@@ -21,34 +19,12 @@ import { resetSettings } from "./reset-settings.ts";
  * audit log grows at the head, so the pager is tested against a write landing
  * between two fetches — which is the ordinary case, not an edge one.
  */
-const app = createApp();
 const realFetch = globalThis.fetch;
 const NOW = new Date("2026-09-14T18:51:00Z");
 const seconds = Math.floor(NOW.getTime() / 1000);
 const ORGANISER_ROLE = "role-organiser";
 
 let roles = [ORGANISER_ROLE];
-
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: "a-secret",
-    DISCORD_APPLICATION_ID: "app-1",
-    DISCORD_CLIENT_SECRET: "shh",
-    DISCORD_BOT_TOKEN: "bot-token",
-  };
-}
-
-async function get(path: string) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      headers: {
-        cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), "1001", new Date())}`,
-      },
-    }),
-    consoleEnv(),
-  );
-}
 
 async function person(id: string, name: string) {
   await db(env)
@@ -252,31 +228,5 @@ describe("the line", () => {
 
   it("renders in the zone it is given", async () => {
     expect(auditLine(base, "Pacific/Auckland")).toMatch(/^06:51 /);
-  });
-});
-
-describe("the gate", () => {
-  it("is on the route, and refuses the whole view", async () => {
-    await entry("e0", 0);
-    roles = [];
-
-    // Asked once, for the request. A gate asked per row is a filter, and a
-    // filter with a bug shows one row too many.
-    expect((await get("/api/audit")).status).toBe(403);
-    expect((await get("/api/audit/actors")).status).toBe(403);
-  });
-
-  it("answers an organiser with the page and its cursor", async () => {
-    for (let i = 0; i < 3; i++) await entry(`e${i}`, i);
-
-    const res = await get("/api/audit?limit=2");
-    const body = (await res.json()) as {
-      rows: AuditRow[];
-      cursor: string | null;
-    };
-
-    expect(res.status).toBe(200);
-    expect(body.rows.map((row) => row.id)).toEqual(["e2", "e1"]);
-    expect(body.cursor).not.toBeNull();
   });
 });

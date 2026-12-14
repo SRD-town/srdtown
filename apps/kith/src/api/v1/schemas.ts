@@ -174,7 +174,20 @@ export const InboxItem = z
       tables: z.array(z.string()).openapi({ description: "The tables they signed up to." }),
     }),
     z.object({ kind: z.literal("recap"), ...inboxBase, session: InboxSession }),
-    z.object({ kind: z.literal("stop-sign"), ...inboxBase, game: z.string(), person: orNull(Person) }),
+    z.object({
+      kind: z.literal("stop-sign"),
+      ...inboxBase,
+      game: z.string(),
+      person: orNull(Person),
+      delivery: z
+        .object({
+          posted: z.boolean().openapi({ description: "The alert is up in the game's Discord channel." }),
+          unconfirmed: z.boolean().openapi({ description: "Kith asked Discord to post it and never heard back." }),
+          emailed: z.boolean().openapi({ description: "The stop-sign email went out." }),
+          lastError: orNull(z.string()).openapi({ description: "The last thing that went wrong delivering it." }),
+        })
+        .openapi({ description: "Whether the alert reached anybody." }),
+    }),
     z.object({
       kind: z.literal("suggestion"),
       ...inboxBase,
@@ -317,6 +330,7 @@ export const CatalogEntry = z
     minPlayers: z.number().int().nullable(),
     maxPlayers: z.number().int().nullable(),
     defaultDurationMinutes: z.number().int().nullable(),
+    circleId: z.string().openapi({ description: "The circle that keeps it." }),
   })
   .openapi("CatalogEntry");
 
@@ -452,3 +466,226 @@ export const CircleOrganisers = z
     role: z.boolean().openapi({ description: "Whether its server's organiser role also lets its holders run it." }),
   })
   .openapi("CircleOrganisers");
+
+const CampaignStateEnum = z.enum(["FORMING", "RUNNING", "HIATUS", "CONCLUDED"]);
+
+/** A table's plan, for its Campaign tab: where it is in its life, how it runs, what is coming. */
+export const CampaignPlan = z
+  .object({
+    id: z.string(),
+    circleId: z.string(),
+    name: z.string(),
+    kind: z.enum(["run", "play", "tracked"]),
+    state: CampaignStateEnum,
+    nextStates: z.array(CampaignStateEnum).openapi({ description: "Where it may go from here. Empty once concluded." }),
+    gameId: z.string().nullable(),
+    gameName: z.string().nullable(),
+    quorum: z.number().int().nullable(),
+    capacity: z.number().int().nullable(),
+    maxSessions: z.number().int().nullable(),
+    firstSessionNumber: z.number().int(),
+    remaining: z.number().int().nullable().openapi({ description: "Sessions left to play, or null when it is open-ended." }),
+    cadence: z.object({
+      anchor: z.number().int().nullable().openapi({ description: "Unix seconds of a session the cadence counts from." }),
+      intervalWeeks: z.number().int().nullable(),
+      stated: z.boolean().openapi({ description: "Both halves are set, so Kith makes its sessions." }),
+    }),
+    autoResolvePolls: z.boolean(),
+    locationType: z.enum(["external", "voice"]),
+    colour: z.number().int().nullable(),
+    discordChannelId: z.string().nullable(),
+    discordRoleId: z.string().nullable(),
+    discordVoiceChannelId: z.string().nullable(),
+    channelUrl: z.string().nullable(),
+    staging: z.boolean().openapi({ description: "A test table: it posts only to the Staging channels." }),
+    runsCircle: z
+      .boolean()
+      .openapi({ description: "Whether you run its circle, and so may change its Discord channels, role and test flag." }),
+    games: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "Its circle's games, to pick from." }),
+    upcoming: z.array(
+      z.object({
+        sessionId: z.string(),
+        title: z.string(),
+        startsAt: z.number().int(),
+        endsAt: z.number().int(),
+        day: z.string(),
+        dayLabel: z.string(),
+        state: z.string(),
+        inJeopardy: z.boolean(),
+      }),
+    ),
+    upcomingNote: z.string().nullable().openapi({ description: "Why nothing is coming up, in words, or null when something is." }),
+  })
+  .openapi("CampaignPlan");
+export type CampaignPlan = z.infer<typeof CampaignPlan>;
+
+/** A table's roster, for its Roster tab. */
+export const RosterMembers = z
+  .object({
+    members: z.array(
+      z.object({
+        person: Person,
+        role: z.enum(["gm", "player"]),
+        characterName: z.string().nullable(),
+      }),
+    ),
+  })
+  .openapi("RosterMembers");
+export type RosterMembers = z.infer<typeof RosterMembers>;
+
+/** A table's record, for its Record tab: what it has played, who keeps coming, its open polls. */
+export const CampaignRecord = z
+  .object({
+    sessions: z.array(
+      z.object({
+        sessionId: z.string(),
+        number: z.number().int().nullable(),
+        startsAt: z.number().int(),
+        came: z.number().int(),
+        missed: z.number().int(),
+        unrecorded: z.number().int().openapi({ description: "Seats nobody wrote the register for: counted neither way." }),
+      }),
+    ),
+    members: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        played: z.number().int(),
+        attended: z.number().int(),
+        rate: z.number().nullable().openapi({ description: "Null until enough sessions are played for a rate to mean anything." }),
+        noShowStreak: z.number().int().openapi({ description: "The current run of saying in and not coming." }),
+      }),
+    ),
+    note: z.string().nullable().openapi({ description: "Why there is nothing to show yet, in words." }),
+    polls: z.array(
+      z.object({
+        pollId: z.string(),
+        closesAt: z.number().int().nullable(),
+        postUrl: z.string().nullable(),
+        rosterSize: z.number().int(),
+        waitingOn: z.enum(["responses", "gm", "organiser"]),
+        dates: z.array(
+          z.object({
+            startsAt: z.number().int(),
+            yes: z.number().int(),
+            gmAvailable: z.boolean().nullable(),
+            proposed: z.boolean(),
+          }),
+        ),
+      }),
+    ),
+    autoResolvePolls: z.boolean(),
+    schedule: z
+      .object({
+        mostRescheduled: z
+          .object({ sessionId: z.string(), number: z.number().int().nullable(), moves: z.number().int() })
+          .nullable()
+          .openapi({ description: "The session that moved most; null when nothing ever has." }),
+        averageLeadSeconds: z
+          .number()
+          .nullable()
+          .openapi({ description: "Mean seconds from a session being made to its confirming; null when none has confirmed." }),
+        confirmed: z.number().int().openapi({ description: "How many confirmed sessions the average is over." }),
+      })
+      .openapi({ description: "How its sessions have moved and confirmed." }),
+  })
+  .openapi("CampaignRecord");
+export type CampaignRecord = z.infer<typeof CampaignRecord>;
+
+/** One of a circle's games, with the tables that play it, for its Games page. */
+export const CircleGame = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    minPlayers: z.number().int().nullable(),
+    maxPlayers: z.number().int().nullable(),
+    defaultDurationMinutes: z.number().int().nullable(),
+    staging: z.boolean(),
+    tables: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "The tables that play it: it can't be deleted while any do." }),
+  })
+  .openapi("CircleGame");
+
+/** One of a circle's settings, for its Circle page. Mirrors `SettingField` in src/console/settings.ts. */
+export const CircleSetting = z
+  .object({
+    key: z.string(),
+    label: z.string(),
+    kind: z.enum(["text", "number", "list", "zone"]),
+    help: z.string(),
+    caveat: z.string().optional(),
+    value: z.unknown(),
+    fallback: z.unknown(),
+    max: z.number().optional(),
+    writable: z.boolean(),
+  })
+  .openapi("CircleSetting");
+
+/** One change in a circle, newest first. Mirrors `AuditRow` in src/console/audit.ts, with its line. */
+export const CircleChange = z
+  .object({
+    id: z.string(),
+    actorUserId: z.string().nullable().openapi({ description: "Null is Kith itself: the clock." }),
+    actorName: z.string().nullable(),
+    action: z.string(),
+    targetType: z.string(),
+    targetId: z.string(),
+    detail: z.unknown(),
+    createdAt: z.number().int(),
+    line: z.string().openapi({ description: "The change in one line, in the circle's time." }),
+  })
+  .openapi("CircleChange");
+
+const Held = z.object({ kind: z.literal("campaign"), id: z.string(), name: z.string(), state: z.enum(["in", "waitlisted", "interested"]) });
+
+/** Somebody at a circle's door. Mirrors `DoorRow` in src/hub/server-door.ts. */
+export const DoorEntry = z
+  .object({
+    person: Person,
+    state: z.enum(["pending", "approved", "declined"]),
+    askedAt: z.number().int(),
+    decidedAt: z.number().int().nullable(),
+    invite: z.string().nullable(),
+    signups: z.array(Held),
+  })
+  .openapi("DoorEntry");
+
+/** Where people get stuck on the way in. Mirrors `FunnelView` in src/obs/funnel.ts, with views by page. */
+export const SignupFunnel = z
+  .object({
+    counts: z.array(z.object({ step: z.string(), n: z.number().int() })),
+    notJoined: z.array(z.object({ person: Person, letInAt: z.number().int().nullable(), inviteExpiresAt: z.number().int().nullable() })),
+    failures: z.array(z.object({ at: z.number().int(), step: z.string(), person: Person.nullable(), target: z.string().nullable(), detail: z.string().nullable() })),
+    unconfirmed: z.array(z.object({ username: z.string(), target: z.string(), at: z.number().int() })),
+    pages: z.array(z.object({ target: z.string(), signedOut: z.number(), signedIn: z.number(), signups: z.number() })),
+  })
+  .openapi("SignupFunnel");
+
+/** A session, for whoever runs its table. Mirrors `SessionDetail` in src/console/session-detail.ts, with what they can do. */
+export const SessionPlan = z
+  .object({
+    sessionId: z.string(),
+    title: z.string(),
+    startsAt: z.number().int(),
+    endsAt: z.number().int(),
+    state: z.string(),
+    location: z.string().nullable(),
+    campaignId: z.string().nullable(),
+    quorum: Quorum,
+    roster: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        intent: z.enum(["in", "out", "maybe"]).nullable().openapi({ description: "Null is not heard from, never the same as out." }),
+        attended: z.boolean().nullable(),
+        corrected: z.boolean(),
+        note: z.string().nullable(),
+      }),
+    ),
+    threadUrl: z.string().nullable(),
+    eventUrl: z.string().nullable(),
+    sync: z.object({ state: z.enum(["not-projected", "synced", "failing"]), syncedAt: z.number().int().nullable(), lastError: z.string().nullable() }),
+    logs: z.array(z.object({ id: z.number().int(), author: z.string(), authorName: z.string(), body: z.string(), createdAt: z.number().int() })),
+    can: z.object({ poll: z.boolean(), lock: z.boolean(), cancel: z.boolean(), neverHappened: z.boolean() }),
+    openPollIds: z.array(z.string()).openapi({ description: "The date polls open on it now." }),
+  })
+  .openapi("SessionPlan");

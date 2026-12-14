@@ -59,7 +59,7 @@ const removeRoute = createRoute({
 });
 
 /** The circle's id, when this person may run it. A failed Discord lookup is a refusal, never a 500. */
-async function circleToRun(env: Env, id: string, userId: string | undefined): Promise<string | undefined> {
+export async function circleToRun(env: Env, id: string, userId: string | undefined): Promise<string | undefined> {
   if (!userId) return undefined;
   const circle = await db(env).select({ id: schema.circles.id }).from(schema.circles).where(eq(schema.circles.id, id)).get();
   if (!circle) return undefined;

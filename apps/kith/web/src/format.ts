@@ -93,3 +93,11 @@ export function leadChip(game: Pick<GameSummary, "kind" | "lead">): string | nul
   if (!game.lead) return null;
   return `GM: ${game.lead.name}`;
 }
+
+/** A span of seconds the way somebody would say it: minutes, hours, or days. */
+export function span(seconds: number): string {
+  const h = seconds / 3600;
+  if (h < 1) return `${Math.round(seconds / 60)} minutes`;
+  if (h < 48) return `${Math.round(h)} hours`;
+  return `${Math.round(h / 24)} days`;
+}

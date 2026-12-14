@@ -9,11 +9,16 @@ import { issueSession, SESSION_COOKIE } from "../src/console/cookies.ts";
 import { sessionFrom } from "../src/console/session.ts";
 import { storedTokens } from "../src/console/oauth.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
+
+const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`;
 
 /**
- * The gate, and the rotating pair behind it. The important claim is that a
- * permission is read from Discord with the bot token on every request — so
- * nothing a person holds is ever consulted about what they may do.
+ * Who may run a circle, read the way the dashboard reads it, and the rotating
+ * pair behind sign-in. The important claim is that a permission is read from
+ * Discord with the bot token — so nothing a person holds is ever consulted
+ * about what they may do. A circle's settings are only its runners', so they
+ * stand in for every page that is.
  */
 const app = createApp();
 const realFetch = globalThis.fetch;
@@ -69,6 +74,7 @@ async function seedUser(id: string, expiresAt = seconds + 86_400) {
 
 beforeEach(async () => {
   calls = [];
+  forgetOrganisers();
   memberResponse = () => Response.json({ roles: [ORGANISER_ROLE], user: { id: "1001" } });
   tokenResponse = () =>
     Response.json({ access_token: "at-new", refresh_token: "rt-new", expires_in: 604_800 });
@@ -99,26 +105,16 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-describe("the gate", () => {
-  it("turns away somebody with no cookie at all", async () => {
-    const response = await api("/api/me");
-    expect(response.status).toBe(401);
-    // Nothing was asked of Discord about a person who is not signed in.
+describe("who may run the circle", () => {
+  it("turns away somebody with no cookie at all, asking Discord nothing", async () => {
+    expect((await api(RUNNERS_ONLY)).status).toBe(401);
     expect(calls).toEqual([]);
-  });
-
-  it("turns away a cookie whose token pair is gone", async () => {
-    const response = await api("/api/me", await cookieFor("1001"));
-    expect(response.status).toBe(401);
   });
 
   it("lets an organiser through, having asked Discord as the bot", async () => {
     await seedUser("1001");
 
-    const response = await api("/api/me", await cookieFor("1001"));
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ userId: "1001" });
+    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(200);
 
     const member = calls.find((call) => call.url.includes("/members/"));
     expect(member?.url).toContain("/guilds/g1/members/1001");
@@ -127,22 +123,18 @@ describe("the gate", () => {
     expect(calls.every((call) => call.auth !== "Bearer at-old")).toBe(true);
   });
 
-  it("answers 403, not a redirect, to somebody without the role", async () => {
+  it("answers somebody without the role as though the page weren't there", async () => {
     await seedUser("1001");
     memberResponse = () => Response.json({ roles: ["role-someone-else"] });
 
-    const response = await api("/api/me", await cookieFor("1001"));
-
-    // 403 because the caller is fetch from the SPA: a 302 to Discord arrives as
-    // an opaque CORS failure rather than as "you are not allowed".
-    expect(response.status).toBe(403);
+    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
   });
 
-  it("treats somebody who has left the guild as not an organiser", async () => {
+  it("treats somebody who has left the server as not an organiser", async () => {
     await seedUser("1001");
     memberResponse = () => Response.json({ message: "Unknown Member", code: 10007 }, { status: 404 });
 
-    expect((await api("/api/me", await cookieFor("1001"))).status).toBe(403);
+    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
   });
 
   it("fails closed when the organiser role has not been seeded", async () => {
@@ -151,38 +143,36 @@ describe("the gate", () => {
 
     // Nobody being an organiser is wrong in a way somebody notices at once.
     // Everybody being one is wrong in a way nobody notices until it matters.
-    const response = await api("/api/me", await cookieFor("1001"));
-
-    // 503, not 403: Kith does not know which role administers, and saying so
-    // beats sending somebody hunting for a permission they already have.
-    expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining("discord.organiser_role_id"),
-    });
+    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
   });
 
   it("lets the circle's owner and a stored organiser through without the role, and asks Discord nothing", async () => {
     await seedUser("1001");
     await seedUser("1002");
     await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID);
-    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = 'kith'").run();
+    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
     await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "1002" });
 
-    expect((await api("/api/me", await cookieFor("1001"))).status).toBe(200);
-    expect((await api("/api/me", await cookieFor("1002"))).status).toBe(200);
-    expect(calls.some((call) => call.url.includes("/members/"))).toBe(false);
+    try {
+      expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(200);
+      expect((await api(RUNNERS_ONLY, await cookieFor("1002"))).status).toBe(200);
+      expect(calls.some((call) => call.url.includes("/members/"))).toBe(false);
+    } finally {
+      await env.DB.prepare("UPDATE circles SET owner_user_id = NULL WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
+      await env.DB.prepare("DELETE FROM circle_organisers").run();
+    }
   });
 
   it("reads the role again on the next request", async () => {
     await seedUser("1001");
     const cookie = await cookieFor("1001");
 
-    expect((await api("/api/me", cookie)).status).toBe(200);
+    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(200);
     memberResponse = () => Response.json({ roles: [] });
 
     // Nothing is cached and nothing is in the cookie, so losing the role in
     // Discord is a permission gone now rather than at the next login.
-    expect((await api("/api/me", cookie)).status).toBe(403);
+    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(404);
   });
 });
 

@@ -273,15 +273,16 @@ describe("saying in or out from the site", () => {
 
 describe("organisers writing a listing", () => {
   it("is organisers only, sets who may see it, leaves its words to the Table Page tab, and is audited", async () => {
-    const refused = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1001"), { visibility: "members" });
-    expect(refused.status).toBe(403);
+    const refused = await call("PUT", "/api/v1/tables/campaign/hollowmere/listing", await as("1001"), { visibility: "members" });
+    // Somebody else's table answers as though there were none.
+    expect(refused.status).toBe(404);
 
     roles["1003"] = [ORGANISER_ROLE];
     for (const words of [{ pitch: "A drowned town." }, { heroUrl: "https://example.com/a.jpg" }, { tagline: "x" }, { soundUrl: "https://example.com/a.mp3" }]) {
-      expect((await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), words)).status).toBe(400);
+      expect((await call("PUT", "/api/v1/tables/campaign/hollowmere/listing", await as("1003"), words)).status).toBe(400);
     }
 
-    const ok = await call("PATCH", "/api/campaigns/hollowmere/listing", await as("1003"), { visibility: "members" });
+    const ok = await call("PUT", "/api/v1/tables/campaign/hollowmere/listing", await as("1003"), { visibility: "members" });
     expect(ok.status).toBe(200);
     const row = await db(env).select().from(schema.campaigns).all();
     expect(row.find((c) => c.id === "hollowmere")).toMatchObject({ visibility: "members" });
@@ -291,9 +292,9 @@ describe("organisers writing a listing", () => {
 
   it("edits the catalog entry", async () => {
     roles["1003"] = [ORGANISER_ROLE];
-    const ok = await call("PATCH", "/api/games/arcs/catalog", await as("1003"), { summary: "Space knives.", category: "board" });
+    const ok = await call("PATCH", `/api/v1/circles/${FIRST_CIRCLE_ID}/games/arcs/catalog`, await as("1003"), { summary: "Space knives.", category: "board" });
     expect(ok.status).toBe(200);
-    const bad = await call("PATCH", "/api/games/arcs/catalog", await as("1003"), { category: "card" });
+    const bad = await call("PATCH", `/api/v1/circles/${FIRST_CIRCLE_ID}/games/arcs/catalog`, await as("1003"), { category: "card" });
     expect(bad.status).toBe(400);
   });
 });
@@ -638,7 +639,7 @@ describe("the public campaigns feed", () => {
     const { campaigns } = (await old.json()) as Feed;
     expect(campaigns).toEqual((await feed()).campaigns);
     // Nothing else of the old site API is left.
-    expect((await call("GET", "/api/hub/listings")).status).toBe(401);
+    expect((await call("GET", "/api/hub/listings")).status).toBe(404);
   });
 
   it("is the stranger's list whoever asks, an organiser included", async () => {

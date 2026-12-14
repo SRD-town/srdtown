@@ -34,15 +34,6 @@ function consoleEnv() {
   };
 }
 
-async function get(path: string) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      headers: { cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), "1001", new Date())}` },
-    }),
-    consoleEnv(),
-  );
-}
-
 async function person(id: string) {
   await db(env)
     .insert(schema.users)
@@ -218,29 +209,6 @@ describe("the links", () => {
   });
 });
 
-describe("the route", () => {
-  it("answers the detail", async () => {
-    await seed();
-    const res = await get("/api/sessions/s");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ sessionId: "s", title: "Age of Umbra — Session 1" });
-  });
-
-  it("answers 404 for a session that is not there", async () => {
-    expect((await get("/api/sessions/nowhere")).status).toBe(404);
-  });
-
-  it("is behind the same gate as everything else", async () => {
-    await seed();
-    const res = await app.fetch(
-      new Request("https://kith.test/api/sessions/s"),
-      consoleEnv(),
-    );
-    expect(res.status).toBe(401);
-  });
-});
-
 describe("the three writes", () => {
   let calls: { path: string; body: Record<string, unknown> }[] = [];
 
@@ -285,7 +253,7 @@ describe("the three writes", () => {
   it("locks, and writes exactly one audit row", async () => {
     await seed();
 
-    expect((await post("/api/sessions/s/lock")).status).toBe(200);
+    expect((await post("/api/v1/sessions/s/lock")).status).toBe(200);
 
     expect(
       await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, "s")).get(),
@@ -297,7 +265,7 @@ describe("the three writes", () => {
 
   it("refuses an intent change once locked, and does not touch the post", async () => {
     await seed();
-    await post("/api/sessions/s/lock");
+    await post("/api/v1/sessions/s/lock");
 
     const res = await app.fetch(
       await discord.request({
@@ -322,7 +290,7 @@ describe("the three writes", () => {
 
   it("still lets somebody refresh a locked session's post", async () => {
     await seed();
-    await post("/api/sessions/s/lock");
+    await post("/api/v1/sessions/s/lock");
 
     const res = await app.fetch(
       await discord.request({
@@ -344,7 +312,7 @@ describe("the three writes", () => {
   it("cancels: one audit row, one notice, both deletes, and no edit", async () => {
     await seed({ threadId: "thread-1" });
 
-    expect((await post("/api/sessions/s/cancel")).status).toBe(200);
+    expect((await post("/api/v1/sessions/s/cancel")).status).toBe(200);
 
     expect(
       await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, "s")).get(),
@@ -360,10 +328,10 @@ describe("the three writes", () => {
 
   it("cancels once, however often it is asked", async () => {
     await seed({ threadId: "thread-1" });
-    await post("/api/sessions/s/cancel");
+    await post("/api/v1/sessions/s/cancel");
     calls = [];
 
-    const again = await post("/api/sessions/s/cancel");
+    const again = await post("/api/v1/sessions/s/cancel");
 
     expect(((await again.json()) as { outcome: string }).outcome).toBe("already");
     expect(calls.filter((call) => call.path.includes("/messages"))).toEqual([]);
@@ -373,8 +341,8 @@ describe("the three writes", () => {
   it("refuses to lock or cancel a session that has been played", async () => {
     await seed({ state: "PLAYED" });
 
-    expect((await post("/api/sessions/s/lock")).status).toBe(400);
-    expect((await post("/api/sessions/s/cancel")).status).toBe(400);
+    expect((await post("/api/v1/sessions/s/lock")).status).toBe(409);
+    expect((await post("/api/v1/sessions/s/cancel")).status).toBe(409);
     expect(await audit()).toEqual([]);
   });
 
@@ -382,7 +350,7 @@ describe("the three writes", () => {
     await seed();
     await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
 
-    const res = await post("/api/sessions/s/poll", { dates: "2027-01-09 19:00" });
+    const res = await post("/api/v1/sessions/s/poll", { dates: "2027-01-09 19:00" });
 
     expect(res.status).toBe(201);
     expect(await db(env).select().from(schema.datePolls).all()).toMatchObject([
@@ -393,17 +361,17 @@ describe("the three writes", () => {
   it("refuses a second poll with the sentence the bot gives", async () => {
     await seed();
     await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
-    await post("/api/sessions/s/poll", { dates: "2027-01-09 19:00" });
+    await post("/api/v1/sessions/s/poll", { dates: "2027-01-09 19:00" });
 
-    const res = await post("/api/sessions/s/poll", { dates: "2027-01-16 19:00" });
+    const res = await post("/api/v1/sessions/s/poll", { dates: "2027-01-16 19:00" });
 
     expect(res.status).toBe(409);
-    expect((await res.json()) as { error: string }).toMatchObject({
-      error: "there is already a poll open for that",
+    expect((await res.json()) as { error: { message: string } }).toMatchObject({
+      error: { message: expect.stringContaining("already a poll open") },
     });
   });
 
-  it("gives a non-organiser 403, and writes nothing anywhere", async () => {
+  it("answers somebody who doesn't run it as though it weren't there, and writes nothing anywhere", async () => {
     await seed();
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -411,7 +379,7 @@ describe("the three writes", () => {
       return new Response("unexpected", { status: 500 });
     }) as typeof fetch;
 
-    expect((await post("/api/sessions/s/cancel")).status).toBe(403);
+    expect((await post("/api/v1/sessions/s/cancel")).status).toBe(404);
     expect(await audit()).toEqual([]);
     expect(
       await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, "s")).get(),

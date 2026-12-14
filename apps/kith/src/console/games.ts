@@ -2,6 +2,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { InvalidGame } from "../campaigns/roster-write.ts";
+import { circleOf } from "../circles/index.ts";
 
 /**
  * Who is holding a game, and what that means for deleting it.
@@ -37,8 +38,10 @@ export interface GameRow {
   usage: GameUsage;
 }
 
-export async function gameRows(env: Env): Promise<GameRow[]> {
-  const games = await db(env).select().from(schema.games).orderBy(asc(schema.games.name)).all();
+/** Every game, or one circle's (the dashboard's), with who is holding each. */
+export async function gameRows(env: Env, circleId?: string): Promise<GameRow[]> {
+  const all = await db(env).select().from(schema.games).orderBy(asc(schema.games.name)).all();
+  const games = circleId === undefined ? all : all.filter((game) => circleOf(game) === circleId);
   if (games.length === 0) return [];
 
   const ids = games.map((game) => game.id);

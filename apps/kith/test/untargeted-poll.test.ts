@@ -136,11 +136,12 @@ describe("a poll with no session", () => {
 });
 
 describe("the ways in", () => {
-  it("keeps the console route behind the same gate as everything else", async () => {
+  it("opens nothing from a stranger: the dashboard's route wants a signed-in runner of the table", async () => {
     const res = await app.fetch(
-      new Request("https://kith.test/api/polls", {
+      new Request("https://kith.test/api/v1/campaigns/umbra/poll", {
         method: "POST",
-        body: JSON.stringify({ campaignId: "umbra", dates: DATES }),
+        headers: { "content-type": "application/json", origin: "https://kith.test" },
+        body: JSON.stringify({ dates: DATES }),
       }),
       discord.env(env),
     );

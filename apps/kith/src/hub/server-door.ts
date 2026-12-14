@@ -22,12 +22,13 @@ import { adminUser } from "../discord/admin-dm.ts";
 import { claim, record, recordFailure, release } from "../projection/publications.ts";
 import { leaveForming } from "../campaigns/forming-signup.ts";
 import { schedulingChannel } from "../projection/staging.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
+import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
 import { rearm, rearmStatement, type ArmedJob } from "../jobs/arm.ts";
 import type { MessagePayload } from "../attendance/render.ts";
 import { personFrom, type Person } from "./people.ts";
 import { roleJob } from "./game-role.ts";
 import { track } from "../obs/funnel.ts";
+import { canAct } from "./visibility.ts";
 
 /**
  * The door: somebody signing up from the site who is not in the Kith Discord
@@ -218,7 +219,7 @@ export async function watchForJoin(env: Env, userId: string, step: number): Prom
 export type Decision =
   | { outcome: "let-in"; inviteUrl: string }
   /** `kept` is any place a table that has stopped moving would not give back. */
-  | { outcome: "turned-away"; kept: string[] }
+  | { outcome: "turned-away"; kept: HeldSignup[] }
   | { outcome: "unchanged"; inviteUrl: string | null }
   | { outcome: "already-joined" }
   | { outcome: "no-such-request" }
@@ -328,12 +329,64 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
  * The same withdrawals they could have made themselves, so a freed seat lets
  * the waitlist in exactly as it would have.
  */
-async function giveBackPlaces(env: Env, userId: string): Promise<string[]> {
+async function giveBackPlaces(env: Env, userId: string): Promise<HeldSignup[]> {
   const held = await signupsOf(env, userId);
   if (held.length === 0) return [];
   for (const signup of held) await leaveForming(env, signup.id, userId);
-  // A started campaign refuses a withdrawal, as it would refuse theirs. Say which, rather than claim they were all given back.
-  return (await signupsOf(env, userId)).map((signup) => signup.name);
+  // A started campaign refuses a withdrawal, as it would refuse theirs. Say
+  // which, rather than claim they were all given back. Named for whoever
+  // answered by `namedFor`, where an answer shows them (the dashboard): the
+  // Discord button shows none, and must not spend its three seconds asking.
+  return signupsOf(env, userId);
+}
+
+/**
+ * Tables somebody holds a place at, as whoever answers their door may see them: by name
+ * where the table is public and not a test, or theirs to run (`canAct`);
+ * any other is only counted, so a hidden or test table, or another circle's,
+ * is never named to them.
+ */
+export async function namedFor(
+  env: Env,
+  deciderId: string,
+  kept: HeldSignup[],
+  runsCircle?: (circleId: string) => Promise<boolean>,
+): Promise<string[]> {
+  if (kept.length === 0) return [];
+  const rows = await db(env)
+    .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId, staging: schema.campaigns.staging, visibility: schema.campaigns.visibility })
+    .from(schema.campaigns)
+    .where(inArray(schema.campaigns.id, kept.map((k) => k.id)))
+    .all();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  // Whether they run each circle is asked once per circle (once per page, when
+  // the caller passes its own `runsCircle`), Discord's role
+  // included; a table's own GMs are then `canAct` from Kith's rows alone (no
+  // roles passed, so no second Discord call). Discord failing reads as "can't
+  // see": the table is counted, not named, and the answer still goes through.
+  const asked = new Map<string, Promise<boolean>>();
+  const runs =
+    runsCircle ??
+    ((circleId: string) => {
+      let answer = asked.get(circleId);
+      if (!answer) asked.set(circleId, (answer = canAct(env, deciderId, { circleId }).catch(() => false)));
+      return answer;
+    });
+  const named: string[] = [];
+  let hidden = 0;
+  for (const signup of kept) {
+    const row = byId.get(signup.id);
+    const open = row !== undefined && row.staging === 0 && row.visibility === "public";
+    const may =
+      !open && row
+        ? (await runs(circleOf(row))) ||
+          (await canAct(env, deciderId, { circleId: circleOf(row), campaignId: row.id, memberRoles: [] }).catch(() => false))
+        : false;
+    if (open || may) named.push(signup.name);
+    else hidden++;
+  }
+  if (hidden > 0) named.push(hidden === 1 ? "one other table" : `${hidden} other tables`);
+  return named;
 }
 
 async function mintInvite(env: Env): Promise<{ code: string; expiresAt: number } | { reason: string }> {

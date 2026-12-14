@@ -97,6 +97,7 @@ export async function createCampaign(
   env: Env,
   input: CampaignInput,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<string> {
   // Required on a create in a way they are not on an edit. Without this, a body
   // with no kind reached the NOT NULL constraint as a 500, and one with no name
@@ -116,14 +117,16 @@ export async function createCampaign(
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, id))
     .get();
-  if (existing) throw new InvalidCampaign(`there is already a campaign called ${input.name}`);
+  // Ids are Kith-wide, so the table holding the name may be another circle's,
+  // or hidden: say only that the name is taken.
+  if (existing) throw new InvalidCampaign("that name is taken; give the table another one");
 
   const d = db(env);
   await d.batch([
     d.insert(schema.campaigns).values({
       id,
-      // The console's circle: a campaign made there is `HOME_CIRCLE`'s.
-      circleId: HOME_CIRCLE,
+      // The circle it was made in: the dashboard names it; the console's is `HOME_CIRCLE`.
+      circleId,
       name: input.name,
       kind: input.kind,
       ...columns(input),

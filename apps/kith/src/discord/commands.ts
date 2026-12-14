@@ -1,6 +1,6 @@
 /**
  * The whole command surface. Four commands, all read-or-initiate, all ephemeral.
- * Administration lives in the console — that is what keeps this list at four.
+ * Administration lives in the dashboard — that is what keeps this list at four.
  *
  * Registering this set with a bulk overwrite is also what makes Hermuz's
  * commands (/task, /meal, …) cease to exist.
@@ -45,7 +45,7 @@ export const commands = [
   },
   {
     name: "console",
-    description: "A login link for the Kith console.",
+    description: "A sign-in link for Kith.",
     type: CHAT_INPUT,
   },
 ] as const;

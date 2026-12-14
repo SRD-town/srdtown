@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, lt, or, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { FIRST_CIRCLE_ID, HOME_CIRCLE } from "../circles/index.ts";
 
 /**
  * Who changed what.
@@ -43,6 +44,8 @@ export interface AuditQuery {
   targetId?: string | undefined;
   cursor?: string | undefined;
   limit?: number | undefined;
+  /** Only this circle's rows: see `ofCircle`. */
+  circleId?: string | undefined;
 }
 
 const PAGE = 50;
@@ -55,6 +58,7 @@ export async function auditPage(env: Env, query: AuditQuery = {}): Promise<Audit
     ...(query.actorUserId ? [eq(schema.auditLog.actorUserId, query.actorUserId)] : []),
     ...(query.targetType ? [eq(schema.auditLog.targetType, query.targetType)] : []),
     ...(query.targetId ? [eq(schema.auditLog.targetId, query.targetId)] : []),
+    ...(query.circleId ? [ofCircle(query.circleId)] : []),
     // Strictly *after* the last row in the reading order, which for a descending
     // order is "older than". The tie-break on id is what makes two rows written
     // in the same second pageable at all.
@@ -99,6 +103,40 @@ export async function auditPage(env: Env, query: AuditQuery = {}): Promise<Audit
     })),
     cursor: rows.length > limit && last ? encode(last.row.createdAt, last.row.id) : null,
   };
+}
+
+/**
+ * One circle's rows: its own tables, games and their sessions, their pages
+ * and links, the circle itself (its organisers), its settings, and its server's door.
+ *
+ * A row names its target and not its circle, so the circle is read through the
+ * target as it is now. A table or game since deleted takes its rows with it
+ * from this view (the console's whole log still has them). A setting's row
+ * carries its circle in `detail` from this change on; the ones written before
+ * it were all the first circle's, which was the only one the console wrote.
+ * The door is `HOME_CIRCLE`'s server's, until a door request names its circle.
+ */
+function ofCircle(circleId: string) {
+  const first = circleId === FIRST_CIRCLE_ID ? 1 : 0;
+  const home = circleId === HOME_CIRCLE ? 1 : 0;
+  const a = schema.auditLog;
+  return sql`(
+    (${a.targetType} = 'campaign' AND ${a.targetId} IN (SELECT id FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
+    OR (${a.targetType} = 'game' AND ${a.targetId} IN (SELECT id FROM games WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
+    OR (${a.targetType} = 'session' AND ${a.targetId} IN (
+      SELECT sessions.id FROM sessions JOIN campaigns ON sessions.campaign_id = campaigns.id
+      WHERE coalesce(campaigns.circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
+    OR (${a.targetType} = 'page' AND EXISTS (SELECT 1 FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}
+      AND substr(${a.targetId}, 1, length('campaign:' || campaigns.id || ':')) = 'campaign:' || campaigns.id || ':'))
+    OR (${a.targetType} = 'link'
+      AND coalesce(json_extract(${a.detail}, '$.targetType'), json_extract(${a.detail}, '$.before.targetType')) = 'campaign'
+      AND coalesce(json_extract(${a.detail}, '$.targetId'), json_extract(${a.detail}, '$.before.targetId')) IN (
+      SELECT id FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
+    OR (${a.targetType} = 'circle' AND ${a.targetId} = ${circleId})
+    OR (${a.targetType} = 'setting' AND (json_extract(${a.detail}, '$.circleId') = ${circleId}
+      OR (json_extract(${a.detail}, '$.circleId') IS NULL AND ${first} = 1)))
+    OR (${a.targetType} = 'user' AND ${a.action} IN ('server.let-in', 'server.turn-away') AND ${home} = 1)
+  )` as ReturnType<typeof eq>;
 }
 
 /**

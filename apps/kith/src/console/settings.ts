@@ -3,6 +3,7 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { FIRST_CIRCLE_ID, HOME_CIRCLE } from "../circles/index.ts";
 import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from "../db/settings.ts";
+import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
 
 /**
  * The settings page: the keys, and only the keys.
@@ -158,12 +159,12 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
 
 const BY_KEY = new Map(FIELDS.map((field) => [field.key, field]));
 
-/** The console's Settings page: `HOME_CIRCLE`'s, until the dashboard has one per circle. */
-export async function settingsView(env: Env): Promise<SettingField[]> {
+/** One circle's settings: the console's are `HOME_CIRCLE`'s, the dashboard's each circle's own. */
+export async function settingsView(env: Env, circleId: string = HOME_CIRCLE): Promise<SettingField[]> {
   return Promise.all(
     FIELDS.map(async (field) => ({
       ...field,
-      value: await getSetting(env, field.key, HOME_CIRCLE),
+      value: await getSetting(env, field.key, circleId),
       fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null,
     })),
   );
@@ -180,6 +181,7 @@ export async function putSetting(
   key: string,
   value: unknown,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<void> {
   const field = BY_KEY.get(key);
   if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`);
@@ -190,18 +192,29 @@ export async function putSetting(
   }
 
   const parsed = parse(field, value);
-  const before = await getSetting(env, key, HOME_CIRCLE);
+  // A circle's channels and role are its own server's, never another circle's.
+  if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
+    throw new InvalidSetting(`${field.label} is another circle's: pick one in this circle's own server`);
+  }
+  // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.
+  const other =
+    key === SETTING_KEYS.stagingChannelId ? SETTING_KEYS.schedulingChannelId : key === SETTING_KEYS.schedulingChannelId ? SETTING_KEYS.stagingChannelId : undefined;
+  if (other && (await getSetting(env, other, circleId)) === parsed) {
+    throw new InvalidSetting("The Staging channel and the scheduling channel must be different channels");
+  }
+  const before = await getSetting(env, key, circleId);
 
   const d = db(env);
   await d.batch([
-    ...settingWrites(env, key, parsed, HOME_CIRCLE),
+    ...settingWrites(env, key, parsed, circleId),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
       action: "setting.update",
       targetType: "setting",
       targetId: key,
-      detail: { before: before ?? null, after: parsed },
+      // The circle, because the key alone doesn't say whose (src/console/audit.ts).
+      detail: { before: before ?? null, after: parsed, circleId },
     }),
   ]);
 }

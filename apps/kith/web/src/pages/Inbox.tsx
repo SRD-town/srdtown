@@ -113,7 +113,10 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
     case "stop-sign":
       return shell(
         item.person ? `${item.person.name} put up a stop sign at ${item.game}` : `A stop sign went up at ${item.game}`,
-        <>Raised {onDay(item.at)}. Talk to the table before the next session.</>,
+        <>
+          Raised {onDay(item.at)}. Talk to the table before the next session.{" "}
+          {deliveryLine(item.delivery)}
+        </>,
         item.table ? (
           <span slot="actions">
             <ToTable kind="campaign" id={item.table.id} className="btn">
@@ -193,7 +196,9 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
         onSuccess: (result) =>
           onDone(
             result.outcome === "turned-away" ? (
-              `${item.person.name} was turned away.`
+              `${item.person.name} was turned away.${
+                result.kept.length > 0 ? ` They keep their place at ${result.kept.join(", ")}, which had already started.` : ""
+              }`
             ) : result.inviteUrl ? (
               <>
                 {item.person.name} is let in. If their DMs are closed, pass on their invite:{" "}
@@ -300,4 +305,15 @@ function Suggestion({ item, shell, onDone }: EntryProps<"suggestion">) {
       Mark it read
     </Button>,
   );
+}
+
+/** Whether a stop sign's alert reached anybody, in a sentence. */
+function deliveryLine(delivery: { posted: boolean; unconfirmed: boolean; emailed: boolean; lastError: string | null }): string {
+  const channel = delivery.posted
+    ? "The alert is up in the game's channel"
+    : delivery.unconfirmed
+      ? "Discord never confirmed the alert in the game's channel"
+      : "The alert hasn't reached the game's channel";
+  const email = delivery.emailed ? "and the email went out." : "and no email has gone out.";
+  return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ""}`;
 }

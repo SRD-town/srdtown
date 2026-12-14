@@ -1209,7 +1209,7 @@ export const stopSigns = sqliteTable(
     channelId: text("channel_id"),
     discordMessageId: text("discord_message_id"),
     emailedAt: integer("emailed_at"),
-    /** The last thing that went wrong delivering it, for the console. */
+    /** The last thing that went wrong delivering it, shown on the Inbox item. */
     lastError: text("last_error"),
     createdAt: integer("created_at").notNull().default(now),
   },

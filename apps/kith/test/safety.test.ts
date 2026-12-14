@@ -264,37 +264,6 @@ describe("the suggestion box", () => {
     expect((await call("POST", "/api/v1/homes/hidden/suggestions", cookie, { body: "hi" })).status).toBe(404);
     expect(await suggestions()).toHaveLength(0);
   });
-
-  it("shows them to an organiser in the console, and to nobody else", async () => {
-    await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), { body: "Anonymous one", anonymous: true });
-    await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), { body: "Named one", anonymous: false });
-
-    expect((await call("GET", "/api/suggestions", await as("1001"))).status).toBe(403);
-    const res = await call("GET", "/api/suggestions", await as("1003"));
-    expect(res.status).toBe(200);
-    const { suggestions: rows } = (await res.json()) as {
-      suggestions: Array<{ id: string; body: string; author: { name: string } | null; dayOnly: boolean; game: { name: string }; readAt: number | null }>;
-    };
-    const anonymous = rows.find((r) => r.body === "Anonymous one")!;
-    const named = rows.find((r) => r.body === "Named one")!;
-    expect(anonymous).toMatchObject({ author: null, dayOnly: true, game: { name: "The Age of Umbra" } });
-    expect(named).toMatchObject({ author: { name: "Ada" }, dayOnly: false });
-
-    expect((await call("POST", `/api/suggestions/${anonymous.id}/read`, await as("1003"), {})).status).toBe(200);
-    const [after] = (await suggestions()).filter((s) => s.id === anonymous.id);
-    expect(after!.readAt).not.toBeNull();
-    // Logged as the organiser marking it, with nothing about who wrote it.
-    const audit = await db(env).select().from(schema.auditLog).all();
-    expect(audit).toEqual([expect.objectContaining({ actorUserId: "1003", action: "suggestion.read", targetId: anonymous.id })]);
-    expect(JSON.stringify(audit)).not.toContain("1001");
-  });
-
-  it("lists stop signs for an organiser", async () => {
-    await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
-    const res = await call("GET", "/api/stop-signs", await as("1003"));
-    const { stopSigns } = (await res.json()) as { stopSigns: Array<{ person: { name: string }; posted: boolean; emailed: boolean }> };
-    expect(stopSigns).toEqual([expect.objectContaining({ person: expect.objectContaining({ name: "Ada" }), posted: true, emailed: true })]);
-  });
 });
 
 describe("the GM hears it by DM", () => {

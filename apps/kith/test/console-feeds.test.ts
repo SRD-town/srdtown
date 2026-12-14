@@ -149,6 +149,25 @@ describe("the panel", () => {
     );
   });
 
+  it("leaves a test table's feed off a player's panel", async () => {
+    await signedIn("ada", "tok-ada");
+    await db(env)
+      .insert(schema.campaigns)
+      .values([
+        { id: "umbra", name: "Age of Umbra", kind: "run", state: "RUNNING" },
+        { id: "trial", name: "Trial run", kind: "run", state: "RUNNING", staging: 1 },
+      ]);
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values([
+        { campaignId: "umbra", userId: "ada" },
+        { campaignId: "trial", userId: "ada" },
+      ]);
+
+    const body = (await (await send("GET", "/console/me/feeds", "ada")).json()) as { links: { label: string }[] };
+    expect(body.links.map((link) => link.label)).toEqual(["Everything", "Age of Umbra"]);
+  });
+
   it("builds the URLs from the request origin, not from a hardcoded host", async () => {
     await signedIn("ada", "tok-ada");
 

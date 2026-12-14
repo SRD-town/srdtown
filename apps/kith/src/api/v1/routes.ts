@@ -23,6 +23,13 @@ import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
 import { circleRoutes } from "./circle-routes.ts";
 import { tableRoutes } from "./table-routes.ts";
+import { campaignRoutes } from "./campaign-routes.ts";
+import { rosterRoutes } from "./roster-routes.ts";
+import { recordRoutes } from "./record-routes.ts";
+import { circleGamesRoutes } from "./circle-games-routes.ts";
+import { circleAdminRoutes } from "./circle-admin-routes.ts";
+import { sessionRoutes } from "./session-routes.ts";
+import { tableWritesRoutes } from "./table-writes-routes.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -300,6 +307,13 @@ export function v1Routes() {
 
   inboxRoutes(v1);
   tableRoutes(v1);
+  campaignRoutes(v1);
+  rosterRoutes(v1);
+  recordRoutes(v1);
+  circleGamesRoutes(v1);
+  circleAdminRoutes(v1);
+  sessionRoutes(v1);
+  tableWritesRoutes(v1);
   circleRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);

@@ -105,11 +105,32 @@ export async function openPollFromConsole(
 
   const actor = await getUser(env, actorUserId);
 
-  // A test campaign's or test game's poll goes to Staging, like its posts.
-  const staging = await isStagingParent(env, {
-    campaignId: typeof body.campaignId === "string" ? body.campaignId : undefined,
-    gameId,
-  });
+  // A test campaign's or test game's poll goes to Staging, like its posts. A
+  // poll to move a session is its campaign's, whether or not the caller said so.
+  const targetCampaignId =
+    typeof body.targetSessionId === "string"
+      ? (
+          await db(env)
+            .select({ campaignId: schema.sessions.campaignId })
+            .from(schema.sessions)
+            .where(eq(schema.sessions.id, body.targetSessionId))
+            .get()
+        )?.campaignId ?? undefined
+      : undefined;
+  const pollCampaignId = typeof body.campaignId === "string" ? body.campaignId : targetCampaignId;
+  const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId });
+  // A poll to move a session goes where the bot's own modal puts it: the
+  // table's channel first. A forming table's poll stays in the scheduling (or
+  // Staging) channel, where the sign-ups who vote on it can see it.
+  const tableChannel = pollCampaignId && typeof body.targetSessionId === "string"
+    ? (
+        await db(env)
+          .select({ channelId: schema.campaigns.discordChannelId })
+          .from(schema.campaigns)
+          .where(eq(schema.campaigns.id, pollCampaignId))
+          .get()
+      )?.channelId ?? undefined
+    : undefined;
   const opened = await openPoll(env, {
     // The console's caller is a Discord id, so the user row is the actor. It
     // exists: the session cookie was minted from an identify exchange.
@@ -125,7 +146,7 @@ export async function openPollFromConsole(
       : {}),
     ...(winRule ? { winRule } : {}),
     ...(typeof body.winThreshold === "number" ? { winThreshold: body.winThreshold } : {}),
-    channelId: (await schedulingChannel(env, staging, circleId)) ?? undefined,
+    channelId: tableChannel ?? (await schedulingChannel(env, staging, circleId)) ?? undefined,
     dates: parsed.dates,
     now: new Date(),
   });

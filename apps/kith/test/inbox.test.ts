@@ -266,11 +266,25 @@ describe("somebody at the door", () => {
     expect(await inbox("p-1")).toEqual([]);
   });
 
+  it("names to the GM only the kept tables they may see, and counts the rest", async () => {
+    const umbra = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, CAMPAIGN)).get();
+    await db(env)
+      .insert(schema.campaigns)
+      .values({ id: "hush", name: "Hush (test)", kind: "run", circleId: umbra!.circleId, state: umbra!.state, staging: 1 });
+    await db(env).insert(schema.signups).values({ targetType: "campaign_forming", targetId: "hush", userId: "stranger", state: "interested" });
+    const [waiting] = await inbox("gm-1");
+    expect(waiting).toMatchObject({ kind: "door", tables: ["Age of Umbra", "one other table"] });
+    const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
+    const body = (await res.json()) as { kept: string[] };
+    expect(body.kept).not.toContain("Hush (test)");
+    expect(body.kept).toEqual(["Age of Umbra", "one other table"]);
+  });
+
   it("is turned away by the GM, and refused to anybody else", async () => {
     expect((await call("PUT", "/door/stranger", await as("p-1"), { answer: "turn-away" })).status).toBe(404);
     const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null });
+    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null, kept: ["Age of Umbra"] });
     expect(await inbox("gm-1")).toEqual([]);
   });
 
@@ -313,6 +327,28 @@ describe("stop signs and suggestions", () => {
     expect(await inbox("p-2")).toEqual([]);
     expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(404);
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
+  it("still reach the admin, and still answer, while Discord can't say who holds the role", async () => {
+    globalThis.fetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    // The inbox answers for somebody it can't place, rather than failing.
+    expect((await call("GET", "/me/inbox", await as("p-1"))).status).toBe(200);
+    // The admin still hears about the GM-less game, and can mark it read.
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
+  it("still answer while Discord can't be reached at all", async () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    expect((await call("GET", "/me/inbox", await as("p-1"))).status).toBe(200);
     expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
     expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
   });

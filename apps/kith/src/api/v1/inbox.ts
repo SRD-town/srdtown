@@ -9,9 +9,10 @@ import { gmOf } from "../../campaigns/roster.ts";
 import { attendanceRows } from "../../attendance/rows.ts";
 import { quorumOf } from "../../attendance/quorum.ts";
 import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts";
-import { decidersFor, signupsOf } from "../../hub/server-door.ts";
+import { decidersFor, namedFor, signupsOf } from "../../hub/server-door.ts";
 import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
+import { RoleUnreadable } from "../../console/roles.ts";
 import { personFrom } from "../../hub/people.ts";
 import type { Inbox, InboxItem } from "./schemas.ts";
 
@@ -62,6 +63,8 @@ function actsMemo(env: Env, userId: string) {
     let answer = memo.get(key);
     if (!answer) {
       answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId });
+      // Logged once per circle and table, however many items wait on it.
+      answer.catch((error: unknown) => console.warn("inbox: canAct failed", circleId, campaignId ?? "", error));
       memo.set(key, answer);
     }
     return answer;
@@ -78,10 +81,35 @@ async function hearsAbout(
   userId: string,
   game: { circleId: string; campaignId: string | null },
   acts: ReturnType<typeof actsMemo>,
+  { strict = false }: { strict?: boolean } = {},
 ): Promise<boolean> {
-  if (await acts(game.circleId, game.campaignId)) return true;
-  if ((await runnerOf(env, game)) !== undefined) return false;
-  return (await adminUser(env, game.circleId)) === userId;
+  // `canAct` asks Discord last, after Kith's own rows (owner, organisers, the
+  // table's GMs) have said no, so a failure here means only "can't tell whether
+  // they hold the role". Reading the inbox, that is "no" for this one item,
+  // never a broken inbox; the GM and admin below still answer. Acting on one
+  // (`strict`), a "no" that rests on the failure is the failure.
+  // Any other failure (the database's, a bug) is not that: it stands, as it always has.
+  let failed = false;
+  let failure: unknown;
+  const runs = await acts(game.circleId, game.campaignId).catch((error: unknown) => {
+    if (!isDiscordFailure(error)) throw error;
+    failed = true;
+    failure = error;
+    return false;
+  });
+  if (runs) return true;
+  const hears = (await runnerOf(env, game)) === undefined && (await adminUser(env, game.circleId)) === userId;
+  if (!hears && strict && failed) throw failure;
+  return hears;
+}
+
+/**
+ * Discord out of reach while reading the organiser role (`RoleUnreadable`,
+ * tagged where the role is read). The database failing, or a bug, is not
+ * that, and stands.
+ */
+function isDiscordFailure(error: unknown): boolean {
+  return error instanceof RoleUnreadable;
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
@@ -175,9 +203,18 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .orderBy(desc(schema.serverRequests.createdAt))
     .all();
   const out: Item[] = [];
+  // Every circle is asked through the page's own `acts`, once for the whole
+  // page however many are at the door, and only once somebody is. Here, and
+  // only here, Discord failing reads as "not theirs": a door ask is not a
+  // safety alert, and must not take the inbox down with it.
+  const doorActs = (circleId: string) =>
+    acts(circleId).catch((error: unknown) => {
+      if (!isDiscordFailure(error)) throw error;
+      return false;
+    });
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
-    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
+    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await doorActs(HOME_CIRCLE));
     if (!mine) continue;
     const signups = await signupsOf(env, request.userId);
     out.push({
@@ -187,7 +224,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
       circleId: HOME_CIRCLE,
       table: null,
       person: personFrom(user),
-      tables: signups.map((s) => s.name),
+      tables: await namedFor(env, userId, signups, doorActs),
     });
   }
   return out;
@@ -283,6 +320,12 @@ async function safety(env: Env, userId: string, seconds: number, acts: ReturnTyp
       table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
       game: game.name,
       person: user ? personFrom(user) : null,
+      delivery: {
+        posted: sign.discordMessageId !== null,
+        unconfirmed: sign.discordMessageId === null && sign.channelId !== null,
+        emailed: sign.emailedAt !== null,
+        lastError: sign.lastError,
+      },
     });
   }
   for (const { note, user } of notes) {
@@ -314,7 +357,7 @@ export async function markSuggestionFor(env: Env, id: string, read: boolean, use
     .get();
   if (!row) return false;
   const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`);
-  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false;
+  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId), { strict: true }))) return false;
   return markSuggestion(env, id, read, userId);
 }
 

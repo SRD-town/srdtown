@@ -141,6 +141,24 @@ describe("what is in it", () => {
     ]);
   });
 
+  it("leaves a test table out of a player's feeds, and in its GM's", async () => {
+    await person("ada", "tok-ada");
+    await person("gm", "tok-gm");
+    await campaign("umbra", "Age of Umbra", ["ada"]);
+    await campaign("trial", "Trial run", ["ada"]);
+    await db(env).insert(schema.campaignMembers).values({ campaignId: "trial", userId: "gm", role: "gm" });
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'trial'").run();
+    await session("umbra-1", "umbra", 0);
+    await session("trial-1", "trial", 1);
+
+    expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toEqual([`${await eventIdFor("umbra-1")}@orrey`]);
+    // Its own address still answers (it may already be subscribed to), empty.
+    const own = await get("/ics/tok-ada/campaign/trial.ics");
+    expect(own.status).toBe(200);
+    expect(uidsIn(await own.text())).toEqual([]);
+    expect(uidsIn(await (await get("/ics/tok-gm/campaign/trial.ics")).text())).toEqual([`${await eventIdFor("trial-1")}@orrey`]);
+  });
+
   it("keeps a cancelled session, marked cancelled", async () => {
     await person("ada", "tok-ada");
     await campaign("umbra", "Age of Umbra", ["ada"]);

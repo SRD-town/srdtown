@@ -57,7 +57,8 @@ async function as(userId: string) {
 }
 
 async function call(method: string, path: string, cookie?: string, body?: unknown) {
-  if (!shutDoor || !path.startsWith("/api/v1/")) return send(method, path, cookie, body);
+  // Only a sign-up meets the shut door: an organiser answering at it is the way through.
+  if (!shutDoor || !path.startsWith("/api/v1/") || path.startsWith("/api/v1/door/")) return send(method, path, cookie, body);
   const was = inviteRefusal;
   inviteRefusal = 403;
   try {
@@ -269,17 +270,17 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
     expect(posted[0]!.channel).toBe("approvals-1");
   });
 
-  it("gets an invite once an organiser lets them in from the console", async () => {
+  it("gets an invite once an organiser lets them in from the dashboard", async () => {
     const cookie = await as("2001");
     await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
 
-    const door = (await (await call("GET", "/api/door", await as("1003"))).json()) as {
+    const door = (await (await call("GET", `/api/v1/circles/${FIRST_CIRCLE_ID}/door`, await as("1003"))).json()) as {
       rows: Array<{ person: { id: string }; state: string; signups: unknown[] }>;
     };
     expect(door.rows).toHaveLength(1);
     expect(door.rows[0]).toMatchObject({ person: { id: "2001" }, state: "pending" });
 
-    const res = await call("POST", "/api/door/2001/let-in", await as("1003"), {});
+    const res = await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "let-in" });
     expect(res.status).toBe(200);
     expect(invites).toEqual(["sched-1"]);
     expect((await requestOf("2001"))?.state).toBe("approved");
@@ -301,9 +302,9 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
   it("stays waiting, and says why, when the bot can't make invites", async () => {
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     inviteRefusal = 403;
-    const res = await call("POST", "/api/door/2001/let-in", await as("1003"), {});
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toMatch(/Create Invite/);
+    const res = await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "let-in" });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/Create Invite/);
     expect((await requestOf("2001"))?.state).toBe("pending");
   });
 
@@ -312,7 +313,7 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
     await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
 
-    const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
+    const res = await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "turn-away" });
     expect(res.status).toBe(200);
     expect((await signupOf("campaign_forming", "colossus", "2001"))?.state).toBe("out");
     expect((await signupOf("campaign_forming", "ember", "2001"))?.state).toBe("out");
@@ -371,9 +372,9 @@ describe("what the review caught", () => {
     await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     await db(env).update(schema.campaigns).set({ state: "RUNNING" }).where(eq(schema.campaigns.id, "ember"));
 
-    const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
-    const body = (await res.json()) as { decision: { outcome: string; kept: string[] } };
-    expect(body.decision).toEqual({ outcome: "turned-away", kept: ["Ember Run"] });
+    const res = await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "turn-away" });
+    const body = (await res.json()) as { outcome: string; kept: string[] };
+    expect(body).toEqual({ outcome: "turned-away", inviteUrl: null, kept: ["Ember Run"] });
     expect((await signupOf("campaign_forming", "colossus", "2001"))?.state).toBe("out");
   });
 });
@@ -587,7 +588,7 @@ describe("the game's role and channel", () => {
     expect(((await res.json()) as { listing: { channelUrl: string | null } }).listing.channelUrl).toBeNull();
     expect(await jobsOf(ROLE_JOB)).toHaveLength(0);
 
-    await call("POST", "/api/door/2001/let-in", await as("1003"), {});
+    await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "let-in" });
     expect((await jobsOf(WATCH_JOB)).map((j) => j.id)).toEqual([`${WATCH_JOB}:2001:0`]);
 
     // Not there yet: look again later.
@@ -723,7 +724,7 @@ describe("the open door", () => {
     }) as typeof fetch;
     const cookie = await as("2001");
     await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
-    await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
+    await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "turn-away" });
     expect(revoked).toEqual(["inv1"]);
 
     outsiders.delete("2001");

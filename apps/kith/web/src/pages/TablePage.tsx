@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { Button } from "@srdtown/ui/react/button";
 import { uploadMedia, useGameWords, useGameWordsEdit, useMyTables, type GameWords } from "../api.ts";
@@ -14,9 +14,25 @@ import { Markdown } from "../markdown.tsx";
  */
 export function TablePage() {
   const { id } = useParams({ from: "/shell/dashboard/tables/$id" });
-  const table = (useMyTables().data ?? []).find((t) => t.id === id);
   const words = useGameWords(id);
 
+  return (
+    <TableFrame id={id}>
+      {words.isError ? (
+        <div className="notice error">
+          <p>{words.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {/* Keyed by the table, so moving to another one starts its form afresh. */}
+      {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+    </TableFrame>
+  );
+}
+
+/** A table's head and its tabs, around whichever tab is open. */
+export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
+  const table = (useMyTables().data ?? []).find((t) => t.id === id);
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -34,15 +50,17 @@ export function TablePage() {
         <Link to="/tables/$id" params={{ id }} activeOptions={{ exact: true }} activeProps={{ "aria-current": "page" }}>
           Table page
         </Link>
+        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Campaign
+        </Link>
+        <Link to="/tables/$id/roster" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Roster
+        </Link>
+        <Link to="/tables/$id/record" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Record
+        </Link>
       </nav>
-      {words.isError ? (
-        <div className="notice error">
-          <p>{words.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
-      {/* Keyed by the table, so moving to another one starts its form afresh. */}
-      {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+      {children}
     </main>
   );
 }

@@ -1,8 +1,9 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { letIn, requestOf, turnAway } from "../../hub/server-door.ts";
+import { type HeldSignup, letIn, namedFor, requestOf, turnAway } from "../../hub/server-door.ts";
 import { writeRecap } from "../../logs/recap.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { decide, decisionWords } from "../../sessions/gm-call.ts";
+import type { Env } from "../../env.ts";
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
 import { inboxOf, markSuggestionFor, mayAnswerDoor } from "./inbox.ts";
 import { Inbox } from "./schemas.ts";
@@ -55,6 +56,7 @@ const doorRoute = createRoute({
       z.object({
         outcome: z.enum(["let-in", "turned-away", "unchanged"]),
         inviteUrl: z.string().nullable().openapi({ description: "Their invite, to pass on by hand when their DMs are closed." }),
+        kept: z.array(z.string()).openapi({ description: "Turned away: the tables, by name, that had stopped taking changes and so keep their place." }),
       }),
       "Answered",
     ),
@@ -145,9 +147,9 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       case "already-joined":
         return refuse(c, "conflict", "They're already in the server.");
       case "turned-away":
-        return c.json({ outcome: decision.outcome, inviteUrl: null }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: null, kept: await keptNames(c.env, c.get("userId")!, decision.kept) }, 200);
       default:
-        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl, kept: [] }, 200);
     }
   });
 
@@ -173,4 +175,19 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     if (!found) return refuse(c, "not_found", "No such suggestion.");
     return c.json({ read }, 200);
   });
+}
+
+/**
+ * The turned-away person's kept places, named for whoever answered. The
+ * decline is already saved by now, so failing to name them is not a failed
+ * answer: they are counted instead.
+ */
+async function keptNames(env: Env, deciderId: string, kept: HeldSignup[]): Promise<string[]> {
+  try {
+    return await namedFor(env, deciderId, kept);
+  } catch (error) {
+    console.error("couldn't name the places a turned-away person keeps", error);
+    if (kept.length === 0) return [];
+    return [kept.length === 1 ? "one table" : `${kept.length} tables`];
+  }
 }

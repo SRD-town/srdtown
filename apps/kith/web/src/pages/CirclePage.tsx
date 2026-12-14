@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@srdtown/ui/react/button";
 import { useCircleOrganisers, useCircles, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
+import { CircleGames } from "../components/CircleGames.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
@@ -54,17 +55,11 @@ export function CirclePage() {
   return <CircleBody key={id} id={id} />;
 }
 
-function CircleBody({ id }: { id: string }) {
+/** A circle's head (its picker and name) and its tabs, around one tab's body. */
+export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
   const { circles } = useCirclesIRun();
   const circle = circles.find((c) => c.id === id);
   const navigate = useNavigate();
-  const client = useQueryClient();
-  const me = useMe().data;
-  const myId = me?.signedIn ? me.user.id : undefined;
-  const organisers = useCircleOrganisers(id);
-  const edit = useOrganiserEdit(id);
-  const data = organisers.data;
-
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -84,6 +79,36 @@ function CircleBody({ id }: { id: string }) {
           <h1>{circle?.name ?? "A circle"}</h1>
         </div>
       </div>
+      <nav aria-label="Circle" className="table-tabs">
+        <Link to="/circles/$id" params={{ id }} activeOptions={{ exact: true }} activeProps={{ "aria-current": "page" }}>
+          People and games
+        </Link>
+        <Link to="/circles/$id/settings" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Settings
+        </Link>
+        <Link to="/circles/$id/changes" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Changes
+        </Link>
+        <Link to="/circles/$id/signups" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Sign-ups
+        </Link>
+      </nav>
+      {children}
+    </main>
+  );
+}
+
+function CircleBody({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const me = useMe().data;
+  const myId = me?.signedIn ? me.user.id : undefined;
+  const organisers = useCircleOrganisers(id);
+  const edit = useOrganiserEdit(id);
+  const data = organisers.data;
+
+  return (
+    <CircleFrame id={id}>
       {organisers.isError ? (
         <div className="notice error">
           <p>{organisers.error.message}</p>
@@ -141,7 +166,8 @@ function CircleBody({ id }: { id: string }) {
           </div>
         </section>
       ) : null}
-    </main>
+      {data ? <CircleGames circleId={id} /> : null}
+    </CircleFrame>
   );
 }
 

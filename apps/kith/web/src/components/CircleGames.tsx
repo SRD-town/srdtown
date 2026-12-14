@@ -1,0 +1,172 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "@srdtown/ui/react/button";
+import { Confirm } from "@srdtown/ui/react/confirm";
+import { useCircleGameEdit, useCircleGames, type CircleGame, type CircleGameInput } from "../api.ts";
+import { SubmitButton } from "./SubmitButton.tsx";
+
+/**
+ * A circle's games, on its page: what its tables can play. Whoever runs the
+ * circle adds them, changes them, and deletes one no table plays.
+ */
+export function CircleGames({ circleId }: { circleId: string }) {
+  const games = useCircleGames(circleId);
+  const edit = useCircleGameEdit(circleId);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<CircleGame | null>(null);
+  const rows = games.data ?? [];
+
+  return (
+    <section className="panel">
+      <div className="panel-head label">
+        <span>Games</span>
+      </div>
+      <div className="panel-body stack" style={{ gap: 16 }}>
+        {games.isError ? <p className="notice error">{games.error.message}</p> : null}
+        {edit.isError ? (
+          <p className="notice error" role="alert">
+            {edit.error.message}
+          </p>
+        ) : null}
+        {games.isSuccess && rows.length === 0 ? <p className="empty">It has no games yet. Add the first below.</p> : null}
+        {rows.length ? (
+          <ul className="people-list roster-list">
+            {rows.map((game) =>
+              editing === game.id ? (
+                <li key={game.id}>
+                  <GameForm
+                    game={game}
+                    busy={edit.isPending}
+                    label="Save"
+                    onCancel={() => setEditing(null)}
+                    save={(input, done) =>
+                      edit.mutate(
+                        { gameId: game.id, input },
+                        {
+                          onSuccess: () => {
+                            done();
+                            setEditing(null);
+                          },
+                        },
+                      )
+                    }
+                  />
+                </li>
+              ) : (
+                <li key={game.id}>
+                  <span className="stack" style={{ gap: 2, flex: "1 1 auto" }}>
+                    <strong>
+                      {game.name}
+                      {game.staging ? <span className="muted"> · test game</span> : null}
+                    </strong>
+                    <span className="muted" style={{ fontSize: 13 }}>
+                      {describe(game)}
+                    </span>
+                  </span>
+                  <span className="row">
+                    <Button type="button" variant="quiet" disabled={edit.isPending} onClick={() => setEditing(game.id)}>
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      disabled={edit.isPending || game.tables.length > 0}
+                      onClick={() => setDeleting(game)}
+                    >
+                      Delete
+                    </Button>
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+        ) : null}
+        {editing === null ? <GameForm busy={edit.isPending} label="Add game" save={(input, done) => edit.mutate({ input }, { onSuccess: done })} /> : null}
+      </div>
+      <Confirm
+        open={deleting !== null}
+        heading={deleting ? `Delete ${deleting.name}?` : ""}
+        message="No table plays it, so nothing else changes."
+        confirmLabel="Delete"
+        cancelLabel="Keep it"
+        danger
+        onStConfirm={() => {
+          const game = deleting;
+          setDeleting(null);
+          if (game) edit.mutate({ gameId: game.id, remove: true });
+        }}
+        onStCancel={() => setDeleting(null)}
+      />
+    </section>
+  );
+}
+
+function describe(game: CircleGame): string {
+  const parts: string[] = [];
+  if (game.minPlayers && game.maxPlayers) parts.push(`${game.minPlayers}–${game.maxPlayers} players`);
+  else if (game.maxPlayers) parts.push(`up to ${game.maxPlayers} players`);
+  else if (game.minPlayers) parts.push(`${game.minPlayers}+ players`);
+  if (game.defaultDurationMinutes) parts.push(`${Math.round((game.defaultDurationMinutes / 60) * 10) / 10} hours`);
+  parts.push(game.tables.length ? game.tables.map((t) => t.name).join(", ") : "No table plays it");
+  return parts.join(" · ");
+}
+
+const number = (text: string): number | null => (text.trim() === "" ? null : Number(text));
+
+/** A new game, or one being changed. Cleared only once it is saved, so a refusal leaves it there to fix. */
+function GameForm({
+  game,
+  busy,
+  label,
+  save,
+  onCancel,
+}: {
+  game?: CircleGame;
+  busy: boolean;
+  label: string;
+  save: (input: CircleGameInput, done: () => void) => void;
+  onCancel?: () => void;
+}) {
+  const [name, setName] = useState(game?.name ?? "");
+  const [min, setMin] = useState(game?.minPlayers?.toString() ?? "");
+  const [max, setMax] = useState(game?.maxPlayers?.toString() ?? "");
+  const [hours, setHours] = useState(game?.defaultDurationMinutes ? String(game.defaultDurationMinutes / 60) : "");
+  const id = game?.id ?? "new";
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    const length = number(hours);
+    save({ name: name.trim(), minPlayers: number(min), maxPlayers: number(max), defaultDurationMinutes: length === null ? null : Math.round(length * 60) }, () => {
+      if (game) return;
+      setName("");
+      setMin("");
+      setMax("");
+      setHours("");
+    });
+  };
+  return (
+    <form className="row" style={{ alignItems: "flex-end", flex: "1 1 auto" }} onSubmit={submit}>
+      <div className="field" style={{ flex: "2 1 200px" }}>
+        <label htmlFor={`game-name-${id}`}>Name</label>
+        <input id={`game-name-${id}`} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="field" style={{ flex: "1 1 80px" }}>
+        <label htmlFor={`game-min-${id}`}>Fewest</label>
+        <input id={`game-min-${id}`} type="number" min={1} max={100} value={min} onChange={(e) => setMin(e.target.value)} />
+      </div>
+      <div className="field" style={{ flex: "1 1 80px" }}>
+        <label htmlFor={`game-max-${id}`}>Most</label>
+        <input id={`game-max-${id}`} type="number" min={1} max={100} value={max} onChange={(e) => setMax(e.target.value)} />
+      </div>
+      <div className="field" style={{ flex: "1 1 80px" }}>
+        <label htmlFor={`game-hours-${id}`}>Hours</label>
+        <input id={`game-hours-${id}`} type="number" min={0.5} max={24} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} />
+      </div>
+      <SubmitButton disabled={busy || !name.trim()}>{label}</SubmitButton>
+      {onCancel ? (
+        <Button type="button" variant="quiet" onClick={onCancel}>
+          Cancel
+        </Button>
+      ) : null}
+    </form>
+  );
+}

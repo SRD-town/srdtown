@@ -169,6 +169,14 @@ export class InvalidGame extends Error {
   }
 }
 
+/** A new game whose name comes out as a game this circle already has. */
+export class GameExists extends InvalidGame {
+  constructor(message = "this circle already has a game by that name") {
+    super(message);
+    this.name = "GameExists";
+  }
+}
+
 function validateGame(input: Partial<GameInput>): void {
   // Required, not merely non-empty. Without a name a create reached
   // `slug(undefined)` and an edit wrote `name: undefined`, which drizzle drops —
@@ -193,6 +201,7 @@ export async function putGame(
   id: string | undefined,
   input: GameInput,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<string> {
   validateGame(input);
 
@@ -202,18 +211,23 @@ export async function putGame(
     .from(schema.games)
     .where(eq(schema.games.id, gameId))
     .get();
-  // The console writes `HOME_CIRCLE`'s games. A slug another circle already
-  // holds is theirs: writing it would rename their game, not make a new one.
-  if (before && circleOf(before) !== HOME_CIRCLE) {
-    throw new InvalidGame("another circle already has a game by that name; give this one another name");
+  // A game is written in one circle (the console's is `HOME_CIRCLE`). A slug
+  // another circle already holds is theirs: writing it would rename their game.
+  if (before && circleOf(before) !== circleId) {
+    // A conflict on a new game (409), a refusal on an edit (400): either way, theirs stays theirs.
+    throw new GameExists("another circle already has a game by that name; give this one another name");
   }
+  // No id means a new game. A name that slugs to one already here ("Blades in
+  // the Dark!" beside "Blades in the Dark") is that game, and is not overwritten.
+  if (before && id === undefined) throw new GameExists();
   if (
     before &&
     input.staging !== undefined &&
     (input.staging ? 1 : 0) !== before.staging &&
-    (await stagingIsSettled(env, { gameId }))
+    ((await stagingIsSettled(env, { gameId })) ||
+      (await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.gameId, gameId)).get()))
   ) {
-    throw new InvalidGame("a game with game days or polls cannot become a test or stop being one; make a new one instead");
+    throw new InvalidGame("a game a table plays, or one with polls, cannot become a test or stop being one; make a new one instead");
   }
 
   const row = {
@@ -227,16 +241,20 @@ export async function putGame(
   };
 
   const d = db(env);
+  // A game is made in the circle that asked. An edit keeps the circle it
+  // has: `row` carries none, so the update never moves it. A new game is a
+  // plain insert, so two made at once under one slug can't write over each
+  // other: the second fails on the key, and the batch with its audit row.
+  const insert = d.insert(schema.games).values({ id: gameId, circleId, ...row });
+  const write =
+    id === undefined
+      ? insert
+      : insert.onConflictDoUpdate({
+          target: schema.games.id,
+          set: { ...row, updatedAt: sql`(unixepoch())` },
+        });
   await d.batch([
-    d
-      .insert(schema.games)
-      // A game made in the console is `HOME_CIRCLE`'s. An edit keeps the
-      // circle it has: `row` carries none, so the update never moves it.
-      .values({ id: gameId, circleId: HOME_CIRCLE, ...row })
-      .onConflictDoUpdate({
-        target: schema.games.id,
-        set: { ...row, updatedAt: sql`(unixepoch())` },
-      }),
+    write,
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
@@ -245,7 +263,19 @@ export async function putGame(
       targetId: gameId,
       detail: { before: before ?? null, after: row },
     }),
-  ]);
+  ]).catch(async (error: unknown) => {
+    const said = `${String(error)} ${String((error as { cause?: unknown }).cause ?? "")}`;
+    if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) {
+      // Made a moment ago, by this circle or by another one: say which.
+      const winner = await db(env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
+      if (!winner) throw new GameExists("somebody else was saving a game by that name just then; try again");
+      if (circleOf(winner) !== circleId) {
+        throw new GameExists("another circle already has a game by that name; give this one another name");
+      }
+      throw new GameExists();
+    }
+    throw error;
+  });
 
   return gameId;
 }

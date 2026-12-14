@@ -50,7 +50,7 @@ async function send(method: string, path: string, body?: unknown) {
 }
 
 function put(key: string, value: unknown) {
-  return send("PUT", `/api/settings/${key}`, { value });
+  return send("PUT", `/api/v1/circles/${FIRST_CIRCLE_ID}/settings/${key}`, { value });
 }
 
 function audit() {
@@ -126,8 +126,8 @@ describe("the allow-list", () => {
     // Every id in the database belongs to the guild it names. This is a
     // migration, and `scripts/adopt-ids.ts` owns it.
     expect(res.status).toBe(400);
-    expect((await res.json()) as { error: string }).toMatchObject({
-      error: expect.stringContaining("adopt-ids"),
+    expect((await res.json()) as { error: { message: string } }).toMatchObject({
+      error: { message: expect.stringContaining("adopt-ids") },
     });
     expect(await getSetting(env, SETTING_KEYS.guildId, FIRST_CIRCLE_ID)).toBe("g1");
   });
@@ -241,12 +241,13 @@ describe("what the page says a change costs", () => {
 describe("who may", () => {
   it("refuses a write from somebody who is not an organiser", async () => {
     roles = [];
-    expect((await put(SETTING_KEYS.pollWindowHours, 48)).status).toBe(403);
+    // Somebody else's circle answers as though there were none.
+    expect((await put(SETTING_KEYS.pollWindowHours, 48)).status).toBe(404);
     expect(await getSetting(env, SETTING_KEYS.pollWindowHours, FIRST_CIRCLE_ID)).toBeUndefined();
   });
 
   it("refuses the list to them too", async () => {
     roles = [];
-    expect((await send("GET", "/api/settings")).status).toBe(403);
+    expect((await send("GET", `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`)).status).toBe(404);
   });
 });

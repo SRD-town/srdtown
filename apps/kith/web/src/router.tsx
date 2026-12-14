@@ -19,7 +19,12 @@ import { Dashboard } from "./components/Dashboard.tsx";
 import { Inbox } from "./pages/Inbox.tsx";
 import { Tables } from "./pages/Tables.tsx";
 import { CirclePage, Circles } from "./pages/CirclePage.tsx";
+import { SessionTab } from "./pages/SessionTab.tsx";
+import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from "./pages/CircleAdmin.tsx";
 import { TablePage } from "./pages/TablePage.tsx";
+import { CampaignTab } from "./pages/CampaignTab.tsx";
+import { RosterTab } from "./pages/RosterTab.tsx";
+import { RecordTab } from "./pages/RecordTab.tsx";
 
 /**
  * Every page here wears the site header, and every one of them is for people
@@ -119,9 +124,16 @@ const agenda = createRoute({ getParentRoute: () => dashboard, path: "/agenda", c
 /** The tables you run, and each one's tabs: what its page says first. */
 const tables = createRoute({ getParentRoute: () => dashboard, path: "/tables", component: Tables });
 const tablePage = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id", component: TablePage });
+const campaignTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/campaign", component: CampaignTab });
+const rosterTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/roster", component: RosterTab });
+const recordTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/record", component: RecordTab });
+const sessionTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/sessions/$sessionId", component: SessionTab });
 /** The circles you run, and each one's organisers. */
 const circles = createRoute({ getParentRoute: () => dashboard, path: "/circles", component: Circles });
 const circlePage = createRoute({ getParentRoute: () => dashboard, path: "/circles/$id", component: CirclePage });
+const circleSettings = createRoute({ getParentRoute: () => dashboard, path: "/circles/$id/settings", component: CircleSettingsTab });
+const circleChanges = createRoute({ getParentRoute: () => dashboard, path: "/circles/$id/changes", component: CircleChangesTab });
+const circleSignups = createRoute({ getParentRoute: () => dashboard, path: "/circles/$id/signups", component: CircleSignupsTab });
 const coc = createRoute({ getParentRoute: () => shell, path: "/coc", component: Rules });
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
@@ -150,7 +162,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, circles, circlePage]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, rosterTab, recordTab, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

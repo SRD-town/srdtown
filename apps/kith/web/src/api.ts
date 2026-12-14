@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -62,6 +62,8 @@ export interface CatalogEntry {
   minPlayers: number | null;
   maxPlayers: number | null;
   defaultDurationMinutes: number | null;
+  /** The circle that keeps it. */
+  circleId: string;
 }
 
 export type Intent = "in" | "out" | "maybe";
@@ -190,10 +192,7 @@ export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (patch: Pick<Listing, "visibility">) =>
-      api(
-        `/api/campaigns/${encodeURIComponent(listing.id)}/listing`,
-        { method: "PATCH", body: patch },
-      ),
+      api(`/api/v1/tables/campaign/${encodeURIComponent(listing.id)}/listing`, { method: "PUT", body: patch }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["listing", listing.kind, listing.id] });
       void client.invalidateQueries({ queryKey: ["table", listing.kind, listing.id] });
@@ -203,11 +202,11 @@ export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   });
 }
 
-export function useCatalogEdit(gameId: string) {
+export function useCatalogEdit(game: Pick<CatalogEntry, "id" | "circleId">) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<Pick<CatalogEntry, "category" | "summary" | "coverUrl">>) =>
-      api(`/api/games/${encodeURIComponent(gameId)}/catalog`, { method: "PATCH", body: patch }),
+      api(`/api/v1/circles/${encodeURIComponent(game.circleId)}/games/${encodeURIComponent(game.id)}/catalog`, { method: "PATCH", body: patch }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["games"] });
       void client.invalidateQueries({ queryKey: ["home"] });
@@ -260,10 +259,10 @@ export const usePage = (kind: string, id: string, slug: string, enabled = true) 
     enabled,
   });
 
-/** Organisers' writes to a table's links and pages. */
+/** Writes to a table's links and pages, for whoever runs it. */
 export function useTableEdits(kind: string, id: string) {
   const client = useQueryClient();
-  const base = `/api/tables/${kind}/${encodeURIComponent(id)}`;
+  const base = `/api/v1/tables/${kind}/${encodeURIComponent(id)}`;
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["table", kind, id] });
     void client.invalidateQueries({ queryKey: ["home"] });
@@ -275,7 +274,7 @@ export function useTableEdits(kind: string, id: string) {
       onSuccess: refresh,
     }),
     removeLink: useMutation({
-      mutationFn: (linkId: string) => api(`/api/links/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
+      mutationFn: (linkId: string) => api(`${base}/links/${encodeURIComponent(linkId)}`, { method: "DELETE", body: {} }),
       onSuccess: refresh,
     }),
     putPage: useMutation({
@@ -287,7 +286,7 @@ export function useTableEdits(kind: string, id: string) {
       },
     }),
     removePage: useMutation({
-      mutationFn: (slug: string) => api(`${base}/pages/${encodeURIComponent(slug)}`, { method: "DELETE" }),
+      mutationFn: (slug: string) => api(`${base}/pages/${encodeURIComponent(slug)}`, { method: "DELETE", body: {} }),
       onSuccess: refresh,
     }),
   };
@@ -367,11 +366,11 @@ export const useHome = (slug: string) =>
     retry: false,
   });
 
-/** Organisers: call off one session. The console's own cancel, so Discord and calendars follow. */
+/** Whoever runs its table: call off one session, as the console and the bot do, so Discord and calendars follow. */
 export function useCancelSession() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) => api(`/api/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: "POST", body: {} }),
+    mutationFn: (sessionId: string) => api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: "POST", body: {} }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["home"] });
       void client.invalidateQueries({ queryKey: ["homes"] });
@@ -461,7 +460,12 @@ export type InboxItem =
   | (InboxBase & { kind: "on-hold"; session: InboxSession; out: string[]; saidIn: number; roster: number })
   | (InboxBase & { kind: "door"; person: Person; tables: string[] })
   | (InboxBase & { kind: "recap"; session: InboxSession })
-  | (InboxBase & { kind: "stop-sign"; game: string; person: Person | null })
+  | (InboxBase & {
+      kind: "stop-sign";
+      game: string;
+      person: Person | null;
+      delivery: { posted: boolean; unconfirmed: boolean; emailed: boolean; lastError: string | null };
+    })
   | (InboxBase & {
       kind: "suggestion";
       game: string;
@@ -501,12 +505,19 @@ export function useGmCall() {
   });
 }
 
+/** What answering at the door did. `kept` names the tables that had stopped taking changes, so keep a turned-away place. */
+export interface DoorAnswer {
+  outcome: "let-in" | "turned-away" | "unchanged";
+  inviteUrl: string | null;
+  kept: string[];
+}
+
 /** Somebody at the door: let them into the server, or turn them away. */
 export function useDoor() {
   const refresh = useInboxRefresh();
   return useMutation({
     mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
-      api<{ outcome: "let-in" | "turned-away" | "unchanged"; inviteUrl: string | null }>(`/api/v1/door/${encodeURIComponent(userId)}`, {
+      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
         method: "PUT",
         body: { answer },
       }),
@@ -659,6 +670,368 @@ export function useOrganiserEdit(id: string) {
       void client.invalidateQueries({ queryKey: ["my-tables"] });
       // Awaited, so a caller's own onSuccess reads the circles as they are now.
       await client.invalidateQueries({ queryKey: ["circles"] });
+    },
+  });
+}
+
+export type CampaignState = "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+
+/** A table's plan, for its Campaign tab. Mirrors `CampaignPlan` in src/api/v1/schemas.ts. */
+export interface CampaignPlan {
+  id: string;
+  circleId: string;
+  name: string;
+  kind: "run" | "play" | "tracked";
+  state: CampaignState;
+  nextStates: CampaignState[];
+  gameId: string | null;
+  gameName: string | null;
+  quorum: number | null;
+  capacity: number | null;
+  maxSessions: number | null;
+  firstSessionNumber: number;
+  remaining: number | null;
+  cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean };
+  autoResolvePolls: boolean;
+  locationType: "external" | "voice";
+  colour: number | null;
+  discordChannelId: string | null;
+  discordRoleId: string | null;
+  discordVoiceChannelId: string | null;
+  channelUrl: string | null;
+  staging: boolean;
+  runsCircle: boolean;
+  games: { id: string; name: string }[];
+  upcoming: { sessionId: string; title: string; startsAt: number; endsAt: number; day: string; dayLabel: string; state: string; inJeopardy: boolean }[];
+  upcomingNote: string | null;
+}
+
+/** What the Campaign tab may change. Discord ids and `staging` only for whoever runs its circle. */
+export type CampaignEdit = Partial<
+  Pick<
+    CampaignPlan,
+    | "name"
+    | "kind"
+    | "gameId"
+    | "quorum"
+    | "capacity"
+    | "maxSessions"
+    | "firstSessionNumber"
+    | "autoResolvePolls"
+    | "locationType"
+    | "colour"
+    | "discordChannelId"
+    | "discordRoleId"
+    | "discordVoiceChannelId"
+    | "staging"
+  > & { recurrenceAnchor: number | null; intervalWeeks: number | null }
+>;
+
+export const useCampaignPlan = (id: string) =>
+  useQuery({
+    queryKey: ["campaign-plan", id],
+    queryFn: () => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}/plan`),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** After a table changes: its plan, the tables list, and everywhere it shows. */
+function afterCampaignChange(client: ReturnType<typeof useQueryClient>, id: string, plan: CampaignPlan) {
+  client.setQueryData(["campaign-plan", id], plan);
+  void client.invalidateQueries({ queryKey: ["campaign-record", id] });
+  void client.invalidateQueries({ queryKey: ["my-tables"] });
+  void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
+  void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
+  void client.invalidateQueries({ queryKey: ["agenda"] });
+  void client.invalidateQueries({ queryKey: ["games"] });
+}
+
+export function useCampaignEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (edit: CampaignEdit) => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}`, { method: "PATCH", body: edit }),
+    onSuccess: (plan) => afterCampaignChange(client, id, plan),
+  });
+}
+
+export function useCampaignTransition(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (to: CampaignState) =>
+      api<{ changed: boolean; membersAdded: number; plan: CampaignPlan }>(`/api/v1/campaigns/${encodeURIComponent(id)}/transition`, {
+        method: "POST",
+        body: { to },
+      }),
+    onSuccess: ({ plan }) => afterCampaignChange(client, id, plan),
+  });
+}
+
+/** A table's roster, for its Roster tab. Mirrors `RosterMembers` in src/api/v1/schemas.ts. */
+export interface RosterMember {
+  person: Person;
+  role: "gm" | "player";
+  characterName: string | null;
+}
+
+export const useRosterMembers = (id: string) =>
+  useQuery({
+    queryKey: ["roster-members", id],
+    queryFn: () => api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members`),
+    select: (data) => data.members,
+    retry: false,
+  });
+
+export function useRosterEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, remove, ...edit }: { userId: string; remove?: boolean; role?: "gm" | "player"; characterName?: string | null }) =>
+      api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, {
+        method: remove ? "DELETE" : "PUT",
+        body: remove ? {} : edit,
+      }),
+    onSuccess: (data) => {
+      client.setQueryData(["roster-members", id], data);
+      void client.invalidateQueries({ queryKey: ["campaign-plan", id] });
+      void client.invalidateQueries({ queryKey: ["my-tables"] });
+      void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+/** A table's record, for its Record tab. Mirrors `CampaignRecord` in src/api/v1/schemas.ts. */
+export interface CampaignRecord {
+  sessions: { sessionId: string; number: number | null; startsAt: number; came: number; missed: number; unrecorded: number }[];
+  members: { userId: string; name: string; played: number; attended: number; rate: number | null; noShowStreak: number }[];
+  note: string | null;
+  polls: {
+    pollId: string;
+    closesAt: number | null;
+    postUrl: string | null;
+    rosterSize: number;
+    waitingOn: "responses" | "gm" | "organiser";
+    dates: { startsAt: number; yes: number; gmAvailable: boolean | null; proposed: boolean }[];
+  }[];
+  autoResolvePolls: boolean;
+  schedule: {
+    mostRescheduled: { sessionId: string; number: number | null; moves: number } | null;
+    averageLeadSeconds: number | null;
+    confirmed: number;
+  };
+}
+
+export const useCampaignRecord = (id: string) =>
+  useQuery({
+    queryKey: ["campaign-record", id],
+    queryFn: () => api<CampaignRecord>(`/api/v1/campaigns/${encodeURIComponent(id)}/record`),
+    retry: false,
+  });
+
+/** One of a circle's games. Mirrors `CircleGame` in src/api/v1/schemas.ts. */
+export interface CircleGame {
+  id: string;
+  name: string;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  defaultDurationMinutes: number | null;
+  staging: boolean;
+  tables: { id: string; name: string }[];
+}
+
+export type CircleGameInput = Partial<Omit<CircleGame, "id" | "tables">> & { name: string };
+
+export const useCircleGames = (id: string) =>
+  useQuery({
+    queryKey: ["circle-games", id],
+    queryFn: () => api<{ games: CircleGame[] }>(`/api/v1/circles/${encodeURIComponent(id)}/games`),
+    select: (data) => data.games,
+    retry: false,
+  });
+
+/** Adds a game (no gameId), changes one, or deletes one (remove); the answer is the circle's games now. */
+export function useCircleGameEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, remove, input }: { gameId?: string; remove?: boolean; input?: CircleGameInput }) => {
+      const base = `/api/v1/circles/${encodeURIComponent(id)}/games`;
+      if (!gameId) return api<{ games: CircleGame[] }>(base, { method: "POST", body: input });
+      return api<{ games: CircleGame[] }>(`${base}/${encodeURIComponent(gameId)}`, { method: remove ? "DELETE" : "PUT", body: remove ? {} : input });
+    },
+    onSuccess: (data) => {
+      client.setQueryData(["circle-games", id], data);
+      void client.invalidateQueries({ queryKey: ["games"] });
+      void client.invalidateQueries({ queryKey: ["campaign-plan"] });
+    },
+  });
+}
+
+/** Makes a forming table in a circle you run; the answer is its id. */
+export function useMakeTable(circleId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; gameId?: string }) =>
+      api<{ id: string }>(`/api/v1/circles/${encodeURIComponent(circleId)}/campaigns`, { method: "POST", body: input }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["my-tables"] });
+      void client.invalidateQueries({ queryKey: ["circle-games", circleId] });
+      void client.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+}
+
+/** One of a circle's settings. Mirrors `CircleSetting` in src/api/v1/schemas.ts. */
+export interface CircleSetting {
+  key: string;
+  label: string;
+  kind: "text" | "number" | "list" | "zone";
+  help: string;
+  caveat?: string;
+  value: unknown;
+  fallback: unknown;
+  max?: number;
+  writable: boolean;
+}
+
+export const useCircleSettings = (id: string) =>
+  useQuery({
+    queryKey: ["circle-settings", id],
+    queryFn: () => api<{ settings: CircleSetting[] }>(`/api/v1/circles/${encodeURIComponent(id)}/settings`),
+    select: (data) => data.settings,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+export function useCircleSettingEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, value }: { key: string; value: unknown }) =>
+      api<{ settings: CircleSetting[] }>(`/api/v1/circles/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`, { method: "PUT", body: { value } }),
+    onSuccess: (data) => {
+      client.setQueryData(["circle-settings", id], data);
+      void client.invalidateQueries({ queryKey: ["circle-changes", id] });
+      // Its organiser role and its clock change who runs it and what the agenda says.
+      void client.invalidateQueries({ queryKey: ["circles"] });
+      void client.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+/** One change in a circle. Mirrors `CircleChange` in src/api/v1/schemas.ts. */
+export interface CircleChange {
+  id: string;
+  actorUserId: string | null;
+  actorName: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  createdAt: number;
+  line: string;
+}
+
+export const useCircleChanges = (id: string) =>
+  useInfiniteQuery({
+    queryKey: ["circle-changes", id],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<{ rows: CircleChange[]; cursor: string | null }>(
+        `/api/v1/circles/${encodeURIComponent(id)}/changes${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (last) => last.cursor ?? undefined,
+    retry: false,
+  });
+
+/** Somebody at a circle's door. Mirrors `DoorEntry` in src/api/v1/schemas.ts. */
+export interface DoorEntry {
+  person: Person;
+  state: "pending" | "approved" | "declined";
+  askedAt: number;
+  decidedAt: number | null;
+  invite: string | null;
+  signups: { kind: "campaign"; id: string; name: string; state: "in" | "waitlisted" | "interested" }[];
+}
+
+/** Where people get stuck on the way in. Mirrors `SignupFunnel` in src/api/v1/schemas.ts. */
+export interface SignupFunnel {
+  counts: { step: string; n: number }[];
+  notJoined: { person: Person; letInAt: number | null; inviteExpiresAt: number | null }[];
+  failures: { at: number; step: string; person: Person | null; target: string | null; detail: string | null }[];
+  unconfirmed: { username: string; target: string; at: number }[];
+  pages: { target: string; signedOut: number; signedIn: number; signups: number }[];
+}
+
+export const useCircleDoor = (id: string) =>
+  useQuery({
+    queryKey: ["circle-door", id],
+    queryFn: () => api<{ asOf: number; rows: DoorEntry[] }>(`/api/v1/circles/${encodeURIComponent(id)}/door`),
+    retry: false,
+  });
+
+export const useCircleSignups = (id: string) =>
+  useQuery({
+    queryKey: ["circle-signups", id],
+    queryFn: () => api<SignupFunnel>(`/api/v1/circles/${encodeURIComponent(id)}/signups`),
+    retry: false,
+  });
+
+/** An answer at a circle's door: the inbox's own (`PUT /door/{id}`), then the door re-read. */
+export function useDoorAnswer(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
+      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer } }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["circle-door", id] });
+      void client.invalidateQueries({ queryKey: ["circle-signups", id] });
+      void client.invalidateQueries({ queryKey: ["circle-changes", id] });
+      void client.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}
+
+/** A session, for whoever runs its table. Mirrors `SessionPlan` in src/api/v1/schemas.ts. */
+export interface SessionPlan {
+  sessionId: string;
+  title: string;
+  startsAt: number;
+  endsAt: number;
+  state: string;
+  location: string | null;
+  campaignId: string | null;
+  quorum: { rule: "quorum" | "unanimous"; required: number | null; saidIn: number; roster: number; met: boolean; confirmed: boolean; state: string; slipped: boolean };
+  roster: { userId: string; name: string; intent: Intent | null; attended: boolean | null; corrected: boolean; note: string | null }[];
+  threadUrl: string | null;
+  eventUrl: string | null;
+  sync: { state: "not-projected" | "synced" | "failing"; syncedAt: number | null; lastError: string | null };
+  logs: { id: number; author: string; authorName: string; body: string; createdAt: number }[];
+  can: { poll: boolean; lock: boolean; cancel: boolean; neverHappened: boolean };
+  openPollIds: string[];
+}
+
+export const useSessionPlan = (id: string) =>
+  useQuery({
+    queryKey: ["session-plan", id],
+    queryFn: () => api<SessionPlan>(`/api/v1/sessions/${encodeURIComponent(id)}/plan`),
+    retry: false,
+  });
+
+export type SessionAct = { act: "lock" } | { act: "cancel"; played?: boolean } | { act: "poll"; dates: string };
+
+/** A session's own actions; afterwards the session, its table and the agenda are read again. */
+export function useSessionAct(id: string, campaignId: string | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: SessionAct) => {
+      const { act, ...body } = action;
+      return api<unknown>(`/api/v1/sessions/${encodeURIComponent(id)}/${act}`, { method: "POST", body });
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["session-plan", id] });
+      void client.invalidateQueries({ queryKey: ["agenda"] });
+      void client.invalidateQueries({ queryKey: ["inbox"] });
+      if (campaignId) {
+        void client.invalidateQueries({ queryKey: ["campaign-plan", campaignId] });
+        void client.invalidateQueries({ queryKey: ["campaign-record", campaignId] });
+      }
     },
   });
 }

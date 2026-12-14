@@ -118,10 +118,10 @@ describe("links and pages", () => {
   beforeEach(async () => {
     roles["1003"] = [ORGANISER_ROLE];
     const boss = await as("1003");
-    await call("POST", "/api/tables/campaign/hollowmere/links", boss, { label: "Session zero form", url: "https://example.com/form", visibility: "public" });
-    await call("POST", "/api/tables/campaign/hollowmere/links", boss, { label: "Foundry VTT", url: "https://vtt.example.com", kind: "vtt" });
-    await call("PUT", "/api/tables/campaign/hollowmere/pages/setting", boss, { title: "The setting", body: "# Hollowmere\nA fen town.", visibility: "public" });
-    await call("PUT", "/api/tables/campaign/hollowmere/pages/house-rules", boss, { title: "House rules", body: "No PvP." });
+    await call("POST", "/api/v1/tables/campaign/hollowmere/links", boss, { label: "Session zero form", url: "https://example.com/form", visibility: "public" });
+    await call("POST", "/api/v1/tables/campaign/hollowmere/links", boss, { label: "Foundry VTT", url: "https://vtt.example.com", kind: "vtt" });
+    await call("PUT", "/api/v1/tables/campaign/hollowmere/pages/setting", boss, { title: "The setting", body: "# Hollowmere\nA fen town.", visibility: "public" });
+    await call("PUT", "/api/v1/tables/campaign/hollowmere/pages/house-rules", boss, { title: "House rules", body: "No PvP." });
   });
 
   it("shows a public reader only the public rows", async () => {
@@ -154,23 +154,24 @@ describe("links and pages", () => {
 
   it("hides a hidden table's pages, even the public ones", async () => {
     roles["1003"] = [ORGANISER_ROLE];
-    await call("PUT", "/api/tables/campaign/secret/pages/notes", await as("1003"), { title: "Notes", visibility: "public" });
+    await call("PUT", "/api/v1/tables/campaign/secret/pages/notes", await as("1003"), { title: "Notes", body: "", visibility: "public" });
     expect((await call("GET", "/api/v1/tables/campaign/secret")).status).toBe(404);
     expect((await call("GET", "/api/v1/tables/campaign/secret/pages/notes")).status).toBe(404);
   });
 
-  it("is written by organisers only, with https links and tidy addresses", async () => {
-    expect((await call("PUT", "/api/tables/campaign/hollowmere/pages/x", await as("1001"), { title: "X" })).status).toBe(403);
+  it("is written only by whoever runs the table, with https links and tidy addresses", async () => {
+    expect((await call("PUT", "/api/v1/tables/campaign/hollowmere/pages/x", await as("1001"), { title: "X", body: "" })).status).toBe(404);
     roles["1003"] = [ORGANISER_ROLE];
     const boss = await as("1003");
-    expect((await call("POST", "/api/tables/campaign/hollowmere/links", boss, { label: "x", url: "javascript:alert(1)" })).status).toBe(400);
-    expect((await call("PUT", "/api/tables/campaign/hollowmere/pages/Bad Slug", boss, { title: "X" })).status).toBe(400);
-    expect((await call("POST", "/api/tables/campaign/nope/links", boss, { label: "x", url: "https://example.com" })).status).toBe(404);
-    expect((await call("PUT", "/api/tables/game-day/nope/pages/notes", boss, { title: "X" })).status).toBe(404);
+    expect((await call("POST", "/api/v1/tables/campaign/hollowmere/links", boss, { label: "x", url: "javascript:alert(1)" })).status).toBe(400);
+    expect((await call("PUT", "/api/v1/tables/campaign/hollowmere/pages/Bad Slug", boss, { title: "X", body: "" })).status).toBe(400);
+    expect((await call("POST", "/api/v1/tables/campaign/nope/links", boss, { label: "x", url: "https://example.com" })).status).toBe(404);
+    // Game days are retired: a table is a campaign.
+    expect((await call("PUT", "/api/v1/tables/game-day/nope/pages/notes", boss, { title: "X", body: "" })).status).toBe(400);
 
     const { links } = (await (await call("GET", "/api/v1/tables/campaign/hollowmere", boss)).json()) as { links: { id: string }[] };
-    expect((await call("DELETE", `/api/links/${links[0]!.id}`, boss)).status).toBe(200);
-    expect((await call("DELETE", "/api/tables/campaign/hollowmere/pages/setting", boss)).status).toBe(200);
+    expect((await call("DELETE", `/api/v1/tables/campaign/hollowmere/links/${links[0]!.id}`, boss, {})).status).toBe(200);
+    expect((await call("DELETE", "/api/v1/tables/campaign/hollowmere/pages/setting", boss, {})).status).toBe(200);
     const actions = (await db(env).select().from(schema.auditLog).all()).map((a) => a.action);
     expect(actions).toEqual(expect.arrayContaining(["link.add", "link.remove", "page.put", "page.remove"]));
   });
