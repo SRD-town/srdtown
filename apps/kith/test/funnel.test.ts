@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { funnelView, pruneFunnel, track } from "../src/obs/funnel.ts";
+import { circleTarget, funnelView, pruneFunnel, track } from "../src/obs/funnel.ts";
 import { roleOutcome } from "../src/obs/role-alert.ts";
 import { fakeDiscord } from "./discord.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
@@ -45,6 +45,15 @@ describe("the funnel", () => {
     expect(view.counts.find((c) => c.step === "signin.done")?.n).toBe(1);
     await pruneFunnel(env);
     expect(await env.DB.prepare("SELECT id FROM funnel_events WHERE id = 'old'").first()).toBeNull();
+  });
+
+  it("is the first circle's: another circle's door stays out of it", async () => {
+    await track(env, "door.asked", { userId: "2001", target: circleTarget("second"), detail: "elsewhere" });
+    await track(env, "door.asked", { userId: "2001", target: circleTarget(FIRST_CIRCLE_ID), detail: "here" });
+    await track(env, "door.asked", { userId: "2001", detail: "before doors were per circle" });
+    const view = await funnelView(env);
+    expect(view.counts.find((c) => c.step === "door.asked")?.n).toBe(2);
+    expect(view.failures.map((f) => f.detail).sort()).toEqual(["before doors were per circle", "here"]);
   });
 
   it("never gets in the way: a step for somebody Kith doesn't know is logged, not thrown", async () => {

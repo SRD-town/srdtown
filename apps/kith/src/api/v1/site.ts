@@ -148,7 +148,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         signedIn: true,
         user: personFrom(user),
         organiser: (await viewer(c.env, user.discordId)).organiser,
-        ...(await serverStatusFor(c.env, user.discordId)),
+        // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
+        ...(await serverStatusFor(c.env, user.discordId, HOME_CIRCLE)),
       }),
       200,
     );

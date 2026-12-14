@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { FIRST_CIRCLE_ID } from "../db/schema.ts";
 import { personFrom, type Person } from "../hub/people.ts";
 
 /**
@@ -56,6 +57,17 @@ export async function pruneFunnel(env: Env, now = Math.floor(Date.now() / 1000))
 export function campaignTarget(id: string): string {
   return `campaign:${id}`;
 }
+/** A door event's circle: each circle has its own door. */
+export function circleTarget(id: string): string {
+  return `circle:${id}`;
+}
+
+/**
+ * The funnel is the first circle's: another circle's door events stay out of
+ * it (an event from before doors were per circle names none, and was the first circle's).
+ */
+const FIRST_CIRCLES_EVENTS = sql`(${schema.funnelEvents.step} NOT LIKE 'door.%' OR ${schema.funnelEvents.target} IS NULL OR ${schema.funnelEvents.target} = ${circleTarget(FIRST_CIRCLE_ID)})`;
+
 export function dayTarget(id: string): string {
   return `game-day:${id}`;
 }
@@ -98,7 +110,7 @@ export async function funnelView(env: Env, now = Math.floor(Date.now() / 1000)):
   const rows = await d
     .select({ step: schema.funnelEvents.step, n: sql<number>`count(*)` })
     .from(schema.funnelEvents)
-    .where(gte(schema.funnelEvents.at, now - WINDOW_SECONDS))
+    .where(and(gte(schema.funnelEvents.at, now - WINDOW_SECONDS), FIRST_CIRCLES_EVENTS))
     .groupBy(schema.funnelEvents.step)
     .all();
   const byStep = new Map(rows.map((r) => [r.step, r.n]));
@@ -111,6 +123,8 @@ export async function funnelView(env: Env, now = Math.floor(Date.now() / 1000)):
     .where(
       and(
         eq(schema.serverRequests.state, "approved"),
+        // The funnel is the first circle's: what it counts names no circle yet.
+        eq(schema.serverRequests.circleId, FIRST_CIRCLE_ID),
         isNull(schema.serverRequests.joinedAt),
         lt(schema.serverRequests.decidedAt, now - STUCK_AFTER_SECONDS),
         // Recent enough to act on: let in within the window, or still holding a live invite.
@@ -129,6 +143,7 @@ export async function funnelView(env: Env, now = Math.floor(Date.now() / 1000)):
       and(
         gte(schema.funnelEvents.at, now - WINDOW_SECONDS),
         sql`${schema.funnelEvents.step} IN ('role.failed', 'door.invite-revoke-failed', 'signin.failed', 'door.asked')`,
+        FIRST_CIRCLES_EVENTS,
       ),
     )
     .orderBy(desc(schema.funnelEvents.at))

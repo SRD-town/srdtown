@@ -22,12 +22,12 @@ import { adminUser } from "../discord/admin-dm.ts";
 import { claim, record, recordFailure, release } from "../projection/publications.ts";
 import { leaveForming } from "../campaigns/forming-signup.ts";
 import { schedulingChannel } from "../projection/staging.ts";
-import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
+import { FIRST_CIRCLE_ID, HOME_CIRCLE, circleOf } from "../circles/index.ts";
 import { rearm, rearmStatement, type ArmedJob } from "../jobs/arm.ts";
 import type { MessagePayload } from "../attendance/render.ts";
 import { personFrom, type Person } from "./people.ts";
 import { roleJob } from "./game-role.ts";
-import { track } from "../obs/funnel.ts";
+import { circleTarget, track } from "../obs/funnel.ts";
 import { canAct } from "./visibility.ts";
 
 /**
@@ -53,10 +53,22 @@ import { canAct } from "./visibility.ts";
 export type Standing = "member" | "pending" | "approved" | "declined";
 
 /**
- * Whose server the door opens on. A request (`server_requests`) is one per
- * person and names no circle yet, so it is `HOME_CIRCLE`'s.
+ * A door request's key: the person, and the circle whose server the door opens
+ * on. The first circle's keeps the spelling it had when there was one door, so
+ * jobs, posts and buttons made before still find their request. A custom id
+ * splits on ":", so the circle rides after a ".".
  */
-const DOOR_CIRCLE = HOME_CIRCLE;
+export function doorKey(userId: string, circleId: string): string {
+  return circleId === HOME_CIRCLE ? userId : `${userId}.${circleId}`;
+}
+
+export function fromDoorKey(key: string): { userId: string; circleId: string } {
+  const at = key.indexOf(".");
+  return at === -1 ? { userId: key, circleId: HOME_CIRCLE } : { userId: key.slice(0, at), circleId: key.slice(at + 1) };
+}
+
+const thisRequest = (userId: string, circleId: string) =>
+  and(eq(schema.serverRequests.userId, userId), eq(schema.serverRequests.circleId, circleId));
 
 export const ASK_JOB = "server-request.ask";
 /** How long an invite works for. A new one is made on the site if it runs out. */
@@ -64,13 +76,13 @@ export const INVITE_SECONDS = 7 * 86_400;
 
 type Request = typeof schema.serverRequests.$inferSelect;
 
-export function requestOf(env: Env, userId: string): Promise<Request | undefined> {
-  return db(env).select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, userId)).get();
+export function requestOf(env: Env, userId: string, circleId: string): Promise<Request | undefined> {
+  return db(env).select().from(schema.serverRequests).where(thisRequest(userId, circleId)).get();
 }
 
-/** Asked as the bot. Throws when Discord can't answer, which is not a "no". */
-export async function inServer(env: Env, userId: string): Promise<boolean> {
-  const guildId = await requireGuildId(env, DOOR_CIRCLE);
+/** Asked as the bot, in the circle's server. Throws when Discord can't answer, which is not a "no". */
+export async function inServer(env: Env, userId: string, circleId: string): Promise<boolean> {
+  const guildId = await requireGuildId(env, circleId);
   try {
     await throughGovernor(env, guildId, () => getGuildMember(env, guildId, userId));
     return true;
@@ -85,9 +97,11 @@ export async function inServer(env: Env, userId: string): Promise<boolean> {
  * a member whatever their request said, and the request is closed as joined;
  * somebody who isn't, and has never asked, is asked for now.
  */
-export async function atTheDoor(env: Env, userId: string): Promise<Standing> {
-  const request = await requestOf(env, userId);
-  if (await inServer(env, userId)) {
+export async function atTheDoor(env: Env, userId: string, circleId: string): Promise<Standing> {
+  // A circle with no server has no door: nothing to be let into.
+  if (!(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))) return "member";
+  const request = await requestOf(env, userId, circleId);
+  if (await inServer(env, userId, circleId)) {
     // In the server is in, however they got there. A "Not this time" stands as
     // the record of what was decided, so it isn't turned into a let-in here.
     if (request && request.joinedAt === null && request.state !== "declined") await markJoined(env, request);
@@ -96,32 +110,32 @@ export async function atTheDoor(env: Env, userId: string): Promise<Standing> {
   if (request && request.state !== "pending") {
     // Let in by Kith and not arrived yet: each new signup may have a new GM to
     // tell. postAsk tells each decider once, so arming again is safe.
-    if (request.state === "approved" && request.decidedBy === null) await armAsk(env, userId);
+    if (request.state === "approved" && request.decidedBy === null) await armAsk(env, userId, circleId);
     return request.state;
   }
 
-  if (!request) await db(env).insert(schema.serverRequests).values({ userId }).onConflictDoNothing();
+  if (!request) await db(env).insert(schema.serverRequests).values({ userId, circleId }).onConflictDoNothing();
 
   // The open door: let them in now, Kith deciding (decidedBy null).
   let standing: Standing = "pending";
   try {
-    const decision = await letIn(env, userId, null);
+    const decision = await letIn(env, userId, circleId, null);
     if (decision.outcome === "let-in" || decision.outcome === "unchanged") standing = "approved";
-    else await track(env, "door.asked", { userId, detail: "reason" in decision ? decision.reason : decision.outcome });
+    else await track(env, "door.asked", { userId, target: circleTarget(circleId), detail: "reason" in decision ? decision.reason : decision.outcome });
   } catch (error) {
-    await track(env, "door.asked", { userId, detail: `could not make an invite: ${String(error).slice(0, 160)}` });
+    await track(env, "door.asked", { userId, target: circleTarget(circleId), detail: `could not make an invite: ${String(error).slice(0, 160)}` });
   }
 
   // Armed on every signup until the post is out: the job skips anybody with
   // nothing signed up, so the signup that does land is the one that posts it.
   // Let in, it tells whoever runs the game; still waiting, it asks them.
-  if (standing === "approved" || !request?.discordMessageId) await armAsk(env, userId);
+  if (standing === "approved" || !request?.discordMessageId) await armAsk(env, userId, circleId);
   return standing;
 }
 
-function armAsk(env: Env, userId: string) {
+function armAsk(env: Env, userId: string, circleId: string) {
   return rearm(db(env), [
-    { id: `${ASK_JOB}:${userId}`, kind: ASK_JOB, payload: { userId }, runAt: Math.floor(Date.now() / 1000) },
+    { id: `${ASK_JOB}:${doorKey(userId, circleId)}`, kind: ASK_JOB, payload: { userId, circleId }, runAt: Math.floor(Date.now() / 1000) },
   ]);
 }
 
@@ -132,22 +146,27 @@ function armAsk(env: Env, userId: string) {
  */
 export const CHECK_JOB = "server-request.check";
 
-export async function checkLater(env: Env, userId: string): Promise<void> {
+export async function checkLater(env: Env, userId: string, circleId: string): Promise<void> {
   await rearm(db(env), [
-    { id: `${CHECK_JOB}:${userId}`, kind: CHECK_JOB, payload: { userId }, runAt: Math.floor(Date.now() / 1000) + 60 },
+    {
+      id: `${CHECK_JOB}:${doorKey(userId, circleId)}`,
+      kind: CHECK_JOB,
+      payload: { userId, circleId },
+      runAt: Math.floor(Date.now() / 1000) + 60,
+    },
   ]);
 }
 
-/** A signup is provisional while its person waits to be let into the server. */
-export async function isProvisional(env: Env, userId: string | undefined): Promise<boolean> {
+/** A signup is provisional while its person waits to be let into its circle's server. */
+export async function isProvisional(env: Env, userId: string | undefined, circleId: string): Promise<boolean> {
   if (!userId) return false;
-  return (await requestOf(env, userId))?.state === "pending";
+  return (await requestOf(env, userId, circleId))?.state === "pending";
 }
 
 async function markJoined(env: Env, request: Request): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
   // In the server at last: each game they signed up for gives them its role.
-  const campaigns = (await signupsOf(env, request.userId)).filter((signup) => signup.kind === "campaign");
+  const campaigns = (await signupsOf(env, request.userId, request.circleId)).filter((signup) => signup.kind === "campaign");
   await rearm(
     db(env),
     campaigns.map((signup) => roleJob(request.userId, signup.id)),
@@ -161,8 +180,8 @@ async function markJoined(env: Env, request: Request): Promise<void> {
       joinedAt: now,
       updatedAt: sql`(unixepoch())`,
     })
-    .where(eq(schema.serverRequests.userId, request.userId));
-  await track(env, "door.joined", { userId: request.userId });
+    .where(thisRequest(request.userId, request.circleId));
+  await track(env, "door.joined", { userId: request.userId, target: circleTarget(request.circleId) });
 }
 
 /**
@@ -176,17 +195,17 @@ export const WATCH_JOB = "server-request.watch";
 const WATCH_STEPS = [120, 300, 900, 3_600, 3 * 3_600];
 const WATCH_EVERY = 6 * 3_600;
 
-export function watchJob(userId: string, step: number, now = Math.floor(Date.now() / 1000)): ArmedJob {
+export function watchJob(userId: string, circleId: string, step: number, now = Math.floor(Date.now() / 1000)): ArmedJob {
   return {
-    id: `${WATCH_JOB}:${userId}:${step}`,
+    id: `${WATCH_JOB}:${doorKey(userId, circleId)}:${step}`,
     kind: WATCH_JOB,
-    payload: { userId, step },
+    payload: { userId, circleId, step },
     runAt: now + (WATCH_STEPS[step] ?? WATCH_EVERY),
   };
 }
 
 /** Start watching from the first step, ending any watch already running. */
-export async function startWatch(env: Env, userId: string): Promise<void> {
+export async function startWatch(env: Env, userId: string, circleId: string): Promise<void> {
   const d = db(env);
   await d.batch([
     d
@@ -195,24 +214,24 @@ export async function startWatch(env: Env, userId: string): Promise<void> {
         and(
           eq(schema.jobs.kind, WATCH_JOB),
           eq(schema.jobs.state, "pending"),
-          like(schema.jobs.id, `${WATCH_JOB}:${userId}:%`),
+          like(schema.jobs.id, `${WATCH_JOB}:${doorKey(userId, circleId)}:%`),
         ),
       ),
-    rearmStatement(d, [watchJob(userId, 0)]),
+    rearmStatement(d, [watchJob(userId, circleId, 0)]),
   ]);
 }
 
-export async function watchForJoin(env: Env, userId: string, step: number): Promise<"joined" | "waiting" | "done"> {
-  const request = await requestOf(env, userId);
+export async function watchForJoin(env: Env, userId: string, circleId: string, step: number): Promise<"joined" | "waiting" | "done"> {
+  const request = await requestOf(env, userId, circleId);
   if (!request || request.state !== "approved" || request.joinedAt !== null) return "done";
-  if (await inServer(env, userId)) {
+  if (await inServer(env, userId, circleId)) {
     await markJoined(env, request);
     return "joined";
   }
   const now = Math.floor(Date.now() / 1000);
   // A fresh invite from the site moves the expiry on, and the watch with it.
   if ((request.inviteExpiresAt ?? 0) <= now) return "done";
-  await rearm(db(env), [watchJob(userId, step + 1, now)]);
+  await rearm(db(env), [watchJob(userId, circleId, step + 1, now)]);
   return "waiting";
 }
 
@@ -234,8 +253,8 @@ export function inviteUrl(code: string): string {
  * from Discord leaves them waiting rather than approved with no way in.
  */
 /** `deciderId` null is Kith itself, letting somebody in as they sign up. */
-export async function letIn(env: Env, userId: string, deciderId: string | null): Promise<Decision> {
-  const request = await requestOf(env, userId);
+export async function letIn(env: Env, userId: string, circleId: string, deciderId: string | null): Promise<Decision> {
+  const request = await requestOf(env, userId, circleId);
   if (!request) return { outcome: "no-such-request" };
   if (request.joinedAt !== null) return { outcome: "already-joined" };
   const now = Math.floor(Date.now() / 1000);
@@ -243,7 +262,7 @@ export async function letIn(env: Env, userId: string, deciderId: string | null):
     return { outcome: "unchanged", inviteUrl: inviteUrl(request.inviteCode) };
   }
 
-  const invite = await mintInvite(env);
+  const invite = await mintInvite(env, circleId);
   if ("reason" in invite) return { outcome: "no-invite", reason: invite.reason };
 
   const d = db(env);
@@ -258,30 +277,30 @@ export async function letIn(env: Env, userId: string, deciderId: string | null):
         decidedAt: now,
         updatedAt: sql`(unixepoch())`,
       })
-      .where(eq(schema.serverRequests.userId, userId)),
+      .where(thisRequest(userId, circleId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: deciderId,
       action: "server.let-in",
       targetType: "user",
       targetId: userId,
-      detail: { before: request.state, after: "approved" },
+      detail: { before: request.state, after: "approved", circleId },
     }),
   ]);
-  await startWatch(env, userId);
-  await track(env, "door.let-in", { userId, detail: deciderId ? "by an organiser" : "by Kith, as they signed up" });
+  await startWatch(env, userId, circleId);
+  await track(env, "door.let-in", { userId, target: circleTarget(circleId), detail: deciderId ? "by an organiser" : "by Kith, as they signed up" });
   return { outcome: "let-in", inviteUrl: inviteUrl(invite.code) };
 }
 
 /** Not this time: the row says so, and every place they held is given back. */
-export async function turnAway(env: Env, userId: string, deciderId: string): Promise<Decision> {
-  const request = await requestOf(env, userId);
+export async function turnAway(env: Env, userId: string, circleId: string, deciderId: string): Promise<Decision> {
+  const request = await requestOf(env, userId, circleId);
   if (!request) return { outcome: "no-such-request" };
   if (request.joinedAt !== null) return { outcome: "already-joined" };
 
   // Places first, so a failure partway leaves them waiting and a second click
   // finishes the job, rather than declined with places still held.
-  const kept = await giveBackPlaces(env, userId);
+  const kept = await giveBackPlaces(env, userId, circleId);
   if (request.state === "declined") return { outcome: "turned-away", kept };
 
   // Let in already (by Kith, as they signed up): the invite they were shown
@@ -289,11 +308,12 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
   if (request.inviteCode && (request.inviteExpiresAt ?? 0) > Math.floor(Date.now() / 1000)) {
     const code = request.inviteCode;
     try {
-      await throughGovernor(env, await requireGuildId(env, DOOR_CIRCLE), () => revokeInvite(env, code));
+      await throughGovernor(env, await requireGuildId(env, circleId), () => revokeInvite(env, code));
       console.log(JSON.stringify({ funnel: "door.invite-revoked", userId }));
     } catch (error) {
       await track(env, "door.invite-revoke-failed", {
         userId,
+        target: circleTarget(circleId),
         detail: `Revoke discord.gg/${code} in Discord, or give the bot Manage Server. ${String(error).slice(0, 120)}`,
       });
     }
@@ -311,17 +331,17 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
         decidedAt: Math.floor(Date.now() / 1000),
         updatedAt: sql`(unixepoch())`,
       })
-      .where(eq(schema.serverRequests.userId, userId)),
+      .where(thisRequest(userId, circleId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: deciderId,
       action: "server.turn-away",
       targetType: "user",
       targetId: userId,
-      detail: { before: request.state, after: "declined" },
+      detail: { before: request.state, after: "declined", circleId },
     }),
   ]);
-  await track(env, "door.turned-away", { userId });
+  await track(env, "door.turned-away", { userId, target: circleTarget(circleId) });
   return { outcome: "turned-away", kept };
 }
 
@@ -329,15 +349,15 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
  * The same withdrawals they could have made themselves, so a freed seat lets
  * the waitlist in exactly as it would have.
  */
-async function giveBackPlaces(env: Env, userId: string): Promise<HeldSignup[]> {
-  const held = await signupsOf(env, userId);
+async function giveBackPlaces(env: Env, userId: string, circleId: string): Promise<HeldSignup[]> {
+  const held = await signupsOf(env, userId, circleId);
   if (held.length === 0) return [];
   for (const signup of held) await leaveForming(env, signup.id, userId);
   // A started campaign refuses a withdrawal, as it would refuse theirs. Say
   // which, rather than claim they were all given back. Named for whoever
   // answered by `namedFor`, where an answer shows them (the dashboard): the
   // Discord button shows none, and must not spend its three seconds asking.
-  return signupsOf(env, userId);
+  return signupsOf(env, userId, circleId);
 }
 
 /**
@@ -389,11 +409,11 @@ export async function namedFor(
   return named;
 }
 
-async function mintInvite(env: Env): Promise<{ code: string; expiresAt: number } | { reason: string }> {
+async function mintInvite(env: Env, circleId: string): Promise<{ code: string; expiresAt: number } | { reason: string }> {
   const channelId =
-    (await getSetting<string>(env, SETTING_KEYS.inviteChannelId, DOOR_CIRCLE)) ?? (await schedulingChannel(env, false, DOOR_CIRCLE));
+    (await getSetting<string>(env, SETTING_KEYS.inviteChannelId, circleId)) ?? (await schedulingChannel(env, false, circleId));
   if (!channelId) return { reason: "Kith has no channel to make an invite on. Set the invite channel in Settings." };
-  const guildId = await requireGuildId(env, DOOR_CIRCLE);
+  const guildId = await requireGuildId(env, circleId);
   try {
     const invite = await throughGovernor(env, guildId, () => createInvite(env, channelId, INVITE_SECONDS));
     const expiresAt = invite.expires_at
@@ -418,14 +438,14 @@ export interface ServerStatus {
   invite: string | null;
 }
 
-export async function serverStatusFor(env: Env, userId: string): Promise<ServerStatus> {
-  const request = await requestOf(env, userId);
+export async function serverStatusFor(env: Env, userId: string, circleId: string): Promise<ServerStatus> {
+  const request = await requestOf(env, userId, circleId);
   if (!request || request.joinedAt !== null) return { server: "member", invite: null };
   if (request.state === "declined") return { server: "declined", invite: null };
 
   // Somebody may have joined another way, waiting or not.
   try {
-    if (await inServer(env, userId)) {
+    if (await inServer(env, userId, circleId)) {
       await markJoined(env, request);
       return { server: "member", invite: null };
     }
@@ -441,13 +461,13 @@ export async function serverStatusFor(env: Env, userId: string): Promise<ServerS
     return { server: "approved", invite: inviteUrl(request.inviteCode) };
   }
   try {
-    const invite = await mintInvite(env);
+    const invite = await mintInvite(env, circleId);
     if ("reason" in invite) return { server: "approved", invite: null };
     await db(env)
       .update(schema.serverRequests)
       .set({ inviteCode: invite.code, inviteExpiresAt: invite.expiresAt, updatedAt: sql`(unixepoch())` })
-      .where(eq(schema.serverRequests.userId, userId));
-    await startWatch(env, userId);
+      .where(thisRequest(userId, circleId));
+    await startWatch(env, userId, circleId);
     return { server: "approved", invite: inviteUrl(invite.code) };
   } catch (error) {
     console.warn("could not make a fresh invite", error);
@@ -462,8 +482,8 @@ export interface HeldSignup {
   state: "in" | "waitlisted" | "interested";
 }
 
-/** What somebody has signed up for, live, named the way the site names it. */
-export async function signupsOf(env: Env, userId: string): Promise<HeldSignup[]> {
+/** What somebody has signed up for in a circle, live, named the way the site names it. */
+export async function signupsOf(env: Env, userId: string, circleId: string): Promise<HeldSignup[]> {
   const d = db(env);
   const rows = await d
     .select({
@@ -477,7 +497,14 @@ export async function signupsOf(env: Env, userId: string): Promise<HeldSignup[]>
       schema.campaigns,
       and(eq(schema.signups.targetType, "campaign_forming"), eq(schema.signups.targetId, schema.campaigns.id)),
     )
-    .where(and(eq(schema.signups.userId, userId), ne(schema.signups.state, "out")))
+    .where(
+      and(
+        eq(schema.signups.userId, userId),
+        ne(schema.signups.state, "out"),
+        // A campaign with no circle is the first circle's (`circleOf`).
+        sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId}`,
+      ),
+    )
     .orderBy(schema.signups.createdAt)
     .all();
   return rows.map((row) => ({
@@ -498,13 +525,13 @@ export interface DoorRow {
   signups: HeldSignup[];
 }
 
-/** The console's list: everybody who has asked and isn't in the server yet. */
-export async function doorRows(env: Env): Promise<DoorRow[]> {
+/** A circle's door: everybody who has asked into its server and isn't in it yet. */
+export async function doorRows(env: Env, circleId: string): Promise<DoorRow[]> {
   const rows = await db(env)
     .select({ request: schema.serverRequests, user: schema.users })
     .from(schema.serverRequests)
     .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.discordId))
-    .where(isNull(schema.serverRequests.joinedAt))
+    .where(and(isNull(schema.serverRequests.joinedAt), eq(schema.serverRequests.circleId, circleId)))
     .orderBy(desc(schema.serverRequests.createdAt))
     .all();
   const now = Math.floor(Date.now() / 1000);
@@ -519,19 +546,25 @@ export async function doorRows(env: Env): Promise<DoorRow[]> {
         request.state === "approved" && request.inviteCode && (request.inviteExpiresAt ?? 0) > now
           ? inviteUrl(request.inviteCode)
           : null,
-      signups: await signupsOf(env, request.userId),
+      signups: await signupsOf(env, request.userId, circleId),
     });
   }
   return out;
 }
 
-/** Which of these people are waiting at the door, in one read. */
-export async function waitingAmong(env: Env, userIds: string[]): Promise<Set<string>> {
+/** Which of these people are waiting at a circle's door, in one read. */
+export async function waitingAmong(env: Env, userIds: string[], circleId: string): Promise<Set<string>> {
   if (userIds.length === 0) return new Set();
   const rows = await db(env)
     .select({ userId: schema.serverRequests.userId })
     .from(schema.serverRequests)
-    .where(and(inArray(schema.serverRequests.userId, userIds), eq(schema.serverRequests.state, "pending")))
+    .where(
+      and(
+        inArray(schema.serverRequests.userId, userIds),
+        eq(schema.serverRequests.circleId, circleId),
+        eq(schema.serverRequests.state, "pending"),
+      ),
+    )
     .all();
   return new Set(rows.map((row) => row.userId));
 }
@@ -546,14 +579,14 @@ const STATE_WORDS: Record<HeldSignup["state"], string> = {
  * The approvals post, rendered from D1. The same render answers the buttons,
  * so a click rewrites the post into what was decided and takes the buttons off.
  */
-export async function askPayload(env: Env, userId: string): Promise<MessagePayload | undefined> {
-  const request = await requestOf(env, userId);
+export async function askPayload(env: Env, userId: string, circleId: string): Promise<MessagePayload | undefined> {
+  const request = await requestOf(env, userId, circleId);
   const user = await db(env).select().from(schema.users).where(eq(schema.users.discordId, userId)).get();
   if (!request || !user) return undefined;
 
   const name = escapeMarkdown(user.globalName ?? user.username ?? userId);
   const handle = user.username ? ` (@${escapeMarkdown(user.username)})` : "";
-  const signups = await signupsOf(env, userId);
+  const signups = await signupsOf(env, userId, circleId);
   const lines = [`**${name}**${handle} signed up on Kith and isn't in the server yet.`];
   if (signups.length > 0) {
     lines.push("", ...signups.map((s) => `- ${escapeMarkdown(s.name)}: ${STATE_WORDS[s.state]}`));
@@ -572,13 +605,13 @@ export async function askPayload(env: Env, userId: string): Promise<MessagePaylo
           type: ComponentType.BUTTON,
           style: ButtonStyle.SUCCESS,
           label: "Let them in",
-          custom_id: encodeCustomId({ action: "door", arg: "in", target: userId }),
+          custom_id: encodeCustomId({ action: "door", arg: "in", target: doorKey(userId, circleId) }),
         },
         {
           type: ComponentType.BUTTON,
           style: ButtonStyle.DANGER,
           label: "Not this time",
-          custom_id: encodeCustomId({ action: "door", arg: "no", target: userId }),
+          custom_id: encodeCustomId({ action: "door", arg: "no", target: doorKey(userId, circleId) }),
         },
       ],
     });
@@ -594,7 +627,7 @@ export async function askPayload(env: Env, userId: string): Promise<MessagePaylo
           type: ComponentType.BUTTON,
           style: ButtonStyle.DANGER,
           label: "Not this time",
-          custom_id: encodeCustomId({ action: "door", arg: "no", target: userId }),
+          custom_id: encodeCustomId({ action: "door", arg: "no", target: doorKey(userId, circleId) }),
         },
       ],
     });
@@ -622,8 +655,8 @@ export async function askPayload(env: Env, userId: string): Promise<MessagePaylo
  * Jrvs, 2026-11-24: admin asks such as letting
  * somebody into the server go to the GM by DM, and the bot DMs nobody else.
  */
-export async function decidersFor(env: Env, userId: string): Promise<string[]> {
-  const signups = await signupsOf(env, userId);
+export async function decidersFor(env: Env, userId: string, circleId: string): Promise<string[]> {
+  const signups = await signupsOf(env, userId, circleId);
   const ids = new Set<string>();
   for (const signup of signups) {
     const gm = await gmOf(env, signup.id);
@@ -632,7 +665,7 @@ export async function decidersFor(env: Env, userId: string): Promise<string[]> {
   // Kith's admin, when Settings names one, hears about everybody waiting,
   // whoever runs what they signed up for (Jrvs, 2026-12-09: "kith.town needs
   // to alert me if someone is waiting, via DM").
-  const admin = await adminUser(env, DOOR_CIRCLE);
+  const admin = await adminUser(env, circleId);
   if (admin) ids.add(admin);
   ids.delete(userId);
   return [...ids];
@@ -647,14 +680,15 @@ async function askByDm(
   env: Env,
   guildId: string,
   userId: string,
+  circleId: string,
   payload: MessagePayload,
 ): Promise<string | undefined> {
   let first: string | undefined;
-  for (const decider of await decidersFor(env, userId)) {
+  for (const decider of await decidersFor(env, userId, circleId)) {
     const ref = {
       surface: "discord",
       kind: "message",
-      targetId: `server-request:${userId}`,
+      targetId: `server-request:${doorKey(userId, circleId)}`,
       label: `ask:dm:${decider}`,
     } as const;
     const { mine, publication } = await claim(env, ref);
@@ -683,34 +717,34 @@ async function askByDm(
  * The job: post the ask once. Somebody let in or turned away from the console
  * before it ran needs no post.
  */
-export async function postAsk(env: Env, userId: string): Promise<void> {
-  const request = await requestOf(env, userId);
+export async function postAsk(env: Env, userId: string, circleId: string): Promise<void> {
+  const request = await requestOf(env, userId, circleId);
   if (!request || request.joinedAt !== null) return;
   // Waiting, they're asked about. Let in by Kith, whoever runs the game is told.
   // Let in or turned away by a person already, there's nothing to say.
   const kithLetIn = request.state === "approved" && request.decidedBy === null;
   if (request.state !== "pending" && !kithLetIn) return;
   // A signup that didn't land (the table closed mid-click) leaves nothing to ask about.
-  if ((await signupsOf(env, userId)).length === 0) return;
-  const payload = await askPayload(env, userId);
+  if ((await signupsOf(env, userId, circleId)).length === 0) return;
+  const payload = await askPayload(env, userId, circleId);
   if (!payload) return;
-  const guildId = await requireGuildId(env, DOOR_CIRCLE);
+  const guildId = await requireGuildId(env, circleId);
 
   // The GM, by DM, first. The approvals channel only when no GM can be reached.
-  const dmId = await askByDm(env, guildId, userId, payload);
+  const dmId = await askByDm(env, guildId, userId, circleId, payload);
   if (dmId) {
     await db(env)
       .update(schema.serverRequests)
       .set({ discordMessageId: dmId, updatedAt: sql`(unixepoch())` })
-      .where(eq(schema.serverRequests.userId, userId));
+      .where(thisRequest(userId, circleId));
     return;
   }
 
   const channelId =
-    (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, DOOR_CIRCLE)) ??
-    (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, DOOR_CIRCLE));
+    (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
+    (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId));
   if (!channelId) throw new Error("no approvals channel or Staging channel is set");
-  const ref = { surface: "discord", kind: "message", targetId: `server-request:${userId}`, label: "ask" } as const;
+  const ref = { surface: "discord", kind: "message", targetId: `server-request:${doorKey(userId, circleId)}`, label: "ask" } as const;
   const { mine } = await claim(env, ref, channelId);
   if (!mine) return;
 
@@ -727,5 +761,5 @@ export async function postAsk(env: Env, userId: string): Promise<void> {
   await db(env)
     .update(schema.serverRequests)
     .set({ discordMessageId: messageId, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.serverRequests.userId, userId));
+    .where(thisRequest(userId, circleId));
 }

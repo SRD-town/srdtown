@@ -1,5 +1,6 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { type HeldSignup, letIn, namedFor, requestOf, turnAway } from "../../hub/server-door.ts";
+import { HOME_CIRCLE } from "../../circles/index.ts";
 import { writeRecap } from "../../logs/recap.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { decide, decisionWords } from "../../sessions/gm-call.ts";
@@ -50,7 +51,15 @@ const doorRoute = createRoute({
   path: "/door/{id}",
   middleware: [writeGuard] as const,
   summary: "Let somebody waiting at the door into the server, or turn them away",
-  request: { params: Id, ...body(z.object({ answer: z.enum(["let-in", "turn-away"]) })) },
+  request: {
+    params: Id,
+    ...body(
+      z.object({
+        answer: z.enum(["let-in", "turn-away"]),
+        circleId: z.string().min(1).max(80).optional().openapi({ description: "Whose server's door: the first circle's when left out." }),
+      }),
+    ),
+  },
   responses: {
     200: json(
       z.object({
@@ -127,18 +136,18 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(doorRoute, async (c) => {
     const userId = c.get("userId")!;
     const { id } = c.req.valid("param");
-    if (!(await mayAnswerDoor(c.env, userId, id))) return refuse(c, "not_found", "Nobody by that id is waiting.");
-    const answer = c.req.valid("json").answer;
+    const { answer, circleId = HOME_CIRCLE } = c.req.valid("json");
+    if (!(await mayAnswerDoor(c.env, userId, id, circleId))) return refuse(c, "not_found", "Nobody by that id is waiting.");
     // Answered already, maybe by somebody else from their own inbox or DM:
     // say so rather than overturn it, as the DM's buttons do. Kith letting
     // somebody in as they signed up is not an answer, so it can still be
     // turned away.
-    const standing = await requestOf(c.env, id);
+    const standing = await requestOf(c.env, id, circleId);
     const kithLetIn = standing?.state === "approved" && standing.decidedBy === null && answer === "turn-away";
     if (standing && standing.state !== "pending" && !kithLetIn) {
       return refuse(c, "conflict", standing.state === "approved" ? "They have already been let in." : "They have already been turned away.");
     }
-    const decision = answer === "let-in" ? await letIn(c.env, id, userId) : await turnAway(c.env, id, userId);
+    const decision = answer === "let-in" ? await letIn(c.env, id, circleId, userId) : await turnAway(c.env, id, circleId, userId);
     switch (decision.outcome) {
       case "no-such-request":
         return refuse(c, "not_found", "Nobody by that id is waiting.");

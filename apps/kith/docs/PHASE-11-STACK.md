@@ -38,6 +38,7 @@ this file is how the work is cut.
 | c7a | The site's last writes (a table's visibility, links and pages, a forming poll, a game's catalog entry) move from `/api` to `/v1`. |
 | s1 | A test circle (`circles.staging`): everything made in it is a test, its tests may post in its own scheduling channel, and it is chosen before anything is scheduled. `PUT /circles/{id}/staging`, and a switch on the circle's Settings. |
 | c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
+| s2 | A door request per person and circle: a sign-up in another circle's game waits at that circle's server, its own organisers and admin answer it, and its listing carries its own invite. The funnel stays the first circle's. |
 
 ## The console, folded in
 
@@ -49,12 +50,6 @@ this file is how the work is cut.
 | `p11/c4-new` | **Make a table** from the Tables page, in a circle you run, and each circle's **Games** catalogue. `POST /circles/{id}/campaigns` makes a campaign in that circle, not `HOME_CIRCLE`'s. |
 | `p11/c5-circle` | The Circle page gains its **Settings**, its **Changes** (the audit log, that circle's rows) and its **Sign-ups** (the funnel and the door). |
 | `p11/c6-sessions` | A session's own actions from the Agenda: open a date poll, lock it, call it off, or say a played one never happened. |
-
-## Then, still in phase 11
-
-| Slice | What lands |
-| --- | --- |
-| `p11/s2-door-per-circle` | A door request per person and circle, where today there is one per person, on `HOME_CIRCLE`'s server. |
 
 ## Known, for later
 
