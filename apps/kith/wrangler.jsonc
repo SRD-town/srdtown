@@ -20,7 +20,9 @@
   "routes": [
     { "pattern": "kith.town", "custom_domain": true },
     { "pattern": "kith.alxjrvs.com", "custom_domain": true },
-    { "pattern": "orrey.alxjrvs.com", "custom_domain": true }
+    { "pattern": "orrey.alxjrvs.com", "custom_domain": true },
+    // The token door, /v1 for anybody's program (src/api/token-door.ts).
+    { "pattern": "api.kith.town", "custom_domain": true }
   ],
   "workers_dev": true,
 
@@ -49,7 +51,13 @@
       // Each game's pages arrive with its own app manifest linked (src/http/game-apps.ts).
       "/games/*",
       "/privacy",
-      "/me"
+      "/me",
+      // The token door answers on api.kith.town (src/api/token-door.ts): its
+      // root and /v1 must reach the Worker. On kith.town the Worker hands "/"
+      // straight back to the assets.
+      "/",
+      "/v1",
+      "/v1/*"
     ]
   },
 

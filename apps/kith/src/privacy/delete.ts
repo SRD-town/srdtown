@@ -87,6 +87,12 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.discordTokens.userId, discordId))
     .returning({ userId: schema.discordTokens.userId });
 
+  // Their API tokens: every program they handed one to stops getting in.
+  const apiTokens = await d
+    .delete(schema.apiTokens)
+    .where(eq(schema.apiTokens.userId, discordId))
+    .returning({ id: schema.apiTokens.id });
+
   const users = await d
     .delete(schema.users)
     .where(eq(schema.users.discordId, discordId))
@@ -108,6 +114,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       interest_claims: claims.length,
       funnel_events: funnel.length,
       discord_tokens: tokens.length,
+      api_tokens: apiTokens.length,
     },
     deletedAt: new Date().toISOString(),
   };

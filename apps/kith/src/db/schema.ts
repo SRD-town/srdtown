@@ -1252,3 +1252,27 @@ export const suggestions = sqliteTable(
   },
   (t) => [index("suggestions_game_idx").on(t.gameKind, t.gameId, t.createdAt)],
 );
+
+/**
+ * A person's API tokens, for `api.kith.town/v1` (phase 13): each one is that
+ * person, to any program they hand it to, through the token door's reads and
+ * player answers only (`src/api/doors.ts`). Kith keeps a token's SHA-256, never
+ * the token: it is shown once, when it is made. Revoking one deletes its row.
+ */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.discordId, { onDelete: "cascade" }),
+    /** What its holder called it, to tell their tokens apart. */
+    name: text("name").notNull(),
+    /** Hex SHA-256 of the whole token. */
+    hash: text("hash").notNull().unique(),
+    createdAt: integer("created_at").notNull().default(now),
+    /** Unix seconds, to the hour: when it last let somebody in. */
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [index("api_tokens_user").on(t.userId)],
+);

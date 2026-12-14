@@ -10,10 +10,10 @@ export type V1Env = { Bindings: Env; Variables: { userId: string | undefined; vi
 
 /**
  * Which door a request came through: kith.town's own (`site`, the viewer off
- * the sign-in cookie) or a sister site's, through the KithGateway service
- * binding (`src/gateway/`), named by the binding.
+ * the sign-in cookie), a sister site's, through the KithGateway service
+ * binding (`src/gateway/`), named by the binding, or a token's at api.kith.town.
  */
-export type Via = "site" | `gateway:${string}`;
+export type Via = "site" | "token" | `gateway:${string}`;
 
 type Code = z.infer<typeof ErrorBody>["error"]["code"];
 const STATUS = {
@@ -36,7 +36,17 @@ export function refuse<C extends Code>(c: Context<V1Env>, code: C, message: stri
  * The origin for the links an answer carries (feeds): the site's own, or
  * kith.town for a sister site's door, whose request URL is the binding's.
  */
-export const origin = (c: Context<V1Env>) => (c.get("via")?.startsWith("gateway:") ? CURRENT_ORIGIN : new URL(c.req.url).origin);
+export const origin = (c: Context<V1Env>) => (otherDoor(c) ? CURRENT_ORIGIN : new URL(c.req.url).origin);
+
+/**
+ * Whether a request came through a door other than kith.town's own (the
+ * gateway, the token door). Only a door that says so: a route mounted without
+ * one is treated as the site's.
+ */
+const otherDoor = (c: Context<V1Env>) => {
+  const via = c.get("via") as Via | undefined;
+  return via !== undefined && via !== "site";
+};
 
 /** A refusal a route documents, under its status. */
 export const refusal = (description: string) => ({ content: { "application/json": { schema: ErrorBody } }, description });
@@ -97,10 +107,10 @@ export const uploadGuard: MiddlewareHandler<V1Env> = async (c, next) => {
 
 /** The half of the write guard that asks where a request came from. */
 function foreignOrigin(c: Context<V1Env>) {
-  // A service binding is no browser: only a Worker bound to Kith reaches it,
-  // and the site's cookie never rides along, so there is no origin to ask.
-  // Only an explicit gateway is excused: a route mounted without a door keeps the check.
-  if (c.get("via")?.startsWith("gateway:")) return undefined;
+  // Another door rides no cookie: a service binding is no browser, and a token
+  // is sent by hand, so there is no origin to ask.
+  // Only a door that names itself is excused: a route mounted without one keeps the check.
+  if (otherDoor(c)) return undefined;
   const fetchSite = c.req.header("sec-fetch-site");
   const from = c.req.header("origin");
   if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {

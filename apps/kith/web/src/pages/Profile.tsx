@@ -47,11 +47,13 @@ export function Profile() {
 
       <Feeds />
 
+      <Tokens />
+
       <section className="panel">
         <h2 className="panel-head label">You and Kith</h2>
         <div className="panel-body">
           <p className="muted">
-            Kith keeps your Discord id, name and avatar, your answers and seats, and your feed token.{" "}
+            Kith keeps your Discord id, name and avatar, your answers and seats, your feed token, and the hashes of your API tokens.{" "}
             <a href="/privacy">What Kith knows about you</a>
           </p>
           <div className="row">
@@ -156,6 +158,115 @@ function Feeds() {
           rotate.mutate();
         }}
         onStCancel={() => setConfirming(false)}
+      />
+    </section>
+  );
+}
+
+interface ApiToken {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+
+/**
+ * Your API tokens, for a program of your own to read `api.kith.town/v1` as
+ * you: your games, sessions and polls, and your own answers. A new token is
+ * shown once, here; Kith keeps only its hash.
+ */
+function Tokens() {
+  const client = useQueryClient();
+  const tokens = useQuery({ queryKey: ["tokens"], queryFn: () => api<{ tokens: ApiToken[] }>("/api/v1/me/tokens"), retry: false });
+  const [name, setName] = useState("");
+  const [made, setMade] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<ApiToken | null>(null);
+  const make = useMutation({
+    mutationFn: (tokenName: string) => api<ApiToken & { token: string }>("/api/v1/me/tokens", { method: "POST", body: { name: tokenName } }),
+    onSuccess: (token) => {
+      setMade(token.token);
+      setName("");
+      void client.invalidateQueries({ queryKey: ["tokens"] });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => api<{ tokens: ApiToken[] }>(`/api/v1/me/tokens/${encodeURIComponent(id)}`, { method: "DELETE", body: {} }),
+    onSuccess: (answer) => client.setQueryData(["tokens"], answer),
+  });
+  if (!tokens.data) return tokens.isError ? <p className="notice error">{tokens.error.message}</p> : null;
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">API tokens</h2>
+      <div className="panel-body stack" style={{ gap: 12 }}>
+        <p className="muted">
+          A token lets a program of yours read your games, sessions and polls at <code>api.kith.town/v1</code>, and answer
+          them as you. It can't run a table.
+        </p>
+        {made ? (
+          <div className="notice stack" style={{ gap: 8 }}>
+            <span>Your new token. Copy it now: Kith won't show it again.</span>
+            <input className="feed-url" readOnly value={made} aria-label="Your new token" onFocus={(e) => e.currentTarget.select()} />
+            <div className="row">
+              <Button variant="quiet" onClick={() => setMade(null)}>
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {tokens.data.tokens.length > 0 ? (
+          <ul className="plan-list">
+            {tokens.data.tokens.map((token) => (
+              <li key={token.id}>
+                <strong>{token.name}</strong>
+                <span className="row" style={{ gap: 8, flex: 1, justifyContent: "flex-end" }}>
+                  <span className="muted">
+                    Made {day(token.createdAt)}
+                    {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ", never used"}
+                  </span>
+                  <Button variant="quiet" disabled={revoke.isPending} onClick={() => setRevoking(token)}>
+                    Revoke
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) make.mutate(name.trim());
+          }}
+        >
+          <input
+            className="feed-url"
+            value={name}
+            maxLength={60}
+            placeholder="What it's for"
+            aria-label="Token name"
+            onChange={(e) => setName(e.currentTarget.value)}
+          />
+          <SubmitButton variant="secondary" disabled={make.isPending || !name.trim()}>
+            Make a token
+          </SubmitButton>
+        </form>
+        {make.error ? <p className="notice error">{make.error.message}</p> : null}
+        {revoke.error ? <p className="notice error">{revoke.error.message}</p> : null}
+      </div>
+      <Confirm
+        open={revoking !== null}
+        heading="Revoke this token?"
+        message={`Anything using "${revoking?.name ?? ""}" stops getting in at once.`}
+        confirmLabel="Revoke"
+        cancelLabel="Keep it"
+        danger
+        onStConfirm={() => {
+          if (revoking) revoke.mutate(revoking.id);
+          setRevoking(null);
+        }}
+        onStCancel={() => setRevoking(null)}
       />
     </section>
   );
