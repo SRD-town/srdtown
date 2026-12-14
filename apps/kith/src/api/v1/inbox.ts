@@ -175,6 +175,8 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .orderBy(desc(schema.serverRequests.createdAt))
     .all();
   const out: Item[] = [];
+  // One answer per circle for this whole page, however many are at the door.
+  const runsCircle = new Map<string, Promise<boolean>>();
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
     const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
@@ -187,7 +189,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
       circleId: HOME_CIRCLE,
       table: null,
       person: personFrom(user),
-      tables: await namedFor(env, userId, signups),
+      tables: await namedFor(env, userId, signups, runsCircle),
     });
   }
   return out;

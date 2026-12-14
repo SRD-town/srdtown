@@ -219,7 +219,7 @@ export async function watchForJoin(env: Env, userId: string, step: number): Prom
 export type Decision =
   | { outcome: "let-in"; inviteUrl: string }
   /** `kept` is any place a table that has stopped moving would not give back. */
-  | { outcome: "turned-away"; kept: string[] }
+  | { outcome: "turned-away"; kept: HeldSignup[] }
   | { outcome: "unchanged"; inviteUrl: string | null }
   | { outcome: "already-joined" }
   | { outcome: "no-such-request" }
@@ -281,7 +281,7 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
 
   // Places first, so a failure partway leaves them waiting and a second click
   // finishes the job, rather than declined with places still held.
-  const kept = await giveBackPlaces(env, userId, deciderId);
+  const kept = await giveBackPlaces(env, userId);
   if (request.state === "declined") return { outcome: "turned-away", kept };
 
   // Let in already (by Kith, as they signed up): the invite they were shown
@@ -329,12 +329,15 @@ export async function turnAway(env: Env, userId: string, deciderId: string): Pro
  * The same withdrawals they could have made themselves, so a freed seat lets
  * the waitlist in exactly as it would have.
  */
-async function giveBackPlaces(env: Env, userId: string, deciderId: string): Promise<string[]> {
+async function giveBackPlaces(env: Env, userId: string): Promise<HeldSignup[]> {
   const held = await signupsOf(env, userId);
   if (held.length === 0) return [];
   for (const signup of held) await leaveForming(env, signup.id, userId);
-  // A started campaign refuses a withdrawal, as it would refuse theirs. Say which, rather than claim they were all given back.
-  return namedFor(env, deciderId, await signupsOf(env, userId));
+  // A started campaign refuses a withdrawal, as it would refuse theirs. Say
+  // which, rather than claim they were all given back. Named for whoever
+  // answered by `namedFor`, where an answer shows them (the dashboard): the
+  // Discord button shows none, and must not spend its three seconds asking.
+  return signupsOf(env, userId);
 }
 
 /**
@@ -343,7 +346,12 @@ async function giveBackPlaces(env: Env, userId: string, deciderId: string): Prom
  * any other is only counted, so a hidden or test table, or another circle's,
  * is never named to them.
  */
-export async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]): Promise<string[]> {
+export async function namedFor(
+  env: Env,
+  deciderId: string,
+  kept: HeldSignup[],
+  runsCircle: Map<string, Promise<boolean>> = new Map(),
+): Promise<string[]> {
   if (kept.length === 0) return [];
   const rows = await db(env)
     .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId, staging: schema.campaigns.staging, visibility: schema.campaigns.visibility })
@@ -351,11 +359,11 @@ export async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]):
     .where(inArray(schema.campaigns.id, kept.map((k) => k.id)))
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
-  // Whether they run each circle is asked once per circle, Discord's role
+  // Whether they run each circle is asked once per circle (once per page, when
+  // the caller shares `runsCircle` across calls), Discord's role
   // included; a table's own GMs are then `canAct` from Kith's rows alone (no
   // roles passed, so no second Discord call). Discord failing reads as "can't
   // see": the table is counted, not named, and the answer still goes through.
-  const runsCircle = new Map<string, Promise<boolean>>();
   const runs = (circleId: string) => {
     let asked = runsCircle.get(circleId);
     if (!asked) runsCircle.set(circleId, (asked = canAct(env, deciderId, { circleId }).catch(() => false)));

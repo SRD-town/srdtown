@@ -69,13 +69,13 @@ function MakeTable({ circles }: { circles: Circle[] }) {
   const [picked, setCircleId] = useState(circles[0]!.id);
   // The list can change under the form (a refetch, a circle no longer yours):
   // a pick that has gone falls back to the first circle still on it.
-  const kept = circles.some((c) => c.id === picked);
-  const circleId = kept ? picked : circles[0]!.id;
+  const circleId = circles.some((c) => c.id === picked) ? picked : circles[0]!.id;
   const [name, setName] = useState("");
   const [pickedGame, setGameId] = useState("");
-  // A game picked in a circle that has since gone from the list goes with it.
-  const gameId = kept ? pickedGame : "";
   const games = useCircleGames(circleId);
+  // A game is kept only while it is one of the shown circle's games, so one
+  // picked in a circle that has since left the list goes with it.
+  const gameId = (games.data ?? []).some((g) => g.id === pickedGame) ? pickedGame : "";
   const make = useMakeTable(circleId);
   const navigate = useNavigate();
   const submit = (event: FormEvent) => {

@@ -1,5 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { letIn, requestOf, turnAway } from "../../hub/server-door.ts";
+import { letIn, namedFor, requestOf, turnAway } from "../../hub/server-door.ts";
 import { writeRecap } from "../../logs/recap.ts";
 import { loadProjectionTarget } from "../../projection/target.ts";
 import { decide, decisionWords } from "../../sessions/gm-call.ts";
@@ -146,7 +146,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       case "already-joined":
         return refuse(c, "conflict", "They're already in the server.");
       case "turned-away":
-        return c.json({ outcome: decision.outcome, inviteUrl: null, kept: decision.kept }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: null, kept: await namedFor(c.env, c.get("userId")!, decision.kept) }, 200);
       default:
         return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl, kept: [] }, 200);
     }
