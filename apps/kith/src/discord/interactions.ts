@@ -504,7 +504,7 @@ async function handleNoGame(interaction: Interaction, env: Env, sessionId: strin
     case "already":
       return rewrite(`${title} is already marked as cancelled.`);
     case "not-played":
-      return ephemeral("That session hasn't been marked as played, so there's nothing to undo. Call it off from the console.");
+      return ephemeral("That session hasn't been marked as played, so there's nothing to undo. Call it off from its Session tab on the site.");
     case "no-session":
       return retiredPost();
   }

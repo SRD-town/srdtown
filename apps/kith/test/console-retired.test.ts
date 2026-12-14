@@ -22,6 +22,21 @@ describe("the console's old page", () => {
     }
   });
 
+  it("sends any deeper old console address to the inbox too", async () => {
+    for (const path of ["/console/console.js", "/console/console.css", "/console/campaigns/age-of-umbra"]) {
+      const res = await get(path);
+      expect(res.status, path).toBe(302);
+      expect(new URL(res.headers.get("location") ?? "", "https://kith.test").pathname, path).toBe("/inbox");
+    }
+  });
+
+  it("leaves the console routes that still answer to themselves", async () => {
+    // Signed out, the feeds panel says so: the catch-all doesn't shadow it.
+    expect((await get("/console/me/feeds")).status).toBe(401);
+    const login = await get("/console/login");
+    expect(new URL(login.headers.get("location") ?? "/", "https://kith.test").pathname).not.toBe("/inbox");
+  });
+
   it("serves the site at the front door, and none of the console", async () => {
     const html = await (await get("/")).text();
     expect(html).toContain('<div id="root">');

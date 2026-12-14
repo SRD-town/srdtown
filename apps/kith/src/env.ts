@@ -24,7 +24,7 @@ export interface Env {
   /**
    * Cloudflare Email, for the stop sign's email to the organiser
    * (src/hub/safety.ts). Optional: without it, or without STOP_SIGN_EMAIL_TO,
-   * the Discord alert still goes and the console says the email didn't.
+   * the Discord alert still goes and the Inbox says the email didn't.
    */
   EMAIL?: SendEmail;
 

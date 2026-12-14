@@ -2,7 +2,7 @@ import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { eq } from "drizzle-orm";
 import { circleOf } from "../../circles/index.ts";
-import { type GameInput, InvalidGame, putGame } from "../../campaigns/roster-write.ts";
+import { GameExists, type GameInput, InvalidGame, putGame } from "../../campaigns/roster-write.ts";
 import { InvalidCampaign, createCampaign } from "../../campaigns/write.ts";
 import { deleteGame, gameRows } from "../../console/games.ts";
 import { db, schema } from "../../db/index.ts";
@@ -138,8 +138,17 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
     if (!circleId) return refuse(c, "not_found", NOT_YOURS);
     const { name, kind, gameId } = c.req.valid("json");
     if (gameId && !(await gameIn(c.env, circleId, gameId))) return refuse(c, "invalid", "That isn't one of this circle's games.");
+    // A table of a test game is a test table: it posts to Staging, like its game.
+    const testGame = gameId
+      ? (await db(c.env).select({ staging: schema.games.staging }).from(schema.games).where(eq(schema.games.id, gameId)).get())?.staging === 1
+      : false;
     try {
-      const id = await createCampaign(c.env, { name, kind: kind ?? "run", ...(gameId ? { gameId } : {}) }, userId, circleId);
+      const id = await createCampaign(
+        c.env,
+        { name, kind: kind ?? "run", ...(gameId ? { gameId } : {}), ...(testGame ? { staging: true } : {}) },
+        userId,
+        circleId,
+      );
       return c.json({ id }, 201);
     } catch (error) {
       return invalid(c, error);
@@ -165,6 +174,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
       if (before.includes(input.name.toLowerCase())) return refuse(c, "conflict", "This circle already has a game by that name.");
       await putGame(c.env, undefined, gameInput(input), userId, circleId);
     } catch (error) {
+      if (error instanceof GameExists) return refuse(c, "conflict", "This circle already has a game by that name.");
       return invalid(c, error);
     }
     return c.json(await gamesOf(c.env, circleId), 201);

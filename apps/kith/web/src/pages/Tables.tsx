@@ -66,7 +66,10 @@ export function Tables() {
  * opens on its Campaign tab, where the rest of how it runs is set.
  */
 function MakeTable({ circles }: { circles: Circle[] }) {
-  const [circleId, setCircleId] = useState(circles[0]!.id);
+  const [picked, setCircleId] = useState(circles[0]!.id);
+  // The list can change under the form (a refetch, a circle no longer yours):
+  // a pick that has gone falls back to the first circle still on it.
+  const circleId = circles.some((c) => c.id === picked) ? picked : circles[0]!.id;
   const [name, setName] = useState("");
   const [gameId, setGameId] = useState("");
   const games = useCircleGames(circleId);

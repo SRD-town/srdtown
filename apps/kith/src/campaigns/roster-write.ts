@@ -169,6 +169,14 @@ export class InvalidGame extends Error {
   }
 }
 
+/** A new game whose name comes out as a game this circle already has. */
+export class GameExists extends InvalidGame {
+  constructor() {
+    super("this circle already has a game by that name");
+    this.name = "GameExists";
+  }
+}
+
 function validateGame(input: Partial<GameInput>): void {
   // Required, not merely non-empty. Without a name a create reached
   // `slug(undefined)` and an edit wrote `name: undefined`, which drizzle drops —
@@ -208,13 +216,17 @@ export async function putGame(
   if (before && circleOf(before) !== circleId) {
     throw new InvalidGame("another circle already has a game by that name; give this one another name");
   }
+  // No id means a new game. A name that slugs to one already here ("Blades in
+  // the Dark!" beside "Blades in the Dark") is that game, and is not overwritten.
+  if (before && id === undefined) throw new GameExists();
   if (
     before &&
     input.staging !== undefined &&
     (input.staging ? 1 : 0) !== before.staging &&
-    (await stagingIsSettled(env, { gameId }))
+    ((await stagingIsSettled(env, { gameId })) ||
+      (await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.gameId, gameId)).get()))
   ) {
-    throw new InvalidGame("a game with game days or polls cannot become a test or stop being one; make a new one instead");
+    throw new InvalidGame("a game a table plays, or one with polls, cannot become a test or stop being one; make a new one instead");
   }
 
   const row = {

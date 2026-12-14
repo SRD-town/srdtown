@@ -638,7 +638,7 @@ function correctionBody(
 
   if (dropped > 0) {
     lines.push(
-      `-# ${dropped} more on the roster than there are buttons; correct those in the console.`,
+      `-# ${dropped} more on the roster than there are buttons; correct those on the table's Record tab on the site.`,
     );
   }
   lines.push(`-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`);

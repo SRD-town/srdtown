@@ -3,6 +3,7 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { FIRST_CIRCLE_ID, HOME_CIRCLE } from "../circles/index.ts";
 import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from "../db/settings.ts";
+import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
 
 /**
  * The settings page: the keys, and only the keys.
@@ -191,6 +192,10 @@ export async function putSetting(
   }
 
   const parsed = parse(field, value);
+  // A circle's channels and role are its own server's, never another circle's.
+  if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
+    throw new InvalidSetting(`${field.label} is another circle's: pick one in this circle's own server`);
+  }
   const before = await getSetting(env, key, circleId);
 
   const d = db(env);

@@ -178,7 +178,7 @@ export function createApp() {
     const state = mintState();
     c.header("set-cookie", stateCookie(state));
     // The site passes the page it was on; the slash command's link passes
-    // nothing and lands in the organiser console, as it always has.
+    // nothing and lands on the inbox (the old console address redirects there).
     const next = safeNext(c.req.query("next"));
     c.header("set-cookie", next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true });
     await track(c.env, "signin.start", {
@@ -280,20 +280,10 @@ export function createApp() {
   });
 
   /**
-   * The gate every administering route sits behind.
-   *
-   * It answers 403 rather than redirecting, because the caller is `fetch` from
-   * the SPA and a 302 to Discord would arrive as an opaque CORS failure rather
-   * than as "you are not allowed to do that".
-   *
-   * The role is read fresh, with the bot token, on every request. Nothing is
-   * carried in the cookie and nothing is cached, so a role removed in Discord is
-   * a permission gone on the next request rather than on the next login.
-   */
-  /**
-   * Kith's API (`src/api/v1`), the site's included. Mounted above the organiser
-   * gate, and the gate steps aside for it, because it answers everybody, for
-   * themselves, and decides what each person sees in `src/hub/visibility.ts`.
+   * Kith's API (`src/api/v1`), the site's included. It answers everybody, for
+   * themselves: what each person sees is `src/hub/visibility.ts`, and what each
+   * may do is `canAct`, asked by every route that writes. There is no separate
+   * organiser gate any more.
    */
   app.route("/api/v1", v1Routes());
   app.all("/api/v1", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
@@ -380,6 +370,13 @@ export function createApp() {
     c.header("set-cookie", clear(SESSION_COOKIE));
     return c.redirect("/", 302);
   });
+
+  /**
+   * Any other old console address (a bookmark, a deep link, its old script)
+   * lands on the inbox rather than a 404. Registered after every `/console`
+   * route that still answers, so it shadows none of them.
+   */
+  app.get("/console/*", (c) => c.redirect("/inbox", 302));
 
   // Per-campaign ICS feeds. Calendar clients cannot do OAuth, so the token in
   // the path is the only credential — it must be unguessable.

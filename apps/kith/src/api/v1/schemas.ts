@@ -174,7 +174,20 @@ export const InboxItem = z
       tables: z.array(z.string()).openapi({ description: "The tables they signed up to." }),
     }),
     z.object({ kind: z.literal("recap"), ...inboxBase, session: InboxSession }),
-    z.object({ kind: z.literal("stop-sign"), ...inboxBase, game: z.string(), person: orNull(Person) }),
+    z.object({
+      kind: z.literal("stop-sign"),
+      ...inboxBase,
+      game: z.string(),
+      person: orNull(Person),
+      delivery: z
+        .object({
+          posted: z.boolean().openapi({ description: "The alert is up in the game's Discord channel." }),
+          unconfirmed: z.boolean().openapi({ description: "Kith asked Discord to post it and never heard back." }),
+          emailed: z.boolean().openapi({ description: "The stop-sign email went out." }),
+          lastError: orNull(z.string()).openapi({ description: "The last thing that went wrong delivering it." }),
+        })
+        .openapi({ description: "Whether the alert reached anybody." }),
+    }),
     z.object({
       kind: z.literal("suggestion"),
       ...inboxBase,

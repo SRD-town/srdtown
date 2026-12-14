@@ -408,7 +408,7 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
     targetId: `suggestion:${id}`,
     label: "dm",
     payload: {
-      content: [`**Suggestion box, ${escapeMarkdown(name)}.** ${from} left this:`, quoted, "", `-# All of them: ${SITE}/console`]
+      content: [`**Suggestion box, ${escapeMarkdown(name)}.** ${from} left this:`, quoted, "", `-# All of them: ${SITE}/inbox`]
         .join("\n")
         .slice(0, 2000),
       components: [],

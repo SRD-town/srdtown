@@ -460,7 +460,12 @@ export type InboxItem =
   | (InboxBase & { kind: "on-hold"; session: InboxSession; out: string[]; saidIn: number; roster: number })
   | (InboxBase & { kind: "door"; person: Person; tables: string[] })
   | (InboxBase & { kind: "recap"; session: InboxSession })
-  | (InboxBase & { kind: "stop-sign"; game: string; person: Person | null })
+  | (InboxBase & {
+      kind: "stop-sign";
+      game: string;
+      person: Person | null;
+      delivery: { posted: boolean; unconfirmed: boolean; emailed: boolean; lastError: string | null };
+    })
   | (InboxBase & {
       kind: "suggestion";
       game: string;

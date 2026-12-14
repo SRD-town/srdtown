@@ -83,6 +83,20 @@ describe("making things in a circle you run", () => {
     expect(made?.circleId).toBe("second");
   });
 
+  it("makes a test table of a test game", async () => {
+    await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run();
+    const res = await call("POST", `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as("owner-1"), { name: "Trial run", gameId: "mothership" });
+    const { id } = (await res.json()) as { id: string };
+    expect((await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get())?.staging).toBe(1);
+  });
+
+  it("won't flip a game a table plays to or from a test", async () => {
+    await env.DB.prepare("UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'").run();
+    const res = await call("PUT", `/circles/${FIRST_CIRCLE_ID}/games/mothership`, await as("owner-1"), { name: "Mothership", staging: true });
+    expect(res.status).toBe(400);
+    expect((await db(env).select().from(schema.games).where(eq(schema.games.id, "mothership")).get())?.staging).toBe(0);
+  });
+
   it("refuses another circle's game, and no name", async () => {
     const cookie = await as("owner-1");
     expect((await call("POST", `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, { name: "X", gameId: "theirs" })).status).toBe(400);
@@ -117,6 +131,9 @@ describe("making things in a circle you run", () => {
     const row = await db(env).select().from(schema.games).where(eq(schema.games.id, cairn!.id)).get();
     expect(row?.circleId).toBe(FIRST_CIRCLE_ID);
     expect((await call("POST", `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: "cairn" })).status).toBe(409);
+    // A name that slugs to it is the same game, and is refused rather than written over it.
+    expect((await call("POST", `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: "Cairn!", maxPlayers: 2 })).status).toBe(409);
+    expect((await db(env).select().from(schema.games).where(eq(schema.games.id, cairn!.id)).get())).toMatchObject({ name: "Cairn", maxPlayers: 5 });
     expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, { name: "Cairn", maxPlayers: 6 })).status).toBe(200);
     expect((await db(env).select().from(schema.games).where(eq(schema.games.id, cairn!.id)).get())?.maxPlayers).toBe(6);
     expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/games/theirs`, cookie, { name: "Mine" })).status).toBe(404);

@@ -127,8 +127,10 @@ function ofCircle(circleId: string) {
       SELECT sessions.id FROM sessions JOIN campaigns ON sessions.campaign_id = campaigns.id
       WHERE coalesce(campaigns.circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
     OR (${a.targetType} = 'page' AND EXISTS (SELECT 1 FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}
-      AND ${a.targetId} LIKE '%:' || campaigns.id || ':%'))
-    OR (${a.targetType} = 'link' AND coalesce(json_extract(${a.detail}, '$.targetId'), json_extract(${a.detail}, '$.before.targetId')) IN (
+      AND substr(${a.targetId}, 1, length('campaign:' || campaigns.id || ':')) = 'campaign:' || campaigns.id || ':'))
+    OR (${a.targetType} = 'link'
+      AND coalesce(json_extract(${a.detail}, '$.targetType'), json_extract(${a.detail}, '$.before.targetType')) = 'campaign'
+      AND coalesce(json_extract(${a.detail}, '$.targetId'), json_extract(${a.detail}, '$.before.targetId')) IN (
       SELECT id FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
     OR (${a.targetType} = 'circle' AND ${a.targetId} = ${circleId})
     OR (${a.targetType} = 'setting' AND (json_extract(${a.detail}, '$.circleId') = ${circleId}

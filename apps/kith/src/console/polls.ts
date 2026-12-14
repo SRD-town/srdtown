@@ -105,9 +105,20 @@ export async function openPollFromConsole(
 
   const actor = await getUser(env, actorUserId);
 
-  // A test campaign's or test game's poll goes to Staging, like its posts.
+  // A test campaign's or test game's poll goes to Staging, like its posts. A
+  // poll to move a session is its campaign's, whether or not the caller said so.
+  const targetCampaignId =
+    typeof body.targetSessionId === "string"
+      ? (
+          await db(env)
+            .select({ campaignId: schema.sessions.campaignId })
+            .from(schema.sessions)
+            .where(eq(schema.sessions.id, body.targetSessionId))
+            .get()
+        )?.campaignId ?? undefined
+      : undefined;
   const staging = await isStagingParent(env, {
-    campaignId: typeof body.campaignId === "string" ? body.campaignId : undefined,
+    campaignId: typeof body.campaignId === "string" ? body.campaignId : targetCampaignId,
     gameId,
   });
   const opened = await openPoll(env, {

@@ -1241,6 +1241,41 @@
                     "type": "null"
                   }
                 ]
+              },
+              "delivery": {
+                "type": "object",
+                "properties": {
+                  "posted": {
+                    "type": "boolean",
+                    "description": "The alert is up in the game's Discord channel."
+                  },
+                  "unconfirmed": {
+                    "type": "boolean",
+                    "description": "Kith asked Discord to post it and never heard back."
+                  },
+                  "emailed": {
+                    "type": "boolean",
+                    "description": "The stop-sign email went out."
+                  },
+                  "lastError": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The last thing that went wrong delivering it."
+                  }
+                },
+                "required": [
+                  "posted",
+                  "unconfirmed",
+                  "emailed",
+                  "lastError"
+                ],
+                "description": "Whether the alert reached anybody."
               }
             },
             "required": [
@@ -1250,7 +1285,8 @@
               "circleId",
               "table",
               "game",
-              "person"
+              "person",
+              "delivery"
             ]
           },
           {

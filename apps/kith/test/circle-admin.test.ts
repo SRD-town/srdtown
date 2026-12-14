@@ -111,6 +111,27 @@ describe("a circle's settings", () => {
   });
 });
 
+describe("a circle's Discord ids", () => {
+  it("can't be another circle's channel or role", async () => {
+    const S = SETTING_KEYS.schedulingChannelId;
+    const theirs = "111111111111111111";
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${S}`, await as("owner-1"), { value: theirs })).status).toBe(200);
+    for (const key of [S, SETTING_KEYS.stagingChannelId, SETTING_KEYS.approvalsChannelId, SETTING_KEYS.inviteChannelId]) {
+      const res = await call("PUT", `/circles/second/settings/${key}`, await as("owner-2"), { value: theirs });
+      expect(res.status, key).toBe(400);
+    }
+    expect(await getSetting(env, SETTING_KEYS.stagingChannelId, "second")).toBeUndefined();
+    // Its own server's channel is fine.
+    expect((await call("PUT", `/circles/second/settings/${SETTING_KEYS.stagingChannelId}`, await as("owner-2"), { value: "222222222222222222" })).status).toBe(200);
+  });
+
+  it("can't be another circle's table's channel either", async () => {
+    await env.DB.prepare("UPDATE campaigns SET discord_channel_id = '333333333333333333' WHERE id = 'hollowmere'").run();
+    const res = await call("PUT", `/circles/second/settings/${SETTING_KEYS.schedulingChannelId}`, await as("owner-2"), { value: "333333333333333333" });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("a circle's changes", () => {
   it("shows only that circle's rows, each with its line", async () => {
     await env.DB.prepare(
@@ -123,7 +144,10 @@ describe("a circle's changes", () => {
         ('a6', 'owner-2', 'setting.update', 'setting', 'timezone', '{"after":"UTC","circleId":"second"}', 105),
         ('a7', 'owner-2', 'organiser.add', 'circle', 'second', '{"userId":"p-1"}', 106),
         ('a8', 'owner-1', 'server.let-in', 'user', 'p-1', '{}', 107),
-        ('a9', 'p-1', 'feed.rotate', 'user', 'p-1', '{}', 108)`,
+        ('a9', 'p-1', 'feed.rotate', 'user', 'p-1', '{}', 108),
+        ('b1', 'owner-2', 'page.put', 'page', 'game:hollowmere:rules', '{}', 109),
+        ('b2', 'owner-2', 'link.add', 'link', 'l-1', '{"targetType":"game","targetId":"hollowmere"}', 110),
+        ('b3', 'owner-2', 'page.put', 'page', 'campaign:hollowmerex:rules', '{}', 111)`,
     ).run();
     const first = (await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/changes`, await as("owner-1"))).json()) as Changes;
     expect(first.rows.map((r) => r.targetId)).toEqual(["p-1", "timezone", "mothership", "hollowmere"]);

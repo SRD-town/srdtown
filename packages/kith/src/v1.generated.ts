@@ -5413,6 +5413,17 @@ export type components = {
             } | null;
             game: string;
             person: components["schemas"]["Person"] | null;
+            /** @description Whether the alert reached anybody. */
+            delivery: {
+                /** @description The alert is up in the game's Discord channel. */
+                posted: boolean;
+                /** @description Kith asked Discord to post it and never heard back. */
+                unconfirmed: boolean;
+                /** @description The stop-sign email went out. */
+                emailed: boolean;
+                /** @description The last thing that went wrong delivering it. */
+                lastError: string | null;
+            };
         } | {
             /** @enum {string} */
             kind: "suggestion";

@@ -2,6 +2,7 @@ import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { eq } from "drizzle-orm";
 import { circleOf } from "../../circles/index.ts";
+import { claimedElsewhere } from "../../circles/discord-ids.ts";
 import { IllegalTransition, transition } from "../../campaigns/lifecycle.ts";
 import { InvalidCampaign, updateCampaign, type CampaignInput } from "../../campaigns/write.ts";
 import { campaignPage } from "../../console/campaign.ts";
@@ -161,6 +162,10 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (edit.gameId) {
       const game = await db(c.env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, edit.gameId)).get();
       if (!game || circleOf(game) !== circleId) return refuse(c, "invalid", "That isn't one of its circle's games.");
+    }
+    // A table's channels and role are its own circle's, never another circle's.
+    if (await claimedElsewhere(c.env, circleId, [edit.discordChannelId, edit.discordRoleId, edit.discordVoiceChannelId])) {
+      return refuse(c, "invalid", "That channel or role is another circle's. Pick one in this circle's own server.");
     }
     try {
       await updateCampaign(c.env, campaign.id, edit as Partial<CampaignInput>, userId);

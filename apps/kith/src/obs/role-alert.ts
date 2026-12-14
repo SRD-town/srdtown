@@ -11,7 +11,7 @@ import { campaignTarget, track } from "./funnel.ts";
 const WORDS: Partial<Record<RoleOutcome, string>> = {
   "no-permission":
     "Kith couldn't give a game's Discord role: the bot needs Manage Roles, and its own role above the game's role in Server Settings > Roles.",
-  "no-role": "Kith couldn't give a game's Discord role: Discord has no such role. Relink the campaign's role in the console.",
+  "no-role": "Kith couldn't give a game's Discord role: Discord has no such role. Relink the campaign's role on its Campaign tab on the site.",
 };
 
 /**

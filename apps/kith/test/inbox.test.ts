@@ -266,6 +266,18 @@ describe("somebody at the door", () => {
     expect(await inbox("p-1")).toEqual([]);
   });
 
+  it("names to the GM only the kept tables they may see, and counts the rest", async () => {
+    const umbra = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, CAMPAIGN)).get();
+    await db(env)
+      .insert(schema.campaigns)
+      .values({ id: "hush", name: "Hush (test)", kind: "run", circleId: umbra!.circleId, state: umbra!.state, staging: 1 });
+    await db(env).insert(schema.signups).values({ targetType: "campaign_forming", targetId: "hush", userId: "stranger", state: "interested" });
+    const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
+    const body = (await res.json()) as { kept: string[] };
+    expect(body.kept).not.toContain("Hush (test)");
+    expect(body.kept).toEqual(["Age of Umbra", "one other table"]);
+  });
+
   it("is turned away by the GM, and refused to anybody else", async () => {
     expect((await call("PUT", "/door/stranger", await as("p-1"), { answer: "turn-away" })).status).toBe(404);
     const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });

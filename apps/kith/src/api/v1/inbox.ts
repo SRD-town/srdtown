@@ -283,6 +283,12 @@ async function safety(env: Env, userId: string, seconds: number, acts: ReturnTyp
       table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
       game: game.name,
       person: user ? personFrom(user) : null,
+      delivery: {
+        posted: sign.discordMessageId !== null,
+        unconfirmed: sign.discordMessageId === null && sign.channelId !== null,
+        emailed: sign.emailedAt !== null,
+        lastError: sign.lastError,
+      },
     });
   }
   for (const { note, user } of notes) {

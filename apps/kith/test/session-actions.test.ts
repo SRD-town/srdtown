@@ -127,6 +127,17 @@ describe("a session's own actions", () => {
     expect(await stateOf("h-played")).toBe("CANCELLED");
   });
 
+  it("posts a test table's poll to Staging, never the real channel", async () => {
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-real", FIRST_CIRCLE_ID);
+    await setSetting(env, SETTING_KEYS.stagingChannelId, "chan-staging", FIRST_CIRCLE_ID);
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run();
+    const res = await call("POST", "/sessions/h-next/poll", await as("gm-1"), { dates: "2027-01-09 19:00\n2027-01-16 19:00" });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const poll = await db(env).select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get();
+    expect(poll?.discordChannelId).toBe("chan-staging");
+  });
+
   it("opens a date poll to move it, once, and refuses days it can't read", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
     const cookie = await as("gm-1");
