@@ -56,6 +56,10 @@ export interface ActScope {
  * organiser role, and, for one campaign, that campaign's GMs. Nothing else
  * decides it a second way.
  *
+ * The site's flag (`src/hub/organiser-seen.ts`) asks this same rule in its
+ * two halves, `memberRoles: []` and then `holdsCircleRole`, so it can remember
+ * the Discord half alone; it decides nothing a second way.
+ *
  * Fails closed: a circle that names no role grants it to nobody, and a
  * Discord failure while asking for the role is thrown, not read as "no".
  */
@@ -87,10 +91,23 @@ export async function canAct(env: Env, userId: string | undefined, scope: ActSco
   }
 
   if (scope.memberRoles) {
+    // No roles at all holds no role: nothing to look up.
+    if (scope.memberRoles.length === 0) return false;
     const roleId = await getSetting<string>(env, SETTING_KEYS.organiserRoleId, scope.circleId);
     return roleId ? scope.memberRoles.includes(roleId) : false;
   }
-  return (await holdsOrganiserRole(env, scope.circleId, userId)) ?? false;
+  return (await holdsCircleRole(env, scope.circleId, userId)) ?? false;
+}
+
+/**
+ * `canAct`'s Discord half on its own: whether somebody holds a circle's
+ * organiser role in its server, asked as the bot. Undefined when the circle
+ * has no role or no server, so nothing was asked. For the site's flag
+ * (`organiserSeenIn`), which asks `canAct` with no roles first and only then
+ * this, so it can remember the Discord answer without remembering Kith's own.
+ */
+export function holdsCircleRole(env: Env, circleId: string, userId: string): Promise<boolean | undefined> {
+  return holdsOrganiserRole(env, circleId, userId);
 }
 
 /**
