@@ -8,8 +8,7 @@ import { InboxCount } from "./Dashboard.tsx";
 /**
  * The one site header. Every signed-in page wears this same header, with the
  * same links in the same places, so moving around Kith never changes the top
- * of the screen. The organiser console copies its markup and look by hand
- * (public/console/index.html), since that page has no build step.
+ * of the screen.
  *
  * `over` is for a page whose top is a hero image (a home base, a splash, the
  * slideshow): the header floats above the picture as text only, with no bar
@@ -47,7 +46,6 @@ export function Header({ over = false }: { over?: boolean }) {
           <Link to="/slideshow" activeProps={{ "aria-current": "page" }}>
             Slideshow
           </Link>
-          {me.organiser ? <a href="/console">Organise</a> : null}
         </nav>
       ) : (
         <span />

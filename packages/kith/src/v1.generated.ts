@@ -984,6 +984,8 @@ export type paths = {
                             outcome: "let-in" | "turned-away" | "unchanged";
                             /** @description Their invite, to pass on by hand when their DMs are closed. */
                             inviteUrl: string | null;
+                            /** @description Turned away: the tables, by name, that had stopped taking changes and so keep their place. */
+                            kept: string[];
                         };
                     };
                 };
@@ -5556,6 +5558,19 @@ export type components = {
                 }[];
             }[];
             autoResolvePolls: boolean;
+            /** @description How its sessions have moved and confirmed. */
+            schedule: {
+                /** @description The session that moved most; null when nothing ever has. */
+                mostRescheduled: {
+                    sessionId: string;
+                    number: number | null;
+                    moves: number;
+                } | null;
+                /** @description Mean seconds from a session being made to its confirming; null when none has confirmed. */
+                averageLeadSeconds: number | null;
+                /** @description How many confirmed sessions the average is over. */
+                confirmed: number;
+            };
         };
         CircleGame: {
             id: string;

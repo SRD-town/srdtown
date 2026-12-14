@@ -1,7 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
-import { onDay, stamp } from "../format.ts";
+import { onDay, span, stamp } from "../format.ts";
 import { TableFrame } from "./TablePage.tsx";
 
 const WAITING: Record<CampaignRecord["polls"][number]["waitingOn"], string> = {
@@ -121,10 +121,24 @@ export function RecordTab() {
               ) : (
                 <p className="muted">{data.note ?? "Nothing played yet."}</p>
               )}
+              <p className="muted">{scheduleLine(data.schedule)}</p>
             </div>
           </section>
         </>
       ) : null}
     </TableFrame>
   );
+}
+
+/** How its sessions have moved and confirmed, each number beside what it counts. */
+function scheduleLine(schedule: CampaignRecord["schedule"]): string {
+  const most = schedule.mostRescheduled;
+  const moved = most
+    ? `Moved most: ${most.number === null ? "one session" : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? "time" : "times"}.`
+    : "Nothing has been moved.";
+  const lead =
+    schedule.averageLeadSeconds === null
+      ? "No session has confirmed yet."
+      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they're made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? "session" : "sessions"}.`;
+  return `${moved} ${lead}`;
 }

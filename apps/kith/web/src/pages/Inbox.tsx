@@ -193,7 +193,9 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
         onSuccess: (result) =>
           onDone(
             result.outcome === "turned-away" ? (
-              `${item.person.name} was turned away.`
+              `${item.person.name} was turned away.${
+                result.kept.length > 0 ? ` They keep their place at ${result.kept.join(", ")}, which had already started.` : ""
+              }`
             ) : result.inviteUrl ? (
               <>
                 {item.person.name} is let in. If their DMs are closed, pass on their invite:{" "}

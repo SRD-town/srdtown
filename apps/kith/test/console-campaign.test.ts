@@ -3,12 +3,12 @@ import { asc, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { createApp } from "../src/http/app.ts";
-import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { campaignPage } from "../src/console/campaign.ts";
 import { campaignHistory } from "../src/console/campaign-history.ts";
 import { campaignPolls } from "../src/console/campaign-polls.ts";
 import { rosterOf } from "../src/campaigns/roster.ts";
+import { InvalidCampaign, createCampaign, updateCampaign, type CampaignInput } from "../src/campaigns/write.ts";
+import { IllegalTransition, transition } from "../src/campaigns/lifecycle.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
 
@@ -19,38 +19,12 @@ import { resetSettings } from "./reset-settings.ts";
  * same domain functions the bot uses and lands in `audit_log`. So most of these
  * assert on the log as much as on the row.
  */
-const app = createApp();
 const realFetch = globalThis.fetch;
 const NOW = new Date("2026-09-14T12:00:00Z");
 const seconds = Math.floor(NOW.getTime() / 1000);
 const ORGANISER_ROLE = "role-organiser";
 
 let roles = [ORGANISER_ROLE];
-
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: "a-secret",
-    DISCORD_APPLICATION_ID: "app-1",
-    DISCORD_CLIENT_SECRET: "shh",
-    DISCORD_BOT_TOKEN: "bot-token",
-  };
-}
-
-async function cookie() {
-  return `${SESSION_COOKIE}=${await issueSession(consoleEnv(), "1001", new Date())}`;
-}
-
-async function send(method: string, path: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers: { cookie: await cookie(), "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-    consoleEnv(),
-  );
-}
 
 const valid = {
   name: "Age of Umbra",
@@ -115,12 +89,24 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
+/** A domain write, answered the way a caller sees it: done, or the sentence it was refused with. */
+async function refusal(work: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await work;
+    return undefined;
+  } catch (error) {
+    if (error instanceof InvalidCampaign || error instanceof IllegalTransition) return error.message;
+    throw error;
+  }
+}
+
+const create = (input: Record<string, unknown>) => createCampaign(env, input as unknown as CampaignInput, "1001");
+const edit = (input: Record<string, unknown>, id = "age-of-umbra") =>
+  updateCampaign(env, id, input as Partial<CampaignInput>, "1001");
+
 describe("entering a campaign", () => {
   it("creates it FORMING, with the log entry in the same breath", async () => {
-    const response = await send("POST", "/api/campaigns", valid);
-
-    expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({ id: "age-of-umbra" });
+    expect(await create(valid)).toBe("age-of-umbra");
 
     // FORMING, not RUNNING: starting a campaign closes its roster, and that goes
     // through `transition` like every other move.
@@ -136,11 +122,8 @@ describe("entering a campaign", () => {
   });
 
   it("refuses a second campaign of the same name", async () => {
-    await send("POST", "/api/campaigns", valid);
-    const response = await send("POST", "/api/campaigns", valid);
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: expect.stringContaining("already") });
+    await create(valid);
+    expect(await refusal(create(valid))).toContain("already");
   });
 
   it("refuses the numbers that would break the materialiser", async () => {
@@ -149,11 +132,7 @@ describe("entering a campaign", () => {
       ["maxSessions", 0, "concluded"],
       ["firstSessionNumber", -1, "negative"],
     ] as const) {
-      const response = await send("POST", "/api/campaigns", { ...valid, [field]: value });
-      expect(response.status, field).toBe(400);
-      expect((await response.json()) as { error: string }).toMatchObject({
-        error: expect.stringContaining(hint),
-      });
+      expect(await refusal(create({ ...valid, [field]: value })), field).toContain(hint);
     }
 
     // Refused writes are not history.
@@ -164,56 +143,34 @@ describe("entering a campaign", () => {
     // Each of these used to be a 500: no kind reached the NOT NULL constraint,
     // and no name reached `slugify(undefined)`. A bad request wearing a fault's
     // clothes is a bad request nobody reports.
-    const noKind = await send("POST", "/api/campaigns", { ...valid, kind: undefined });
-    expect(noKind.status).toBe(400);
-
-    const noName = await send("POST", "/api/campaigns", { ...valid, name: undefined });
-    expect(noName.status).toBe(400);
-
-    // And a kind that is not one of the three was stored happily.
-    const nonsense = await send("POST", "/api/campaigns", { ...valid, kind: "banana" });
-    expect(nonsense.status).toBe(400);
-
+    expect(await refusal(create({ ...valid, kind: undefined }))).toContain("kind");
+    expect(await refusal(create({ ...valid, name: undefined }))).toContain("name");
     expect(await db(env).select().from(schema.campaigns).all()).toEqual([]);
   });
 
   it("refuses a voice campaign with nowhere to be", async () => {
     // Not mentioning the channel is the common way to get this wrong, and the
     // guard used to look only for an explicit null.
-    const response = await send("POST", "/api/campaigns", { ...valid, locationType: "voice" });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining("voice channel id"),
-    });
+    expect(await refusal(create({ ...valid, locationType: "voice" }))).toContain("voice channel id");
   });
 
   it("refuses half a cadence", async () => {
-    const noInterval = await send("POST", "/api/campaigns", {
-      ...valid,
-      intervalWeeks: undefined,
-    });
-    expect(noInterval.status).toBe(400);
+    expect(await refusal(create({ ...valid, intervalWeeks: undefined }))).toBeDefined();
 
     // Neither half is fine: the campaign simply is not materialised.
-    const neither = await send("POST", "/api/campaigns", {
-      name: "Occasional",
-      kind: "run",
-    });
-    expect(neither.status).toBe(201);
+    expect(await refusal(create({ name: "Occasional", kind: "run" }))).toBeUndefined();
   });
 });
 
 describe("editing one", () => {
   beforeEach(async () => {
-    await send("POST", "/api/campaigns", valid);
+    await create(valid);
     await env.DB.prepare("DELETE FROM audit_log").run();
   });
 
   it("changes what it was told about and nothing else", async () => {
-    const response = await send("PATCH", "/api/campaigns/age-of-umbra", { quorum: 4 });
+    await edit({ quorum: 4 });
 
-    expect(response.status).toBe(200);
     const row = await campaign();
     expect(row?.quorum).toBe(4);
     // The ids somebody pasted in on a different page are still there.
@@ -221,7 +178,7 @@ describe("editing one", () => {
   });
 
   it("logs both sides of what moved, and only what moved", async () => {
-    await send("PATCH", "/api/campaigns/age-of-umbra", { quorum: 4 });
+    await edit({ quorum: 4 });
 
     expect(await audit()).toMatchObject([
       {
@@ -231,8 +188,8 @@ describe("editing one", () => {
     ]);
   });
 
-  it("will not set the state, whatever the body says", async () => {
-    await send("PATCH", "/api/campaigns/age-of-umbra", { state: "CONCLUDED", quorum: 5 });
+  it("will not set the state, whatever the input says", async () => {
+    await edit({ state: "CONCLUDED", quorum: 5 });
 
     // A form that could conclude a campaign would be a second way to do the one
     // thing that is meant to have exactly one.
@@ -243,28 +200,22 @@ describe("editing one", () => {
     // The campaign already has an anchor. Sending only the interval used to be
     // refused as "half a cadence" — a valid edit rejected for a field it did not
     // mention, because the rule was read against the request rather than the row.
-    const response = await send("PATCH", "/api/campaigns/age-of-umbra", { intervalWeeks: 3 });
-
-    expect(response.status).toBe(200);
+    expect(await refusal(edit({ intervalWeeks: 3 }))).toBeUndefined();
     expect(await campaign()).toMatchObject({ intervalWeeks: 3 });
   });
 
   it("still refuses an edit that would leave half a cadence behind", async () => {
-    const response = await send("PATCH", "/api/campaigns/age-of-umbra", {
-      recurrenceAnchor: null,
-    });
-    expect(response.status).toBe(400);
+    expect(await refusal(edit({ recurrenceAnchor: null }))).toBeDefined();
   });
 
   it("says so plainly about a campaign that does not exist", async () => {
-    const response = await send("PATCH", "/api/campaigns/nope", { quorum: 4 });
-    expect(response.status).toBe(400);
+    expect(await refusal(edit({ quorum: 4 }, "nope"))).toContain("no campaign");
   });
 });
 
 describe("moving it through its lifecycle", () => {
   beforeEach(async () => {
-    await send("POST", "/api/campaigns", valid);
+    await create(valid);
   });
 
   it("starts it, and says how many signups became members", async () => {
@@ -278,39 +229,17 @@ describe("moving it through its lifecycle", () => {
       state: "in",
     });
 
-    const response = await send("POST", "/api/campaigns/age-of-umbra/transition", {
+    expect(await transition(env, "age-of-umbra", "RUNNING", "1001")).toMatchObject({
+      from: "FORMING",
       to: "RUNNING",
+      membersAdded: 1,
     });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ from: "FORMING", to: "RUNNING", membersAdded: 1 });
     expect(await campaign()).toMatchObject({ state: "RUNNING" });
   });
 
   it("refuses an illegal move with the reason, not a stack trace", async () => {
-    const response = await send("POST", "/api/campaigns/age-of-umbra/transition", {
-      to: "CONCLUDED",
-    });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: expect.stringContaining("FORMING → CONCLUDED"),
-    });
+    expect(await refusal(transition(env, "age-of-umbra", "CONCLUDED", "1001"))).toContain("FORMING → CONCLUDED");
     expect(await campaign()).toMatchObject({ state: "FORMING" });
-  });
-
-  it("wants to be told where to go", async () => {
-    expect((await send("POST", "/api/campaigns/age-of-umbra/transition", {})).status).toBe(400);
-  });
-
-  it("is an organiser's to do, like every other write", async () => {
-    roles = [];
-
-    expect((await send("POST", "/api/campaigns", { ...valid, name: "Another" })).status).toBe(403);
-    expect((await send("PATCH", "/api/campaigns/age-of-umbra", { quorum: 9 })).status).toBe(403);
-    expect(
-      (await send("POST", "/api/campaigns/age-of-umbra/transition", { to: "RUNNING" })).status,
-    ).toBe(403);
   });
 });
 
@@ -561,32 +490,6 @@ describe("who the page says is on it", () => {
       });
 
     expect((await page())!.roster.map((row) => row.userId)).toEqual(["d"]);
-  });
-});
-
-describe("the page over HTTP", () => {
-  it("answers with the as-of the reading was taken at", async () => {
-    await planned();
-    await played(1, 1);
-
-    const res = await send("GET", "/api/campaigns/umbra/page");
-    const body = (await res.json()) as {
-      asOf: number;
-      campaign: { id: string };
-    };
-
-    expect(res.status).toBe(200);
-    expect(body.campaign.id).toBe("umbra");
-    expect(body.asOf).toBeGreaterThan(0);
-  });
-
-  it("says it does not know a campaign rather than returning an empty one", async () => {
-    const res = await send("GET", "/api/campaigns/nowhere/page");
-
-    expect(res.status).toBe(404);
-    expect((await res.json()) as { error: string }).toMatchObject({
-      error: expect.any(String),
-    });
   });
 });
 
@@ -879,39 +782,6 @@ describe("a record with nothing in it", () => {
   });
 });
 
-describe("the record over HTTP", () => {
-  it("carries the sessions the numbers were counted from", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 30, [["ada", "in", true]]);
-
-    const res = await send("GET", "/api/campaigns/umbra/history");
-    const body = (await res.json()) as Awaited<
-      ReturnType<typeof campaignHistory>
-    >;
-
-    // The table and the number travel together or the number cannot be checked.
-    expect(res.status).toBe(200);
-    expect(body.sessions).toHaveLength(1);
-    expect(body.sessions[0]?.register[0]).toMatchObject({
-      userId: "ada",
-      attended: true,
-    });
-    expect(body.members[0]).toMatchObject({
-      userId: "ada",
-      played: 1,
-      attended: 1,
-    });
-  });
-});
-
 /** Somebody on the roster, optionally running it. */
 async function member(userId: string, role: "gm" | "player" = "player") {
   await person(userId);
@@ -1019,11 +889,8 @@ describe("the auto-resolve toggle", () => {
     await opened("p1");
     await candidate("p1", "d1", 7, ["a", "b", "c"]);
 
-    const res = await send("PATCH", "/api/campaigns/umbra", {
-      autoResolvePolls: true,
-    });
+    await edit({ autoResolvePolls: true }, "umbra");
 
-    expect(res.status).toBe(200);
     expect((await campaignPolls(env, "umbra")).autoResolvePolls).toBe(true);
 
     // One row, through the same `updateCampaign` every other campaign field goes
@@ -1047,7 +914,7 @@ describe("the auto-resolve toggle", () => {
     await planned({ autoResolvePolls: 1 });
     await opened("p1");
 
-    await send("PATCH", "/api/campaigns/umbra", { autoResolvePolls: false });
+    await edit({ autoResolvePolls: false }, "umbra");
 
     // An organiser who turns it off expects the next click to respect that, not
     // the next poll. Nothing copies the flag onto `date_polls`, and this is what
@@ -1056,19 +923,3 @@ describe("the auto-resolve toggle", () => {
   });
 });
 
-describe("the polls over HTTP", () => {
-  it("answers with the flag and the list together", async () => {
-    await planned({ autoResolvePolls: 1 });
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a"]);
-
-    const res = await send("GET", "/api/campaigns/umbra/polls");
-    const body = (await res.json()) as Awaited<
-      ReturnType<typeof campaignPolls>
-    >;
-
-    expect(res.status).toBe(200);
-    expect(body.autoResolvePolls).toBe(true);
-    expect(body.polls[0]?.pollId).toBe("p1");
-  });
-});

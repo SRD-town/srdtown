@@ -216,16 +216,16 @@ describe("a campaign's logs", () => {
   });
 });
 
-describe("the console's door on to the writer", () => {
+describe("the dashboard's door on to the writer", () => {
   it("writes the row and posts the message, in that order", async () => {
-    const res = await send("POST", "/api/sessions/umbra-s12/recap", { body: "It went well." });
+    const res = await send("POST", "/api/v1/sessions/umbra-s12/recap", { body: "It went well." });
 
     expect(res.status).toBe(201);
     expect((await sessionLogs(env, "umbra-s12")).map((entry) => entry.body)).toEqual([
       "It went well.",
     ]);
     // The same post the modal produces, into the session's thread. Proved on the
-    // fake fetch rather than assumed: a console recap that never reached Discord
+    // fake fetch rather than assumed: a dashboard recap that never reached Discord
     // is the failure this slice is written against.
     expect(posts).toMatchObject([{ path: "/channels/thread-12/messages" }]);
     expect(posts[0]?.body).toMatchObject({
@@ -234,7 +234,7 @@ describe("the console's door on to the writer", () => {
   });
 
   it("keeps the newlines a note would lose", async () => {
-    await send("POST", "/api/sessions/umbra-s12/recap", {
+    await send("POST", "/api/v1/sessions/umbra-s12/recap", {
       body: "One thing.\n\n\n\nAnd another.   ",
     });
 
@@ -244,15 +244,16 @@ describe("the console's door on to the writer", () => {
   });
 
   it("refuses the same person the modal refuses", async () => {
-    const res = await send("POST", "/api/sessions/umbra-s12/recap", { body: "Mine now." }, PLAYER);
+    const res = await send("POST", "/api/v1/sessions/umbra-s12/recap", { body: "Mine now." }, PLAYER);
 
-    expect(res.status).toBe(403);
+    // Somebody else's session answers as though there were none.
+    expect(res.status).toBe(404);
     expect(await sessionLogs(env, "umbra-s12")).toEqual([]);
     expect(posts).toEqual([]);
   });
 
   it("writes nothing for an empty box, and says so", async () => {
-    const res = await send("POST", "/api/sessions/umbra-s12/recap", { body: "   \n  " });
+    const res = await send("POST", "/api/v1/sessions/umbra-s12/recap", { body: "   \n  " });
 
     expect(res.status).toBe(400);
     expect(await sessionLogs(env, "umbra-s12")).toEqual([]);
@@ -260,12 +261,12 @@ describe("the console's door on to the writer", () => {
   });
 
   it("says it does not know a session that is not there", async () => {
-    expect((await send("POST", "/api/sessions/nowhere/recap", { body: "Hello." })).status).toBe(404);
+    expect((await send("POST", "/api/v1/sessions/nowhere/recap", { body: "Hello." })).status).toBe(404);
   });
 
   it("appends rather than replacing, so two are two", async () => {
-    await send("POST", "/api/sessions/umbra-s12/recap", { body: "First." });
-    await send("POST", "/api/sessions/umbra-s12/recap", { body: "Second." });
+    await send("POST", "/api/v1/sessions/umbra-s12/recap", { body: "First." });
+    await send("POST", "/api/v1/sessions/umbra-s12/recap", { body: "Second." });
 
     expect((await sessionLogs(env, "umbra-s12")).map((entry) => entry.body)).toEqual([
       "First.",

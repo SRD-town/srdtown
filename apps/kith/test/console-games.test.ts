@@ -23,6 +23,7 @@ const realFetch = globalThis.fetch;
 const NOW = new Date("2026-09-14T12:00:00Z");
 const seconds = Math.floor(NOW.getTime() / 1000);
 const ORGANISER_ROLE = "role-organiser";
+const GAMES = `/circles/${FIRST_CIRCLE_ID}/games`;
 
 let roles = [ORGANISER_ROLE];
 
@@ -38,7 +39,7 @@ function consoleEnv() {
 
 async function send(method: string, path: string, body?: unknown) {
   return app.fetch(
-    new Request(`https://kith.test${path}`, {
+    new Request(`https://kith.test/api/v1${path}`, {
       method,
       headers: {
         cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), "1001", new Date())}`,
@@ -172,14 +173,14 @@ describe("deleting one", () => {
     await campaign("umbra", "Age of Umbra", "blades");
     await campaign("deeps", "The Deeps", "blades");
 
-    const res = await send("DELETE", "/api/games/blades");
-    const body = (await res.json()) as { error: string };
+    const res = await send("DELETE", `${GAMES}/blades`, {});
+    const body = (await res.json()) as { error: { message: string } };
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     // The names, not just "it is in use". An organiser who has to go and look up
     // which campaigns broke is one who will do it in the database instead.
-    expect(body.error).toContain("Age of Umbra");
-    expect(body.error).toContain("The Deeps");
+    expect(body.error.message).toContain("Age of Umbra");
+    expect(body.error.message).toContain("The Deeps");
     expect(await games()).toHaveLength(1);
   });
 
@@ -195,11 +196,11 @@ describe("deleting one", () => {
         endsAt: seconds + 3600,
       });
 
-    const res = await send("DELETE", "/api/games/blades");
+    const res = await send("DELETE", `${GAMES}/blades`, {});
 
     // `game_days.game_id` is `set null` as well, and a single day without its
     // game has no capacity to take.
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     expect(await games()).toHaveLength(1);
   });
 
@@ -207,7 +208,7 @@ describe("deleting one", () => {
     await game("blades", "Blades in the Dark");
     await campaign("umbra", "Age of Umbra", null);
 
-    expect((await send("DELETE", "/api/games/blades")).status).toBe(200);
+    expect((await send("DELETE", `${GAMES}/blades`, {})).status).toBe(200);
 
     expect(await games()).toEqual([]);
     const rows = await audit();
@@ -221,41 +222,42 @@ describe("deleting one", () => {
   });
 
   it("says so rather than reporting success for a game that was never there", async () => {
-    const res = await send("DELETE", "/api/games/nothing");
+    const res = await send("DELETE", `${GAMES}/nothing`, {});
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     expect(await audit()).toEqual([]);
   });
 });
 
 describe("what the form will not take", () => {
   it("refuses a minimum above the maximum", async () => {
-    const res = await send("PUT", "/api/games/blades", {
+    await game("blades", "Blades in the Dark");
+    const res = await send("PUT", `${GAMES}/blades`, {
       name: "Blades in the Dark",
       minPlayers: 6,
       maxPlayers: 4,
     });
 
     expect(res.status).toBe(400);
-    expect((await res.json()) as { error: string }).toMatchObject({
-      error: expect.stringContaining("more players than it seats"),
+    expect((await res.json()) as { error: { message: string } }).toMatchObject({
+      error: { message: expect.stringContaining("more players than it seats") },
     });
-    expect(await games()).toEqual([]);
+    expect(await games()).toMatchObject([{ minPlayers: null }]);
   });
 });
 
 describe("who may", () => {
-  it("refuses a delete from somebody who is not an organiser", async () => {
+  it("answers a delete from somebody who doesn't run the circle as though there were no game", async () => {
     await game("blades", "Blades in the Dark");
     roles = [];
 
-    expect((await send("DELETE", "/api/games/blades")).status).toBe(403);
+    expect((await send("DELETE", `${GAMES}/blades`, {})).status).toBe(404);
     expect(await games()).toHaveLength(1);
     expect(await audit()).toEqual([]);
   });
 
   it("refuses the list to them too", async () => {
     roles = [];
-    expect((await send("GET", "/api/games/usage")).status).toBe(403);
+    expect((await send("GET", GAMES)).status).toBe(404);
   });
 });

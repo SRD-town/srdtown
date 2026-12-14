@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { FIRST_CIRCLE_ID, circleOf } from "../circles/index.ts";
@@ -11,7 +11,7 @@ import { rearmStatement } from "../jobs/arm.ts";
 import { adminUser, dmOnce, runnerOf } from "../discord/admin-dm.ts";
 import { catalog } from "./catalog.ts";
 import { listingFor } from "./listings.ts";
-import { personFrom, type Person } from "./people.ts";
+import { personFrom } from "./people.ts";
 import type { Viewer } from "./visibility.ts";
 
 /**
@@ -418,77 +418,8 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// The console
+// Marking a suggestion read
 // ---------------------------------------------------------------------------
-
-export interface SuggestionRow {
-  id: string;
-  game: { kind: GameKind; id: string; name: string };
-  /** Null when it was left anonymously. */
-  author: Person | null;
-  body: string;
-  createdAt: number;
-  /** True when only the day is known: an anonymous one. */
-  dayOnly: boolean;
-  readAt: number | null;
-}
-
-export interface StopSignRow {
-  id: string;
-  game: { kind: GameKind; id: string; name: string };
-  person: Person | null;
-  createdAt: number;
-  posted: boolean;
-  /** Claimed but never confirmed: it may or may not be up. */
-  unconfirmed: boolean;
-  emailed: boolean;
-  lastError: string | null;
-}
-
-export async function suggestionRows(env: Env, limit = 200): Promise<SuggestionRow[]> {
-  const d = db(env);
-  const rows = await d
-    .select({ suggestion: schema.suggestions, user: schema.users })
-    .from(schema.suggestions)
-    .leftJoin(schema.users, eq(schema.suggestions.authorUserId, schema.users.discordId))
-    // Ties broken by the random id, so suggestions left the same day come
-    // back in no order that says which arrived first.
-    .orderBy(desc(schema.suggestions.createdAt), schema.suggestions.id)
-    .limit(limit)
-    .all();
-  const names = await gameNames(env, rows.map((r) => r.suggestion));
-  return rows.map(({ suggestion, user }) => ({
-    id: suggestion.id,
-    game: { kind: suggestion.gameKind, id: suggestion.gameId, name: names.get(`${suggestion.gameKind}:${suggestion.gameId}`) ?? suggestion.gameId },
-    author: user ? personFrom(user) : null,
-    body: suggestion.body,
-    createdAt: suggestion.createdAt,
-    dayOnly: suggestion.authorUserId === null,
-    readAt: suggestion.readAt,
-  }));
-}
-
-export async function stopSignRows(env: Env, limit = 50): Promise<StopSignRow[]> {
-  const d = db(env);
-  const rows = await d
-    .select({ sign: schema.stopSigns, user: schema.users })
-    .from(schema.stopSigns)
-    .leftJoin(schema.users, eq(schema.stopSigns.userId, schema.users.discordId))
-    .orderBy(desc(schema.stopSigns.createdAt))
-    .limit(limit)
-    .all();
-  const names = await gameNames(env, rows.map((r) => r.sign));
-  return rows.map(({ sign, user }) => ({
-    id: sign.id,
-    game: { kind: sign.gameKind, id: sign.gameId, name: names.get(`${sign.gameKind}:${sign.gameId}`) ?? sign.gameId },
-    person: user ? personFrom(user) : null,
-    createdAt: sign.createdAt,
-    posted: sign.discordMessageId !== null,
-    unconfirmed: sign.discordMessageId === null && sign.channelId !== null,
-    emailed: sign.emailedAt !== null,
-    lastError: sign.lastError,
-  }));
-}
 
 /**
  * Mark a suggestion read, or new again. Logged as the organiser who did it,
@@ -513,22 +444,4 @@ export async function markSuggestion(env: Env, id: string, read: boolean, actorI
     }),
   ]);
   return true;
-}
-
-async function gameNames(env: Env, rows: { gameKind: GameKind; gameId: string }[]): Promise<Map<string, string>> {
-  const d = db(env);
-  const campaignIds = [...new Set(rows.filter((r) => r.gameKind === "campaign").map((r) => r.gameId))];
-  const gameIds = [...new Set(rows.filter((r) => r.gameKind === "board").map((r) => r.gameId))];
-  const out = new Map<string, string>();
-  if (campaignIds.length) {
-    for (const c of await d.select({ id: schema.campaigns.id, name: schema.campaigns.name }).from(schema.campaigns).where(inArray(schema.campaigns.id, campaignIds)).all()) {
-      out.set(`campaign:${c.id}`, c.name);
-    }
-  }
-  if (gameIds.length) {
-    for (const g of await d.select({ id: schema.games.id, name: schema.games.name }).from(schema.games).where(inArray(schema.games.id, gameIds)).all()) {
-      out.set(`board:${g.id}`, g.name);
-    }
-  }
-  return out;
 }

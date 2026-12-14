@@ -36,6 +36,7 @@ this file is how the work is cut.
 | – | A circle run only through its server's role is listed for its runner, and an organiser Kith stores shows at once (#136). |
 | c1–c6 | A table's Campaign, Roster, Record and Session tabs; Make a table and a circle's games; a circle's Settings, Changes and Sign-ups. |
 | c7a | The site's last writes (a table's visibility, links and pages, a forming poll, a game's catalog entry) move from `/api` to `/v1`. |
+| c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
 
 ## The console, folded in
 
@@ -47,7 +48,6 @@ this file is how the work is cut.
 | `p11/c4-new` | **Make a table** from the Tables page, in a circle you run, and each circle's **Games** catalogue. `POST /circles/{id}/campaigns` makes a campaign in that circle, not `HOME_CIRCLE`'s. |
 | `p11/c5-circle` | The Circle page gains its **Settings**, its **Changes** (the audit log, that circle's rows) and its **Sign-ups** (the funnel and the door). |
 | `p11/c6-sessions` | A session's own actions from the Agenda: open a date poll, lock it, call it off, or say a played one never happened. |
-| `p11/c7b-retire` | `/console` redirects to `/inbox` (an old address keeps working); the calendar feeds move to Profile; the `/api/*` organiser routes and `public/console/` go; the header's Organise link becomes the dashboard's. |
 
 ## Then, still in phase 11
 
@@ -61,5 +61,7 @@ this file is how the work is cut.
 - `GET /v1/circles/{id}` answers 404 to a real holder of the circle's role
   when the Discord lookup takes over three seconds. A 503 they can retry would
   be truer (from #136's review).
+- The `/console` slash command keeps its name (renaming a command is a
+  re-registration everybody notices); it signs you in to the site.
 - The door answers only a pending request (`PUT /door/{id}`). The console let
   an organiser overturn an answer; the dashboard doesn't, yet.

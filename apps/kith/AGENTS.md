@@ -38,8 +38,8 @@ rules that are easy to violate by accident.
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
   `HOME_CIRCLE`. One circle's organisers never act on another's games (`canAct`).
-- **The command surface is four commands.** Administration belongs in the console. If a new
-  command seems necessary, that is a sign the console needs a page.
+- **The command surface is four commands.** Administration belongs in the dashboard. If a new
+  command seems necessary, that is a sign the dashboard needs a page.
 - **Kith runs campaigns only (one-shots included).** Game days are retired: their D1
   tables and columns stay, but no code reads or writes them, and an old game-day or
   board-game address redirects rather than 404s. Signups attach to a campaign at

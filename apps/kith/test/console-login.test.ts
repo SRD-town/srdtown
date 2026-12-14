@@ -164,7 +164,7 @@ describe("the callback", () => {
     const response = await get("/console/callback?code=c1&state=s1", `${STATE_COOKIE}=s1`);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/console");
+    expect(response.headers.get("location")).toBe("/inbox");
     expect(tokenRequests[0]?.body).toMatchObject({
       grant_type: "authorization_code",
       code: "c1",

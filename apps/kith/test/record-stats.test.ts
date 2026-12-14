@@ -5,14 +5,13 @@ import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { SESSION_CONFIRMED, SESSION_MOVED } from "../src/db/audit.ts";
-import { loadCampaignAttendance } from "../src/stats/campaign.ts";
 import { loadScheduleStats } from "../src/stats/schedule.ts";
 import type { Env, OutboxMessage } from "../src/env.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
 
 /**
- * The campaign stats page, and the promise that nothing on them reaches Discord.
+ * A table's Record tab numbers, and the promise that nothing on them reaches Discord.
  *
  * #47's third checkbox is the one that could quietly stop being true: a stats
  * page is exactly the thing somebody later wants a weekly summary post hung off.
@@ -155,26 +154,23 @@ afterEach(() => {
 
 describe("who may read them", () => {
   it("refuses the campaign page without a session", async () => {
-    expect((await get("/api/campaigns/umbra/stats", false)).status).toBe(401);
+    expect((await get("/api/v1/campaigns/umbra/record", false)).status).toBe(401);
   });
 });
 
 describe("each route is a view, not a second implementation", () => {
   it("returns exactly what the campaign compute functions produce", async () => {
-    const res = await get("/api/campaigns/umbra/stats");
+    const res = await get("/api/v1/campaigns/umbra/record");
     expect(res.status).toBe(200);
 
-    expect(await res.json()).toEqual({
-      campaignId: "umbra",
-      attendance: await loadCampaignAttendance(env, "umbra"),
-      schedule: await loadScheduleStats(env, "umbra"),
-    });
+    const body = (await res.json()) as { schedule: unknown };
+    expect(body.schedule).toEqual(await loadScheduleStats(env, "umbra"));
   });
 });
 
 describe("nothing reaches Discord", () => {
   it("leaves the outbox empty and posts no message", async () => {
-    await get("/api/campaigns/umbra/stats");
+    await get("/api/v1/campaigns/umbra/record");
 
     // #47's third checkbox, asserted rather than reasoned about. The only calls
     // the request makes are the gate's own role reads.
@@ -186,7 +182,7 @@ describe("nothing reaches Discord", () => {
   it("writes nothing at all", async () => {
     const before = await db(env).select().from(schema.auditLog).all();
 
-    await get("/api/campaigns/umbra/stats");
+    await get("/api/v1/campaigns/umbra/record");
 
     // A read that logged itself would be a write, and these are reads.
     expect(await db(env).select().from(schema.auditLog).all()).toEqual(before);

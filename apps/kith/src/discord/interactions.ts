@@ -402,9 +402,9 @@ async function upcoming(interaction: Interaction, env: Env): Promise<Json> {
  * The link is the same public sign-in the front page offers; the command is a
  * shortcut to it, not the only way in (see src/console/link.ts).
  *
- * The **Delete my data** button stays exactly where it is. It is the only way
- * out Kith offers until the console has a page of its own for it, which is
- * phase 6 — losing it here in the move would quietly drop a term of service.
+ * The **Delete my data** button stays here as well as on the site's Profile
+ * page: a way out somebody can reach from Discord without signing in to the
+ * site first.
  */
 async function console_(
   interaction: Interaction,
@@ -426,7 +426,7 @@ async function console_(
     [
       "**Sign in to Kith** with the button below. It works for the next ten minutes, and only for you.",
       "",
-      `**The Kith console** — <${loginLink(ctx.origin)}>`,
+      `**Or through Discord's own sign-in page** — <${loginLink(ctx.origin)}>`,
       `**What Kith knows about you** — <${ctx.origin}/privacy>`,
     ].join("\n"),
     [

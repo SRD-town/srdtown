@@ -45,7 +45,7 @@ export const commands = [
   },
   {
     name: "console",
-    description: "A login link for the Kith console.",
+    description: "A sign-in link for Kith.",
     type: CHAT_INPUT,
   },
 ] as const;

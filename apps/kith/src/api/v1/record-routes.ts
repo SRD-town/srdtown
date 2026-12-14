@@ -1,14 +1,15 @@
 import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import { campaignHistory } from "../../console/campaign-history.ts";
 import { campaignPolls } from "../../console/campaign-polls.ts";
+import { loadScheduleStats } from "../../stats/schedule.ts";
 import { Id, json, refusal, refuse, type V1Env } from "./http.ts";
 import { CampaignRecord } from "./schemas.ts";
 import { campaignToRun } from "./table-routes.ts";
 
 /**
  * A table's Record tab: the sessions it has played and who came, each
- * member's attendance once there is enough of it to mean something, and its
- * open date polls. Read-only, for whoever runs the table (`canAct` on the
+ * member's attendance once there is enough of it to mean something, how its
+ * sessions have moved and confirmed, and its open date polls. Read-only, for whoever runs the table (`canAct` on the
  * campaign); its polls' auto-resolve switch is a field of the Campaign tab's
  * `PATCH`. The same functions the console read, parsed through the schema so
  * a wider row never leaks a field.
@@ -27,7 +28,11 @@ export function recordRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
     const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
     if (!campaign) return refuse(c, "not_found", "Kith has no table here that you run.");
-    const [history, polls] = await Promise.all([campaignHistory(c.env, campaign.id), campaignPolls(c.env, campaign.id)]);
+    const [history, polls, schedule] = await Promise.all([
+      campaignHistory(c.env, campaign.id),
+      campaignPolls(c.env, campaign.id),
+      loadScheduleStats(c.env, campaign.id),
+    ]);
     return c.json(
       CampaignRecord.parse({
         // Newest first: the evening somebody comes to check is the last one.
@@ -35,6 +40,7 @@ export function recordRoutes(v1: OpenAPIHono<V1Env>) {
         members: history.members,
         note: history.note,
         autoResolvePolls: polls.autoResolvePolls,
+        schedule,
         polls: polls.polls.map((poll) => ({
           ...poll,
           dates: poll.dates.map((date) => ({ ...date, proposed: poll.proposed.includes(date.pollDateId) })),

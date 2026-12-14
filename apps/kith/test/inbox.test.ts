@@ -270,7 +270,7 @@ describe("somebody at the door", () => {
     expect((await call("PUT", "/door/stranger", await as("p-1"), { answer: "turn-away" })).status).toBe(404);
     const res = await call("PUT", "/door/stranger", await as("gm-1"), { answer: "turn-away" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null });
+    expect(await res.json()).toEqual({ outcome: "turned-away", inviteUrl: null, kept: ["Age of Umbra"] });
     expect(await inbox("gm-1")).toEqual([]);
   });
 

@@ -562,6 +562,19 @@ export const CampaignRecord = z
       }),
     ),
     autoResolvePolls: z.boolean(),
+    schedule: z
+      .object({
+        mostRescheduled: z
+          .object({ sessionId: z.string(), number: z.number().int().nullable(), moves: z.number().int() })
+          .nullable()
+          .openapi({ description: "The session that moved most; null when nothing ever has." }),
+        averageLeadSeconds: z
+          .number()
+          .nullable()
+          .openapi({ description: "Mean seconds from a session being made to its confirming; null when none has confirmed." }),
+        confirmed: z.number().int().openapi({ description: "How many confirmed sessions the average is over." }),
+      })
+      .openapi({ description: "How its sessions have moved and confirmed." }),
   })
   .openapi("CampaignRecord");
 export type CampaignRecord = z.infer<typeof CampaignRecord>;

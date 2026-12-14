@@ -1879,6 +1879,54 @@
           },
           "autoResolvePolls": {
             "type": "boolean"
+          },
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "mostRescheduled": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "moves": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "sessionId",
+                  "number",
+                  "moves"
+                ],
+                "description": "The session that moved most; null when nothing ever has."
+              },
+              "averageLeadSeconds": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Mean seconds from a session being made to its confirming; null when none has confirmed."
+              },
+              "confirmed": {
+                "type": "integer",
+                "description": "How many confirmed sessions the average is over."
+              }
+            },
+            "required": [
+              "mostRescheduled",
+              "averageLeadSeconds",
+              "confirmed"
+            ],
+            "description": "How its sessions have moved and confirmed."
           }
         },
         "required": [
@@ -1886,7 +1934,8 @@
           "members",
           "note",
           "polls",
-          "autoResolvePolls"
+          "autoResolvePolls",
+          "schedule"
         ]
       },
       "CircleGame": {
@@ -4101,11 +4150,19 @@
                         "null"
                       ],
                       "description": "Their invite, to pass on by hand when their DMs are closed."
+                    },
+                    "kept": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Turned away: the tables, by name, that had stopped taking changes and so keep their place."
                     }
                   },
                   "required": [
                     "outcome",
-                    "inviteUrl"
+                    "inviteUrl",
+                    "kept"
                   ]
                 }
               }

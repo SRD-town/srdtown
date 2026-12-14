@@ -26,48 +26,16 @@ import { sessionFrom } from "../console/session.ts";
 import { errorPage, loginLinkPage } from "../console/login-link-page.ts";
 import { getUser } from "../db/users.ts";
 import { confirmClaimsFor } from "../hub/interest-claims.ts";
-import { funnelView, track } from "../obs/funnel.ts";
-import { viewsByPage } from "../obs/views.ts";
+import { track } from "../obs/funnel.ts";
 import { deleteUserData, describeReceipt } from "../privacy/delete.ts";
 import { feedFor, icsResponse, retiredGameFeedFor } from "../ics/feed.ts";
 import { feedsPanel, rotateFeedToken } from "../ics/feeds-panel.ts";
-import { NotConfigured } from "../console/roles.ts";
-import { canAct, isAdministered } from "../hub/visibility.ts";
-import { campaignSummaries, gameSummaries } from "../console/api.ts";
-import { doorRows, letIn, turnAway } from "../hub/server-door.ts";
-import { markSuggestion, stopSignRows, suggestionRows } from "../hub/safety.ts";
-import { campaignPage } from "../console/campaign.ts";
-import { campaignHistory } from "../console/campaign-history.ts";
-import { campaignStats } from "../console/stats.ts";
-import { campaignPolls } from "../console/campaign-polls.ts";
-import { monthGrid } from "../console/month.ts";
-import { deleteGame, gameRows } from "../console/games.ts";
-import { InvalidSetting, putSetting, settingsView } from "../console/settings.ts";
 import { v1Routes } from "../api/v1/routes.ts";
 import { gameAppRoutes, squareIcon } from "./game-apps.ts";
 import { cardImage } from "./social-card.ts";
 import { media } from "../cms/client.ts";
-import { InvalidListing, updateCatalogEntry, updateListing } from "../hub/write.ts";
-import { InvalidKnowledge, addLink, putPage, removeLink, removePage, tableExists } from "../hub/knowledge.ts";
-import { auditActors, auditPage } from "../console/audit.ts";
-import { agendaBetween, windowAround } from "../console/agenda.ts";
-import { sessionDetail } from "../console/session-detail.ts";
-import { writeRecap } from "../logs/recap.ts";
 import { storedWatch } from "../google/watch.ts";
 import { armSync } from "../google/sync.ts";
-import { cancelPlayed, cancelSession, lockSession } from "../sessions/lifecycle.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from "../db/settings.ts";
-import { openPollFromConsole } from "../console/polls.ts";
-import { InvalidCampaign, createCampaign, updateCampaign } from "../campaigns/write.ts";
-import { IllegalTransition, transition, type CampaignState } from "../campaigns/lifecycle.ts";
-import {
-  InvalidGame,
-  putGame,
-  putMember,
-  removeMember,
-  rosterRows,
-} from "../campaigns/roster-write.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
 import { DIRECTORY_HEADERS, directory } from "../api/v1/site.ts";
 
 /** A same-origin path with one query parameter set. */
@@ -302,7 +270,7 @@ export function createApp() {
       });
       const next = nextFromCookie(readCookie(c.req.header("cookie"), NEXT_COOKIE));
       c.header("set-cookie", clear(NEXT_COOKIE), { append: true });
-      return c.redirect(next ?? "/console", 302);
+      return c.redirect(next ?? "/inbox", 302);
     } catch (error) {
       console.error("console login failed", error);
       await track(c.env, "signin.failed", { detail: String(error).slice(0, 200) });
@@ -336,455 +304,15 @@ export function createApp() {
    */
   app.get(LEGACY_DIRECTORY, async (c) => c.json(await directory(c.env, new URL(c.req.url).origin), 200, DIRECTORY_HEADERS));
 
-  app.use("/api/*", async (c, next) => {
-    if (c.req.path.startsWith("/api/v1/") || c.req.path === "/api/v1" || c.req.path === LEGACY_DIRECTORY) return next();
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
-
-    // The console is `HOME_CIRCLE`'s until the dashboard has one per circle.
-    if (!(await canAct(c.env, session.userId, { circleId: HOME_CIRCLE }))) {
-      // Nobody can run the circle at all: no owner, no organisers, no role.
-      // A 503 says that plainly rather than answering 403 and sending
-      // somebody hunting for a permission they already have.
-      if (!(await isAdministered(c.env, HOME_CIRCLE))) {
-        const missing = (await getSetting<string>(c.env, SETTING_KEYS.organiserRoleId, HOME_CIRCLE))
-          ? SETTING_KEYS.guildId
-          : SETTING_KEYS.organiserRoleId;
-        return c.json({ error: new NotConfigured(missing).message }, 503);
-      }
-      return c.json({ error: "That is an organiser's to do." }, 403);
-    }
-
-    c.set("userId", session.userId);
-    await next();
-    return undefined;
-  });
-
-  /** Who Kith thinks you are. The first thing the console asks. */
-  app.get("/api/me", (c) => c.json({ userId: c.get("userId") }));
-
-  // The read half of the console. Every field comes from D1: a console that read
-  // Discord back would be showing a projection as though it were the thing.
-  app.get("/api/campaigns", async (c) => c.json({ campaigns: await campaignSummaries(c.env) }));
-  app.get("/api/games", async (c) => c.json({ games: await gameSummaries(c.env) }));
-
   /**
-   * The games admin's list: every game with who is holding it.
-   *
-   * The holders travel with the row so the page can say what a delete would
-   * break *before* it is attempted, rather than the organiser finding out
-   * afterwards.
+   * The organiser console is retired (phase 11): the dashboard does what it
+   * did, under `/api/v1`, and its old pages land on the inbox. Nothing else
+   * answers under `/api` now but `/api/v1` and the directory above.
    */
-  /**
-   * Who may see a table. Organisers only, under the gate above; nothing here
-   * touches the schedule. Its words (tagline, pitch, image, sound) are written
-   * in the dashboard's Table Page tab (`/api/v1/campaigns/:id/words`), and
-   * this refuses them.
-   */
-  app.patch("/api/campaigns/:id/listing", async (c) =>
-    refusable(c, async () => {
-      const found = await updateListing(c.env, "campaign", c.req.param("id"), await c.req.json(), c.get("userId"));
-      return found ? c.json({ ok: true }) : c.json({ error: "Kith does not know that campaign." }, 404);
-    }),
-  );
-
-  app.patch("/api/games/:id/catalog", async (c) =>
-    refusable(c, async () => {
-      const found = await updateCatalogEntry(c.env, c.req.param("id"), await c.req.json(), c.get("userId"));
-      return found ? c.json({ ok: true }) : c.json({ error: "Kith does not know that game." }, 404);
-    }),
-  );
-
-  /**
-   * A table's links and knowledge pages. Organisers write them; the site shows
-   * each to whoever its own visibility allows.
-   */
-  app.post("/api/tables/:kind/:id/links", async (c) =>
-    refusable(c, async () => {
-      const kind = tableKind(c.req.param("kind"));
-      if (!kind || !(await tableExists(c.env, kind, c.req.param("id")))) return c.json({ error: "No such table." }, 404);
-      const id = await addLink(c.env, kind, c.req.param("id"), await c.req.json(), c.get("userId"));
-      return c.json({ id }, 201);
-    }),
-  );
-
-  app.delete("/api/links/:id", async (c) =>
-    (await removeLink(c.env, c.req.param("id"), c.get("userId")))
-      ? c.json({ ok: true })
-      : c.json({ error: "Kith does not know that link." }, 404),
-  );
-
-  app.put("/api/tables/:kind/:id/pages/:slug", async (c) =>
-    refusable(c, async () => {
-      const kind = tableKind(c.req.param("kind"));
-      if (!kind || !(await tableExists(c.env, kind, c.req.param("id")))) return c.json({ error: "No such table." }, 404);
-      await putPage(c.env, kind, c.req.param("id"), c.req.param("slug"), await c.req.json(), c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  app.delete("/api/tables/:kind/:id/pages/:slug", async (c) => {
-    const kind = tableKind(c.req.param("kind"));
-    if (!kind) return c.json({ error: "No such table." }, 404);
-    return (await removePage(c.env, kind, c.req.param("id"), c.req.param("slug"), c.get("userId")))
-      ? c.json({ ok: true })
-      : c.json({ error: "Kith does not know that page." }, 404);
-  });
-
-  app.get("/api/games/usage", async (c) => c.json({ games: await gameRows(c.env) }));
-
-  /**
-   * The settings page's fields: every key something in the Worker already reads,
-   * with its value, its default, and what changing it costs.
-   */
-  app.get("/api/settings", async (c) => c.json({ settings: await settingsView(c.env) }));
-
-  app.put("/api/settings/:key{.+}", async (c) =>
-    refusable(c, async () => {
-      const { value } = (await c.req.json()) as { value?: unknown };
-      await putSetting(c.env, c.req.param("key"), value, c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  /**
-   * What is on, between these two moments.
-   *
-   * The window is the caller's to choose, half-open, so the month grid can ask
-   * for a month that has already been. The default is the fortnight ahead, which
-   * is what the agenda opens on.
-   *
-   * The envelope is `{ asOf, rows }` and every page of the console reuses it:
-   * the console carries the same as-of line the Discord posts do, because what
-   * it shows is a reading and the reader should know when of.
-   */
-  app.get("/api/agenda", async (c) => {
-    const asOf = new Date();
-    const fortnight = windowAround(asOf, 14);
-    const from = Number(c.req.query("from") ?? fortnight.from);
-    const to = Number(c.req.query("to") ?? fortnight.to);
-
-    // A window that is not a window is a 400 rather than a silent full scan.
-    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
-      return c.json({ error: "from and to are unix seconds, and to comes after from" }, 400);
-    }
-
-    // The guild's zone, not the server's and not the reader's: the day a
-    // session falls on is a fact about the table, and two people in two zones
-    // must not see it on different days.
-    const timeZone = await settingOr<string>(
-      c.env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS[SETTING_KEYS.timezone],
-      HOME_CIRCLE,
-    );
-
-    return c.json(await agendaBetween(c.env, from, to, asOf, timeZone));
-  });
-
-  /**
-   * The write half. Each route is a thin wrapper over the domain function that
-   * does the work — the console is a caller, not a second implementation, which
-   * is what keeps "every write lands in audit_log" true rather than hopeful.
-   */
-  app.post("/api/campaigns", async (c) =>
-    refusable(c, async () => {
-      const id = await createCampaign(c.env, await c.req.json(), c.get("userId"));
-      return c.json({ id }, 201);
-    }),
-  );
-
-  app.patch("/api/campaigns/:id", async (c) =>
-    refusable(c, async () => {
-      await updateCampaign(c.env, c.req.param("id"), await c.req.json(), c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  /**
-   * One session, for the rail beside the agenda. Read-only, and it calls nothing
-   * outward: the links are URLs assembled from ids and the sync state is what
-   * `calendar_links` says.
-   */
-  app.get("/api/sessions/:id", async (c) => {
-    const detail = await sessionDetail(c.env, c.req.param("id"));
-    return detail ? c.json(detail) : c.json({ error: "Kith does not know that session." }, 404);
-  });
-
-  /**
-   * One campaign's plan: where it is, where it may go, what it runs on, who is
-   * on it, and what is coming.
-   *
-   * `asOf` is returned with the answer rather than left implicit, the same
-   * envelope the agenda uses. The page is a reading, and the reader should know
-   * when of.
-   */
-  app.get("/api/campaigns/:id/page", async (c) => {
-    const asOf = new Date();
-    const page = await campaignPage(c.env, c.req.param("id"), asOf);
-    return page
-      ? c.json({ asOf: Math.floor(asOf.getTime() / 1000), campaign: page })
-      : c.json({ error: "Kith does not know that campaign." }, 404);
-  });
-
-  /**
-   * The three writes #43 asks for, each a thin wrapper over the domain function
-   * the bot calls. Opening a poll is #36's path invoked from a different
-   * surface, not a second implementation of it.
-   */
-  app.post("/api/sessions/:id/poll", async (c) =>
-    refusable(c, async () => {
-      const body = (await c.req.json()) as Record<string, unknown>;
-      const result = await openPollFromConsole(
-        c.env,
-        { ...body, targetSessionId: c.req.param("id") },
-        c.get("userId"),
-      );
-      return result.ok
-        ? c.json({ id: result.pollId }, 201)
-        : c.json({ error: result.error }, result.status);
-    }),
-  );
-
-  app.post("/api/sessions/:id/lock", async (c) =>
-    refusable(c, async () => {
-      const outcome = await lockSession(c.env, c.req.param("id"), c.get("userId"));
-      return outcome === "no-session"
-        ? c.json({ error: "Kith does not know that session." }, 404)
-        : outcome === "too-late"
-          ? c.json({ error: "That session is over, or already off." }, 400)
-          : c.json({ outcome });
-    }),
-  );
-
-  /**
-   * The second door on to one writer.
-   *
-   * `writeRecap` **unchanged** — the same permission check, the same
-   * normalisation, the same row, the same post into the thread. A console recap
-   * that landed in D1 and never reached the thread would be the failure this
-   * phase is least likely to notice, and the only way to be sure of it is for
-   * there to be nothing here that could diverge.
-   */
-  app.post("/api/sessions/:id/recap", async (c) =>
-    refusable(c, async () => {
-      const body = (await c.req.json()) as { body?: unknown };
-      const outcome = await writeRecap(c.env, {
-        sessionId: c.req.param("id"),
-        authorId: c.get("userId"),
-        body: typeof body.body === "string" ? body.body : "",
-      });
-
-      switch (outcome.outcome) {
-        case "written":
-          return c.json({ body: outcome.body }, 201);
-        case "nothing-written":
-          return c.json({ error: "Nothing to write down." }, 400);
-        case "no-session":
-          return c.json({ error: "Kith does not know that session." }, 404);
-        default:
-          return c.json({ error: "Only whoever ran it can write it up." }, 403);
-      }
-    }),
-  );
-
-  app.post("/api/sessions/:id/cancel", async (c) =>
-    refusable(c, async () => {
-      // `{ played: true }` is "it never happened": a session already marked
-      // played that was in fact called off. No notice; the register is wiped.
-      const body = (await c.req.json().catch(() => ({}))) as { played?: boolean };
-      if (body.played === true) {
-        const after = await cancelPlayed(c.env, c.req.param("id"), c.get("userId"));
-        return after === "no-session"
-          ? c.json({ error: "Kith does not know that session." }, 404)
-          : after === "not-played"
-            ? c.json({ error: "That session hasn't been played." }, 400)
-            : c.json({ outcome: after });
-      }
-      const outcome = await cancelSession(c.env, c.req.param("id"), c.get("userId"));
-      return outcome === "no-session"
-        ? c.json({ error: "Kith does not know that session." }, 404)
-        : outcome === "too-late"
-          ? c.json({ error: "That session has already been played." }, 400)
-          : c.json({ outcome });
-    }),
-  );
-
-  /**
-   * One campaign's record: what it has played, and the flake memory counted from
-   * exactly those rows.
-   *
-   * A second route rather than more of `/page`, because it is a different query
-   * with a different failure mode — and because a page that has to hold the plan
-   * and the record at once is a page where neither is legible.
-   */
-  /**
-   * The two stats views, both behind the console session like every other
-   * `/api/*` route.
-   *
-   * Read-only in the strict sense: no write, no queue message, no Discord call.
-   * #47's third checkbox says nothing here posts to Discord, and these are
-   * exactly the routes a weekly summary post would later be hung off — so the
-   * absence is tested rather than assumed.
-   */
-  app.get("/api/campaigns/:id/stats", async (c) =>
-    c.json(await campaignStats(c.env, c.req.param("id"))),
-  );
-
-  app.get("/api/campaigns/:id/history", async (c) =>
-    c.json(await campaignHistory(c.env, c.req.param("id"))),
-  );
-
-  /**
-   * A campaign's open date polls, and its auto-resolve flag.
-   *
-   * Read-only. The toggle is written through `PATCH /api/campaigns/:id` like
-   * every other campaign field, so there is one write path into `audit_log` and
-   * not two — and canonising is not here at all: that is an organiser-only
-   * button on the poll post, and a second way to reach the same decision is a
-   * decision made twice.
-   */
-  app.get("/api/campaigns/:id/polls", async (c) =>
-    c.json(await campaignPolls(c.env, c.req.param("id"))),
-  );
-
-  /**
-   * A month, as the grid draws it.
-   *
-   * The same window query the agenda uses, with the bounds set to the six weeks
-   * the grid shows rather than to the month proper — a grid that asked for the
-   * month would render the leading and trailing cells empty and be quietly
-   * wrong about the last week of March.
-   */
-  app.get("/api/month/:year/:month", async (c) => {
-    const year = Number(c.req.param("year"));
-    const month = Number(c.req.param("month"));
-    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-      return c.json({ error: "A month is a year and a number from 1 to 12." }, 400);
-    }
-    return c.json(await monthGrid(c.env, year, month, new Date()));
-  });
-
-  /**
-   * Who changed what. Read-only, newest first, keyset-paginated.
-   *
-   * The gate is the `/api/*` organiser check above, asked once for the request.
-   * Nothing below re-decides it per row: a gate asked once is a gate; a gate
-   * asked per row is a filter, and a filter with a bug shows one row too many.
-   */
-  app.get("/api/audit", async (c) =>
-    c.json(
-      await auditPage(c.env, {
-        actorUserId: c.req.query("actor"),
-        targetType: c.req.query("targetType"),
-        targetId: c.req.query("targetId"),
-        cursor: c.req.query("cursor"),
-        ...(c.req.query("limit") ? { limit: Number(c.req.query("limit")) } : {}),
-      }),
-    ),
-  );
-
-  app.get("/api/audit/actors", async (c) => c.json({ actors: await auditActors(c.env) }));
-
-  /** The Sign-ups panel: where people get stuck on the way in (src/obs/funnel.ts). */
-  app.get("/api/funnel", async (c) => c.json({ ...(await funnelView(c.env)), pages: await viewsByPage(c.env) }));
-
-  /**
-   * The door: people who signed up from the site and aren't in the server.
-   * The console's half of the approvals post's buttons, calling the same
-   * functions (src/hub/server-door.ts).
-   */
-  app.get("/api/door", async (c) => c.json({ asOf: Math.floor(Date.now() / 1000), rows: await doorRows(c.env) }));
-
-  app.post("/api/door/:userId/:answer", async (c) => {
-    const answer = c.req.param("answer");
-    if (answer !== "let-in" && answer !== "turn-away") return c.json({ error: "Answer let-in or turn-away." }, 404);
-    const userId = c.req.param("userId");
-    const decision =
-      answer === "let-in"
-        ? await letIn(c.env, userId, c.get("userId"))
-        : await turnAway(c.env, userId, c.get("userId"));
-    if (decision.outcome === "no-such-request") return c.json({ error: "Nobody by that id is waiting." }, 404);
-    if (decision.outcome === "no-invite") return c.json({ error: decision.reason }, 400);
-    if (decision.outcome === "already-joined") return c.json({ error: "They're already in the server." }, 400);
-    return c.json({ decision });
-  });
-
-  /**
-   * The suggestion box and the stop signs, every game's, newest first
-   * (src/hub/safety.ts). An anonymous suggestion comes back with no author
-   * because none was ever stored.
-   */
-  app.get("/api/suggestions", async (c) => c.json({ suggestions: await suggestionRows(c.env) }));
-
-  app.post("/api/suggestions/:id/:mark", async (c) => {
-    const mark = c.req.param("mark");
-    if (mark !== "read" && mark !== "unread") return c.json({ error: "Mark it read or unread." }, 404);
-    const found = await markSuggestion(c.env, c.req.param("id"), mark === "read", c.get("userId"));
-    return found ? c.json({ ok: true }) : c.json({ error: "No such suggestion." }, 404);
-  });
-
-  app.get("/api/stop-signs", async (c) => c.json({ stopSigns: await stopSignRows(c.env) }));
-
-  app.get("/api/campaigns/:id/roster", async (c) =>
-    c.json({ roster: await rosterRows(c.env, c.req.param("id")) }),
-  );
-
-  app.put("/api/campaigns/:id/members", async (c) =>
-    refusable(c, async () => {
-      await putMember(c.env, c.req.param("id"), await c.req.json(), c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  app.delete("/api/campaigns/:id/members/:userId", async (c) =>
-    refusable(c, async () => {
-      await removeMember(c.env, c.req.param("id"), c.req.param("userId"), c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  app.delete("/api/games/:id", async (c) =>
-    refusable(c, async () => {
-      await deleteGame(c.env, c.req.param("id"), c.get("userId"));
-      return c.json({ ok: true });
-    }),
-  );
-
-  app.put("/api/games/:id?", async (c) =>
-    refusable(c, async () => {
-      const id = await putGame(c.env, c.req.param("id"), await c.req.json(), c.get("userId"));
-      return c.json({ id });
-    }),
-  );
-
-  /**
-   * Opening a date poll for the whole server.
-   *
-   * A console page rather than a fifth command, which is the rule this phase
-   * keeps testing: if opening a poll seems to want its own command, that is the
-   * console needing a page — and this is the page. It sits behind the same
-   * `/api/*` gate as everything else here, so an unauthenticated post is a 401
-   * before it reaches any of this.
-   */
-  app.post("/api/polls", async (c) =>
-    refusable(c, async () => {
-      const result = await openPollFromConsole(c.env, await c.req.json(), c.get("userId"));
-      return result.ok
-        ? c.json({ id: result.pollId }, 201)
-        : c.json({ error: result.error }, result.status);
-    }),
-  );
-
-  app.post("/api/campaigns/:id/transition", async (c) =>
-    refusable(c, async () => {
-      const { to } = (await c.req.json()) as { to?: CampaignState };
-      if (!to) return c.json({ error: "which state?" }, 400);
-
-      const result = await transition(c.env, c.req.param("id"), to, c.get("userId"));
-      return c.json(result);
-    }),
-  );
+  app.get("/console", (c) => c.redirect("/inbox", 302));
+  app.get("/console/", (c) => c.redirect("/inbox", 302));
+  app.get("/console/index.html", (c) => c.redirect("/inbox", 302));
+  app.all("/api/*", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
 
   /** Logging out is forgetting the cookie. The token pair is dropped with it. */
   /**
@@ -859,13 +387,14 @@ export function createApp() {
 
   /**
    * Discord's terms require a stated privacy policy and a delete-my-data path.
-   * The policy is a page; the delete path is a button on `/console`, because
+   * The policy is a page; the delete path is a button on the site's Profile
+   * page and on `/console` in Discord, because
    * Discord is the only identity Kith has — an unauthenticated HTTP DELETE
    * would be a way to erase someone else's data.
    */
   app.get("/privacy", (c) => c.env.ASSETS.fetch(new Request(new URL("/privacy.html", c.req.url), c.req.raw)));
   app.delete("/me", (c) =>
-    c.json({ error: "Run /console in Discord and choose “Delete my data”." }, 405),
+    c.json({ error: "Choose “Delete my data” on your Profile, or run /console in Discord." }, 405),
   );
 
   /**
@@ -910,12 +439,6 @@ export function createApp() {
 }
 
 /**
- * A refused write is a sentence, not a stack trace. `InvalidCampaign` and
- * `IllegalTransition` are both the domain saying no to something a person asked
- * for, so they are 400s carrying the reason — anything else is a fault and stays
- * a 500, because a bug dressed up as a polite refusal is a bug nobody finds.
- */
-/**
  * One feed, or an empty 404.
  *
  * The 404 carries no body and no reason. Both the "no such token" and the "not
@@ -937,27 +460,3 @@ async function ics(
   return c.text(body, 200, headers);
 }
 
-function tableKind(raw: string): "campaign" | undefined {
-  return raw === "campaign" ? raw : undefined;
-}
-
-async function refusable(
-  c: { json: (body: unknown, status?: 200 | 201 | 400) => Response },
-  work: () => Promise<Response>,
-): Promise<Response> {
-  try {
-    return await work();
-  } catch (error) {
-    if (
-      error instanceof InvalidCampaign ||
-      error instanceof IllegalTransition ||
-      error instanceof InvalidGame ||
-      error instanceof InvalidSetting ||
-      error instanceof InvalidListing ||
-      error instanceof InvalidKnowledge
-    ) {
-      return c.json({ error: error.message }, 400);
-    }
-    throw error;
-  }
-}

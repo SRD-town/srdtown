@@ -500,12 +500,19 @@ export function useGmCall() {
   });
 }
 
+/** What answering at the door did. `kept` names the tables that had stopped taking changes, so keep a turned-away place. */
+export interface DoorAnswer {
+  outcome: "let-in" | "turned-away" | "unchanged";
+  inviteUrl: string | null;
+  kept: string[];
+}
+
 /** Somebody at the door: let them into the server, or turn them away. */
 export function useDoor() {
   const refresh = useInboxRefresh();
   return useMutation({
     mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
-      api<{ outcome: "let-in" | "turned-away" | "unchanged"; inviteUrl: string | null }>(`/api/v1/door/${encodeURIComponent(userId)}`, {
+      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
         method: "PUT",
         body: { answer },
       }),
@@ -801,6 +808,11 @@ export interface CampaignRecord {
     dates: { startsAt: number; yes: number; gmAvailable: boolean | null; proposed: boolean }[];
   }[];
   autoResolvePolls: boolean;
+  schedule: {
+    mostRescheduled: { sessionId: string; number: number | null; moves: number } | null;
+    averageLeadSeconds: number | null;
+    confirmed: number;
+  };
 }
 
 export const useCampaignRecord = (id: string) =>
@@ -961,7 +973,7 @@ export function useDoorAnswer(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
-      api<{ outcome: string; inviteUrl: string | null }>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer } }),
+      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer } }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ["circle-door", id] });
       void client.invalidateQueries({ queryKey: ["circle-signups", id] });

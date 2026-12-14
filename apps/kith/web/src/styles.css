@@ -714,3 +714,4 @@ a.month-session:hover { color: #fff; background: var(--border); }
 /* A circle's changes: one line each, the log's own register. */
 .change-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .change-list code { font-size: 12px; overflow-wrap: anywhere; }
+.feed-url { flex: 1; min-width: 0; max-width: 420px; font: 12px var(--font-mono, ui-monospace, monospace); padding: 6px 8px; }

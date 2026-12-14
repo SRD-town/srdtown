@@ -76,14 +76,14 @@ describe("sign in from the site", () => {
     expect(response.headers.get("location")).toBe("/games");
   });
 
-  it("falls back to the console for the slash command's link, or a hostile next", async () => {
+  it("falls back to the inbox for the slash command's link, or a hostile next", async () => {
     const plain = await get("/console/callback?code=c1&state=s1", `${STATE_COOKIE}=s1`);
-    expect(plain.headers.get("location")).toBe("/console");
+    expect(plain.headers.get("location")).toBe("/inbox");
 
     const hostile = await get(
       "/console/callback?code=c1&state=s1",
       `${STATE_COOKIE}=s1; ${NEXT_COOKIE}=%2F%2Fevil.example`,
     );
-    expect(hostile.headers.get("location")).toBe("/console");
+    expect(hostile.headers.get("location")).toBe("/inbox");
   });
 });

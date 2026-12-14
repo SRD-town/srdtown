@@ -55,6 +55,7 @@ const doorRoute = createRoute({
       z.object({
         outcome: z.enum(["let-in", "turned-away", "unchanged"]),
         inviteUrl: z.string().nullable().openapi({ description: "Their invite, to pass on by hand when their DMs are closed." }),
+        kept: z.array(z.string()).openapi({ description: "Turned away: the tables, by name, that had stopped taking changes and so keep their place." }),
       }),
       "Answered",
     ),
@@ -145,9 +146,9 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       case "already-joined":
         return refuse(c, "conflict", "They're already in the server.");
       case "turned-away":
-        return c.json({ outcome: decision.outcome, inviteUrl: null }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: null, kept: decision.kept }, 200);
       default:
-        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl }, 200);
+        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl, kept: [] }, 200);
     }
   });
 
