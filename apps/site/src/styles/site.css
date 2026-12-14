@@ -51,6 +51,15 @@
 }
 
 @layer site {
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .skip {
     position: absolute;
     left: -999px;
@@ -394,26 +403,54 @@
     font-size: 0.875rem;
   }
 
-  /* The family: each site's tile wears that site's theme (themes.css). */
+  /* The family: each site's card wears that site's theme (themes.css), with
+     the packages it runs on at its foot. */
   .family {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: 0.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  /* On a wide screen the two rules sites lead, a row of their own, and the
+     rest share rows of three under them. */
+  @media (min-width: 62rem) {
+    .family {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .family > li {
+      grid-column: span 2;
+    }
+
+    .family > li:nth-child(-n + 2) {
+      grid-column: span 3;
+    }
+
+    /* A last row of one or two takes the whole row. */
+    .family > li:nth-child(3n + 3):last-child {
+      grid-column: span 6;
+    }
+
+    .family > li:nth-child(3n + 4):last-child,
+    .family > li:nth-child(3n + 3):nth-last-child(2) {
+      grid-column: span 3;
+    }
+  }
+
   .site {
     display: grid;
-    align-content: space-between;
-    gap: 1.5rem;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.75rem;
     block-size: 100%;
     padding: 1.1rem;
     background: var(--st-ground);
     color: var(--st-ink);
     font-family: var(--st-font-body);
     border: 1px solid var(--st-line-strong);
+    border-block-start: 6px solid var(--st-brand);
     border-radius: var(--st-radius-lg);
     text-decoration: none;
     transition:
@@ -425,17 +462,89 @@
     box-shadow: var(--st-shadow);
   }
 
+  .site-head {
+    display: grid;
+    gap: 0.2rem;
+  }
+
   .site-name {
     font-family: var(--st-font-display);
     font-weight: 700;
-    font-size: clamp(1.15rem, 3.5vw, 1.4rem);
+    font-size: clamp(1.25rem, 3.5vw, 1.5rem);
     overflow-wrap: anywhere;
     line-height: 1.1;
   }
 
-  .site-uses {
+  .site-kind {
+    color: var(--st-ink-subtle);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .site-pitch {
     color: var(--st-ink-muted);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
+  }
+
+  .site-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .part {
+    padding: 0.1rem 0.45rem;
+    background: var(--st-sunken);
+    color: var(--st-ink);
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius);
+    font-family: var(--st-font-mono);
+    font-size: 0.75rem;
+  }
+
+  /* The framework package heads the map: one install for every tile below. */
+  .framework {
+    display: grid;
+    gap: 0.3rem;
+    margin-block-end: 0.75rem;
+    padding: 1rem 1.1rem;
+    background: var(--st-ground);
+    color: var(--st-ink);
+    border: 1px solid var(--st-line-strong);
+    border-inline-start: 6px solid var(--st-accent);
+    border-radius: var(--st-radius-lg);
+    text-decoration: none;
+    transition:
+      translate 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .framework:hover {
+    box-shadow: var(--st-shadow);
+  }
+
+  .framework-name {
+    font-family: var(--st-font-mono);
+    font-weight: 600;
+    font-size: 1.15rem;
+  }
+
+  .framework-does {
+    color: var(--st-ink-muted);
+  }
+
+  .kicker {
+    margin: 0 0 0.75rem;
+    padding-inline-start: 0.6rem;
+    border-inline-start: 3px solid var(--st-accent);
+    color: var(--st-ink-muted);
+    font-family: var(--st-font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -443,7 +552,8 @@
       translate: 0 -2px;
     }
 
-    .site:hover {
+    .site:hover,
+    .framework:hover {
       translate: 0 -4px;
     }
   }

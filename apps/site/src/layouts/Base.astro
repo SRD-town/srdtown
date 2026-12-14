@@ -21,13 +21,13 @@ interface Props {
 }
 
 const SITE_DESCRIPTION =
-  "SRD.town is an open-source TypeScript kit for putting a tabletop game's rules on the web: citations, data checks, a Workers server, a Discord bot and themeable web components."
+  "SRD.town is the open-source TypeScript framework for putting a tabletop game's rules on the web: cited pages, data checks, a Workers server, a Discord bot and themeable web components, in one install."
 const { title, description = SITE_DESCRIPTION, night = false } = Astro.props
 const pageTitle = title === undefined ? 'SRD.town' : `${title} · SRD.town`
 const path = Astro.url.pathname
 const nav = [
+  { href: '/#family', label: 'Built on SRD.town' },
   { href: '/#map', label: 'Packages' },
-  { href: '/#family', label: 'Built on it' },
   { href: '/#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
 ]
@@ -64,8 +64,8 @@ const nav = [
         <slot />
       </div>
       <Footer slot="footer" label="Site links">
+        <a href="/#family">Built on SRD.town</a>
         <a href="/#map">Packages</a>
-        <a href="/#family">Built on it</a>
         <a href="/#ui">UI</a>
         <a href={repo}>Source (MIT)</a>
         <a href="https://www.npmjs.com/org/srdtown">npm</a>

@@ -1,8 +1,20 @@
 # SRD.town
 
-The game-neutral kit behind the JRVS.works SRD sites ([SalvageUnion.io](https://salvageunion.io), [Duality.town](https://duality.town)), published as `@srdtown/*` packages on npm. Showcase and docs: [srd.town](https://srd.town).
+The TypeScript framework for putting a tabletop game's rules on the web: cited pages, data checks, a Cloudflare Workers server, a Discord bot and themeable web components. One install, `bun add srdtown`, brings all of it; each piece is also its own `@srdtown/*` package. Showcase and docs: [srd.town](https://srd.town).
 
-SRD.town holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme, and installs only the packages it uses.
+SRD.town holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme; the framework brings the rest.
+
+## Built on SRD.town
+
+| Site | What it is | Runs on |
+| --- | --- | --- |
+| [SalvageUnion.io](https://salvageunion.io) | The Salvage Union SRD as cited pages, a JSON API, a character builder and game manager, and a Discord bot | `srdtown`: ui, astro, worker, api, bot, core, rules, gates |
+| [Duality.town](https://duality.town) | A searchable, linkable reference for the Daggerheart SRD | `srdtown`: ui, astro, worker, api, bot, core, rules, gates |
+| [Kith.town](https://kith.town) | Campaigns and game days for a group, shown in Discord ([`apps/kith`](apps/kith), here); its API ships as `@srdtown/kith` | `@srdtown/ui` |
+| [Vellum](https://vellumhud.com) | A character HUD for the table | `@srdtown/ui` |
+| [RANDSUM](https://randsum.dev) | Dice notation and rollers; `@randsum/ui` extends `@srdtown/ui` | `@srdtown/ui` |
+
+`@srdtown/ui`'s footer carries the SRD.town and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, srd.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
 
 ## Packages
 
@@ -21,7 +33,7 @@ SRD.town holds code only: never game text, art or rules. Each site brings its ow
 
 `@srdtown/kith` grows in Stage 2 into the whole Kith table integration (the gateway and managed tables).
 
-Every package shares one version, so a site never mixes them. A site that uses most of the kit installs `srdtown`; one that needs a single piece (Vellum takes only the UI) installs that package.
+Every package shares one version, so a site never mixes them. A site that uses most of the framework installs `srdtown`; one that needs a single piece (Vellum takes only the UI) installs that package.
 
 ## The agent plugin
 
@@ -29,7 +41,7 @@ Every package shares one version, so a site never mixes them. A site that uses m
 
 ## srd.town
 
-[`apps/site`](apps/site) is srd.town, built on the kit itself: an Astro site whose every element is `@srdtown/ui` in the Sage theme, with a page per package (from its README) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to srd.town (`.github/workflows/deploy-site.yml`).
+[`apps/site`](apps/site) is srd.town, built on the framework itself: one Astro page whose every element is `@srdtown/ui` in the Sage theme, with the sites built on SRD.town, every package (its README opens in place) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to srd.town (`.github/workflows/deploy-site.yml`).
 
 [`apps/kith`](apps/kith) is Kith, the campaign hub at kith.town: a Cloudflare Worker with its site (`web/`) and its CMS (`cms/`). It is private to this repo, never published. `bun run kith:dev` serves it; `bun run kith:check` checks it; a green CI on main deploys it when anything since its last deploy touches it (`.github/workflows/deploy-kith.yml`).
 
