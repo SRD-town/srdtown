@@ -1,0 +1,128 @@
+import { useParams } from "@tanstack/react-router";
+import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from "../api.ts";
+import { GetJarvis } from "../components/GetJarvis.tsx";
+import { onDay, stamp } from "../format.ts";
+import { TableFrame } from "./TablePage.tsx";
+
+const WAITING: Record<CampaignRecord["polls"][number]["waitingOn"], string> = {
+  responses: "Waiting for answers",
+  gm: "Enough have answered, but the GM hasn't marked those dates",
+  organiser: "Ready: settle it from its post in Discord",
+};
+
+/**
+ * A table's Record tab: what it has played and who came, each member's
+ * attendance once there is enough of it to mean something, and its open date
+ * polls with the switch that lets them settle on their own.
+ */
+export function RecordTab() {
+  const { id } = useParams({ from: "/shell/dashboard/tables/$id/record" });
+  const record = useCampaignRecord(id);
+  const edit = useCampaignEdit(id);
+  const data = record.data;
+  return (
+    <TableFrame id={id}>
+      {record.isError ? (
+        <div className="notice error">
+          <p>{record.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {data ? (
+        <>
+          <section className="panel">
+            <div className="panel-head label">
+              <span>Open date polls</span>
+            </div>
+            <div className="panel-body stack" style={{ gap: 12 }}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={data.autoResolvePolls}
+                  disabled={edit.isPending}
+                  onChange={(e) => edit.mutate({ autoResolvePolls: e.target.checked })}
+                />{" "}
+                Settle them on their own, on a date the GM has marked
+              </label>
+              {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+              {data.polls.length === 0 ? <p className="muted">No date poll is open.</p> : null}
+              {data.polls.map((poll) => (
+                <div key={poll.pollId} className="stack" style={{ gap: 6 }}>
+                  <p>
+                    <strong>{WAITING[poll.waitingOn]}</strong>
+                    {poll.closesAt ? <span className="muted"> · closes {stamp(poll.closesAt)}</span> : null}
+                    {poll.postUrl ? (
+                      <>
+                        {" · "}
+                        <a href={poll.postUrl}>Its post</a>
+                      </>
+                    ) : null}
+                  </p>
+                  <ul className="plan-list">
+                    {poll.dates.map((date) => (
+                      <li key={date.startsAt}>
+                        <span>
+                          {stamp(date.startsAt)}
+                          {date.proposed ? <span className="pill in"> Leading</span> : null}
+                        </span>
+                        <span className="muted num">
+                          {date.yes} of {poll.rosterSize} can
+                          {date.gmAvailable === true ? " · GM can" : date.gmAvailable === false ? " · GM hasn't said" : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="panel">
+            <div className="panel-head label">
+              <span>Who comes</span>
+            </div>
+            <div className="panel-body">
+              {data.members.length ? (
+                <ul className="plan-list">
+                  {data.members.map((m) => (
+                    <li key={m.userId}>
+                      <strong>{m.name}</strong>
+                      <span className="muted num">
+                        Came to {m.attended} of {m.played}
+                        {m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ""}
+                        {m.noShowStreak > 1 ? ` · said in and didn't come the last ${m.noShowStreak}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Nobody is on it yet.</p>
+              )}
+            </div>
+          </section>
+          <section className="panel">
+            <div className="panel-head label">
+              <span>What it has played</span>
+            </div>
+            <div className="panel-body">
+              {data.sessions.length ? (
+                <ul className="plan-list">
+                  {data.sessions.map((s) => (
+                    <li key={s.sessionId}>
+                      <strong>{s.number !== null ? `Session ${s.number}` : "A session"}</strong>
+                      <span className="muted num">
+                        {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ""}
+                        {s.unrecorded ? `, ${s.unrecorded} not written down` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">{data.note ?? "Nothing played yet."}</p>
+              )}
+            </div>
+          </section>
+        </>
+      ) : null}
+    </TableFrame>
+  );
+}

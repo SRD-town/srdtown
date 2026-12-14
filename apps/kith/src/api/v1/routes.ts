@@ -25,6 +25,7 @@ import { circleRoutes } from "./circle-routes.ts";
 import { tableRoutes } from "./table-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
+import { recordRoutes } from "./record-routes.ts";
 import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from "./campaigns.ts";
 
 /**
@@ -304,6 +305,7 @@ export function v1Routes() {
   tableRoutes(v1);
   campaignRoutes(v1);
   rosterRoutes(v1);
+  recordRoutes(v1);
   circleRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);

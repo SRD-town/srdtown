@@ -727,6 +727,7 @@ export const useCampaignPlan = (id: string) =>
 /** After a table changes: its plan, the tables list, and everywhere it shows. */
 function afterCampaignChange(client: ReturnType<typeof useQueryClient>, id: string, plan: CampaignPlan) {
   client.setQueryData(["campaign-plan", id], plan);
+  void client.invalidateQueries({ queryKey: ["campaign-record", id] });
   void client.invalidateQueries({ queryKey: ["my-tables"] });
   void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
   void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
@@ -786,3 +787,26 @@ export function useRosterEdit(id: string) {
     },
   });
 }
+
+/** A table's record, for its Record tab. Mirrors `CampaignRecord` in src/api/v1/schemas.ts. */
+export interface CampaignRecord {
+  sessions: { sessionId: string; number: number | null; startsAt: number; came: number; missed: number; unrecorded: number }[];
+  members: { userId: string; name: string; played: number; attended: number; rate: number | null; noShowStreak: number }[];
+  note: string | null;
+  polls: {
+    pollId: string;
+    closesAt: number | null;
+    postUrl: string | null;
+    rosterSize: number;
+    waitingOn: "responses" | "gm" | "organiser";
+    dates: { startsAt: number; yes: number; gmAvailable: boolean | null; proposed: boolean }[];
+  }[];
+  autoResolvePolls: boolean;
+}
+
+export const useCampaignRecord = (id: string) =>
+  useQuery({
+    queryKey: ["campaign-record", id],
+    queryFn: () => api<CampaignRecord>(`/api/v1/campaigns/${encodeURIComponent(id)}/record`),
+    retry: false,
+  });

@@ -1719,6 +1719,176 @@
           "members"
         ]
       },
+      "CampaignRecord": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "startsAt": {
+                  "type": "integer"
+                },
+                "came": {
+                  "type": "integer"
+                },
+                "missed": {
+                  "type": "integer"
+                },
+                "unrecorded": {
+                  "type": "integer",
+                  "description": "Seats nobody wrote the register for: counted neither way."
+                }
+              },
+              "required": [
+                "sessionId",
+                "number",
+                "startsAt",
+                "came",
+                "missed",
+                "unrecorded"
+              ]
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "played": {
+                  "type": "integer"
+                },
+                "attended": {
+                  "type": "integer"
+                },
+                "rate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Null until enough sessions are played for a rate to mean anything."
+                },
+                "noShowStreak": {
+                  "type": "integer",
+                  "description": "The current run of saying in and not coming."
+                }
+              },
+              "required": [
+                "userId",
+                "name",
+                "played",
+                "attended",
+                "rate",
+                "noShowStreak"
+              ]
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there is nothing to show yet, in words."
+          },
+          "polls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pollId": {
+                  "type": "string"
+                },
+                "closesAt": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "postUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rosterSize": {
+                  "type": "integer"
+                },
+                "waitingOn": {
+                  "type": "string",
+                  "enum": [
+                    "responses",
+                    "gm",
+                    "organiser"
+                  ]
+                },
+                "dates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "startsAt": {
+                        "type": "integer"
+                      },
+                      "yes": {
+                        "type": "integer"
+                      },
+                      "gmAvailable": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "proposed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "startsAt",
+                      "yes",
+                      "gmAvailable",
+                      "proposed"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "pollId",
+                "closesAt",
+                "postUrl",
+                "rosterSize",
+                "waitingOn",
+                "dates"
+              ]
+            }
+          },
+          "autoResolvePolls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessions",
+          "members",
+          "note",
+          "polls",
+          "autoResolvePolls"
+        ]
+      },
       "CircleOrganisers": {
         "type": "object",
         "properties": {
@@ -4480,6 +4650,65 @@
           },
           "409": {
             "description": "You'd stop being able to run it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/record": {
+      "get": {
+        "summary": "What a table you run has played, who came, and its open date polls",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
             "content": {
               "application/json": {
                 "schema": {

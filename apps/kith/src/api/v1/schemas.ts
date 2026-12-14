@@ -518,3 +518,49 @@ export const RosterMembers = z
   })
   .openapi("RosterMembers");
 export type RosterMembers = z.infer<typeof RosterMembers>;
+
+/** A table's record, for its Record tab: what it has played, who keeps coming, its open polls. */
+export const CampaignRecord = z
+  .object({
+    sessions: z.array(
+      z.object({
+        sessionId: z.string(),
+        number: z.number().int().nullable(),
+        startsAt: z.number().int(),
+        came: z.number().int(),
+        missed: z.number().int(),
+        unrecorded: z.number().int().openapi({ description: "Seats nobody wrote the register for: counted neither way." }),
+      }),
+    ),
+    members: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        played: z.number().int(),
+        attended: z.number().int(),
+        rate: z.number().nullable().openapi({ description: "Null until enough sessions are played for a rate to mean anything." }),
+        noShowStreak: z.number().int().openapi({ description: "The current run of saying in and not coming." }),
+      }),
+    ),
+    note: z.string().nullable().openapi({ description: "Why there is nothing to show yet, in words." }),
+    polls: z.array(
+      z.object({
+        pollId: z.string(),
+        closesAt: z.number().int().nullable(),
+        postUrl: z.string().nullable(),
+        rosterSize: z.number().int(),
+        waitingOn: z.enum(["responses", "gm", "organiser"]),
+        dates: z.array(
+          z.object({
+            startsAt: z.number().int(),
+            yes: z.number().int(),
+            gmAvailable: z.boolean().nullable(),
+            proposed: z.boolean(),
+          }),
+        ),
+      }),
+    ),
+    autoResolvePolls: z.boolean(),
+  })
+  .openapi("CampaignRecord");
+export type CampaignRecord = z.infer<typeof CampaignRecord>;

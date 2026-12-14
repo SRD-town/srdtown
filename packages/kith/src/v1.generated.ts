@@ -1953,6 +1953,71 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a table you run has played, who came, and its open date polls */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignRecord"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/circles/{id}/organisers": {
         parameters: {
             query?: never;
@@ -3665,6 +3730,44 @@ export type components = {
                 role: "gm" | "player";
                 characterName: string | null;
             }[];
+        };
+        CampaignRecord: {
+            sessions: {
+                sessionId: string;
+                number: number | null;
+                startsAt: number;
+                came: number;
+                missed: number;
+                /** @description Seats nobody wrote the register for: counted neither way. */
+                unrecorded: number;
+            }[];
+            members: {
+                userId: string;
+                name: string;
+                played: number;
+                attended: number;
+                /** @description Null until enough sessions are played for a rate to mean anything. */
+                rate: number | null;
+                /** @description The current run of saying in and not coming. */
+                noShowStreak: number;
+            }[];
+            /** @description Why there is nothing to show yet, in words. */
+            note: string | null;
+            polls: {
+                pollId: string;
+                closesAt: number | null;
+                postUrl: string | null;
+                rosterSize: number;
+                /** @enum {string} */
+                waitingOn: "responses" | "gm" | "organiser";
+                dates: {
+                    startsAt: number;
+                    yes: number;
+                    gmAvailable: boolean | null;
+                    proposed: boolean;
+                }[];
+            }[];
+            autoResolvePolls: boolean;
         };
         CircleOrganisers: {
             /** @description Who connected its server. */
