@@ -12,6 +12,7 @@ import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts"
 import { decidersFor, namedFor, signupsOf } from "../../hub/server-door.ts";
 import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
+import { asDiscordFailure } from "../../discord/rest.ts";
 import { personFrom } from "../../hub/people.ts";
 import type { Inbox, InboxItem } from "./schemas.ts";
 
@@ -87,11 +88,11 @@ async function hearsAbout(
   // they hold the role". Reading the inbox, that is "no" for this one item,
   // never a broken inbox; the GM and admin below still answer. Acting on one
   // (`strict`), a "no" that rests on the failure is the failure.
-  // A database failure is not that: it stands, as it always has.
+  // Any other failure (the database's, a bug) is not that: it stands, as it always has.
   let failed = false;
   let failure: unknown;
   const runs = await acts(game.circleId, game.campaignId).catch((error: unknown) => {
-    if (isDatabaseFailure(error)) throw error;
+    if (!isDiscordFailure(error)) throw error;
     failed = true;
     failure = error;
     return false;
@@ -102,10 +103,9 @@ async function hearsAbout(
   return hears;
 }
 
-/** D1 failing, as opposed to Discord: its errors name D1 or SQLite. */
-function isDatabaseFailure(error: unknown): boolean {
-  const said = `${String(error)} ${String((error as { cause?: unknown } | null)?.cause ?? "")}`;
-  return /D1_|SQLITE/i.test(said);
+/** Discord answering with an error (even across the governor's RPC boundary); anything else stands. */
+function isDiscordFailure(error: unknown): boolean {
+  return asDiscordFailure(error) !== undefined;
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
@@ -203,7 +203,11 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
   // page however many are at the door, and only once somebody is. Here, and
   // only here, Discord failing reads as "not theirs": a door ask is not a
   // safety alert, and must not take the inbox down with it.
-  const doorActs = (circleId: string) => acts(circleId).catch(() => false);
+  const doorActs = (circleId: string) =>
+    acts(circleId).catch((error: unknown) => {
+      if (!isDiscordFailure(error)) throw error;
+      return false;
+    });
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
     const mine = (await decidersFor(env, request.userId)).includes(userId) || (await doorActs(HOME_CIRCLE));
