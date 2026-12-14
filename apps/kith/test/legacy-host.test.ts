@@ -20,7 +20,7 @@ describe("legacyRedirect", () => {
   });
 
   it("leaves machine endpoints and in-flight sign-ins on the old hostname", () => {
-    for (const path of ["/interactions", "/ics/abc.ics", "/google/push", "/healthz", "/api/hub/me", "/console/callback?code=x", "/console/me/feeds"]) {
+    for (const path of ["/interactions", "/ics/abc.ics", "/google/push", "/healthz", "/api/v1/session", "/console/callback?code=x", "/console/me/feeds"]) {
       expect(legacyRedirect("GET", at(path)), path).toBeNull();
     }
   });

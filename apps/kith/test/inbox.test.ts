@@ -7,7 +7,7 @@ import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { seedStatements } from "../src/db/seed-sql.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/http/hub.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { RESCHEDULE_JOB } from "../src/polls/reschedule.ts";
 import { resetSettings } from "./reset-settings.ts";

@@ -4,7 +4,7 @@ import { gamesFor } from "./home-base.ts";
 import { ANONYMOUS } from "./visibility.ts";
 
 /**
- * `GET /api/hub/campaigns`: the campaigns Kith shows the world, for other
+ * `GET /api/v1/directory/campaigns`: the campaigns Kith shows the world, for other
  * sites to list (alxjrvs.com's Campaigns section reads it).
  *
  * It is the hub's own `/homes` list, read as somebody who has not signed in,

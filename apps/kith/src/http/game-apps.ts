@@ -3,7 +3,10 @@ import type { Env } from "../env.ts";
 import { cutMedia } from "./media-cut.ts";
 import { withSocialCard } from "./social-card.ts";
 import { ICON_SIZES, gameApp, iconUrl, installName, manifestFor, scopeOf, type GameApp, type IconSize } from "../hub/game-app.ts";
-import { viewerOf } from "./hub.ts";
+import { sessionFrom } from "../console/session.ts";
+import { HOME_CIRCLE } from "../circles/index.ts";
+import type { Viewer } from "../hub/visibility.ts";
+import { viewerIn } from "../api/v1/viewer.ts";
 
 /**
  * The Worker's part in each game being its own installable app
@@ -99,4 +102,10 @@ function withManifest(site: Response, app: GameApp): Response {
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+/** Who is asking, off the session cookie, as the home circle sees them (as the site reads). */
+async function viewerOf(env: Env, cookie: string | undefined): Promise<Viewer> {
+  const session = await sessionFrom(env, cookie, new Date());
+  return viewerIn(env, session?.userId, HOME_CIRCLE);
 }

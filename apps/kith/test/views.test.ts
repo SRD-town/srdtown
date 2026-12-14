@@ -11,7 +11,7 @@ import { fakeDiscord } from "./discord.ts";
 const app = createApp();
 const discord = await fakeDiscord();
 
-function view(input: unknown, origin = "https://kith.test", path = "/api/hub/view") {
+function view(input: unknown, origin = "https://kith.test", path = "/api/v1/views") {
   return app.fetch(
     new Request(`https://kith.test${path}`, {
       method: "POST",
@@ -61,7 +61,7 @@ describe("counting a page opened", () => {
     await view({ page: "game-day", id: "nope" });
     await view({ page: "made-up" });
     await view({ page: "front" }, "https://evil.example");
-    await app.fetch(new Request("https://kith.test/api/hub/view", { method: "POST", body: '{"page":"front"}' }), {
+    await app.fetch(new Request("https://kith.test/api/v1/views", { method: "POST", body: '{"page":"front"}' }), {
       ...discord.env(env),
       CONSOLE_SESSION_SECRET: "a-secret",
     });
@@ -71,10 +71,10 @@ describe("counting a page opened", () => {
   });
 });
 
-describe("counting a page opened under /api/v1", () => {
+describe("what a count never does", () => {
   const v1 = (input: unknown, origin = "https://kith.test") => view(input, origin, "/api/v1/views");
 
-  it("counts what the hub counts, and never refuses", async () => {
+  it("never refuses, and counts only this origin's JSON", async () => {
     expect((await v1({ page: "front" })).status).toBe(204);
     await v1({ page: "game", id: "colossus" });
     expect((await v1({ page: "front" }, "https://evil.example")).status).toBe(204);

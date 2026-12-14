@@ -5,7 +5,7 @@ import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/http/hub.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { STOP_SIGN_JOB, retryStopSign } from "../src/hub/safety.ts";
 import { drainJobs } from "../src/jobs/drain.ts";
 import { fakeDiscord } from "./discord.ts";
@@ -126,7 +126,7 @@ afterEach(() => {
 
 describe("the stop sign", () => {
   it("posts an alert naming who pressed it in the game's channel, and emails the organiser", async () => {
-    const res = await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    const res = await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ posted: true, emailed: true, unconfirmed: false });
 
@@ -147,8 +147,8 @@ describe("the stop sign", () => {
 
   it("treats a second press straight after as the same press", async () => {
     const cookie = await as("1001");
-    await call("POST", "/api/hub/homes/umbra/stop", cookie, {});
-    await call("POST", "/api/hub/homes/umbra/stop", cookie, {});
+    await call("POST", "/api/v1/homes/umbra/stop", cookie, {});
+    await call("POST", "/api/v1/homes/umbra/stop", cookie, {});
     expect(posted).toHaveLength(1);
     expect(emails).toHaveLength(1);
     expect(await signs()).toHaveLength(1);
@@ -156,29 +156,29 @@ describe("the stop sign", () => {
 
   it("sends a test game's alert to the Staging channel", async () => {
     // A test game is organisers-only on the site, so it's an organiser pressing.
-    const res = await call("POST", "/api/hub/homes/test-game/stop", await as("1003"), {});
+    const res = await call("POST", "/api/v1/homes/test-game/stop", await as("1003"), {});
     expect(res.status).toBe(200);
     expect(posted.map((p) => p.channel)).toEqual(["staging-1"]);
   });
 
   it("sends a board game's alert to the scheduling channel", async () => {
-    await call("POST", "/api/hub/homes/arcs/stop", await as("1001"), {});
+    await call("POST", "/api/v1/homes/arcs/stop", await as("1001"), {});
     expect(posted.map((p) => p.channel)).toEqual(["sched-1"]);
     expect(posted[0]!.body.content).toContain("for Arcs");
   });
 
   it("needs somebody signed in, on a game they can see, sending JSON", async () => {
-    expect((await call("POST", "/api/hub/homes/umbra/stop", undefined, {})).status).toBe(401);
-    expect((await call("POST", "/api/hub/homes/hidden/stop", await as("1001"), {})).status).toBe(404);
-    expect((await call("POST", "/api/hub/homes/test-game/stop", await as("1001"), {})).status).toBe(404);
-    expect((await call("POST", "/api/hub/homes/umbra/stop", await as("1001"))).status).toBe(415);
+    expect((await call("POST", "/api/v1/homes/umbra/stop", undefined, {})).status).toBe(401);
+    expect((await call("POST", "/api/v1/homes/hidden/stop", await as("1001"), {})).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/test-game/stop", await as("1001"), {})).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/umbra/stop", await as("1001"))).status).toBe(415);
     expect(posted).toHaveLength(0);
     expect(await signs()).toHaveLength(0);
   });
 
   it("still posts in Discord when email isn't set up, and the job keeps trying the email", async () => {
     withEmail = false;
-    const res = await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    const res = await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     expect(await res.json()).toMatchObject({ posted: true, emailed: false });
     const [row] = await signs();
     expect(row!.lastError).toContain("email isn't set up");
@@ -196,7 +196,7 @@ describe("the stop sign", () => {
 
   it("sends again after Discord refuses, but never twice after Discord goes quiet", async () => {
     discordAnswer = 403;
-    let res = await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    let res = await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     expect(await res.json()).toMatchObject({ posted: false, unconfirmed: false, emailed: true });
     expect(emails[0]!.text).toContain("couldn't post the alert in Discord yet");
     discordAnswer = null;
@@ -206,7 +206,7 @@ describe("the stop sign", () => {
 
     // A 5xx may have posted. It is left alone rather than sent twice.
     discordAnswer = 500;
-    res = await call("POST", "/api/hub/homes/umbra/stop", await as("1003"), {});
+    res = await call("POST", "/api/v1/homes/umbra/stop", await as("1003"), {});
     expect(await res.json()).toMatchObject({ posted: false, unconfirmed: true });
     discordAnswer = null;
     const quiet = (await signs()).find((s) => s.userId === "1003")!;
@@ -217,7 +217,7 @@ describe("the stop sign", () => {
   it("stops trying to post once the evening has moved on, and stops emailing after a day", async () => {
     discordAnswer = 403;
     withEmail = false;
-    await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     const [row] = await signs();
     discordAnswer = null;
 
@@ -236,7 +236,7 @@ describe("the stop sign", () => {
 
 describe("the suggestion box", () => {
   it("keeps no name and only the day for an anonymous suggestion", async () => {
-    const res = await call("POST", "/api/hub/homes/umbra/suggestions", await as("1001"), {
+    const res = await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), {
       body: "  More snack breaks, please.  ",
       anonymous: true,
     });
@@ -251,7 +251,7 @@ describe("the suggestion box", () => {
   });
 
   it("keeps the name when it's left with one", async () => {
-    await call("POST", "/api/hub/homes/arcs/suggestions", await as("1001"), { body: "Teach the rules first.", anonymous: false });
+    await call("POST", "/api/v1/homes/arcs/suggestions", await as("1001"), { body: "Teach the rules first.", anonymous: false });
     const [row] = await suggestions();
     expect(row).toMatchObject({ gameKind: "board", gameId: "arcs", authorUserId: "1001" });
     expect(posted).toHaveLength(0);
@@ -259,15 +259,15 @@ describe("the suggestion box", () => {
 
   it("refuses an empty one, a very long one, and one for a game you can't see", async () => {
     const cookie = await as("1001");
-    expect((await call("POST", "/api/hub/homes/umbra/suggestions", cookie, { body: "   " })).status).toBe(400);
-    expect((await call("POST", "/api/hub/homes/umbra/suggestions", cookie, { body: "x".repeat(2001) })).status).toBe(400);
-    expect((await call("POST", "/api/hub/homes/hidden/suggestions", cookie, { body: "hi" })).status).toBe(404);
+    expect((await call("POST", "/api/v1/homes/umbra/suggestions", cookie, { body: "   " })).status).toBe(400);
+    expect((await call("POST", "/api/v1/homes/umbra/suggestions", cookie, { body: "x".repeat(2001) })).status).toBe(400);
+    expect((await call("POST", "/api/v1/homes/hidden/suggestions", cookie, { body: "hi" })).status).toBe(404);
     expect(await suggestions()).toHaveLength(0);
   });
 
   it("shows them to an organiser in the console, and to nobody else", async () => {
-    await call("POST", "/api/hub/homes/umbra/suggestions", await as("1001"), { body: "Anonymous one", anonymous: true });
-    await call("POST", "/api/hub/homes/umbra/suggestions", await as("1001"), { body: "Named one", anonymous: false });
+    await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), { body: "Anonymous one", anonymous: true });
+    await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), { body: "Named one", anonymous: false });
 
     expect((await call("GET", "/api/suggestions", await as("1001"))).status).toBe(403);
     const res = await call("GET", "/api/suggestions", await as("1003"));
@@ -290,7 +290,7 @@ describe("the suggestion box", () => {
   });
 
   it("lists stop signs for an organiser", async () => {
-    await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     const res = await call("GET", "/api/stop-signs", await as("1003"));
     const { stopSigns } = (await res.json()) as { stopSigns: Array<{ person: { name: string }; posted: boolean; emailed: boolean }> };
     expect(stopSigns).toEqual([expect.objectContaining({ person: expect.objectContaining({ name: "Ada" }), posted: true, emailed: true })]);
@@ -317,8 +317,8 @@ describe("the GM hears it by DM", () => {
   });
 
   it("gets the stop sign in a DM as well as the channel's alert, once", async () => {
-    await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
-    await call("POST", "/api/hub/homes/umbra/stop", await as("1001"), {});
+    await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
+    await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
 
     expect(dms).toEqual(["1003"]);
     const dm = posted.filter((p) => p.channel === "dm-1003");
@@ -329,7 +329,7 @@ describe("the GM hears it by DM", () => {
   });
 
   it("gets a suggestion by DM on the next drain, keeping an anonymous one anonymous", async () => {
-    await call("POST", "/api/hub/homes/umbra/suggestions", await as("1001"), {
+    await call("POST", "/api/v1/homes/umbra/suggestions", await as("1001"), {
       body: "More downtime scenes",
       anonymous: true,
     });
@@ -344,7 +344,7 @@ describe("the GM hears it by DM", () => {
 
   it("sends a board game's suggestion to Kith's admin", async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, "1003", FIRST_CIRCLE_ID);
-    await call("POST", "/api/hub/homes/arcs/suggestions", await as("1001"), { body: "Try the campaign mode", anonymous: false });
+    await call("POST", "/api/v1/homes/arcs/suggestions", await as("1001"), { body: "Try the campaign mode", anonymous: false });
     await drainJobs(testEnv());
 
     expect(dms).toEqual(["1003"]);

@@ -4,7 +4,7 @@ import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/http/hub.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { setWords } from "./words-fixture.ts";
 import { mediaKeyOf } from "../src/hub/game-app.ts";
 import { describe as describeGame } from "../src/hub/social-card.ts";

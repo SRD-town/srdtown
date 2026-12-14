@@ -43,7 +43,6 @@ import { campaignPolls } from "../console/campaign-polls.ts";
 import { monthGrid } from "../console/month.ts";
 import { deleteGame, gameRows } from "../console/games.ts";
 import { InvalidSetting, putSetting, settingsView } from "../console/settings.ts";
-import { hubRoutes } from "./hub.ts";
 import { v1Routes } from "../api/v1/routes.ts";
 import { gameAppRoutes, squareIcon } from "./game-apps.ts";
 import { cardImage } from "./social-card.ts";
@@ -69,6 +68,7 @@ import {
   rosterRows,
 } from "../campaigns/roster-write.ts";
 import { HOME_CIRCLE } from "../circles/index.ts";
+import { DIRECTORY_HEADERS, directory } from "../api/v1/site.ts";
 
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
@@ -76,6 +76,8 @@ function withQuery(path: string, key: string, value: string): string {
   url.searchParams.set(key, value);
   return url.pathname + url.search;
 }
+
+const LEGACY_DIRECTORY = "/api/hub/campaigns";
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>();
@@ -321,17 +323,21 @@ export function createApp() {
    * a permission gone on the next request rather than on the next login.
    */
   /**
-   * The site's API. Mounted above the organiser gate, and the gate steps aside
-   * for it, because these routes answer everybody and decide what each person
-   * sees in `src/hub/visibility.ts`.
+   * Kith's API (`src/api/v1`), the site's included. Mounted above the organiser
+   * gate, and the gate steps aside for it, because it answers everybody, for
+   * themselves, and decides what each person sees in `src/hub/visibility.ts`.
    */
-  app.route("/api/hub", hubRoutes());
-  /** Kith's API (`src/api/v1`). Like the site's, it answers everybody, for themselves. */
   app.route("/api/v1", v1Routes());
   app.all("/api/v1", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
+  /**
+   * The one address left of the old `/api/hub`: alxjrvs.com's Campaigns section
+   * still reads the public list here. The same answer as `/api/v1/directory/campaigns`;
+   * it goes once alxjrvs.com reads that instead.
+   */
+  app.get(LEGACY_DIRECTORY, async (c) => c.json(await directory(c.env, new URL(c.req.url).origin), 200, DIRECTORY_HEADERS));
 
   app.use("/api/*", async (c, next) => {
-    if (c.req.path.startsWith("/api/hub/") || c.req.path.startsWith("/api/v1/") || c.req.path === "/api/v1") return next();
+    if (c.req.path.startsWith("/api/v1/") || c.req.path === "/api/v1" || c.req.path === LEGACY_DIRECTORY) return next();
     const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
     if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
 

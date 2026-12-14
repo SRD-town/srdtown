@@ -85,14 +85,14 @@ nothing sweeps them yet.
 Characters, imported knowledge pages and links have no editor yet; an urgent
 fix to one is an UPDATE on `words` (keep `data`'s shape).
 
-## Taking down kith-cms
+## kith-cms is gone
 
-The code is gone, but the kith-cms Worker, its D1 (`kith-emdash`), its KV
-(`kith-cms-sessions`) and admin.kith.town (a hostname on the Access app that
-guards admin.alxjrvs.com) are still in the Cloudflare account until someone
-deletes them by hand. Anything saved there no longer reaches the site. Keep
-the `kith-emdash-media` bucket: it is Kith's `MEDIA`. The Kith Worker's
-`CMS_TOKEN` secret can go too.
+The kith-cms Worker, its D1 (`kith-emdash`) and its KV (`kith-cms-sessions`)
+are deleted from the Cloudflare account, and the Kith Worker's `CMS_TOKEN`
+secret with them (13 December 2026), and admin.kith.town no longer resolves.
+If admin.kith.town is still listed as a hostname on the Access app that guards
+admin.alxjrvs.com, remove just that hostname. The `kith-emdash-media` bucket
+stays: it is Kith's `MEDIA`.
 
 ## Recovery
 
