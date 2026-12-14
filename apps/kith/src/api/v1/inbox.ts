@@ -61,8 +61,7 @@ function actsMemo(env: Env, userId: string) {
     const key = `${circleId}:${campaignId ?? ""}`;
     let answer = memo.get(key);
     if (!answer) {
-      // Discord failing reads as "not theirs" for every reader of the page, never as a broken inbox.
-      answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId }).catch(() => false);
+      answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId });
       memo.set(key, answer);
     }
     return answer;
@@ -177,10 +176,13 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .all();
   const out: Item[] = [];
   // Every circle is asked through the page's own `acts`, once for the whole
-  // page however many are at the door, and only once somebody is.
+  // page however many are at the door, and only once somebody is. Here, and
+  // only here, Discord failing reads as "not theirs": a door ask is not a
+  // safety alert, and must not take the inbox down with it.
+  const doorActs = (circleId: string) => acts(circleId).catch(() => false);
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
-    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
+    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await doorActs(HOME_CIRCLE));
     if (!mine) continue;
     const signups = await signupsOf(env, request.userId);
     out.push({
@@ -190,7 +192,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
       circleId: HOME_CIRCLE,
       table: null,
       person: personFrom(user),
-      tables: await namedFor(env, userId, signups, (circleId) => acts(circleId)),
+      tables: await namedFor(env, userId, signups, doorActs),
     });
   }
   return out;

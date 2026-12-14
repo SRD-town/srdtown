@@ -171,7 +171,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
     try {
       // A new game, never an edit by another door: a name this circle already has is a conflict.
       const before = (await gameRows(c.env, circleId)).map((g) => g.name.toLowerCase());
-      if (before.includes(input.name.toLowerCase())) return refuse(c, "conflict", "This circle already has a game by that name.");
+      if (before.includes(input.name.toLowerCase())) return refuse(c, "conflict", new GameExists().message);
       await putGame(c.env, undefined, gameInput(input), userId, circleId);
     } catch (error) {
       if (error instanceof GameExists) return refuse(c, "conflict", error.message);
