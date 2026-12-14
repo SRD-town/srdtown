@@ -186,7 +186,7 @@ async function keptNames(env: Env, deciderId: string, kept: HeldSignup[]): Promi
   try {
     return await namedFor(env, deciderId, kept);
   } catch (error) {
-    console.warn("couldn't name the places a turned-away person keeps", error);
+    console.error("couldn't name the places a turned-away person keeps", error);
     if (kept.length === 0) return [];
     return [kept.length === 1 ? "one table" : `${kept.length} tables`];
   }

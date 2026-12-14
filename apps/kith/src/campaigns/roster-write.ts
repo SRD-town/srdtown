@@ -171,8 +171,8 @@ export class InvalidGame extends Error {
 
 /** A new game whose name comes out as a game this circle already has. */
 export class GameExists extends InvalidGame {
-  constructor() {
-    super("this circle already has a game by that name");
+  constructor(message = "This circle already has a game by that name.") {
+    super(message);
     this.name = "GameExists";
   }
 }
@@ -267,7 +267,7 @@ export async function putGame(
     if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) {
       // Made a moment ago, by this circle or by another one: say which.
       const winner = await db(env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-      if (!winner) throw new InvalidGame("somebody else was saving a game by that name just then; try again");
+      if (!winner) throw new GameExists("Somebody else was saving a game by that name just then. Try again.");
       if (circleOf(winner) !== circleId) {
         throw new InvalidGame("another circle already has a game by that name; give this one another name");
       }

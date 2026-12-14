@@ -174,7 +174,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
       if (before.includes(input.name.toLowerCase())) return refuse(c, "conflict", "This circle already has a game by that name.");
       await putGame(c.env, undefined, gameInput(input), userId, circleId);
     } catch (error) {
-      if (error instanceof GameExists) return refuse(c, "conflict", "This circle already has a game by that name.");
+      if (error instanceof GameExists) return refuse(c, "conflict", error.message);
       return invalid(c, error);
     }
     return c.json(await gamesOf(c.env, circleId), 201);

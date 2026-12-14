@@ -175,11 +175,18 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .orderBy(desc(schema.serverRequests.createdAt))
     .all();
   const out: Item[] = [];
-  // One answer per circle for this whole page, however many are at the door.
-  const runsCircle = new Map<string, Promise<boolean>>([[HOME_CIRCLE, acts(HOME_CIRCLE).catch(() => false)]]);
+  // One answer per circle for this whole page, however many are at the door,
+  // asked only once somebody is: the home circle's is the page's own `acts`.
+  // Discord failing reads as "not theirs", never as a broken inbox.
+  const runsCircle = new Map<string, Promise<boolean>>();
+  const runsHome = () => {
+    let asked = runsCircle.get(HOME_CIRCLE);
+    if (!asked) runsCircle.set(HOME_CIRCLE, (asked = acts(HOME_CIRCLE).catch(() => false)));
+    return asked;
+  };
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
-    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
+    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await runsHome());
     if (!mine) continue;
     const signups = await signupsOf(env, request.userId);
     out.push({
