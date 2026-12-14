@@ -267,7 +267,8 @@ export async function putGame(
     if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) {
       // Made a moment ago, by this circle or by another one: say which.
       const winner = await db(env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-      if (winner && circleOf(winner) !== circleId) {
+      if (!winner) throw new InvalidGame("somebody else was saving a game by that name just then; try again");
+      if (circleOf(winner) !== circleId) {
         throw new InvalidGame("another circle already has a game by that name; give this one another name");
       }
       throw new GameExists();

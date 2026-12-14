@@ -176,7 +176,7 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     .all();
   const out: Item[] = [];
   // One answer per circle for this whole page, however many are at the door.
-  const runsCircle = new Map<string, Promise<boolean>>();
+  const runsCircle = new Map<string, Promise<boolean>>([[HOME_CIRCLE, acts(HOME_CIRCLE).catch(() => false)]]);
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
     const mine = (await decidersFor(env, request.userId)).includes(userId) || (await acts(HOME_CIRCLE));
