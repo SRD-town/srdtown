@@ -37,8 +37,12 @@ rules that are easy to violate by accident.
 - **A row knows its circle.** Every campaign, game and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
-  `HOME_CIRCLE`. One circle's organisers never act on another's games (`canAct`).
-- **The command surface is four commands.** Administration belongs in the dashboard. If a new
+  `HOME_CIRCLE`. One circle's organisers never act on another's games (`canAct`), and on
+  the hub, which lists every circle's tables, never see another's hidden ones
+  (`canSee(..., circleId)`). Anybody may start a circle; its server is connected only by
+  adding the bot, and learned from Discord's code exchange (`src/circles/connect.ts`).
+- **The command surface is four commands**, registered globally: each is about the person
+  asking, never the server. Administration belongs in the dashboard. If a new
   command seems necessary, that is a sign the dashboard needs a page.
 - **Kith runs campaigns only (one-shots included).** Game days are retired: their D1
   tables and columns stay, but no code reads or writes them, and an old game-day or

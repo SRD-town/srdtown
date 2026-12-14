@@ -229,12 +229,15 @@ describe("delete-my-data", () => {
 
     // An API token they made (only its hash is held).
     await env.DB.prepare("INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('k1', '1001', 'script', 'h1')").run();
+    // A server Kith saw them act in.
+    await env.DB.prepare("INSERT INTO circle_visits (user_id, circle_id, seen_at) VALUES ('1001', 'kith', 1)").run();
 
     const receipt = await deleteUserData(env, "1001");
     expect(Object.keys(receipt.removed).sort()).toEqual([
       "api_tokens",
       "attendance",
       "campaign_members",
+      "circle_visits",
       "discord_tokens",
       "funnel_events",
       "interest_claims",
@@ -256,12 +259,14 @@ describe("delete-my-data", () => {
       stop_signs: 1,
       suggestions: 1,
       api_tokens: 1,
+      circle_visits: 1,
     });
     const anonymous = await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions").first<{ n: number }>();
     expect(anonymous?.n).toBe(1);
 
     for (const table of [
       "api_tokens",
+      "circle_visits",
       "attendance",
       "campaign_members",
       "signups",
@@ -380,6 +385,7 @@ describe("delete my data, from the console", () => {
       "api_tokens",
       "attendance",
       "campaign_members",
+      "circle_visits",
       "discord_tokens",
       "funnel_events",
       "interest_claims",

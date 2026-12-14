@@ -4,9 +4,11 @@ import { db, schema } from "../../db/index.ts";
 import type { Env } from "../../env.ts";
 import { OrganiserRefused, addOrganiser, organisersOf, removeOrganiser } from "../../hub/organisers.ts";
 import { canAct } from "../../hub/visibility.ts";
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { Id, body, json, origin, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { MAX_OWNED_CIRCLES, connectUrl, issueConnectState, makeCircle } from "../../circles/connect.ts";
+import { circleFor } from "./me.ts";
 import { CircleStagingRefused, setCircleStaging } from "../../projection/staging.ts";
-import { CircleOrganisers } from "./schemas.ts";
+import { Circle, CircleOrganisers } from "./schemas.ts";
 
 /**
  * The dashboard's Circle page: who runs a circle beside its owner. Whoever may
@@ -76,6 +78,35 @@ const removeRoute = createRoute({
   },
 });
 
+const makeRoute = createRoute({
+  method: "post",
+  path: "/circles",
+  middleware: [writeGuard] as const,
+  summary: "Start a circle, owned by you, with no Discord server yet",
+  request: { ...body(z.object({ name: z.string().trim().min(1).max(80) }).strict()) },
+  responses: {
+    201: json(Circle, "The new circle"),
+    400: refusal("No name, or one too long"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    409: refusal(`You own ${MAX_OWNED_CIRCLES} circles already`),
+    415: refusal("Not JSON"),
+  },
+});
+
+const connectRoute = createRoute({
+  method: "get",
+  path: "/circles/{id}/connect",
+  summary: "Where to add Kith's bot to your Discord server, for a circle you run that has none yet; kith.town only",
+  request: { params: Id },
+  responses: {
+    200: json(z.object({ url: z.string().url() }), "Discord's page for adding the bot, good for ten minutes"),
+    401: refusal("Not signed in"),
+    404: refusal("Not a circle you run"),
+    409: refusal("It has a server already"),
+  },
+});
+
 /** The circle's id, when this person may run it. A failed Discord lookup is a refusal, never a 500. */
 export async function circleToRun(env: Env, id: string, userId: string | undefined): Promise<string | undefined> {
   if (!userId) return undefined;
@@ -91,6 +122,26 @@ export async function circleToRun(env: Env, id: string, userId: string | undefin
 const NOT_YOURS = "Kith has no circle here that you run.";
 
 export function circleRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(makeRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const made = await makeCircle(c.env, userId, c.req.valid("json").name);
+    if (!made.ok && made.reason === "unknown") return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    if (!made.ok) return refuse(c, "conflict", `You own ${MAX_OWNED_CIRCLES} circles already.`);
+    const circle = await circleFor(c.env, made.id, userId);
+    return circle ? c.json(circle, 201) : refuse(c, "unauthenticated", "Sign in with Discord first.");
+  });
+
+  v1.openapi(connectRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
+    if (!circleId) return refuse(c, "not_found", NOT_YOURS);
+    const row = await db(c.env).select({ guildId: schema.circles.guildId }).from(schema.circles).where(eq(schema.circles.id, circleId)).get();
+    if (row?.guildId) return refuse(c, "conflict", "That circle has its Discord server already.");
+    const state = await issueConnectState(c.env, circleId, userId, new Date());
+    return c.json({ url: connectUrl(c.env, origin(c), state) }, 200);
+  });
+
   v1.openapi(organisersRoute, async (c) => {
     const userId = c.get("userId");
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");

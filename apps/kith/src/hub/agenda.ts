@@ -92,7 +92,7 @@ export async function agendaFor(
     if (!row.campaignId) continue;
     const mine = myCampaigns.has(row.campaignId);
     const vis = (visibility.get(row.campaignId) ?? "members") as "public" | "members" | "organisers";
-    const wanted = scope === "mine" ? mine : mine || canSee(vis, viewer, mine);
+    const wanted = scope === "mine" ? mine : mine || canSee(vis, viewer, mine, circles.get(row.campaignId) ?? HOME_CIRCLE);
     if (!wanted) continue;
     rows.push({
       ...row,

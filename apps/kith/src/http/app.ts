@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import { legacyRedirect } from "./legacy-host.ts";
 import { API_HOSTS, tokenDoorFetch } from "../api/token-door.ts";
+import { connectServer, readConnectState, serverOfCode } from "../circles/connect.ts";
+import { noteVisit } from "../circles/visits.ts";
+import { circleToRun } from "../api/v1/circle-routes.ts";
 import type { Env } from "../env.ts";
 import { verifyDiscordRequest } from "../discord/verify.ts";
 import { handleInteraction } from "../discord/interactions.ts";
-import type { Interaction } from "../discord/types.ts";
+import { actorOf, type Interaction } from "../discord/types.ts";
 import {
   NEXT_COOKIE,
   SESSION_COOKIE,
@@ -139,9 +142,17 @@ export function createApp() {
     );
     if (!valid) return c.text("invalid request signature", 401);
 
-    const response = await handleInteraction(JSON.parse(body) as Interaction, c.env, {
+    const interaction = JSON.parse(body) as Interaction;
+    const response = await handleInteraction(interaction, c.env, {
       origin: new URL(c.req.url).origin,
     });
+    // Where they were seen, so their dashboard knows which servers to ask about roles (src/circles/visits.ts).
+    const seen = noteVisit(c.env, actorOf(interaction)?.id, interaction.guild_id, new Date()).catch((error: unknown) =>
+      console.warn("noteVisit failed", error),
+    );
+    const execution = executionOf(c);
+    if (execution) execution.waitUntil(seen);
+    else await seen;
     return c.json(response);
   });
 
@@ -381,6 +392,26 @@ export function createApp() {
     // into a paste buffer that outlives the tab.
     const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin);
     return c.json(panel);
+  });
+
+  /**
+   * Back from adding Kith's bot to a server (open sign-up, phase 14,
+   * src/circles/connect.ts). The state names the circle and the person who
+   * asked, and must be theirs; the server is learned only by exchanging the
+   * code. Every outcome lands on the circle's Settings, saying how it went.
+   */
+  app.get("/console/connect/callback", async (c) => {
+    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
+    const asked = await readConnectState(c.env, c.req.query("state"), new Date());
+    if (!session || !asked || asked.userId !== session.userId) return c.redirect("/circles?connect=expired", 302);
+    const back = (outcome: string) => c.redirect(`/circles/${encodeURIComponent(asked.circleId)}/settings?connect=${outcome}`, 302);
+    const code = c.req.query("code");
+    // Cancel on Discord's page comes back with an error and no code.
+    if (!code) return back("cancelled");
+    if (!(await circleToRun(c.env, asked.circleId, session.userId))) return c.redirect("/circles?connect=expired", 302);
+    const server = await serverOfCode(c.env, new URL(c.req.url).origin, code);
+    if (!server) return back("failed");
+    return back(await connectServer(c.env, asked.circleId, server.id, session.userId));
   });
 
   app.post("/console/logout", (c) => {

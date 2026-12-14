@@ -1276,3 +1276,23 @@ export const apiTokens = sqliteTable(
   },
   (t) => [index("api_tokens_user").on(t.userId)],
 );
+
+/**
+ * Who Kith has seen in which circle's server (phase 14): an interaction from
+ * that server (a command, a button). Bounds the role lookup on somebody's
+ * dashboard to the servers they have been seen in, rather than every server
+ * Kith's bot is in. Kept to the day; a Discord id, not a foreign key, since
+ * somebody may press a button before they ever sign in.
+ */
+export const circleVisits = sqliteTable(
+  "circle_visits",
+  {
+    userId: text("user_id").notNull(),
+    circleId: text("circle_id")
+      .notNull()
+      .references(() => circles.id, { onDelete: "cascade" }),
+    /** Unix seconds, to the day. */
+    seenAt: integer("seen_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.circleId] })],
+);

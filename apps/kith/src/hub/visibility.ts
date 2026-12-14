@@ -1,17 +1,25 @@
 import { and, eq } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import type { Visibility } from "../db/schema.ts";
+import { FIRST_CIRCLE_ID, type Visibility } from "../db/schema.ts";
 import { SETTING_KEYS, getSetting } from "../db/settings.ts";
 import { holdsOrganiserRole } from "../console/roles.ts";
 
 /**
  * Who is looking. `userId` is absent for somebody who has not signed in;
  * `organiser` is `canAct` on the site's circle, never anything the viewer holds.
+ * `runs`, on the site's hub (every circle's tables, phase 14), is each circle
+ * they run; without it a viewer runs the site's circle or nothing.
  */
 export interface Viewer {
   userId: string | undefined;
   organiser: boolean;
+  runs?: ReadonlySet<string>;
+}
+
+/** Whether the viewer runs this circle, as far as this view knows. */
+export function runsCircle(viewer: Viewer, circleId: string): boolean {
+  return viewer.runs ? viewer.runs.has(circleId) : viewer.organiser && circleId === FIRST_CIRCLE_ID;
 }
 
 export const ANONYMOUS: Viewer = { userId: undefined, organiser: false };
@@ -21,8 +29,9 @@ export const ANONYMOUS: Viewer = { userId: undefined, organiser: false };
  * public is anybody, members is the people on the thing (and organisers),
  * organisers is organisers. Nothing else decides it a second way.
  */
-export function canSee(visibility: Visibility, viewer: Viewer, isMember: boolean): boolean {
-  if (viewer.organiser) return true;
+export function canSee(visibility: Visibility, viewer: Viewer, isMember: boolean, circleId: string = FIRST_CIRCLE_ID): boolean {
+  // Whoever runs the row's circle sees it all; running another circle is nobody special here.
+  if (runsCircle(viewer, circleId)) return true;
   switch (visibility) {
     case "public":
       return true;
