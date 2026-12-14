@@ -119,8 +119,10 @@ export async function openPollFromConsole(
       : undefined;
   const pollCampaignId = typeof body.campaignId === "string" ? body.campaignId : targetCampaignId;
   const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId });
-  // Where the bot's own modal puts it: the table's channel first, as for every other post of that table.
-  const tableChannel = pollCampaignId
+  // A poll to move a session goes where the bot's own modal puts it: the
+  // table's channel first. A forming table's poll stays in the scheduling (or
+  // Staging) channel, where the sign-ups who vote on it can see it.
+  const tableChannel = pollCampaignId && typeof body.targetSessionId === "string"
     ? (
         await db(env)
           .select({ channelId: schema.campaigns.discordChannelId })

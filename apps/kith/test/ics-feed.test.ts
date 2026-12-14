@@ -152,7 +152,10 @@ describe("what is in it", () => {
     await session("trial-1", "trial", 1);
 
     expect(uidsIn(await (await get("/ics/tok-ada/all.ics")).text())).toEqual([`${await eventIdFor("umbra-1")}@orrey`]);
-    expect((await get("/ics/tok-ada/campaign/trial.ics")).status).toBe(404);
+    // Its own address still answers (it may already be subscribed to), empty.
+    const own = await get("/ics/tok-ada/campaign/trial.ics");
+    expect(own.status).toBe(200);
+    expect(uidsIn(await own.text())).toEqual([]);
     expect(uidsIn(await (await get("/ics/tok-gm/campaign/trial.ics")).text())).toEqual([`${await eventIdFor("trial-1")}@orrey`]);
   });
 

@@ -125,6 +125,12 @@ describe("a circle's Discord ids", () => {
     expect((await call("PUT", `/circles/second/settings/${SETTING_KEYS.stagingChannelId}`, await as("owner-2"), { value: "222222222222222222" })).status).toBe(200);
   });
 
+  it("keep Staging and scheduling apart", async () => {
+    const cookie = await as("owner-1");
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.schedulingChannelId}`, cookie, { value: "444444444444444444" })).status).toBe(200);
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.stagingChannelId}`, cookie, { value: "444444444444444444" })).status).toBe(400);
+  });
+
   it("can't be another circle's table's channel either", async () => {
     await env.DB.prepare("UPDATE campaigns SET discord_channel_id = '333333333333333333' WHERE id = 'hollowmere'").run();
     const res = await call("PUT", `/circles/second/settings/${SETTING_KEYS.schedulingChannelId}`, await as("owner-2"), { value: "333333333333333333" });

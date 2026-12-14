@@ -196,6 +196,12 @@ export async function putSetting(
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
     throw new InvalidSetting(`${field.label} is another circle's: pick one in this circle's own server`);
   }
+  // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.
+  const other =
+    key === SETTING_KEYS.stagingChannelId ? SETTING_KEYS.schedulingChannelId : key === SETTING_KEYS.schedulingChannelId ? SETTING_KEYS.stagingChannelId : undefined;
+  if (other && (await getSetting(env, other, circleId)) === parsed) {
+    throw new InvalidSetting("The Staging channel and the scheduling channel must be different channels");
+  }
   const before = await getSetting(env, key, circleId);
 
   const d = db(env);

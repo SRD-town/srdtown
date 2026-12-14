@@ -159,7 +159,8 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (WIRING.some((key) => edit[key] !== undefined) && !(await runsCircle(c.env, userId, circleId))) {
       return refuse(c, "forbidden", "Only whoever runs its circle can change its Discord channels, its role or whether it is a test.");
     }
-    const gameId = edit.gameId ?? campaign.gameId;
+    // An explicit null unlinks the game: there is then none to agree with.
+    const gameId = edit.gameId !== undefined ? edit.gameId : campaign.gameId;
     if (gameId && (edit.gameId || edit.staging !== undefined)) {
       const game = await db(c.env)
         .select({ circleId: schema.games.circleId, staging: schema.games.staging })

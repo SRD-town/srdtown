@@ -44,7 +44,10 @@ export async function feedFor(
     .where(eq(schema.campaignMembers.userId, holder.discordId))
     .all();
   const campaigns = onRosters.filter(feedShows).map((row) => row.id);
-  if (campaignId !== undefined && onRosters.some((row) => row.id === campaignId && !feedShows(row))) return undefined;
+  // A test table's own feed, subscribed to before it was kept off, still answers (an old address never 404s), empty.
+  if (campaignId !== undefined && onRosters.some((row) => row.id === campaignId && !feedShows(row))) {
+    return { name: `Kith — ${campaignId}`, events: [] };
+  }
 
   // One campaign's feed is for whoever the site would show the campaign to:
   // its roster, or anybody at all once it is public. Read as a plain member,

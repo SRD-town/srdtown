@@ -351,14 +351,27 @@ export async function namedFor(env: Env, deciderId: string, kept: HeldSignup[]):
     .where(inArray(schema.campaigns.id, kept.map((k) => k.id)))
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
+  // Whether they run each circle is asked once per circle, Discord's role
+  // included; a table's own GMs are then `canAct` from Kith's rows alone (no
+  // roles passed, so no second Discord call). Discord failing reads as "can't
+  // see": the table is counted, not named, and the answer still goes through.
+  const runsCircle = new Map<string, Promise<boolean>>();
+  const runs = (circleId: string) => {
+    let asked = runsCircle.get(circleId);
+    if (!asked) runsCircle.set(circleId, (asked = canAct(env, deciderId, { circleId }).catch(() => false)));
+    return asked;
+  };
   const named: string[] = [];
   let hidden = 0;
   for (const signup of kept) {
     const row = byId.get(signup.id);
     const open = row !== undefined && row.staging === 0 && row.visibility === "public";
-    // Discord failing to say whether they hold the role reads as "can't see": the table is counted, not named, and the answer still goes through.
-    const runs = !open && row ? await canAct(env, deciderId, { circleId: circleOf(row), campaignId: row.id }).catch(() => false) : false;
-    if (open || runs) named.push(signup.name);
+    const may =
+      !open && row
+        ? (await runs(circleOf(row))) ||
+          (await canAct(env, deciderId, { circleId: circleOf(row), campaignId: row.id, memberRoles: [] }).catch(() => false))
+        : false;
+    if (open || may) named.push(signup.name);
     else hidden++;
   }
   if (hidden > 0) named.push(hidden === 1 ? "one other table" : `${hidden} other tables`);
