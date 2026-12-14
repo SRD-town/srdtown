@@ -21,7 +21,7 @@ interface Props {
 }
 
 const SITE_DESCRIPTION =
-  "SRD.town is the open-source TypeScript framework for putting a tabletop game's rules on the web: cited pages, data checks, a Workers server, a Discord bot and themeable web components, in one install."
+  'SRD.town: tools for tables. An open-source TypeScript framework for putting a tabletop game online: rules pages, dice, a Discord bot and the server behind them, in one install.'
 const { title, description = SITE_DESCRIPTION, night = false } = Astro.props
 const pageTitle = title === undefined ? 'SRD.town' : `${title} · SRD.town`
 const path = Astro.url.pathname
