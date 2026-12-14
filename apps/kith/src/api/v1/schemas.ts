@@ -577,3 +577,58 @@ export const CircleGame = z
     tables: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "The tables that play it: it can't be deleted while any do." }),
   })
   .openapi("CircleGame");
+
+/** One of a circle's settings, for its Circle page. Mirrors `SettingField` in src/console/settings.ts. */
+export const CircleSetting = z
+  .object({
+    key: z.string(),
+    label: z.string(),
+    kind: z.enum(["text", "number", "list", "zone"]),
+    help: z.string(),
+    caveat: z.string().optional(),
+    value: z.unknown(),
+    fallback: z.unknown(),
+    max: z.number().optional(),
+    writable: z.boolean(),
+  })
+  .openapi("CircleSetting");
+
+/** One change in a circle, newest first. Mirrors `AuditRow` in src/console/audit.ts, with its line. */
+export const CircleChange = z
+  .object({
+    id: z.string(),
+    actorUserId: z.string().nullable().openapi({ description: "Null is Kith itself: the clock." }),
+    actorName: z.string().nullable(),
+    action: z.string(),
+    targetType: z.string(),
+    targetId: z.string(),
+    detail: z.unknown(),
+    createdAt: z.number().int(),
+    line: z.string().openapi({ description: "The change in one line, in the circle's time." }),
+  })
+  .openapi("CircleChange");
+
+const Held = z.object({ kind: z.literal("campaign"), id: z.string(), name: z.string(), state: z.enum(["in", "waitlisted", "interested"]) });
+
+/** Somebody at a circle's door. Mirrors `DoorRow` in src/hub/server-door.ts. */
+export const DoorEntry = z
+  .object({
+    person: Person,
+    state: z.enum(["pending", "approved", "declined"]),
+    askedAt: z.number().int(),
+    decidedAt: z.number().int().nullable(),
+    invite: z.string().nullable(),
+    signups: z.array(Held),
+  })
+  .openapi("DoorEntry");
+
+/** Where people get stuck on the way in. Mirrors `FunnelView` in src/obs/funnel.ts, with views by page. */
+export const SignupFunnel = z
+  .object({
+    counts: z.array(z.object({ step: z.string(), n: z.number().int() })),
+    notJoined: z.array(z.object({ person: Person, letInAt: z.number().int().nullable(), inviteExpiresAt: z.number().int().nullable() })),
+    failures: z.array(z.object({ at: z.number().int(), step: z.string(), person: Person.nullable(), target: z.string().nullable(), detail: z.string().nullable() })),
+    unconfirmed: z.array(z.object({ username: z.string(), target: z.string(), at: z.number().int() })),
+    pages: z.array(z.object({ target: z.string(), signedOut: z.number(), signedIn: z.number(), signups: z.number() })),
+  })
+  .openapi("SignupFunnel");

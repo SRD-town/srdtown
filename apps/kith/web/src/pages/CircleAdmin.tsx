@@ -1,0 +1,249 @@
+import { useState, type FormEvent } from "react";
+import { useParams } from "@tanstack/react-router";
+import { Button } from "@srdtown/ui/react/button";
+import {
+  ApiError,
+  useCircleChanges,
+  useCircleDoor,
+  useCircleSettingEdit,
+  useCircleSettings,
+  useCircleSignups,
+  useDoorAnswer,
+  type CircleSetting,
+  type DoorEntry,
+} from "../api.ts";
+import { GetJarvis } from "../components/GetJarvis.tsx";
+import { SubmitButton } from "../components/SubmitButton.tsx";
+import { onDay, stamp } from "../format.ts";
+import { CircleFrame } from "./CirclePage.tsx";
+
+/** A circle's Settings tab: every key Kith reads for it, with what changing it costs. */
+export function CircleSettingsTab() {
+  const { id } = useParams({ from: "/shell/dashboard/circles/$id/settings" });
+  const settings = useCircleSettings(id);
+  const edit = useCircleSettingEdit(id);
+  return (
+    <CircleFrame id={id}>
+      {settings.isError ? (
+        <div className="notice error">
+          <p>{settings.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {edit.isError ? (
+        <p className="notice error" role="alert">
+          {edit.error.message}
+        </p>
+      ) : null}
+      {settings.data ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Settings</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 20 }}>
+            {settings.data.map((field) => (
+              <SettingRow key={`${id}:${field.key}`} field={field} busy={edit.isPending} save={(value) => edit.mutate({ key: field.key, value })} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </CircleFrame>
+  );
+}
+
+const shown = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : value === null || value === undefined ? "" : String(value));
+
+function SettingRow({ field, busy, save }: { field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+  const [draft, setDraft] = useState(shown(field.value));
+  const changed = draft.trim() !== shown(field.value);
+  const inputId = `setting-${field.key}`;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (changed && draft.trim()) save(draft.trim());
+  };
+  return (
+    <form className="stack" style={{ gap: 6 }} onSubmit={submit}>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <div className="field" style={{ flex: "1 1 260px" }}>
+          <label htmlFor={inputId}>{field.label}</label>
+          <input
+            id={inputId}
+            value={draft}
+            disabled={!field.writable}
+            placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : "Not set"}
+            {...(field.kind === "number" ? { type: "number", min: 1, ...(field.max ? { max: field.max } : {}) } : {})}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </div>
+        {field.writable ? <SubmitButton disabled={busy || !changed || !draft.trim()}>Save</SubmitButton> : null}
+      </div>
+      <p className="muted" style={{ fontSize: 13 }}>
+        {field.help}
+        {field.caveat ? ` ${field.caveat}` : ""}
+      </p>
+    </form>
+  );
+}
+
+/** A circle's Changes tab: who changed what in it, newest first. */
+export function CircleChangesTab() {
+  const { id } = useParams({ from: "/shell/dashboard/circles/$id/changes" });
+  const changes = useCircleChanges(id);
+  const rows = changes.data?.pages.flatMap((page) => page.rows) ?? [];
+  return (
+    <CircleFrame id={id}>
+      {changes.isError ? (
+        <div className="notice error">
+          <p>{changes.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {changes.isSuccess && rows.length === 0 ? <p className="empty">Nothing has changed in it yet.</p> : null}
+      {rows.length ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Changes</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 12 }}>
+            <ul className="change-list">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <span className="muted">{onDay(row.createdAt)}</span> <code>{row.line}</code>
+                </li>
+              ))}
+            </ul>
+            {changes.hasNextPage ? (
+              <Button type="button" variant="quiet" disabled={changes.isFetchingNextPage} onClick={() => void changes.fetchNextPage()}>
+                Older changes
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </CircleFrame>
+  );
+}
+
+const STEP: Record<string, string> = {
+  "signin.cancelled": "Gave up signing in",
+  "signin.failed": "Sign-in failed",
+  "signin.done": "Signed in",
+  "signup.made": "Signed up",
+  "door.let-in": "Let in",
+  "door.asked": "Asked about",
+  "door.joined": "Joined the server",
+  "role.given": "Given a table's role",
+  "role.failed": "Role Kith couldn't give",
+  "door.turned-away": "Turned away",
+  "door.invite-revoke-failed": "Invite Kith couldn't revoke",
+  "claim.noted": "Name typed",
+  "claim.confirmed": "Name confirmed",
+};
+
+/** A circle's Sign-ups tab: its door, and where people get stuck on the way in. */
+export function CircleSignupsTab() {
+  const { id } = useParams({ from: "/shell/dashboard/circles/$id/signups" });
+  const door = useCircleDoor(id);
+  const funnel = useCircleSignups(id);
+  const answer = useDoorAnswer(id);
+  const noDoor = door.error instanceof ApiError && door.error.status === 404;
+  return (
+    <CircleFrame id={id}>
+      {noDoor ? <p className="empty">{door.error?.message}</p> : null}
+      {door.isError && !noDoor ? (
+        <div className="notice error">
+          <p>{door.error.message}</p>
+          <GetJarvis />
+        </div>
+      ) : null}
+      {answer.isError ? (
+        <p className="notice error" role="alert">
+          {answer.error.message}
+        </p>
+      ) : null}
+      {door.data ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>At the door</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 12 }}>
+            {door.data.rows.length === 0 ? <p className="empty">Nobody is waiting to get into its server.</p> : null}
+            <ul className="people-list roster-list">
+              {door.data.rows.map((row) => (
+                <DoorRow key={row.person.id} row={row} busy={answer.isPending} answer={(a) => answer.mutate({ userId: row.person.id, answer: a })} />
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+      {funnel.data ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>The last 30 days</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 12 }}>
+            <ul className="plan-list">
+              {funnel.data.counts
+                .filter((c) => c.n > 0)
+                .map((c) => (
+                  <li key={c.step}>
+                    <strong>{c.n}</strong> {STEP[c.step] ?? c.step}
+                  </li>
+                ))}
+            </ul>
+            {funnel.data.counts.every((c) => c.n === 0) ? <p className="empty">Nobody has come in yet.</p> : null}
+            {funnel.data.notJoined.length ? (
+              <p className="muted" style={{ fontSize: 13 }}>
+                Let in and not in the server two days on: {funnel.data.notJoined.map((n) => n.person.name).join(", ")}.
+              </p>
+            ) : null}
+            {funnel.data.failures.length ? (
+              <ul className="change-list">
+                {funnel.data.failures.map((f) => (
+                  <li key={`${f.at}:${f.step}:${f.person?.id ?? ""}`}>
+                    <span className="muted">{stamp(f.at)}</span> {STEP[f.step] ?? f.step}
+                    {f.person ? `: ${f.person.name}` : ""}
+                    {f.detail ? ` (${f.detail})` : ""}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </CircleFrame>
+  );
+}
+
+const STANDING: Record<DoorEntry["state"], string> = { pending: "Waiting", approved: "Let in, not joined yet", declined: "Turned away" };
+
+function DoorRow({ row, busy, answer }: { row: DoorEntry; busy: boolean; answer: (a: "let-in" | "turn-away") => void }) {
+  return (
+    <li>
+      <span className="stack" style={{ gap: 2, flex: "1 1 auto" }}>
+        <strong>{row.person.name}</strong>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {STANDING[row.state]} · asked {stamp(row.askedAt)}
+          {row.signups.length ? ` · ${row.signups.map((s) => s.name).join(", ")}` : ""}
+        </span>
+        {row.invite ? (
+          <a href={row.invite} style={{ fontSize: 13 }}>
+            {row.invite}
+          </a>
+        ) : null}
+      </span>
+      <span className="row">
+        {row.state === "pending" ? (
+          <>
+            <Button type="button" disabled={busy} onClick={() => answer("let-in")}>
+              Let them in
+            </Button>
+            <Button type="button" variant="quiet" disabled={busy} onClick={() => answer("turn-away")}>
+              Turn away
+            </Button>
+          </>
+        ) : null}
+      </span>
+    </li>
+  );
+}

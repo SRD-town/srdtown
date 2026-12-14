@@ -1,0 +1,150 @@
+import { env } from "cloudflare:test";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Env } from "../src/env.ts";
+import { db, schema } from "../src/db/index.ts";
+import { createApp } from "../src/http/app.ts";
+import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
+import { forgetOrganisers } from "../src/http/hub.ts";
+import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
+import { SETTING_KEYS, getSetting } from "../src/db/settings.ts";
+import { resetSettings } from "./reset-settings.ts";
+
+/**
+ * A circle's own administration on its page: its settings, its changes, its
+ * sign-ups and door. Each circle's, for whoever runs it, and nobody else's.
+ */
+const app = createApp();
+const realFetch = globalThis.fetch;
+
+function testEnv() {
+  return { ...env, CONSOLE_SESSION_SECRET: "a-secret", DISCORD_APPLICATION_ID: "app-1", DISCORD_CLIENT_SECRET: "shh", DISCORD_BOT_TOKEN: "bot-token" } as Env;
+}
+
+async function as(userId: string) {
+  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`;
+}
+
+function call(method: string, path: string, cookie?: string, body?: unknown, headers: Record<string, string> = {}) {
+  return app.fetch(
+    new Request(`https://kith.test/api/v1${path}`, {
+      method,
+      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}), ...headers },
+      body: body === undefined ? null : JSON.stringify(body),
+    }),
+    testEnv(),
+  );
+}
+
+type Settings = { settings: { key: string; value: unknown }[] };
+type Changes = { rows: { action: string; targetType: string; targetId: string; line: string }[]; cursor: string | null };
+
+beforeEach(async () => {
+  forgetOrganisers();
+  globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch;
+  for (const table of ["audit_log", "signups", "campaign_members", "campaigns", "games", "discord_tokens", "users", "circle_organisers"]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  }
+  await resetSettings();
+  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-1' WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
+  await db(env).insert(schema.circles).values({ id: "second", name: "Second", slug: "second" }).onConflictDoNothing();
+  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-2', guild_id = NULL WHERE id = 'second'").run();
+  for (const id of ["owner-1", "owner-2", "gm-1", "p-1"]) {
+    await db(env).insert(schema.users).values({ discordId: id, username: `u${id}`, feedToken: `t${id}` });
+    await db(env)
+      .insert(schema.discordTokens)
+      .values({ userId: id, accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 });
+  }
+  await db(env).insert(schema.games).values([
+    { id: "mothership", name: "Mothership", circleId: FIRST_CIRCLE_ID },
+    { id: "theirs", name: "Theirs", circleId: "second" },
+  ]);
+  await db(env).insert(schema.campaigns).values([
+    { id: "hollowmere", name: "Hollowmere", kind: "run", circleId: FIRST_CIRCLE_ID, state: "FORMING" },
+    { id: "elsewhere", name: "Elsewhere", kind: "run", circleId: "second", state: "RUNNING" },
+  ]);
+  await db(env).insert(schema.campaignMembers).values([
+    { campaignId: "hollowmere", userId: "gm-1", role: "gm" },
+    { campaignId: "hollowmere", userId: "p-1", role: "player" },
+  ]);
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+const H = SETTING_KEYS.horizonSessions;
+const valueOf = (body: Settings, key: string) => body.settings.find((s) => s.key === key)?.value;
+
+describe("a circle's settings", () => {
+  it("are each circle's own, read and changed by whoever runs it", async () => {
+    const first = await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, await as("owner-1"), { value: 3 });
+    expect(first.status).toBe(200);
+    expect(valueOf((await first.json()) as Settings, H)).toBe(3);
+    const second = await call("PUT", `/circles/second/settings/${H}`, await as("owner-2"), { value: 6 });
+    expect(valueOf((await second.json()) as Settings, H)).toBe(6);
+    expect(await getSetting(env, H, FIRST_CIRCLE_ID)).toBe(3);
+    expect(await getSetting(env, H, "second")).toBe(6);
+    const read = await call("GET", "/circles/second/settings", await as("owner-2"));
+    expect(valueOf((await read.json()) as Settings, H)).toBe(6);
+    const audit = await db(env).select().from(schema.auditLog).where(eq(schema.auditLog.action, "setting.update")).all();
+    expect(audit.map((a) => [a.actorUserId, (a.detail as { circleId: string }).circleId]).sort()).toEqual([["owner-1", FIRST_CIRCLE_ID], ["owner-2", "second"]]);
+  });
+
+  it("refuses a key Kith doesn't read, a read-only one, and a bad value", async () => {
+    const cookie = await as("owner-1");
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/made.up`, cookie, { value: 1 })).status).toBe(400);
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.guildId}`, cookie, { value: "1" })).status).toBe(400);
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: -1 })).status).toBe(400);
+  });
+
+  it("are nobody else's: a table's GM, a player, another circle's owner, nobody signed in", async () => {
+    for (const who of ["gm-1", "p-1", "owner-2"]) {
+      const cookie = await as(who);
+      expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/settings`, cookie)).status).toBe(404);
+      expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: 2 })).status).toBe(404);
+      expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/changes`, cookie)).status).toBe(404);
+      expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/door`, cookie)).status).toBe(404);
+    }
+    expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/settings`)).status).toBe(401);
+    expect((await call("PUT", `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, await as("owner-1"), { value: 2 }, { origin: "https://evil.test" })).status).toBe(403);
+  });
+});
+
+describe("a circle's changes", () => {
+  it("shows only that circle's rows, each with its line", async () => {
+    await env.DB.prepare(
+      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail, created_at) VALUES
+        ('a1', 'gm-1', 'campaign.update', 'campaign', 'hollowmere', '{"before":"a","after":"b"}', 100),
+        ('a2', 'owner-2', 'campaign.update', 'campaign', 'elsewhere', '{}', 101),
+        ('a3', 'owner-1', 'game.update', 'game', 'mothership', '{}', 102),
+        ('a4', 'owner-2', 'game.update', 'game', 'theirs', '{}', 103),
+        ('a5', 'owner-1', 'setting.update', 'setting', 'timezone', '{"before":null,"after":"Europe/London"}', 104),
+        ('a6', 'owner-2', 'setting.update', 'setting', 'timezone', '{"after":"UTC","circleId":"second"}', 105),
+        ('a7', 'owner-2', 'organiser.add', 'circle', 'second', '{"userId":"p-1"}', 106),
+        ('a8', 'owner-1', 'server.let-in', 'user', 'p-1', '{}', 107),
+        ('a9', 'p-1', 'feed.rotate', 'user', 'p-1', '{}', 108)`,
+    ).run();
+    const first = (await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/changes`, await as("owner-1"))).json()) as Changes;
+    expect(first.rows.map((r) => r.targetId)).toEqual(["p-1", "timezone", "mothership", "hollowmere"]);
+    expect(first.rows.at(-1)?.line).toContain("campaign hollowmere update a → b");
+    const second = (await (await call("GET", "/circles/second/changes", await as("owner-2"))).json()) as Changes;
+    expect(second.rows.map((r) => r.targetId)).toEqual(["second", "timezone", "theirs", "elsewhere"]);
+    const paged = (await (await call("GET", "/circles/second/changes?limit=3", await as("owner-2"))).json()) as Changes;
+    expect(paged.rows).toHaveLength(3);
+    const rest = (await (await call("GET", `/circles/second/changes?limit=3&cursor=${encodeURIComponent(paged.cursor!)}`, await as("owner-2"))).json()) as Changes;
+    expect(rest).toMatchObject({ rows: [{ targetId: "elsewhere" }], cursor: null });
+  });
+});
+
+describe("a circle's sign-ups and door", () => {
+  it("are the first circle's server's, and another circle is told it has none yet", async () => {
+    expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/signups`, await as("owner-1"))).status).toBe(200);
+    const door = await call("GET", `/circles/${FIRST_CIRCLE_ID}/door`, await as("owner-1"));
+    expect(door.status).toBe(200);
+    expect(((await door.json()) as { rows: unknown[] }).rows).toEqual([]);
+    for (const path of ["/circles/second/signups", "/circles/second/door"]) {
+      expect((await call("GET", path, await as("owner-2"))).status).toBe(404);
+    }
+  });
+});

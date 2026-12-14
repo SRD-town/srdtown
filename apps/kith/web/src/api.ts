@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -859,6 +859,115 @@ export function useMakeTable(circleId: string) {
       void client.invalidateQueries({ queryKey: ["my-tables"] });
       void client.invalidateQueries({ queryKey: ["circle-games", circleId] });
       void client.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+}
+
+/** One of a circle's settings. Mirrors `CircleSetting` in src/api/v1/schemas.ts. */
+export interface CircleSetting {
+  key: string;
+  label: string;
+  kind: "text" | "number" | "list" | "zone";
+  help: string;
+  caveat?: string;
+  value: unknown;
+  fallback: unknown;
+  max?: number;
+  writable: boolean;
+}
+
+export const useCircleSettings = (id: string) =>
+  useQuery({
+    queryKey: ["circle-settings", id],
+    queryFn: () => api<{ settings: CircleSetting[] }>(`/api/v1/circles/${encodeURIComponent(id)}/settings`),
+    select: (data) => data.settings,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+export function useCircleSettingEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, value }: { key: string; value: unknown }) =>
+      api<{ settings: CircleSetting[] }>(`/api/v1/circles/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`, { method: "PUT", body: { value } }),
+    onSuccess: (data) => {
+      client.setQueryData(["circle-settings", id], data);
+      void client.invalidateQueries({ queryKey: ["circle-changes", id] });
+      // Its organiser role and its clock change who runs it and what the agenda says.
+      void client.invalidateQueries({ queryKey: ["circles"] });
+      void client.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+/** One change in a circle. Mirrors `CircleChange` in src/api/v1/schemas.ts. */
+export interface CircleChange {
+  id: string;
+  actorUserId: string | null;
+  actorName: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  createdAt: number;
+  line: string;
+}
+
+export const useCircleChanges = (id: string) =>
+  useInfiniteQuery({
+    queryKey: ["circle-changes", id],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      api<{ rows: CircleChange[]; cursor: string | null }>(
+        `/api/v1/circles/${encodeURIComponent(id)}/changes${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (last) => last.cursor ?? undefined,
+    retry: false,
+  });
+
+/** Somebody at a circle's door. Mirrors `DoorEntry` in src/api/v1/schemas.ts. */
+export interface DoorEntry {
+  person: Person;
+  state: "pending" | "approved" | "declined";
+  askedAt: number;
+  decidedAt: number | null;
+  invite: string | null;
+  signups: { kind: "campaign"; id: string; name: string; state: "in" | "waitlisted" | "interested" }[];
+}
+
+/** Where people get stuck on the way in. Mirrors `SignupFunnel` in src/api/v1/schemas.ts. */
+export interface SignupFunnel {
+  counts: { step: string; n: number }[];
+  notJoined: { person: Person; letInAt: number | null; inviteExpiresAt: number | null }[];
+  failures: { at: number; step: string; person: Person | null; target: string | null; detail: string | null }[];
+  unconfirmed: { username: string; target: string; at: number }[];
+  pages: { target: string; signedOut: number; signedIn: number; signups: number }[];
+}
+
+export const useCircleDoor = (id: string) =>
+  useQuery({
+    queryKey: ["circle-door", id],
+    queryFn: () => api<{ asOf: number; rows: DoorEntry[] }>(`/api/v1/circles/${encodeURIComponent(id)}/door`),
+    retry: false,
+  });
+
+export const useCircleSignups = (id: string) =>
+  useQuery({
+    queryKey: ["circle-signups", id],
+    queryFn: () => api<SignupFunnel>(`/api/v1/circles/${encodeURIComponent(id)}/signups`),
+    retry: false,
+  });
+
+/** An answer at a circle's door: the inbox's own (`PUT /door/{id}`), then the door re-read. */
+export function useDoorAnswer(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
+      api<{ outcome: string; inviteUrl: string | null }>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer } }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["circle-door", id] });
+      void client.invalidateQueries({ queryKey: ["circle-signups", id] });
+      void client.invalidateQueries({ queryKey: ["circle-changes", id] });
+      void client.invalidateQueries({ queryKey: ["inbox"] });
     },
   });
 }

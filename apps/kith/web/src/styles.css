@@ -711,3 +711,6 @@ a.month-session:hover { color: #fff; background: var(--border); }
 .person img { border-radius: 50%; flex: none; }
 .pitch-preview { padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius); overflow-wrap: anywhere; }
 .media-preview { max-width: 240px; max-height: 140px; object-fit: contain; border-radius: var(--radius); border: 1px solid var(--border); }
+/* A circle's changes: one line each, the log's own register. */
+.change-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.change-list code { font-size: 12px; overflow-wrap: anywhere; }

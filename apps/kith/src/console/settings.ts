@@ -158,12 +158,12 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
 
 const BY_KEY = new Map(FIELDS.map((field) => [field.key, field]));
 
-/** The console's Settings page: `HOME_CIRCLE`'s, until the dashboard has one per circle. */
-export async function settingsView(env: Env): Promise<SettingField[]> {
+/** One circle's settings: the console's are `HOME_CIRCLE`'s, the dashboard's each circle's own. */
+export async function settingsView(env: Env, circleId: string = HOME_CIRCLE): Promise<SettingField[]> {
   return Promise.all(
     FIELDS.map(async (field) => ({
       ...field,
-      value: await getSetting(env, field.key, HOME_CIRCLE),
+      value: await getSetting(env, field.key, circleId),
       fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null,
     })),
   );
@@ -180,6 +180,7 @@ export async function putSetting(
   key: string,
   value: unknown,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<void> {
   const field = BY_KEY.get(key);
   if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`);
@@ -190,18 +191,19 @@ export async function putSetting(
   }
 
   const parsed = parse(field, value);
-  const before = await getSetting(env, key, HOME_CIRCLE);
+  const before = await getSetting(env, key, circleId);
 
   const d = db(env);
   await d.batch([
-    ...settingWrites(env, key, parsed, HOME_CIRCLE),
+    ...settingWrites(env, key, parsed, circleId),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
       action: "setting.update",
       targetType: "setting",
       targetId: key,
-      detail: { before: before ?? null, after: parsed },
+      // The circle, because the key alone doesn't say whose (src/console/audit.ts).
+      detail: { before: before ?? null, after: parsed, circleId },
     }),
   ]);
 }
