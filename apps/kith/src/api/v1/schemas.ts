@@ -452,3 +452,55 @@ export const CircleOrganisers = z
     role: z.boolean().openapi({ description: "Whether its server's organiser role also lets its holders run it." }),
   })
   .openapi("CircleOrganisers");
+
+const CampaignStateEnum = z.enum(["FORMING", "RUNNING", "HIATUS", "CONCLUDED"]);
+
+/** A table's plan, for its Campaign tab: where it is in its life, how it runs, what is coming. */
+export const CampaignPlan = z
+  .object({
+    id: z.string(),
+    circleId: z.string(),
+    name: z.string(),
+    kind: z.enum(["run", "play", "tracked"]),
+    state: CampaignStateEnum,
+    nextStates: z.array(CampaignStateEnum).openapi({ description: "Where it may go from here. Empty once concluded." }),
+    gameId: z.string().nullable(),
+    gameName: z.string().nullable(),
+    quorum: z.number().int().nullable(),
+    capacity: z.number().int().nullable(),
+    maxSessions: z.number().int().nullable(),
+    firstSessionNumber: z.number().int(),
+    remaining: z.number().int().nullable().openapi({ description: "Sessions left to play, or null when it is open-ended." }),
+    cadence: z.object({
+      anchor: z.number().int().nullable().openapi({ description: "Unix seconds of a session the cadence counts from." }),
+      intervalWeeks: z.number().int().nullable(),
+      stated: z.boolean().openapi({ description: "Both halves are set, so Kith makes its sessions." }),
+    }),
+    autoResolvePolls: z.boolean(),
+    locationType: z.enum(["external", "voice"]),
+    colour: z.number().int().nullable(),
+    discordChannelId: z.string().nullable(),
+    discordRoleId: z.string().nullable(),
+    discordVoiceChannelId: z.string().nullable(),
+    channelUrl: z.string().nullable(),
+    staging: z.boolean().openapi({ description: "A test table: it posts only to the Staging channels." }),
+    runsCircle: z
+      .boolean()
+      .openapi({ description: "Whether you run its circle, and so may change its Discord channels, role and test flag." }),
+    games: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "Its circle's games, to pick from." }),
+    upcoming: z.array(
+      z.object({
+        sessionId: z.string(),
+        title: z.string(),
+        startsAt: z.number().int(),
+        endsAt: z.number().int(),
+        day: z.string(),
+        dayLabel: z.string(),
+        state: z.string(),
+        inJeopardy: z.boolean(),
+      }),
+    ),
+    upcomingNote: z.string().nullable().openapi({ description: "Why nothing is coming up, in words, or null when something is." }),
+  })
+  .openapi("CampaignPlan");
+export type CampaignPlan = z.infer<typeof CampaignPlan>;

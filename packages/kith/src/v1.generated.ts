@@ -256,7 +256,105 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change a table's settings: the fields sent change, the rest stay */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** @enum {string} */
+                        kind?: "run" | "play" | "tracked";
+                        /** @description One of its circle's games, or null. */
+                        gameId?: string | null;
+                        /** @description Unix seconds; set with intervalWeeks, or both null. */
+                        recurrenceAnchor?: number | null;
+                        intervalWeeks?: number | null;
+                        /** @description Players it needs to run; null for the roster rule. */
+                        quorum?: number | null;
+                        /** @description Most players it seats; null for no limit. */
+                        capacity?: number | null;
+                        maxSessions?: number | null;
+                        firstSessionNumber?: number;
+                        autoResolvePolls?: boolean;
+                        /** @enum {string} */
+                        locationType?: "external" | "voice";
+                        colour?: number | null;
+                        /** @description Only whoever runs its circle. */
+                        discordChannelId?: string | null;
+                        /** @description Only whoever runs its circle. */
+                        discordRoleId?: string | null;
+                        /** @description Only whoever runs its circle. */
+                        discordVoiceChannelId?: string | null;
+                        /** @description Only whoever runs its circle, and only before it has sessions or polls. */
+                        staging?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Its plan, changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignPlan"];
+                    };
+                };
+                /** @description Not a setting Kith keeps, or not one that fits */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith, or a Discord setting only whoever runs its circle may change */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/campaigns/{id}/roster": {
@@ -1434,6 +1532,177 @@ export type paths = {
                 };
                 /** @description Kith has nowhere to keep files */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A table's plan, for whoever runs it: its state, settings and what is coming up */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignPlan"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a table along its life: start it, rest it, bring it back or conclude it
+         * @description Starting a forming table puts everybody signed up to it on its roster.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+                    };
+                };
+            };
+            responses: {
+                /** @description Where it is now, and whether that moved it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            changed: boolean;
+                            membersAdded: number;
+                            plan: components["schemas"]["CampaignPlan"];
+                        };
+                    };
+                };
+                /** @description Not a state */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It can't go there from where it is */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3098,6 +3367,61 @@ export type components = {
             logoUrl: string | null;
             /** @description What its page plays: an uploaded file, or a SoundCloud or YouTube link. */
             soundUrl: string | null;
+        };
+        CampaignPlan: {
+            id: string;
+            circleId: string;
+            name: string;
+            /** @enum {string} */
+            kind: "run" | "play" | "tracked";
+            /** @enum {string} */
+            state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+            /** @description Where it may go from here. Empty once concluded. */
+            nextStates: ("FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED")[];
+            gameId: string | null;
+            gameName: string | null;
+            quorum: number | null;
+            capacity: number | null;
+            maxSessions: number | null;
+            firstSessionNumber: number;
+            /** @description Sessions left to play, or null when it is open-ended. */
+            remaining: number | null;
+            cadence: {
+                /** @description Unix seconds of a session the cadence counts from. */
+                anchor: number | null;
+                intervalWeeks: number | null;
+                /** @description Both halves are set, so Kith makes its sessions. */
+                stated: boolean;
+            };
+            autoResolvePolls: boolean;
+            /** @enum {string} */
+            locationType: "external" | "voice";
+            colour: number | null;
+            discordChannelId: string | null;
+            discordRoleId: string | null;
+            discordVoiceChannelId: string | null;
+            channelUrl: string | null;
+            /** @description A test table: it posts only to the Staging channels. */
+            staging: boolean;
+            /** @description Whether you run its circle, and so may change its Discord channels, role and test flag. */
+            runsCircle: boolean;
+            /** @description Its circle's games, to pick from. */
+            games: {
+                id: string;
+                name: string;
+            }[];
+            upcoming: {
+                sessionId: string;
+                title: string;
+                startsAt: number;
+                endsAt: number;
+                day: string;
+                dayLabel: string;
+                state: string;
+                inJeopardy: boolean;
+            }[];
+            /** @description Why nothing is coming up, in words, or null when something is. */
+            upcomingNote: string | null;
         };
         CircleOrganisers: {
             /** @description Who connected its server. */

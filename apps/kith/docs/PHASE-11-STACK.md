@@ -1,0 +1,55 @@
+# Phase 11: the dashboard, and the console folded into it
+
+Phase 11 gives the people who run tables one signed-in dashboard on kith.town,
+built on `/api/v1` (phase 10), and retires the organiser console
+(`/console`, `public/console/`, and the `/api/*` routes behind its gate). The
+plan is [Kith for power GMs](https://claude.ai/artifact/4d1rstRsEW9QXZA8A9h2ZS);
+this file is how the work is cut.
+
+## Rules
+
+- Every dashboard read and write is a `/v1` route, gated by `canAct` on its own
+  row's circle, asked afresh each time. Anybody else gets 404, as on every
+  other read. The console's gate was `HOME_CIRCLE`'s organiser; the dashboard
+  has none of its own.
+- A campaign's GMs may run that campaign (`canAct` with its `campaignId`).
+  What touches the circle's server or its other tables stays with whoever runs
+  the circle: a campaign's Discord channel, role and voice channel, its
+  `staging` flag, the circle's settings, its door and its games.
+- A dashboard route calls the domain function the console called, never a
+  second copy of it, so the audit log and the projection hold whoever calls.
+- Site copy (the front page, the games hub) is code, `src/site-copy.ts`, and
+  changes by pull request. The words people write about their own tables,
+  circles and games are edited in the dashboard.
+
+## Done
+
+| Step | What landed |
+| --- | --- |
+| 1 | The kit's parts for the dashboard. |
+| 2 | Game days retired. |
+| 3 | EmDash's words imported into D1's `words`; kith-cms retired (#115, #116). |
+| 4 | The Inbox API, the dashboard's frame, the Inbox page and the Agenda's list and month (#126, #129). |
+| 5 | Tables, and each table's Table Page tab (#134). |
+| 8 | Site copy moved into code (#134). |
+| – | The Circle page and its picker: whoever runs a circle names its organisers (#135). |
+| – | A circle run only through its server's role is listed for its runner, and an organiser Kith stores shows at once (#136). |
+
+## The console, folded in
+
+| Slice | What lands |
+| --- | --- |
+| `p11/c1-campaign` | A table's **Campaign** tab: its plan (state and where it can go, cadence, numbers, what is coming up), its settings form and its lifecycle buttons. `GET /campaigns/{id}/plan`, `PATCH /campaigns/{id}`, `POST /campaigns/{id}/transition`. A game must be its circle's. |
+| `p11/c2-roster` | A table's **Roster** tab: who is on it, as GM or player, with their character. `PUT` and `DELETE /campaigns/{id}/members/{userId}`. |
+| `p11/c3-record` | A table's **Record** tab: what it has played, who keeps missing, its open polls and their auto-resolve switch. |
+| `p11/c4-new` | **Make a table** from the Tables page, in a circle you run, and each circle's **Games** catalogue. `POST /circles/{id}/campaigns` makes a campaign in that circle, not `HOME_CIRCLE`'s. |
+| `p11/c5-circle` | The Circle page gains its **Settings**, its **Changes** (the audit log, that circle's rows) and its **Sign-ups** (the funnel and the door). |
+| `p11/c6-sessions` | A session's own actions from the Agenda: open a date poll, lock it, call it off, or say a played one never happened. |
+| `p11/c7-retire` | `/console` redirects to `/inbox` (an old address keeps working); the calendar feeds move to Profile; the `/api/*` organiser routes and `public/console/` go; the header's Organise link becomes the dashboard's. |
+
+## Then, still in phase 11
+
+| Slice | What lands |
+| --- | --- |
+| `p11/s1-staging-circle` | A `staging` flag on circles, so a second server can be connected for testing without its tables reaching anybody. |
+| `p11/s2-door-per-circle` | A door request per person and circle, where today there is one per person, on `HOME_CIRCLE`'s server. |

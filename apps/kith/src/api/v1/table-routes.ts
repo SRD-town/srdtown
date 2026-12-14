@@ -134,7 +134,7 @@ export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
 }
 
 /** The campaign, when this person may run it. */
-async function campaignToRun(env: Env, id: string, userId: string | undefined) {
+export async function campaignToRun(env: Env, id: string, userId: string | undefined) {
   if (!userId) return undefined;
   const campaign = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get();
   if (!campaign) return undefined;

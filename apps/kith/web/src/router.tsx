@@ -20,6 +20,7 @@ import { Inbox } from "./pages/Inbox.tsx";
 import { Tables } from "./pages/Tables.tsx";
 import { CirclePage, Circles } from "./pages/CirclePage.tsx";
 import { TablePage } from "./pages/TablePage.tsx";
+import { CampaignTab } from "./pages/CampaignTab.tsx";
 
 /**
  * Every page here wears the site header, and every one of them is for people
@@ -119,6 +120,7 @@ const agenda = createRoute({ getParentRoute: () => dashboard, path: "/agenda", c
 /** The tables you run, and each one's tabs: what its page says first. */
 const tables = createRoute({ getParentRoute: () => dashboard, path: "/tables", component: Tables });
 const tablePage = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id", component: TablePage });
+const campaignTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/campaign", component: CampaignTab });
 /** The circles you run, and each one's organisers. */
 const circles = createRoute({ getParentRoute: () => dashboard, path: "/circles", component: Circles });
 const circlePage = createRoute({ getParentRoute: () => dashboard, path: "/circles/$id", component: CirclePage });
@@ -150,7 +152,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, circles, circlePage]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, circles, circlePage]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

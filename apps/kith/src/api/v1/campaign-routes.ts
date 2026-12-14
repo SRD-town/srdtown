@@ -1,0 +1,188 @@
+import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { eq } from "drizzle-orm";
+import { circleOf } from "../../circles/index.ts";
+import { IllegalTransition, transition } from "../../campaigns/lifecycle.ts";
+import { InvalidCampaign, updateCampaign, type CampaignInput } from "../../campaigns/write.ts";
+import { campaignPage } from "../../console/campaign.ts";
+import { db, schema } from "../../db/index.ts";
+import type { Env } from "../../env.ts";
+import { organiserSeenIn } from "../../hub/organiser-seen.ts";
+import { canAct } from "../../hub/visibility.ts";
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { CampaignPlan } from "./schemas.ts";
+import { campaignToRun } from "./table-routes.ts";
+
+/**
+ * A table's Campaign tab: its plan, its settings and its lifecycle, for
+ * whoever runs it (`canAct` on the campaign: its GMs and whoever runs its
+ * circle), asked afresh on every read and write. Anybody else is told there is
+ * no such table. The writes are the console's own functions (`updateCampaign`,
+ * `transition`), so the audit log and the projection hold whoever calls.
+ *
+ * What reaches the circle's server, a campaign's Discord channel, role and
+ * voice channel and its test flag, stays with whoever runs the circle: a GM
+ * of one table must not point it at another table's channel.
+ */
+const STATE = z.enum(["FORMING", "RUNNING", "HIATUS", "CONCLUDED"]);
+const WIRING = ["discordChannelId", "discordRoleId", "discordVoiceChannelId", "staging"] as const;
+const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, "a Discord id");
+const count = (description: string) => z.number().int().min(0).max(1000).nullable().optional().openapi({ description });
+
+const CampaignEdit = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    kind: z.enum(["run", "play", "tracked"]).optional(),
+    gameId: z.string().min(1).max(80).nullable().optional().openapi({ description: "One of its circle's games, or null." }),
+    recurrenceAnchor: z.number().int().nullable().optional().openapi({ description: "Unix seconds; set with intervalWeeks, or both null." }),
+    intervalWeeks: z.number().int().min(1).max(52).nullable().optional(),
+    quorum: count("Players it needs to run; null for the roster rule."),
+    capacity: count("Most players it seats; null for no limit."),
+    maxSessions: z.number().int().min(1).max(1000).nullable().optional(),
+    firstSessionNumber: z.number().int().min(0).max(10000).optional(),
+    autoResolvePolls: z.boolean().optional(),
+    locationType: z.enum(["external", "voice"]).optional(),
+    colour: z.number().int().min(0).max(0xffffff).nullable().optional(),
+    discordChannelId: SNOWFLAKE.nullable().optional().openapi({ description: "Only whoever runs its circle." }),
+    discordRoleId: SNOWFLAKE.nullable().optional().openapi({ description: "Only whoever runs its circle." }),
+    discordVoiceChannelId: SNOWFLAKE.nullable().optional().openapi({ description: "Only whoever runs its circle." }),
+    staging: z.boolean().optional().openapi({ description: "Only whoever runs its circle, and only before it has sessions or polls." }),
+  })
+  .strict();
+
+const planRoute = createRoute({
+  method: "get",
+  path: "/campaigns/{id}/plan",
+  summary: "A table's plan, for whoever runs it: its state, settings and what is coming up",
+  request: { params: Id },
+  responses: {
+    200: json(CampaignPlan, "Its plan"),
+    400: refusal("A malformed id"),
+    401: refusal("Not signed in"),
+    404: refusal("Not a table you run"),
+  },
+});
+
+const editRoute = createRoute({
+  method: "patch",
+  path: "/campaigns/{id}",
+  middleware: [writeGuard] as const,
+  summary: "Change a table's settings: the fields sent change, the rest stay",
+  request: { params: Id, ...body(CampaignEdit) },
+  responses: {
+    200: json(CampaignPlan, "Its plan, changed"),
+    400: refusal("Not a setting Kith keeps, or not one that fits"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith, or a Discord setting only whoever runs its circle may change"),
+    404: refusal("Not a table you run"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const transitionRoute = createRoute({
+  method: "post",
+  path: "/campaigns/{id}/transition",
+  middleware: [writeGuard] as const,
+  summary: "Move a table along its life: start it, rest it, bring it back or conclude it",
+  description: "Starting a forming table puts everybody signed up to it on its roster.",
+  request: { params: Id, ...body(z.object({ to: STATE }).strict()) },
+  responses: {
+    200: json(
+      z.object({ changed: z.boolean(), membersAdded: z.number().int(), plan: CampaignPlan }),
+      "Where it is now, and whether that moved it",
+    ),
+    400: refusal("Not a state"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a table you run"),
+    409: refusal("It can't go there from where it is"),
+    415: refusal("Not JSON"),
+  },
+});
+
+const NOT_YOURS = "Kith has no table here that you run.";
+
+/** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
+function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean> {
+  return canAct(env, userId, { circleId }).catch((error: unknown) => {
+    console.error("campaign plan: canAct on the circle failed", circleId, error);
+    return false;
+  });
+}
+
+/** The plan, read afresh, as `CampaignPlan` says it, so a wider row can't leak a field. */
+export async function planOf(env: Env, campaignId: string, userId: string): Promise<CampaignPlan | undefined> {
+  const campaign = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).get();
+  const page = await campaignPage(env, campaignId, new Date());
+  if (!campaign || !page) return undefined;
+  const circleId = circleOf(campaign);
+  const games = await db(env).select({ id: schema.games.id, name: schema.games.name, circleId: schema.games.circleId }).from(schema.games).all();
+  return CampaignPlan.parse({
+    ...page,
+    circleId,
+    autoResolvePolls: campaign.autoResolvePolls === 1,
+    locationType: campaign.locationType,
+    colour: campaign.colour,
+    discordChannelId: campaign.discordChannelId,
+    discordRoleId: campaign.discordRoleId,
+    discordVoiceChannelId: campaign.discordVoiceChannelId,
+    // What the form shows is the site's flag; the write asks afresh (`runsCircle`).
+    runsCircle: await organiserSeenIn(env, userId, circleId),
+    games: games
+      .filter((g) => circleOf(g) === circleId)
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  });
+}
+
+
+function plan(c: Context<V1Env>, found: CampaignPlan | undefined) {
+  return found ? c.json(found, 200) : refuse(c, "not_found", NOT_YOURS);
+}
+
+export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(planRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    return plan(c, await planOf(c.env, campaign.id, userId));
+  });
+
+  v1.openapi(editRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    const edit = c.req.valid("json");
+    const circleId = circleOf(campaign);
+    if (WIRING.some((key) => edit[key] !== undefined) && !(await runsCircle(c.env, userId, circleId))) {
+      return refuse(c, "forbidden", "Only whoever runs its circle can change its Discord channels, its role or whether it is a test.");
+    }
+    if (edit.gameId) {
+      const game = await db(c.env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, edit.gameId)).get();
+      if (!game || circleOf(game) !== circleId) return refuse(c, "invalid", "That isn't one of its circle's games.");
+    }
+    try {
+      await updateCampaign(c.env, campaign.id, edit as Partial<CampaignInput>, userId);
+    } catch (error) {
+      if (error instanceof InvalidCampaign) return refuse(c, "invalid", error.message);
+      throw error;
+    }
+    return plan(c, await planOf(c.env, campaign.id, userId));
+  });
+
+  v1.openapi(transitionRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
+    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+    try {
+      const moved = await transition(c.env, campaign.id, c.req.valid("json").to, userId);
+      const now = await planOf(c.env, campaign.id, userId);
+      if (!now) return refuse(c, "not_found", NOT_YOURS);
+      return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200);
+    } catch (error) {
+      if (error instanceof IllegalTransition) return refuse(c, "conflict", `It can't go from ${error.from} to ${error.to}.`);
+      throw error;
+    }
+  });
+}

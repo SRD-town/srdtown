@@ -687,6 +687,13 @@ a.month-session:hover { color: #fff; background: var(--border); }
 .table-list-name { font-weight: 600; }
 .table-list .muted { font-size: 13px; }
 /* A table's tabs, under its name. */
+/* A table's sessions to come, a title and its day a line. */
+.plan-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.plan-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+/* A checkbox and its words, on one line, as tall as a touch target. */
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.panel fieldset { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+.panel fieldset > legend { padding: 0 0 8px; }
 .table-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); }
 .table-tabs a {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;

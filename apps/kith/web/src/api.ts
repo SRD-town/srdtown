@@ -662,3 +662,94 @@ export function useOrganiserEdit(id: string) {
     },
   });
 }
+
+export type CampaignState = "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+
+/** A table's plan, for its Campaign tab. Mirrors `CampaignPlan` in src/api/v1/schemas.ts. */
+export interface CampaignPlan {
+  id: string;
+  circleId: string;
+  name: string;
+  kind: "run" | "play" | "tracked";
+  state: CampaignState;
+  nextStates: CampaignState[];
+  gameId: string | null;
+  gameName: string | null;
+  quorum: number | null;
+  capacity: number | null;
+  maxSessions: number | null;
+  firstSessionNumber: number;
+  remaining: number | null;
+  cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean };
+  autoResolvePolls: boolean;
+  locationType: "external" | "voice";
+  colour: number | null;
+  discordChannelId: string | null;
+  discordRoleId: string | null;
+  discordVoiceChannelId: string | null;
+  channelUrl: string | null;
+  staging: boolean;
+  runsCircle: boolean;
+  games: { id: string; name: string }[];
+  upcoming: { sessionId: string; title: string; startsAt: number; endsAt: number; day: string; dayLabel: string; state: string; inJeopardy: boolean }[];
+  upcomingNote: string | null;
+}
+
+/** What the Campaign tab may change. Discord ids and `staging` only for whoever runs its circle. */
+export type CampaignEdit = Partial<
+  Pick<
+    CampaignPlan,
+    | "name"
+    | "kind"
+    | "gameId"
+    | "quorum"
+    | "capacity"
+    | "maxSessions"
+    | "firstSessionNumber"
+    | "autoResolvePolls"
+    | "locationType"
+    | "colour"
+    | "discordChannelId"
+    | "discordRoleId"
+    | "discordVoiceChannelId"
+    | "staging"
+  > & { recurrenceAnchor: number | null; intervalWeeks: number | null }
+>;
+
+export const useCampaignPlan = (id: string) =>
+  useQuery({
+    queryKey: ["campaign-plan", id],
+    queryFn: () => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}/plan`),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** After a table changes: its plan, the tables list, and everywhere it shows. */
+function afterCampaignChange(client: ReturnType<typeof useQueryClient>, id: string, plan: CampaignPlan) {
+  client.setQueryData(["campaign-plan", id], plan);
+  void client.invalidateQueries({ queryKey: ["my-tables"] });
+  void client.invalidateQueries({ queryKey: ["listing", "campaign", id] });
+  void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
+  void client.invalidateQueries({ queryKey: ["agenda"] });
+  void client.invalidateQueries({ queryKey: ["games"] });
+}
+
+export function useCampaignEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (edit: CampaignEdit) => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}`, { method: "PATCH", body: edit }),
+    onSuccess: (plan) => afterCampaignChange(client, id, plan),
+  });
+}
+
+export function useCampaignTransition(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (to: CampaignState) =>
+      api<{ changed: boolean; membersAdded: number; plan: CampaignPlan }>(`/api/v1/campaigns/${encodeURIComponent(id)}/transition`, {
+        method: "POST",
+        body: { to },
+      }),
+    onSuccess: ({ plan }) => afterCampaignChange(client, id, plan),
+  });
+}

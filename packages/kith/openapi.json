@@ -1427,6 +1427,261 @@
           "soundUrl"
         ]
       },
+      "CampaignPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "circleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "run",
+              "play",
+              "tracked"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "FORMING",
+              "RUNNING",
+              "HIATUS",
+              "CONCLUDED"
+            ]
+          },
+          "nextStates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "FORMING",
+                "RUNNING",
+                "HIATUS",
+                "CONCLUDED"
+              ]
+            },
+            "description": "Where it may go from here. Empty once concluded."
+          },
+          "gameId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gameName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quorum": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacity": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maxSessions": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "firstSessionNumber": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Sessions left to play, or null when it is open-ended."
+          },
+          "cadence": {
+            "type": "object",
+            "properties": {
+              "anchor": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Unix seconds of a session the cadence counts from."
+              },
+              "intervalWeeks": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "stated": {
+                "type": "boolean",
+                "description": "Both halves are set, so Kith makes its sessions."
+              }
+            },
+            "required": [
+              "anchor",
+              "intervalWeeks",
+              "stated"
+            ]
+          },
+          "autoResolvePolls": {
+            "type": "boolean"
+          },
+          "locationType": {
+            "type": "string",
+            "enum": [
+              "external",
+              "voice"
+            ]
+          },
+          "colour": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "discordChannelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discordRoleId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discordVoiceChannelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channelUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staging": {
+            "type": "boolean",
+            "description": "A test table: it posts only to the Staging channels."
+          },
+          "runsCircle": {
+            "type": "boolean",
+            "description": "Whether you run its circle, and so may change its Discord channels, role and test flag."
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "Its circle's games, to pick from."
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "integer"
+                },
+                "endsAt": {
+                  "type": "integer"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "dayLabel": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "inJeopardy": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "sessionId",
+                "title",
+                "startsAt",
+                "endsAt",
+                "day",
+                "dayLabel",
+                "state",
+                "inJeopardy"
+              ]
+            }
+          },
+          "upcomingNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nothing is coming up, in words, or null when something is."
+          }
+        },
+        "required": [
+          "id",
+          "circleId",
+          "name",
+          "kind",
+          "state",
+          "nextStates",
+          "gameId",
+          "gameName",
+          "quorum",
+          "capacity",
+          "maxSessions",
+          "firstSessionNumber",
+          "remaining",
+          "cadence",
+          "autoResolvePolls",
+          "locationType",
+          "colour",
+          "discordChannelId",
+          "discordRoleId",
+          "discordVoiceChannelId",
+          "channelUrl",
+          "staging",
+          "runsCircle",
+          "games",
+          "upcoming",
+          "upcomingNote"
+        ]
+      },
       "CircleOrganisers": {
         "type": "object",
         "properties": {
@@ -2152,6 +2407,210 @@
           },
           "404": {
             "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a table's settings: the fields sent change, the rest stay",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "run",
+                      "play",
+                      "tracked"
+                    ]
+                  },
+                  "gameId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "One of its circle's games, or null."
+                  },
+                  "recurrenceAnchor": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Unix seconds; set with intervalWeeks, or both null."
+                  },
+                  "intervalWeeks": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 52
+                  },
+                  "quorum": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Players it needs to run; null for the roster rule."
+                  },
+                  "capacity": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Most players it seats; null for no limit."
+                  },
+                  "maxSessions": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "firstSessionNumber": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "autoResolvePolls": {
+                    "type": "boolean"
+                  },
+                  "locationType": {
+                    "type": "string",
+                    "enum": [
+                      "external",
+                      "voice"
+                    ]
+                  },
+                  "colour": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 16777215
+                  },
+                  "discordChannelId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{15,21}$",
+                    "description": "Only whoever runs its circle."
+                  },
+                  "discordRoleId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{15,21}$",
+                    "description": "Only whoever runs its circle."
+                  },
+                  "discordVoiceChannelId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{15,21}$",
+                    "description": "Only whoever runs its circle."
+                  },
+                  "staging": {
+                    "type": "boolean",
+                    "description": "Only whoever runs its circle, and only before it has sessions or polls."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its plan, changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a setting Kith keeps, or not one that fits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith, or a Discord setting only whoever runs its circle may change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -3521,6 +3980,196 @@
           },
           "503": {
             "description": "Kith has nowhere to keep files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/plan": {
+      "get": {
+        "summary": "A table's plan, for whoever runs it: its state, settings and what is coming up",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/transition": {
+      "post": {
+        "summary": "Move a table along its life: start it, rest it, bring it back or conclude it",
+        "description": "Starting a forming table puts everybody signed up to it on its roster.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "FORMING",
+                      "RUNNING",
+                      "HIATUS",
+                      "CONCLUDED"
+                    ]
+                  }
+                },
+                "required": [
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where it is now, and whether that moved it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    },
+                    "membersAdded": {
+                      "type": "integer"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/CampaignPlan"
+                    }
+                  },
+                  "required": [
+                    "changed",
+                    "membersAdded",
+                    "plan"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't go there from where it is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {
