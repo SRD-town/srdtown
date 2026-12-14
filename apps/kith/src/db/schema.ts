@@ -65,6 +65,13 @@ export const circles = sqliteTable("circles", {
    */
   ownerUserId: text("owner_user_id"),
   guildId: text("guild_id").unique(),
+  /**
+   * A test circle: a second server connected so Kith can be watched working
+   * without its tables reaching anybody. Every campaign and game made in it is
+   * a test (`staging`), and it may post in its own scheduling channel, since
+   * that is a test server's (src/projection/staging.ts).
+   */
+  staging: integer("staging").notNull().default(0),
   createdAt: integer("created_at").notNull().default(now),
   updatedAt: integer("updated_at").notNull().default(now),
 });

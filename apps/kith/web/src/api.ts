@@ -429,6 +429,8 @@ export interface Circle {
   slug: string;
   timezone: string;
   role: "owner" | "organiser" | "member";
+  /** A test circle: everything made in it is a test. */
+  staging: boolean;
 }
 
 /** Your circles, for naming the circle a row or an inbox item belongs to. */
@@ -912,6 +914,24 @@ export function useCircleSettingEdit(id: string) {
       // Its organiser role and its clock change who runs it and what the agenda says.
       void client.invalidateQueries({ queryKey: ["circles"] });
       void client.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
+
+/** Make a circle a test circle, or a real one again. */
+export function useCircleStaging(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (staging: boolean) =>
+      api<{ staging: boolean }>(`/api/v1/circles/${encodeURIComponent(id)}/staging`, { method: "PUT", body: { staging } }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["circles"] });
+      void client.invalidateQueries({ queryKey: ["circle-changes", id] });
+      void client.invalidateQueries({ queryKey: ["circle-games", id] });
+      // Every table and game in it changed too.
+      for (const key of ["campaign-plan", "table", "home", "homes", "my-tables", "agenda", "games"]) {
+        void client.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 }

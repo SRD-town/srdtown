@@ -72,6 +72,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/CircleRole"
+          },
+          "staging": {
+            "type": "boolean",
+            "description": "A test circle: everything made in it is a test, kept off the site, Google and the real server."
           }
         },
         "required": [
@@ -79,7 +83,8 @@
           "name",
           "slug",
           "timezone",
-          "role"
+          "role",
+          "staging"
         ]
       },
       "CircleRole": {
@@ -8012,6 +8017,122 @@
           },
           "409": {
             "description": "They are the last one who runs it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/circles/{id}/staging": {
+      "put": {
+        "summary": "Make a circle you run a test circle, or a real one again, before any of its tables has anything scheduled",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "staging": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "staging"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staging": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "staging"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an answer, or a malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a circle you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Kith's own circle, or one whose tables already have something scheduled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {

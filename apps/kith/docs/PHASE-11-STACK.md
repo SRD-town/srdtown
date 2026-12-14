@@ -36,6 +36,7 @@ this file is how the work is cut.
 | – | A circle run only through its server's role is listed for its runner, and an organiser Kith stores shows at once (#136). |
 | c1–c6 | A table's Campaign, Roster, Record and Session tabs; Make a table and a circle's games; a circle's Settings, Changes and Sign-ups. |
 | c7a | The site's last writes (a table's visibility, links and pages, a forming poll, a game's catalog entry) move from `/api` to `/v1`. |
+| s1 | A test circle (`circles.staging`): everything made in it is a test, its tests may post in its own scheduling channel, and it is chosen before anything is scheduled. `PUT /circles/{id}/staging`, and a switch on the circle's Settings. |
 | c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
 
 ## The console, folded in
@@ -53,7 +54,6 @@ this file is how the work is cut.
 
 | Slice | What lands |
 | --- | --- |
-| `p11/s1-staging-circle` | A `staging` flag on circles, so a second server can be connected for testing without its tables reaching anybody. |
 | `p11/s2-door-per-circle` | A door request per person and circle, where today there is one per person, on `HOME_CIRCLE`'s server. |
 
 ## Known, for later
