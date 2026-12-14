@@ -12,7 +12,8 @@ import { isMemberOf } from "../../hub/membership.ts";
 import { personFrom } from "../../hub/people.ts";
 import { publicCampaigns } from "../../hub/public-campaigns.ts";
 import { serverStatusFor } from "../../hub/server-door.ts";
-import { viewerIn } from "./viewer.ts";
+import { siteViewer } from "./viewer.ts";
+import { runsCircle } from "../../hub/visibility.ts";
 import { json, origin, refusal, refuse, type V1Env } from "./http.ts";
 import {
   Agenda,
@@ -135,7 +136,8 @@ const directoryRoute = createRoute({
 });
 
 export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
-  const viewer = (env: V1Env["Bindings"], userId: string | undefined) => viewerIn(env, userId, HOME_CIRCLE);
+  // The hub lists every circle's tables, so it asks which circles the viewer runs (phase 14).
+  const viewer = (env: V1Env["Bindings"], userId: string | undefined) => siteViewer(env, userId);
 
   v1.openapi(sessionRoute, async (c) => {
     const userId = c.get("userId");
@@ -178,9 +180,9 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       TableView.parse({
         listing,
         member,
-        canEdit: v.organiser,
-        links: await linksFor(c.env, kind, id, v, member),
-        pages: await pagesFor(c.env, kind, id, v, member),
+        canEdit: runsCircle(v, listing.circle.id),
+        links: await linksFor(c.env, kind, id, v, member, listing.circle.id),
+        pages: await pagesFor(c.env, kind, id, v, member, listing.circle.id),
       }),
       200,
     );
@@ -190,9 +192,10 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const { kind, id, slug } = c.req.valid("param");
     const v = await viewer(c.env, c.get("userId"));
     const missing = "Kith has no page here, or it is not yours to see.";
-    if (!(await listingFor(c.env, kind, id, v))) return refuse(c, "not_found", missing);
+    const listing = await listingFor(c.env, kind, id, v);
+    if (!listing) return refuse(c, "not_found", missing);
     const member = await isMemberOf(c.env, kind, id, v.userId);
-    const page = await pageFor(c.env, kind, id, slug, v, member);
+    const page = await pageFor(c.env, kind, id, slug, v, member, listing.circle.id);
     return page ? c.json({ page: Page.parse(page) }, 200) : refuse(c, "not_found", missing);
   });
 

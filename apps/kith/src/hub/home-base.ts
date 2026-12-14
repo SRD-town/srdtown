@@ -6,7 +6,7 @@ import { linksFor, pagesFor, type PageSummary, type TableLink } from "./knowledg
 import { listingFor, type Listing } from "./listings.ts";
 import { isMemberOf, isPlayingIn } from "./membership.ts";
 import { personFrom, type Person } from "./people.ts";
-import { canAct, type Viewer } from "./visibility.ts";
+import { canAct, runsCircle, type Viewer } from "./visibility.ts";
 import { charactersFor, type CmsCharacter } from "../cms/content.ts";
 import { HOME_CIRCLE, circleOfCampaign } from "../circles/index.ts";
 
@@ -147,7 +147,7 @@ async function calendarUrlFor(env: Env, viewer: Viewer, origin: string, id: stri
 async function mayName(env: Env, campaignId: string, viewer: Viewer): Promise<boolean> {
   if (!viewer.userId) return false;
   const circleId = await circleOfCampaign(env, campaignId);
-  if (viewer.organiser && circleId === HOME_CIRCLE) return true;
+  if (runsCircle(viewer, circleId)) return true;
   return canAct(env, viewer.userId, { circleId, campaignId, memberRoles: [] });
 }
 
@@ -159,14 +159,14 @@ async function campaignHome(env: Env, listing: Listing, viewer: Viewer, origin: 
     slug: listing.id,
     listing,
     member,
-    canEdit: viewer.organiser,
-    roster: await campaignRoster(env, listing, viewer.organiser || member, viewer.userId),
+    canEdit: runsCircle(viewer, listing.circle.id),
+    roster: await campaignRoster(env, listing, runsCircle(viewer, listing.circle.id) || member, viewer.userId),
     upcoming: agenda.rows.filter((row) => row.campaignId === listing.id),
     past: viewer.userId ? await pastSessions(env, listing.id, now) : [],
     canName: await mayName(env, listing.id, viewer),
     calendarUrl: await calendarUrlFor(env, viewer, origin, listing.id),
-    links: await linksFor(env, "campaign", listing.id, viewer, member),
-    pages: await pagesFor(env, "campaign", listing.id, viewer, member),
+    links: await linksFor(env, "campaign", listing.id, viewer, member, listing.circle.id),
+    pages: await pagesFor(env, "campaign", listing.id, viewer, member, listing.circle.id),
   };
 }
 

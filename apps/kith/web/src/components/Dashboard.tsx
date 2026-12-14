@@ -34,11 +34,10 @@ export function Dashboard() {
             Tables
           </Link>
         ) : null}
-        {runsACircle ? (
-          <Link to="/circles" activeProps={{ "aria-current": "page" }}>
-            Circle
-          </Link>
-        ) : null}
+        {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
+        <Link to="/circles" activeProps={{ "aria-current": "page" }}>
+          {runsACircle ? "Circle" : "Start a circle"}
+        </Link>
       </nav>
       <Outlet />
     </div>

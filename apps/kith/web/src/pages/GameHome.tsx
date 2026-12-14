@@ -204,7 +204,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         soundUrl={listing.soundUrl}
         calendarUrl={home.calendarUrl}
         system={listing.system ?? listing.game?.name ?? null}
-        chips={[...cadence(listing), listing.where === "voice" ? "Voice" : listing.where].filter((c): c is string => Boolean(c))}
+        chips={[...cadence(listing), listing.where === "voice" ? "Voice" : listing.where, groupChip(listing)].filter((c): c is string => Boolean(c))}
         actions={listing.open ? <SignupButtons listing={listing} big /> : null}
       >
         {upcoming[0] ? <NextUp row={upcoming[0]} /> : null}
@@ -532,4 +532,9 @@ function EditPageLink({ id, maybe }: { id: string; maybe: boolean }) {
       </Link>
     </p>
   ) : null;
+}
+
+/** The group whose table it is, named when it isn't Kith's own: the hub lists every circle's tables. */
+function groupChip(listing: Listing): string | null {
+  return listing.circle.id === "kith" || !listing.circle.name ? null : `Run by ${listing.circle.name}`;
 }

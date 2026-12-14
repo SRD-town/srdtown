@@ -10,6 +10,7 @@ import {
   useCircleSignups,
   useCircleStaging,
   useCircles,
+  useConnectServer,
   useDoorAnswer,
   type CircleSetting,
   type DoorEntry,
@@ -26,6 +27,7 @@ export function CircleSettingsTab() {
   const edit = useCircleSettingEdit(id);
   return (
     <CircleFrame id={id}>
+      <ConnectServer id={id} />
       {settings.isError ? (
         <div className="notice error">
           <p>{settings.error.message}</p>
@@ -51,6 +53,58 @@ export function CircleSettingsTab() {
       ) : null}
       {settings.data && id !== FIRST_CIRCLE_ID ? <TestCircle id={id} /> : null}
     </CircleFrame>
+  );
+}
+
+const CONNECTED: Record<string, { text: string; error?: true }> = {
+  connected: { text: "Your Discord server is connected. Kith's commands show up there within the hour." },
+  taken: { text: "That server is another circle's already. A server can be one circle's only.", error: true },
+  already: { text: "This circle has its server already.", error: true },
+  cancelled: { text: "Nothing was added: Discord's page was cancelled.", error: true },
+  failed: { text: "Discord didn't confirm which server that was. Try again.", error: true },
+};
+
+/**
+ * A circle with no server yet: the button that adds Kith's bot to yours.
+ * Discord lets only somebody who may manage a server add a bot to it, and asks
+ * which server; Kith then learns which one it was. Back here, a line says how it went.
+ */
+function ConnectServer({ id }: { id: string }) {
+  const circle = useCircles().data?.find((c) => c.id === id);
+  const connect = useConnectServer(id);
+  const outcome = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("connect");
+  const said = outcome ? CONNECTED[outcome] : undefined;
+  return (
+    <>
+      {said ? (
+        <p className={said.error ? "notice error" : "notice"} role={said.error ? "alert" : "status"}>
+          {said.text}
+        </p>
+      ) : null}
+      {circle && !circle.connected ? (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Discord server</span>
+          </div>
+          <div className="panel-body stack" style={{ gap: 8 }}>
+            <p className="muted">
+              Connect your group's Discord server: Kith's bot joins it to post your sessions, polls and reminders there. You need to be able to
+              manage the server.
+            </p>
+            <div className="row">
+              <Button variant="primary" disabled={connect.isPending} onClick={() => connect.mutate()}>
+                Connect a Discord server
+              </Button>
+            </div>
+            {connect.error ? (
+              <p className="notice error" role="alert">
+                {connect.error.message}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </>
   );
 }
 

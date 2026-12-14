@@ -53,6 +53,8 @@ export interface Listing {
   invite: string | null;
   /** The game's scheduling channel in Discord, once the viewer is signed up and not held. */
   channelUrl: string | null;
+  /** The circle whose table it is. */
+  circle: { id: string; name: string };
 }
 
 export interface CatalogEntry {
@@ -433,6 +435,8 @@ export interface Circle {
   role: "owner" | "organiser" | "member";
   /** A test circle: everything made in it is a test. */
   staging: boolean;
+  /** Whether its Discord server is connected (Kith's bot added there). */
+  connected: boolean;
 }
 
 /** Your circles, for naming the circle a row or an inbox item belongs to. */
@@ -921,6 +925,23 @@ export function useCircleSettingEdit(id: string) {
 }
 
 /** Make a circle a test circle, or a real one again. */
+/** Start a circle you own, with no server yet. */
+export function useMakeCircle() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api<Circle>("/api/v1/circles", { method: "POST", body: { name } }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["circles"] }),
+  });
+}
+
+/** Off to Discord's page for adding Kith's bot to your server, for this circle. */
+export function useConnectServer(id: string) {
+  return useMutation({
+    mutationFn: () => api<{ url: string }>(`/api/v1/circles/${encodeURIComponent(id)}/connect`),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+}
+
 export function useCircleStaging(id: string) {
   const client = useQueryClient();
   return useMutation({

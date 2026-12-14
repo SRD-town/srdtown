@@ -813,3 +813,52 @@ describe("the site's writes under /api/v1", () => {
   });
 
 });
+
+describe("the hub, with every circle's tables (phase 14)", () => {
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM circle_visits").run();
+    await env.DB.prepare(`DELETE FROM circles WHERE id <> '${FIRST_CIRCLE_ID}'`).run();
+    await db(env).insert(schema.circles).values({ id: "den", name: "The Den", slug: "den", ownerUserId: "1002" });
+    await db(env).insert(schema.campaigns).values([
+      { id: "den-open", name: "Den open table", kind: "run", gameId: "daggerheart", visibility: "public", circleId: "den" },
+      { id: "den-quiet", name: "Den quiet table", kind: "run", gameId: "daggerheart", visibility: "organisers", circleId: "den" },
+      { id: "den-trial", name: "Den trial", kind: "run", gameId: "daggerheart", visibility: "public", staging: 1, circleId: "den" },
+    ]);
+  });
+
+  afterEach(async () => {
+    await env.DB.prepare("DELETE FROM campaigns WHERE circle_id = 'den'").run();
+    await env.DB.prepare("DELETE FROM circles WHERE id = 'den'").run();
+  });
+
+  const ids = async (cookie?: string) =>
+    ((await (await call("GET", "/api/v1/listings", cookie)).json()) as { listings: { id: string; circle: { id: string; name: string } }[] }).listings;
+
+  it("lists another circle's public table to anybody, naming its circle", async () => {
+    const listings = await ids();
+    expect(listings.map((l) => l.id)).toEqual(["den-open", "hollowmere"]);
+    expect(listings.find((l) => l.id === "den-open")?.circle).toEqual({ id: "den", name: "The Den" });
+    expect(listings.find((l) => l.id === "hollowmere")?.circle.id).toBe(FIRST_CIRCLE_ID);
+  });
+
+  it("shows a circle's hidden and test tables to whoever runs it, and to nobody else", async () => {
+    const owner = (await ids(await as("1002"))).map((l) => l.id);
+    expect(owner).toEqual(expect.arrayContaining(["den-open", "den-quiet", "den-trial"]));
+    expect(owner).not.toContain("secret");
+
+    // Running Kith's own circle is nobody special in another's.
+    roles["1003"] = [ORGANISER_ROLE];
+    const homeOrganiser = (await ids(await as("1003"))).map((l) => l.id);
+    expect(homeOrganiser).toContain("secret");
+    expect(homeOrganiser).not.toContain("den-quiet");
+    expect(homeOrganiser).not.toContain("den-trial");
+  });
+
+  it("lets only the table's own circle edit it from its page", async () => {
+    const table = async (cookie: string) =>
+      ((await (await call("GET", "/api/v1/tables/campaign/den-open", cookie)).json()) as { canEdit: boolean }).canEdit;
+    expect(await table(await as("1002"))).toBe(true);
+    roles["1003"] = [ORGANISER_ROLE];
+    expect(await table(await as("1003"))).toBe(false);
+  });
+});

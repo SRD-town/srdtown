@@ -1,4 +1,5 @@
 import { env } from "cloudflare:test";
+import { noteVisit } from "../src/circles/visits.ts";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../src/env.ts";
@@ -203,6 +204,13 @@ describe("the Circle page", () => {
       ((await (await call("GET", "/me", await as(who))).json()) as { circles: { id: string; role: string }[] }).circles;
     // Asked by name, the one circle's role is waited for.
     expect(await (await call("GET", "/circles/second", await as("p-1"))).json()).toMatchObject({ id: "second", role: "organiser" });
+    forgetOrganisers();
+    // Found by /me only once Kith has seen them in that server (a command or a button there):
+    // with the bot in many servers, /me never asks them all.
+    expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");
+    await settleRoleLookups();
+    expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");
+    await noteVisit(env, "p-1", "g2", new Date());
     forgetOrganisers();
     // Found by /me, it is never waited for: the first read starts the lookup, the next one knows.
     expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");

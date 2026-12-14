@@ -71,7 +71,7 @@ function remember(key: string, value: boolean): void {
 }
 
 /** Kith's own half of `canAct`: the owner and the organisers it stores, fresh. A failure is "no". */
-async function storedRunner(env: Env, userId: string, circleId: string): Promise<boolean> {
+export async function storedRunner(env: Env, userId: string, circleId: string): Promise<boolean> {
   try {
     return await canAct(env, userId, { circleId, memberRoles: [] });
   } catch (error) {

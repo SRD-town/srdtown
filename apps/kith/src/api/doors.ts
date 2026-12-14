@@ -16,7 +16,7 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 
 /** Routes no other door reads either: they are about how you sign in to Kith. */
-const SITE_ONLY_READS: readonly RegExp[] = [/^\/me\/tokens(\/|$)/];
+const SITE_ONLY_READS: readonly RegExp[] = [/^\/me\/tokens(\/|$)/, /^\/circles\/[^/]+\/connect$/];
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
 export function otherDoorAllows(method: string, path: string): boolean {

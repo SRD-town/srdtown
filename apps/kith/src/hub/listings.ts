@@ -66,6 +66,8 @@ export interface Listing {
    * not held at the door: where the site points them next.
    */
   channelUrl: string | null;
+  /** The circle whose table it is: on the hub, every circle's tables are listed together. */
+  circle: { id: string; name: string };
 }
 
 type CampaignRow = typeof schema.campaigns.$inferSelect;
@@ -136,7 +138,12 @@ async function campaignListing(
   const held = mineClaim ? await isProvisional(env, viewer.userId, circleOf(campaign)) : false;
   const isMember =
     (mineClaim !== undefined && !held) || members.some((m) => m.member.userId === viewer.userId);
-  if (!canSee(siteVisibility(campaign.visibility, campaign.staging), viewer, isMember)) return undefined;
+  if (!canSee(siteVisibility(campaign.visibility, campaign.staging), viewer, isMember, circleOf(campaign))) return undefined;
+  const circle = await d
+    .select({ id: schema.circles.id, name: schema.circles.name })
+    .from(schema.circles)
+    .where(eq(schema.circles.id, circleOf(campaign)))
+    .get();
 
   const gm = members.find((m) => m.member.role === "gm");
   // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
@@ -169,6 +176,7 @@ async function campaignListing(
     held,
     invite: mineClaim && viewer.userId ? await liveInvite(env, viewer.userId, circleOf(campaign)) : null,
     channelUrl: mineClaim && !held ? await channelLink(env, campaign.discordChannelId, circleOf(campaign)) : null,
+    circle: circle ?? { id: circleOf(campaign), name: "" },
   };
 }
 

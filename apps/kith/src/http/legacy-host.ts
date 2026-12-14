@@ -12,7 +12,7 @@
 export const LEGACY_HOSTS: readonly string[] = ["orrey.alxjrvs.com", "kith.alxjrvs.com"];
 export const CURRENT_ORIGIN = "https://kith.town";
 
-const STAYS = ["/interactions", "/ics/", "/google/", "/healthz", "/api/", "/console/callback", "/console/me/"];
+const STAYS = ["/interactions", "/ics/", "/google/", "/healthz", "/api/", "/console/callback", "/console/connect/", "/console/me/"];
 
 export function legacyRedirect(method: string, url: URL): string | null {
   if (!LEGACY_HOSTS.includes(url.hostname)) return null;
