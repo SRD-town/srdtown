@@ -317,6 +317,7 @@ export const CatalogEntry = z
     minPlayers: z.number().int().nullable(),
     maxPlayers: z.number().int().nullable(),
     defaultDurationMinutes: z.number().int().nullable(),
+    circleId: z.string().openapi({ description: "The circle that keeps it." }),
   })
   .openapi("CatalogEntry");
 

@@ -106,8 +106,8 @@ export async function auditPage(env: Env, query: AuditQuery = {}): Promise<Audit
 }
 
 /**
- * One circle's rows: its own tables, games and their sessions, the circle
- * itself (its organisers), its settings, and its server's door.
+ * One circle's rows: its own tables, games and their sessions, their pages
+ * and links, the circle itself (its organisers), its settings, and its server's door.
  *
  * A row names its target and not its circle, so the circle is read through the
  * target as it is now. A table or game since deleted takes its rows with it
@@ -126,6 +126,10 @@ function ofCircle(circleId: string) {
     OR (${a.targetType} = 'session' AND ${a.targetId} IN (
       SELECT sessions.id FROM sessions JOIN campaigns ON sessions.campaign_id = campaigns.id
       WHERE coalesce(campaigns.circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
+    OR (${a.targetType} = 'page' AND EXISTS (SELECT 1 FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}
+      AND ${a.targetId} LIKE '%:' || campaigns.id || ':%'))
+    OR (${a.targetType} = 'link' AND coalesce(json_extract(${a.detail}, '$.targetId'), json_extract(${a.detail}, '$.before.targetId')) IN (
+      SELECT id FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
     OR (${a.targetType} = 'circle' AND ${a.targetId} = ${circleId})
     OR (${a.targetType} = 'setting' AND (json_extract(${a.detail}, '$.circleId') = ${circleId}
       OR (json_extract(${a.detail}, '$.circleId') IS NULL AND ${first} = 1)))

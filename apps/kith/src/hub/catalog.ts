@@ -3,6 +3,7 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { cmsGames } from "../cms/content.ts";
 import type { Viewer } from "./visibility.ts";
+import { circleOf } from "../circles/index.ts";
 
 /** The game catalog is public: it says what the group plays, not who or when. */
 export interface CatalogEntry {
@@ -14,6 +15,8 @@ export interface CatalogEntry {
   minPlayers: number | null;
   maxPlayers: number | null;
   defaultDurationMinutes: number | null;
+  /** The circle that keeps it, where its catalog entry is changed. */
+  circleId: string;
 }
 
 /** A test game (`staging`) is in it only for organisers: src/projection/staging.ts. */
@@ -32,5 +35,6 @@ export async function catalog(env: Env, viewer: Viewer): Promise<CatalogEntry[]>
     minPlayers: g.minPlayers,
     maxPlayers: g.maxPlayers,
     defaultDurationMinutes: g.defaultDurationMinutes,
+    circleId: circleOf(g),
   }));
 }

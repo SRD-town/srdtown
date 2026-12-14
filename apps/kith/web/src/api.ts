@@ -62,6 +62,8 @@ export interface CatalogEntry {
   minPlayers: number | null;
   maxPlayers: number | null;
   defaultDurationMinutes: number | null;
+  /** The circle that keeps it. */
+  circleId: string;
 }
 
 export type Intent = "in" | "out" | "maybe";
@@ -190,10 +192,7 @@ export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (patch: Pick<Listing, "visibility">) =>
-      api(
-        `/api/campaigns/${encodeURIComponent(listing.id)}/listing`,
-        { method: "PATCH", body: patch },
-      ),
+      api(`/api/v1/tables/campaign/${encodeURIComponent(listing.id)}/listing`, { method: "PUT", body: patch }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["listing", listing.kind, listing.id] });
       void client.invalidateQueries({ queryKey: ["table", listing.kind, listing.id] });
@@ -203,11 +202,11 @@ export function useListingEdit(listing: Pick<Listing, "kind" | "id">) {
   });
 }
 
-export function useCatalogEdit(gameId: string) {
+export function useCatalogEdit(game: Pick<CatalogEntry, "id" | "circleId">) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<Pick<CatalogEntry, "category" | "summary" | "coverUrl">>) =>
-      api(`/api/games/${encodeURIComponent(gameId)}/catalog`, { method: "PATCH", body: patch }),
+      api(`/api/v1/circles/${encodeURIComponent(game.circleId)}/games/${encodeURIComponent(game.id)}/catalog`, { method: "PATCH", body: patch }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["games"] });
       void client.invalidateQueries({ queryKey: ["home"] });
@@ -260,10 +259,10 @@ export const usePage = (kind: string, id: string, slug: string, enabled = true) 
     enabled,
   });
 
-/** Organisers' writes to a table's links and pages. */
+/** Writes to a table's links and pages, for whoever runs it. */
 export function useTableEdits(kind: string, id: string) {
   const client = useQueryClient();
-  const base = `/api/tables/${kind}/${encodeURIComponent(id)}`;
+  const base = `/api/v1/tables/${kind}/${encodeURIComponent(id)}`;
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["table", kind, id] });
     void client.invalidateQueries({ queryKey: ["home"] });
@@ -275,7 +274,7 @@ export function useTableEdits(kind: string, id: string) {
       onSuccess: refresh,
     }),
     removeLink: useMutation({
-      mutationFn: (linkId: string) => api(`/api/links/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
+      mutationFn: (linkId: string) => api(`${base}/links/${encodeURIComponent(linkId)}`, { method: "DELETE", body: {} }),
       onSuccess: refresh,
     }),
     putPage: useMutation({
@@ -287,7 +286,7 @@ export function useTableEdits(kind: string, id: string) {
       },
     }),
     removePage: useMutation({
-      mutationFn: (slug: string) => api(`${base}/pages/${encodeURIComponent(slug)}`, { method: "DELETE" }),
+      mutationFn: (slug: string) => api(`${base}/pages/${encodeURIComponent(slug)}`, { method: "DELETE", body: {} }),
       onSuccess: refresh,
     }),
   };
@@ -367,11 +366,11 @@ export const useHome = (slug: string) =>
     retry: false,
   });
 
-/** Organisers: call off one session. The console's own cancel, so Discord and calendars follow. */
+/** Whoever runs its table: call off one session, as the console and the bot do, so Discord and calendars follow. */
 export function useCancelSession() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) => api(`/api/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: "POST", body: {} }),
+    mutationFn: (sessionId: string) => api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: "POST", body: {} }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["home"] });
       void client.invalidateQueries({ queryKey: ["homes"] });

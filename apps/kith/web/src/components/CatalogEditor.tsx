@@ -5,7 +5,7 @@ import { SubmitButton } from "./SubmitButton.tsx";
 
 /** An organiser's edit of a game's catalog card: its kind. Its summary and cover are kept in the words table. */
 export function CatalogEditor({ game, done }: { game: CatalogEntry; done: () => void }) {
-  const edit = useCatalogEdit(game.id);
+  const edit = useCatalogEdit(game);
   const [category, setCategory] = useState(game.category);
   return (
     <form
