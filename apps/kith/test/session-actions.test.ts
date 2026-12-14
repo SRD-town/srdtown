@@ -146,6 +146,11 @@ describe("a session's own actions", () => {
     expect((await db(env).select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get())?.discordChannelId).toBe("chan-table");
   });
 
+  it("won't poll to move a session that has been played", async () => {
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
+    expect((await call("POST", "/sessions/h-played/poll", await as("gm-1"), { dates: "2027-01-09 19:00" })).status).toBe(409);
+  });
+
   it("opens a date poll to move it, once, and refuses days it can't read", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, "chan-1", FIRST_CIRCLE_ID);
     const cookie = await as("gm-1");

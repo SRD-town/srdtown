@@ -46,7 +46,7 @@ const pollRoute = createRoute({
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
     404: refusal("Not a session you run"),
-    409: refusal("A poll is open on it already"),
+    409: refusal("A poll is open on it already, or it is over, off or locked in"),
     415: refusal("Not JSON"),
     500: refusal("Kith has nowhere to post it yet"),
   },
@@ -138,6 +138,11 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get("userId")!;
     const { id } = c.req.valid("param");
     if (!(await sessionToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
+    // Only a session still to come can be moved: the plan's own rule.
+    const state = (await db(c.env).select({ state: schema.sessions.state }).from(schema.sessions).where(eq(schema.sessions.id, id)).get())?.state;
+    if (state === "PLAYED" || state === "CANCELLED" || state === "LOCKED") {
+      return refuse(c, "conflict", state === "LOCKED" ? "It's locked in, so it can't move." : "It has already happened or been called off.");
+    }
     const result = await openPollFromConsole(c.env, { ...c.req.valid("json"), targetSessionId: id }, userId);
     if (result.ok) return c.json({ id: result.pollId }, 201);
     if (result.status === 409) return refuse(c, "conflict", result.error);

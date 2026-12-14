@@ -123,7 +123,7 @@ describe("entering a campaign", () => {
 
   it("refuses a second campaign of the same name", async () => {
     await create(valid);
-    expect(await refusal(create(valid))).toContain("already");
+    expect(await refusal(create(valid))).toContain("name is taken");
   });
 
   it("refuses the numbers that would break the materialiser", async () => {

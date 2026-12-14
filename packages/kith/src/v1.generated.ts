@@ -2947,7 +2947,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A poll is open on it already */
+                /** @description A poll is open on it already, or it is over, off or locked in */
                 409: {
                     headers: {
                         [name: string]: unknown;

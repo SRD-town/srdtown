@@ -6563,7 +6563,7 @@
             }
           },
           "409": {
-            "description": "A poll is open on it already",
+            "description": "A poll is open on it already, or it is over, off or locked in",
             "content": {
               "application/json": {
                 "schema": {

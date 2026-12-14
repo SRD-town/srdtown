@@ -117,7 +117,9 @@ export async function createCampaign(
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, id))
     .get();
-  if (existing) throw new InvalidCampaign(`there is already a campaign called ${input.name}`);
+  // Ids are Kith-wide, so the table holding the name may be another circle's,
+  // or hidden: say only that the name is taken.
+  if (existing) throw new InvalidCampaign("that name is taken; give the table another one");
 
   const d = db(env);
   await d.batch([
