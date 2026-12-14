@@ -95,6 +95,7 @@ export const Listing = z
     where: z.string().nullable(),
     mine: z.enum(["in", "waitlisted", "interested"]).nullable(),
     held: z.boolean().openapi({ description: "Your signup waits until you're let into the server." }),
+    invite: z.string().nullable().openapi({ description: "Your invite to the table's server: signed up, let in, and not there yet." }),
     channelUrl: z.string().nullable(),
   })
   .openapi("Listing");

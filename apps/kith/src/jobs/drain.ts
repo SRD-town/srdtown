@@ -28,6 +28,7 @@ import { ASK_JOB, CHECK_JOB, WATCH_JOB, atTheDoor, postAsk, watchForJoin } from 
 import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from "../hub/interest-claims.ts";
 import { roleOutcome } from "../obs/role-alert.ts";
 import { ROLE_JOB, giveGameRole } from "../hub/game-role.ts";
+import { HOME_CIRCLE } from "../circles/index.ts";
 import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from "../hub/safety.ts";
 
 const CLAIM_SECONDS = 60;
@@ -435,9 +436,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** Somebody not in the server signed up: ask an organiser to let them in. */
     case ASK_JOB: {
-      const { userId } = job.payload as { userId?: string };
+      // A job armed before doors were per circle names none: it is the first circle's.
+      const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
       if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`);
-      await postAsk(env, userId);
+      await postAsk(env, userId, circleId);
       return;
     }
 
@@ -474,17 +476,17 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** A signup Discord couldn't vouch for at the time: ask whether they're in now. */
     case CHECK_JOB: {
-      const { userId } = job.payload as { userId?: string };
+      const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
       if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`);
-      await atTheDoor(env, userId);
+      await atTheDoor(env, userId, circleId);
       return;
     }
 
     /** Somebody let into the server: have they arrived yet? */
     case WATCH_JOB: {
-      const { userId, step } = job.payload as { userId?: string; step?: number };
+      const { userId, circleId = HOME_CIRCLE, step } = job.payload as { userId?: string; circleId?: string; step?: number };
       if (!userId) throw new Error(`${WATCH_JOB} job ${job.id} has no userId`);
-      await watchForJoin(env, userId, step ?? 0);
+      await watchForJoin(env, userId, circleId, step ?? 0);
       return;
     }
 

@@ -94,9 +94,11 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
       <GetJarvis />
     </div>
   ) : null;
-  const invite = me.server === "approved" && me.invite ? (
-    <Button variant="primary" className={bigClass} href={me.invite} target="_blank">
-      Join the Kith Discord server
+  // The table's own server's invite, or the site's server's (the first circle's) from the session.
+  const inviteUrl = listing.invite ?? (me.server === "approved" ? me.invite : null);
+  const invite = inviteUrl ? (
+    <Button variant="primary" className={bigClass} href={inviteUrl} target="_blank">
+      Join the game's Discord server
     </Button>
   ) : null;
   const busy = signup.isPending && intent ? <p className="muted">Signing you up…</p> : null;
@@ -112,11 +114,11 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
         </div>
         {busy}
         {listing.held ? (
-          <p className="muted">Your spot is saved. You'll be signed up once you're let into the Kith Discord server.</p>
+          <p className="muted">Your spot is saved. You'll be signed up once you're let into the game's Discord server.</p>
         ) : null}
         {invite ? (
           <>
-            <p className="muted">You're in. Join the Kith Discord server and you'll get this game's channel.</p>
+            <p className="muted">You're in. Join the game's Discord server and you'll get its channel.</p>
             {invite}
           </>
         ) : null}

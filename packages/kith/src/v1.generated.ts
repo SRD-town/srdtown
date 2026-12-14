@@ -969,6 +969,8 @@ export type paths = {
                     "application/json": {
                         /** @enum {string} */
                         answer: "let-in" | "turn-away";
+                        /** @description Whose server's door: the first circle's when left out. */
+                        circleId?: string;
                     };
                 };
             };
@@ -2719,7 +2721,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a circle you run, or one with no door yet */
+                /** @description Not a circle you run, or one with no funnel yet */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2787,7 +2789,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a circle you run, or one with no door yet */
+                /** @description Not a circle you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -5368,6 +5370,8 @@ export type components = {
             mine: "in" | "waitlisted" | "interested" | null;
             /** @description Your signup waits until you're let into the server. */
             held: boolean;
+            /** @description Your invite to the table's server: signed up, let in, and not there yet. */
+            invite: string | null;
             channelUrl: string | null;
         };
         /** @enum {string} */

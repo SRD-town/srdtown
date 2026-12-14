@@ -9,7 +9,7 @@ import { gmOf } from "../../campaigns/roster.ts";
 import { attendanceRows } from "../../attendance/rows.ts";
 import { quorumOf } from "../../attendance/quorum.ts";
 import { sessionTitle, type ProjectionTarget } from "../../projection/target.ts";
-import { decidersFor, namedFor, signupsOf } from "../../hub/server-door.ts";
+import { decidersFor, doorKey, namedFor, signupsOf } from "../../hub/server-door.ts";
 import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
 import { RoleUnreadable } from "../../console/roles.ts";
@@ -214,14 +214,15 @@ async function atTheDoor(env: Env, userId: string, acts: ReturnType<typeof actsM
     });
   for (const { request, user } of rows) {
     if (request.userId === userId) continue;
-    const mine = (await decidersFor(env, request.userId)).includes(userId) || (await doorActs(HOME_CIRCLE));
+    const circleId = request.circleId;
+    const mine = (await decidersFor(env, request.userId, circleId)).includes(userId) || (await doorActs(circleId));
     if (!mine) continue;
-    const signups = await signupsOf(env, request.userId);
+    const signups = await signupsOf(env, request.userId, circleId);
     out.push({
       kind: "door",
-      id: `door:${request.userId}`,
+      id: `door:${doorKey(request.userId, circleId)}`,
       at: request.createdAt,
-      circleId: HOME_CIRCLE,
+      circleId,
       table: null,
       person: personFrom(user),
       tables: await namedFor(env, userId, signups, doorActs),
@@ -361,10 +362,10 @@ export async function markSuggestionFor(env: Env, id: string, read: boolean, use
   return markSuggestion(env, id, read, userId);
 }
 
-/** Whether this person may answer somebody waiting at the door: one of the people DMed, or somebody who runs the home circle. */
-export async function mayAnswerDoor(env: Env, userId: string, waitingId: string): Promise<boolean> {
+/** Whether this person may answer somebody waiting at a circle's door: one of the people DMed, or somebody who runs that circle. */
+export async function mayAnswerDoor(env: Env, userId: string, waitingId: string, circleId: string): Promise<boolean> {
   // Nobody lets themselves in, whatever they run.
   if (waitingId === userId) return false;
-  if ((await decidersFor(env, waitingId)).includes(userId)) return true;
-  return canAct(env, userId, { circleId: HOME_CIRCLE });
+  if ((await decidersFor(env, waitingId, circleId)).includes(userId)) return true;
+  return canAct(env, userId, { circleId });
 }

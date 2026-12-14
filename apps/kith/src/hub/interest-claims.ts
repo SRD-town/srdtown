@@ -108,15 +108,16 @@ export type ConfirmOutcome = "confirmed" | "closed" | "turned-away" | "not-signe
 async function confirm(env: Env, claim: Claim, actor: InteractionUser): Promise<ConfirmOutcome> {
   if (!(await stillOpen(env, claim))) return "closed";
   await rememberUser(env, actor);
+  const circleId = await circleOfCampaign(env, claim.targetId);
   try {
-    if ((await atTheDoor(env, actor.id)) === "declined") return "turned-away";
+    if ((await atTheDoor(env, actor.id, circleId)) === "declined") return "turned-away";
   } catch (error) {
     console.warn("interest: membership check failed; checking again later", actor.id, error);
-    await checkLater(env, actor.id);
+    await checkLater(env, actor.id, circleId);
   }
   const outcome = await joinForming(env, claim.targetId, actor.id, "interested");
   if (outcome !== "interested" && outcome !== "unchanged") return "not-signed-up";
-  if (outcome === "interested" && !(await isProvisional(env, actor.id))) {
+  if (outcome === "interested" && !(await isProvisional(env, actor.id, circleId))) {
     await rearm(db(env), [roleJob(actor.id, claim.targetId)]);
   }
   await db(env)

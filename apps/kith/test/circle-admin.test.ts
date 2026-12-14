@@ -37,6 +37,7 @@ function call(method: string, path: string, cookie?: string, body?: unknown, hea
 }
 
 type Settings = { settings: { key: string; value: unknown }[] };
+type Door = { rows: { person: { id: string } }[] };
 type Changes = { rows: { action: string; targetType: string; targetId: string; line: string }[]; cursor: string | null };
 
 beforeEach(async () => {
@@ -168,13 +169,18 @@ describe("a circle's changes", () => {
 });
 
 describe("a circle's sign-ups and door", () => {
-  it("are the first circle's server's, and another circle is told it has none yet", async () => {
+  it("keeps each circle's door its own, and the funnel the first circle's", async () => {
+    await env.DB.prepare("DELETE FROM server_requests").run();
+    await db(env).insert(schema.serverRequests).values([
+      { userId: "p-1", circleId: FIRST_CIRCLE_ID, state: "pending" },
+      { userId: "gm-1", circleId: "second", state: "pending" },
+    ]);
     expect((await call("GET", `/circles/${FIRST_CIRCLE_ID}/signups`, await as("owner-1"))).status).toBe(200);
-    const door = await call("GET", `/circles/${FIRST_CIRCLE_ID}/door`, await as("owner-1"));
-    expect(door.status).toBe(200);
-    expect(((await door.json()) as { rows: unknown[] }).rows).toEqual([]);
-    for (const path of ["/circles/second/signups", "/circles/second/door"]) {
-      expect((await call("GET", path, await as("owner-2"))).status).toBe(404);
-    }
+    const first = (await (await call("GET", `/circles/${FIRST_CIRCLE_ID}/door`, await as("owner-1"))).json()) as Door;
+    expect(first.rows.map((r) => r.person.id)).toEqual(["p-1"]);
+    const second = (await (await call("GET", "/circles/second/door", await as("owner-2"))).json()) as Door;
+    expect(second.rows.map((r) => r.person.id)).toEqual(["gm-1"]);
+    expect((await call("GET", "/circles/second/signups", await as("owner-2"))).status).toBe(404);
+    await env.DB.prepare("DELETE FROM server_requests").run();
   });
 });

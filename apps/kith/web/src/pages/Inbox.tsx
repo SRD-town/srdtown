@@ -191,7 +191,7 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
   const answer = (value: "let-in" | "turn-away") => {
     onDone(null);
     door.mutate(
-      { userId: item.person.id, answer: value },
+      { userId: item.person.id, circleId: item.circleId, answer: value },
       {
         onSuccess: (result) =>
           onDone(

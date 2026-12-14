@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { FIRST_CIRCLE_ID } from "../db/schema.ts";
 import { personFrom, type Person } from "../hub/people.ts";
 
 /**
@@ -111,6 +112,8 @@ export async function funnelView(env: Env, now = Math.floor(Date.now() / 1000)):
     .where(
       and(
         eq(schema.serverRequests.state, "approved"),
+        // The funnel is the first circle's: what it counts names no circle yet.
+        eq(schema.serverRequests.circleId, FIRST_CIRCLE_ID),
         isNull(schema.serverRequests.joinedAt),
         lt(schema.serverRequests.decidedAt, now - STUCK_AFTER_SECONDS),
         // Recent enough to act on: let in within the window, or still holding a live invite.
