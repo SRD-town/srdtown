@@ -53,6 +53,9 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
         <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ "aria-current": "page" }}>
           Campaign
         </Link>
+        <Link to="/tables/$id/roster" params={{ id }} activeProps={{ "aria-current": "page" }}>
+          Roster
+        </Link>
       </nav>
       {children}
     </main>

@@ -504,3 +504,17 @@ export const CampaignPlan = z
   })
   .openapi("CampaignPlan");
 export type CampaignPlan = z.infer<typeof CampaignPlan>;
+
+/** A table's roster, for its Roster tab. */
+export const RosterMembers = z
+  .object({
+    members: z.array(
+      z.object({
+        person: Person,
+        role: z.enum(["gm", "player"]),
+        characterName: z.string().nullable(),
+      }),
+    ),
+  })
+  .openapi("RosterMembers");
+export type RosterMembers = z.infer<typeof RosterMembers>;

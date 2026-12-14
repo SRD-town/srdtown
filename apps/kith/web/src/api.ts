@@ -753,3 +753,36 @@ export function useCampaignTransition(id: string) {
     onSuccess: ({ plan }) => afterCampaignChange(client, id, plan),
   });
 }
+
+/** A table's roster, for its Roster tab. Mirrors `RosterMembers` in src/api/v1/schemas.ts. */
+export interface RosterMember {
+  person: Person;
+  role: "gm" | "player";
+  characterName: string | null;
+}
+
+export const useRosterMembers = (id: string) =>
+  useQuery({
+    queryKey: ["roster-members", id],
+    queryFn: () => api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members`),
+    select: (data) => data.members,
+    retry: false,
+  });
+
+export function useRosterEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, remove, ...edit }: { userId: string; remove?: boolean; role?: "gm" | "player"; characterName?: string | null }) =>
+      api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, {
+        method: remove ? "DELETE" : "PUT",
+        body: remove ? {} : edit,
+      }),
+    onSuccess: (data) => {
+      client.setQueryData(["roster-members", id], data);
+      void client.invalidateQueries({ queryKey: ["campaign-plan", id] });
+      void client.invalidateQueries({ queryKey: ["my-tables"] });
+      void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
+      void client.invalidateQueries({ queryKey: ["agenda"] });
+    },
+  });
+}
