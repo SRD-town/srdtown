@@ -159,7 +159,7 @@ describe("typed usernames", () => {
 
 describe("leaving a username", () => {
   it("notes an unconfirmed claim, holding no seat, and arms the GM's DM", async () => {
-    const res = await claim("/api/hub/campaigns/colossus/interest", "@Newcomer_42");
+    const res = await claim("/api/v1/campaigns/colossus/interest", "@Newcomer_42");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, username: "newcomer_42" });
     expect(await claims()).toMatchObject([{ username: "newcomer_42", confirmedBy: null }]);
@@ -167,34 +167,22 @@ describe("leaving a username", () => {
     expect((await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, TELL_JOB)).all())).toHaveLength(1);
 
     // Twice is once.
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     expect(await claims()).toHaveLength(1);
   });
 
   it("refuses a name that isn't one, a hidden listing, and another site", async () => {
-    expect((await claim("/api/hub/campaigns/colossus/interest", "name#1234")).status).toBe(400);
-    expect((await claim("/api/hub/campaigns/colossus/interest", "someone", "https://evil.example")).status).toBe(403);
-    await db(env).update(schema.campaigns).set({ visibility: "members" }).where(eq(schema.campaigns.id, "colossus"));
-    expect((await claim("/api/hub/campaigns/colossus/interest", "someone")).status).toBe(404);
-    expect(await claims()).toEqual([]);
-  });
-
-  it("takes the same name under /api/v1, signed out, and refuses there as the hub does", async () => {
-    const res = await claim("/api/v1/campaigns/colossus/interest", "@Newcomer_42");
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, username: "newcomer_42" });
-    expect(await claims()).toMatchObject([{ username: "newcomer_42", confirmedBy: null }]);
     const bad = await claim("/api/v1/campaigns/colossus/interest", "name#1234");
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("invalid");
     expect((await claim("/api/v1/campaigns/colossus/interest", "someone", "https://evil.example")).status).toBe(403);
     await db(env).update(schema.campaigns).set({ visibility: "members" }).where(eq(schema.campaigns.id, "colossus"));
     expect((await claim("/api/v1/campaigns/colossus/interest", "someone")).status).toBe(404);
-    expect(await claims()).toHaveLength(1);
+    expect(await claims()).toEqual([]);
   });
 
   it("tells the GM and the admin it's unconfirmed when nobody in the server has that name", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     const [c] = await claims();
     await tellAboutClaim(env, c!.id);
     await tellAboutClaim(env, c!.id);
@@ -205,7 +193,7 @@ describe("leaving a username", () => {
 
   it("only hints at a member with that name, and never signs them up on a typed name", async () => {
     members = [{ id: "3001", username: "Newcomer_42" }, { id: "3002", username: "newcomer_420" }];
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     const [c] = await claims();
     await tellAboutClaim(env, c!.id);
     expect(await db(env).select().from(schema.signups).all()).toEqual([]);
@@ -221,7 +209,6 @@ describe("leaving a username", () => {
         .bind(`x${i}`, `name${i}`)
         .run();
     }
-    expect((await claim("/api/hub/campaigns/colossus/interest", "newcomer_42")).status).toBe(429);
     const v1 = await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     expect(v1.status).toBe(429);
     expect(((await v1.json()) as { error: { code: string } }).error.code).toBe("rate_limited");
@@ -230,7 +217,7 @@ describe("leaving a username", () => {
   it("stays unconfirmed when Discord won't search members", async () => {
     searchRefused = true;
     members = [{ id: "3001", username: "newcomer_42" }];
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     const [c] = await claims();
     await tellAboutClaim(env, c!.id);
     expect((await claims())[0]).toMatchObject({ confirmedBy: null });
@@ -239,7 +226,7 @@ describe("leaving a username", () => {
 
 describe("signing in later", () => {
   it("makes the claim a real Interested signup, letting a stranger in", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     const res = await app.fetch(
       new Request("https://kith.test/console/callback?code=c1&state=s1", {
         redirect: "manual",
@@ -259,12 +246,12 @@ describe("signing in later", () => {
   });
 
   it("only for that exact username", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_4");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_4");
     expect(await confirmClaimsFor(env, { id: "3001", username: "newcomer_42", global_name: null })).toBe(false);
   });
 
   it("leaves the claim alone when the game has stopped taking signups", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     await db(env).insert(schema.users).values({ discordId: "3001", username: "newcomer_42", feedToken: "t-3001" });
     await db(env).update(schema.campaigns).set({ state: "RUNNING" }).where(eq(schema.campaigns.id, "colossus"));
     expect(await confirmClaimsNow(env, "3001")).toBe(0);
@@ -273,7 +260,7 @@ describe("signing in later", () => {
   });
 
   it("doesn't sign up somebody who was turned away", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "newcomer_42");
+    await claim("/api/v1/campaigns/colossus/interest", "newcomer_42");
     await db(env).insert(schema.users).values({ discordId: "3001", username: "newcomer_42", feedToken: "t-3001" });
     await db(env).insert(schema.serverRequests).values({ userId: "3001", state: "declined" });
     expect(await confirmClaimsNow(env, "3001")).toBe(0);
@@ -281,7 +268,7 @@ describe("signing in later", () => {
   });
 
   it("is forgotten with the rest of their data", async () => {
-    await claim("/api/hub/campaigns/colossus/interest", "rowan");
+    await claim("/api/v1/campaigns/colossus/interest", "rowan");
     const receipt = await deleteUserData(env, "1003");
     expect(receipt.removed.interest_claims).toBe(1);
     expect(await claims()).toEqual([]);

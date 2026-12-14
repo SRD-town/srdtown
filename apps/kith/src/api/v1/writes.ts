@@ -17,7 +17,7 @@ import { freshViewerIn } from "./viewer.ts";
 
 /**
  * The writes a player makes with a button, as one set of functions every door
- * calls: the site's `/api/hub`, `/v1`, and later the gateway and the bearer
+ * calls: `/v1` (the site's doors included), and later the gateway and the bearer
  * door. Each goes through the same Durable Object lock its Discord button
  * does, so a click here and a click there can't both take the last seat, and
  * the click that crosses quorum confirms the session as a click in Discord

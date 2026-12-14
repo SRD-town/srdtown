@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
-import { forgetOrganisers } from "../src/http/hub.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
@@ -125,7 +125,7 @@ describe("links and pages", () => {
   });
 
   it("shows a public reader only the public rows", async () => {
-    const table = (await (await call("GET", "/api/hub/tables/campaign/hollowmere")).json()) as {
+    const table = (await (await call("GET", "/api/v1/tables/campaign/hollowmere")).json()) as {
       links: { label: string }[];
       pages: { slug: string }[];
       member: boolean;
@@ -133,12 +133,12 @@ describe("links and pages", () => {
     expect(table.member).toBe(false);
     expect(table.links.map((l) => l.label)).toEqual(["Session zero form"]);
     expect(table.pages.map((p) => p.slug)).toEqual(["setting"]);
-    expect((await call("GET", "/api/hub/tables/campaign/hollowmere/pages/house-rules")).status).toBe(404);
+    expect((await call("GET", "/api/v1/tables/campaign/hollowmere/pages/house-rules")).status).toBe(404);
   });
 
   it("shows the people on the table the members rows", async () => {
-    await call("POST", "/api/hub/campaigns/hollowmere/signup", await as("1001"), { action: "seat" });
-    const table = (await (await call("GET", "/api/hub/tables/campaign/hollowmere", await as("1001"))).json()) as {
+    await call("PUT", "/api/v1/campaigns/hollowmere/signup", await as("1001"), { action: "seat" });
+    const table = (await (await call("GET", "/api/v1/tables/campaign/hollowmere", await as("1001"))).json()) as {
       links: { label: string; kind: string }[];
       pages: { slug: string }[];
       member: boolean;
@@ -146,7 +146,7 @@ describe("links and pages", () => {
     expect(table.member).toBe(true);
     expect(table.links.map((l) => l.kind)).toEqual(["other", "vtt"]);
     expect(table.pages.map((p) => p.slug)).toEqual(["house-rules", "setting"]);
-    const page = (await (await call("GET", "/api/hub/tables/campaign/hollowmere/pages/house-rules", await as("1001"))).json()) as {
+    const page = (await (await call("GET", "/api/v1/tables/campaign/hollowmere/pages/house-rules", await as("1001"))).json()) as {
       page: { body: string; updatedBy: { name: string } };
     };
     expect(page.page).toMatchObject({ body: "No PvP.", updatedBy: { name: "Rowan" } });
@@ -155,8 +155,8 @@ describe("links and pages", () => {
   it("hides a hidden table's pages, even the public ones", async () => {
     roles["1003"] = [ORGANISER_ROLE];
     await call("PUT", "/api/tables/campaign/secret/pages/notes", await as("1003"), { title: "Notes", visibility: "public" });
-    expect((await call("GET", "/api/hub/tables/campaign/secret")).status).toBe(404);
-    expect((await call("GET", "/api/hub/tables/campaign/secret/pages/notes")).status).toBe(404);
+    expect((await call("GET", "/api/v1/tables/campaign/secret")).status).toBe(404);
+    expect((await call("GET", "/api/v1/tables/campaign/secret/pages/notes")).status).toBe(404);
   });
 
   it("is written by organisers only, with https links and tidy addresses", async () => {
@@ -168,7 +168,7 @@ describe("links and pages", () => {
     expect((await call("POST", "/api/tables/campaign/nope/links", boss, { label: "x", url: "https://example.com" })).status).toBe(404);
     expect((await call("PUT", "/api/tables/game-day/nope/pages/notes", boss, { title: "X" })).status).toBe(404);
 
-    const { links } = (await (await call("GET", "/api/hub/tables/campaign/hollowmere", boss)).json()) as { links: { id: string }[] };
+    const { links } = (await (await call("GET", "/api/v1/tables/campaign/hollowmere", boss)).json()) as { links: { id: string }[] };
     expect((await call("DELETE", `/api/links/${links[0]!.id}`, boss)).status).toBe(200);
     expect((await call("DELETE", "/api/tables/campaign/hollowmere/pages/setting", boss)).status).toBe(200);
     const actions = (await db(env).select().from(schema.auditLog).all()).map((a) => a.action);

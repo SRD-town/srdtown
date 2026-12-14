@@ -5,7 +5,7 @@ import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/http/hub.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { ASK_JOB, postAsk } from "../src/hub/server-door.ts";
 import { isMemberOf } from "../src/hub/membership.ts";
 import { transition } from "../src/campaigns/lifecycle.ts";
@@ -57,7 +57,7 @@ async function as(userId: string) {
 }
 
 async function call(method: string, path: string, cookie?: string, body?: unknown) {
-  if (!shutDoor || !path.startsWith("/api/hub/")) return send(method, path, cookie, body);
+  if (!shutDoor || !path.startsWith("/api/v1/")) return send(method, path, cookie, body);
   const was = inviteRefusal;
   inviteRefusal = 403;
   try {
@@ -198,7 +198,7 @@ afterEach(() => {
 
 describe("In and Interested", () => {
   it("takes a seat for In and none for Interested", async () => {
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "interested" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "interested" });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { listing: { mine: string; taken: number; interested: number } };
     expect(body.listing).toMatchObject({ mine: "interested", taken: 0, interested: 1 });
@@ -207,22 +207,22 @@ describe("In and Interested", () => {
 
   it("changes only by un-signing up and signing up again", async () => {
     const cookie = await as("1001");
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "interested" });
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     expect((await signupOf("campaign_forming", "ember", "1001"))?.state).toBe("interested");
 
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "out" });
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "out" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     expect((await signupOf("campaign_forming", "ember", "1001"))?.state).toBe("in");
   });
 
   it("asks nobody about somebody already in the server", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "seat" });
     expect(await requestOf("1001")).toBeUndefined();
   });
 
   it("refuses an action it doesn't know", async () => {
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "maybe" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "maybe" });
     expect(res.status).toBe(400);
   });
 });
@@ -234,24 +234,24 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
 
   it("is signed up, held, and asked about once", async () => {
     const cookie = await as("2001");
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { listing: { mine: string; held: boolean; taken: number } };
     expect(body.listing).toMatchObject({ mine: "in", held: true, taken: 1 });
 
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "interested" });
     expect((await requestOf("2001"))?.state).toBe("pending");
     const jobs = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, ASK_JOB)).all();
     expect(jobs).toHaveLength(1);
 
-    const me = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string; invite: string | null };
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string; invite: string | null };
     expect(me).toMatchObject({ server: "pending", invite: null });
     // A held place is a place, not membership of the table.
     expect(await isMemberOf(env, "campaign", "colossus", "2001")).toBe(false);
   });
 
   it("posts the ask in the Staging channel, with both buttons", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
     await postAsk(env, "2001");
     expect(posted).toHaveLength(1);
@@ -264,14 +264,14 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
 
   it("uses the approvals channel when one is set", async () => {
     await setSetting(env, SETTING_KEYS.approvalsChannelId, "approvals-1", FIRST_CIRCLE_ID);
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
     expect(posted[0]!.channel).toBe("approvals-1");
   });
 
   it("gets an invite once an organiser lets them in from the console", async () => {
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
 
     const door = (await (await call("GET", "/api/door", await as("1003"))).json()) as {
       rows: Array<{ person: { id: string }; state: string; signups: unknown[] }>;
@@ -284,22 +284,22 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
     expect(invites).toEqual(["sched-1"]);
     expect((await requestOf("2001"))?.state).toBe("approved");
 
-    const me = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string; invite: string | null };
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string; invite: string | null };
     expect(me).toEqual(expect.objectContaining({ server: "approved", invite: "https://discord.gg/inv1" }));
-    const listing = (await (await call("GET", "/api/hub/listings/campaign/colossus", cookie)).json()) as {
+    const listing = (await (await call("GET", "/api/v1/listings/campaign/colossus", cookie)).json()) as {
       listing: { held: boolean; mine: string };
     };
     expect(listing.listing).toMatchObject({ mine: "in", held: false });
 
     // Once Discord sees them in the server, the invite goes away.
     outsiders.delete("2001");
-    const after = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string; invite: string | null };
+    const after = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string; invite: string | null };
     expect(after).toEqual(expect.objectContaining({ server: "member", invite: null }));
     expect((await requestOf("2001"))?.joinedAt).not.toBeNull();
   });
 
   it("stays waiting, and says why, when the bot can't make invites", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     inviteRefusal = 403;
     const res = await call("POST", "/api/door/2001/let-in", await as("1003"), {});
     expect(res.status).toBe(400);
@@ -309,23 +309,23 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
 
   it("gives every place back when turned away, and can't sign up again", async () => {
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
 
     const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
     expect(res.status).toBe(200);
     expect((await signupOf("campaign_forming", "colossus", "2001"))?.state).toBe("out");
     expect((await signupOf("campaign_forming", "ember", "2001"))?.state).toBe("out");
 
-    const again = await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    const again = await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     expect(again.status).toBe(403);
   });
 
   it("is a member, request closed, if they turn up in the server another way", async () => {
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
     outsiders.delete("2001");
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     const request = await requestOf("2001");
     expect(request?.state).toBe("approved");
     expect(request?.joinedAt).not.toBeNull();
@@ -336,8 +336,8 @@ describe("what the review caught", () => {
   it("leaves somebody still waiting off the roster when the campaign starts", async () => {
     shutDoor = true;
     await db(env).update(schema.campaigns).set({ capacity: null }).where(eq(schema.campaigns.id, "colossus"));
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "seat" });
     await transition(env, "colossus", "RUNNING", "1003");
     const roster = await db(env)
       .select({ userId: schema.campaignMembers.userId })
@@ -349,7 +349,7 @@ describe("what the review caught", () => {
 
   it("signs a member up anyway when Discord can't answer, and checks again later", async () => {
     discordDown = true;
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "in" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "seat" });
     expect(res.status).toBe(200);
     expect((await signupOf("campaign_forming", "colossus", "1001"))?.state).toBe("in");
     const jobs = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, CHECK_JOB)).all();
@@ -358,17 +358,17 @@ describe("what the review caught", () => {
 
   it("notices somebody waiting who joined the server another way", async () => {
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     outsiders.delete("2001");
-    const me = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string };
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string };
     expect(me.server).toBe("member");
     expect(await isMemberOf(env, "campaign", "colossus", "2001")).toBe(true);
   });
 
   it("says which places a table that stopped moving kept", async () => {
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     await db(env).update(schema.campaigns).set({ state: "RUNNING" }).where(eq(schema.campaigns.id, "ember"));
 
     const res = await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
@@ -397,7 +397,7 @@ describe("the approvals post's buttons", () => {
   });
 
   it("lets them in for an organiser and rewrites the post without buttons", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     const res = await click("o1:door:in:2001", [ORGANISER_ROLE]);
     const json = (await res.json()) as { type: number; data: { content: string; components: unknown[] } };
     expect(json.type).toBe(InteractionResponseType.UPDATE_MESSAGE);
@@ -408,7 +408,7 @@ describe("the approvals post's buttons", () => {
   });
 
   it("refuses anybody else, ephemerally, and changes nothing", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     const res = await click("o1:door:no:2001", []);
     const json = (await res.json()) as { type: number; data: { flags: number } };
     expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE);
@@ -447,7 +447,7 @@ describe("asking the GM by DM", () => {
   });
 
   it("DMs the game's GM instead of posting in a channel, once", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
     await postAsk(env, "2001");
 
@@ -457,7 +457,7 @@ describe("asking the GM by DM", () => {
 
   it("DMs the GM of the table they signed up for", async () => {
     await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
-    await call("POST", "/api/hub/campaigns/ember/signup", await as("2001"), { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", await as("2001"), { action: "interested" });
     await postAsk(env, "2001");
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1001"]);
@@ -466,7 +466,7 @@ describe("asking the GM by DM", () => {
   it("DMs Kith's admin when nobody runs what they signed up for", async () => {
     await env.DB.prepare("DELETE FROM campaign_members").run();
     await setSetting(env, SETTING_KEYS.adminUserId, "1001", FIRST_CIRCLE_ID);
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1001"]);
@@ -474,14 +474,14 @@ describe("asking the GM by DM", () => {
 
   it("falls back to the approvals channel when the GM's DMs are closed", async () => {
     closed = true;
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
 
     expect(posted.map((p) => p.channel)).toEqual(["staging-1"]);
   });
 
   it("takes the GM's answer from the DM, where Discord sends no roles", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     const res = await app.fetch(
       await discord.request({
         type: InteractionType.MESSAGE_COMPONENT,
@@ -497,7 +497,7 @@ describe("asking the GM by DM", () => {
   });
 
   it("refuses somebody who is neither the GM nor an organiser, in a DM", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     const res = await app.fetch(
       await discord.request({
         type: InteractionType.MESSAGE_COMPONENT,
@@ -515,7 +515,7 @@ describe("asking the GM by DM", () => {
 
 it("shows a second decider what was already decided, rather than deciding again", async () => {
   shutDoor = true;
-  await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+  await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
   const tap = (arg: string, roles: string[]) =>
     discord
       .request({
@@ -548,7 +548,7 @@ describe("the game's role and channel", () => {
   }
 
   it("gives somebody already in the server the role when they mark themselves Interested", async () => {
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "interested" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "interested" });
     const body = (await res.json()) as { listing: { channelUrl: string | null } };
     expect(body.listing.channelUrl).toBe("https://discord.com/channels/g1/colossus-sched");
 
@@ -560,30 +560,30 @@ describe("the game's role and channel", () => {
 
   it("doesn't give the role again on a repeat click, so a GM's call stands", async () => {
     const cookie = await as("1001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
     await env.DB.prepare("UPDATE jobs SET state = 'done'").run();
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
     expect((await jobsOf(ROLE_JOB)).map((j) => j.state)).toEqual(["done"]);
   });
 
   it("gives nothing to somebody who un-signed up before the role went out", async () => {
     const cookie = await as("1001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "out" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "out" });
     expect(await giveGameRole(env, "1001", "colossus")).toBe("not-signed-up");
     expect(granted).toEqual([]);
   });
 
   it("says so, and stops, when the bot can't give roles", async () => {
     roleRefusal = true;
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("1001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("1001"), { action: "seat" });
     expect(await giveGameRole(env, "1001", "colossus")).toBe("no-permission");
   });
 
   it("keeps a stranger off the role and the channel until they're let in and arrive", async () => {
     shutDoor = true;
     const cookie = await as("2001");
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
     expect(((await res.json()) as { listing: { channelUrl: string | null } }).listing.channelUrl).toBeNull();
     expect(await jobsOf(ROLE_JOB)).toHaveLength(0);
 
@@ -621,7 +621,7 @@ describe("the game's role and channel", () => {
       .values({ campaignId: "colossus", userId: "1003", role: "gm", joinedAt: 1 });
     await setSetting(env, SETTING_KEYS.adminUserId, "1001", FIRST_CIRCLE_ID);
 
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "interested" });
     await postAsk(env, "2001");
 
     expect(dms).toBe(2);
@@ -651,19 +651,19 @@ describe("the open door", () => {
 
   it("lets a stranger straight in as they sign up, with an invite on the page", async () => {
     const cookie = await as("2001");
-    const res = await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "interested" });
+    const res = await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "interested" });
     const body = (await res.json()) as { listing: { mine: string; held: boolean } };
     expect(body.listing).toMatchObject({ mine: "interested", held: false });
 
     const request = await requestOf("2001");
     expect(request).toMatchObject({ state: "approved", decidedBy: null, inviteCode: "inv1" });
-    const me = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string; invite: string | null };
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string; invite: string | null };
     expect(me).toMatchObject({ server: "approved", invite: "https://discord.gg/inv1" });
     expect((await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, WATCH_JOB)).all()).length).toBe(1);
   });
 
   it("gives the game's role when they arrive", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "interested" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "interested" });
     outsiders.delete("2001");
     expect(await watchForJoin(env, "2001", 0)).toBe("joined");
     expect(await giveGameRole(env, "2001", "colossus")).toBe("given");
@@ -671,7 +671,7 @@ describe("the open door", () => {
   });
 
   it("tells the GM, who can still say Not this time", async () => {
-    await call("POST", "/api/hub/campaigns/colossus/signup", await as("2001"), { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
     await postAsk(env, "2001");
     expect(posted.map((p) => p.channel)).toEqual(["dm-1003"]);
     expect(posted[0]!.body.content).toContain("let them straight in");
@@ -697,15 +697,15 @@ describe("the open door", () => {
   it("lets in somebody who was waiting from before on their next signup click, not on a visit", async () => {
     shutDoor = true;
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     expect((await requestOf("2001"))?.state).toBe("pending");
 
     shutDoor = false;
-    const me = (await (await call("GET", "/api/hub/me", cookie)).json()) as { server: string };
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string };
     expect(me.server).toBe("pending");
     expect(invites).toEqual([]);
 
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     expect((await requestOf("2001"))?.state).toBe("approved");
   });
 
@@ -722,22 +722,22 @@ describe("the open door", () => {
       return inner(input, init);
     }) as typeof fetch;
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     await call("POST", "/api/door/2001/turn-away", await as("1003"), {});
     expect(revoked).toEqual(["inv1"]);
 
     outsiders.delete("2001");
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     expect((await requestOf("2001"))?.state).toBe("declined");
   });
 
   it("tells a second game's GM when somebody Kith let in signs up for it too", async () => {
     await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
     const cookie = await as("2001");
-    await call("POST", "/api/hub/campaigns/colossus/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
     await postAsk(env, "2001");
     await env.DB.prepare("UPDATE jobs SET state = 'done' WHERE kind = ?").bind(ASK_JOB).run();
-    await call("POST", "/api/hub/campaigns/ember/signup", cookie, { action: "in" });
+    await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     const pending = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, ASK_JOB)).all();
     expect(pending.map((j) => j.state)).toEqual(["pending"]);
     await postAsk(env, "2001");

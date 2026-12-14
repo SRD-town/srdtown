@@ -29,7 +29,7 @@ import {
 
 /**
  * kith.town's own views under `/v1` (p10/5): what the site's pages read, in
- * the shapes they render, from the same functions `/api/hub` called. The site
+ * the shapes they render, from the same functions the old `/api/hub` called. The site
  * is the home circle's until the dashboard spans circles (phase 11), so the
  * viewer here is the home circle's, as it always was on the site.
  */
@@ -222,11 +222,13 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
    * The same for every caller, whatever cookie it sends, so it may be cached
    * anywhere and read from any origin (src/hub/public-campaigns.ts).
    */
-  v1.openapi(directoryRoute, async (c) => {
-    const campaigns = await publicCampaigns(c.env, origin(c));
-    return c.json({ asOf: unixNow(), campaigns: campaigns.map((p) => PublicCampaign.parse(p)) }, 200, {
-      "Cache-Control": "public, max-age=300",
-      "Access-Control-Allow-Origin": "*",
-    });
-  });
+  v1.openapi(directoryRoute, async (c) => c.json(await directory(c.env, origin(c)), 200, DIRECTORY_HEADERS));
+}
+
+/** The public campaigns list and its headers, shared with the one address left of `/api/hub` (src/http/app.ts). */
+export const DIRECTORY_HEADERS = { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" };
+
+export async function directory(env: V1Env["Bindings"], here: string) {
+  const campaigns = await publicCampaigns(env, here);
+  return { asOf: unixNow(), campaigns: campaigns.map((p) => PublicCampaign.parse(p)) };
 }

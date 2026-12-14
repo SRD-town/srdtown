@@ -14,7 +14,7 @@ const status = document.getElementById("status");
  */
 async function fillHeader() {
   const avatar = document.getElementById("avatar");
-  const me = await fetch("/api/hub/me", { credentials: "same-origin" })
+  const me = await fetch("/api/v1/session", { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
   if (!avatar || !me?.signedIn) return;
