@@ -331,6 +331,17 @@ describe("stop signs and suggestions", () => {
     expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
   });
 
+  it("still reach the admin, and still answer, while Discord can't say who holds the role", async () => {
+    globalThis.fetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
+    await setSetting(env, SETTING_KEYS.adminUserId, "p-2", FIRST_CIRCLE_ID);
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, "gm-1"));
+    // The inbox answers for somebody it can't place, rather than failing.
+    expect((await call("GET", "/me/inbox", await as("p-1"))).status).toBe(200);
+    // The admin still hears about the GM-less game, and can mark it read.
+    expect(await kinds("p-2")).toEqual(["stop-sign:stop-1", "suggestion:idea-1"]);
+    expect((await call("PUT", "/suggestions/idea-1", await as("p-2"), { read: true })).status).toBe(200);
+  });
+
   it("never shows somebody their own stop sign", async () => {
     await db(env).update(schema.stopSigns).set({ userId: "gm-1" }).where(eq(schema.stopSigns.id, "stop-1"));
     expect(await kinds("gm-1")).toEqual(["suggestion:idea-1"]);

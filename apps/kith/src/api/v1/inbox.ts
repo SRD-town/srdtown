@@ -87,15 +87,25 @@ async function hearsAbout(
   // they hold the role". Reading the inbox, that is "no" for this one item,
   // never a broken inbox; the GM and admin below still answer. Acting on one
   // (`strict`), a "no" that rests on the failure is the failure.
-  let failed: unknown;
+  // A database failure is not that: it stands, as it always has.
+  let failed = false;
+  let failure: unknown;
   const runs = await acts(game.circleId, game.campaignId).catch((error: unknown) => {
-    failed = error;
+    if (isDatabaseFailure(error)) throw error;
+    failed = true;
+    failure = error;
     return false;
   });
   if (runs) return true;
   const hears = (await runnerOf(env, game)) === undefined && (await adminUser(env, game.circleId)) === userId;
-  if (!hears && strict && failed !== undefined) throw failed;
+  if (!hears && strict && failed) throw failure;
   return hears;
+}
+
+/** D1 failing, as opposed to Discord: its errors name D1 or SQLite. */
+function isDatabaseFailure(error: unknown): boolean {
+  const said = `${String(error)} ${String((error as { cause?: unknown } | null)?.cause ?? "")}`;
+  return /D1_|SQLITE/i.test(said);
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
