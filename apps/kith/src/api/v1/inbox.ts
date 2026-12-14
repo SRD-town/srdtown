@@ -78,8 +78,25 @@ async function hearsAbout(
   userId: string,
   game: { circleId: string; campaignId: string | null },
   acts: ReturnType<typeof actsMemo>,
+  { strict = false }: { strict?: boolean } = {},
 ): Promise<boolean> {
-  if (await acts(game.circleId, game.campaignId)) return true;
+  let runs: boolean;
+  try {
+    runs = await acts(game.circleId, game.campaignId);
+  } catch (error) {
+    // Discord can't say whether they hold the circle's role. Reading the inbox,
+    // Kith's own rows still answer (owner, organisers, the table's GMs), so an
+    // outage hides an alert from role-only organisers at most, never the whole
+    // inbox from everybody. Acting on one (`strict`), the failure stands.
+    if (strict) throw error;
+    console.warn("inbox: role check failed; answering from Kith's rows", game.circleId, error);
+    runs = await canAct(env, userId, {
+      circleId: game.circleId,
+      ...(game.campaignId ? { campaignId: game.campaignId } : {}),
+      memberRoles: [],
+    }).catch(() => false);
+  }
+  if (runs) return true;
   if ((await runnerOf(env, game)) !== undefined) return false;
   return (await adminUser(env, game.circleId)) === userId;
 }
@@ -325,7 +342,7 @@ export async function markSuggestionFor(env: Env, id: string, read: boolean, use
     .get();
   if (!row) return false;
   const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`);
-  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false;
+  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId), { strict: true }))) return false;
   return markSuggestion(env, id, read, userId);
 }
 
