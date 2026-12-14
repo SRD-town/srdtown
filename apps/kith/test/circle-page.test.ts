@@ -5,7 +5,7 @@ import type { Env } from "../src/env.ts";
 import { db, schema } from "../src/db/index.ts";
 import { createApp } from "../src/http/app.ts";
 import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
+import { forgetOrganisers, settleRoleLookups } from "../src/hub/organiser-seen.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { resetSettings } from "./reset-settings.ts";
@@ -53,7 +53,7 @@ beforeEach(async () => {
   await resetSettings();
   await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-1' WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
   await db(env).insert(schema.circles).values({ id: "second", name: "Second", slug: "second" }).onConflictDoNothing();
-  await env.DB.prepare("UPDATE circles SET owner_user_id = NULL WHERE id = 'second'").run();
+  await env.DB.prepare("UPDATE circles SET owner_user_id = NULL, guild_id = NULL WHERE id = 'second'").run();
   for (const id of ["owner-1", "gm-1", "p-1", "org-2"]) {
     await db(env).insert(schema.users).values({ discordId: id, username: `u${id}`, feedToken: `t${id}` });
     await db(env)
@@ -188,6 +188,77 @@ describe("the Circle page", () => {
     await db(env).insert(schema.circleOrganisers).values({ circleId: "second", userId: "gm-1" });
     expect((await call("DELETE", "/circles/second/organisers/org-2", await as("gm-1"), {})).status).toBe(200);
     expect((await call("DELETE", "/circles/second/organisers/gm-1", await as("gm-1"), {})).status).toBe(409);
+  });
+
+  it("lists a circle somebody runs only through its server's role, seat or no seat", async () => {
+    await setSetting(env, SETTING_KEYS.organiserRoleId, "role-1", "second");
+    await setSetting(env, SETTING_KEYS.guildId, "g2", "second");
+    // p-1 holds the role in the second circle's server, and sits at none of its tables.
+    let asked = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      asked += 1;
+      return Response.json({ roles: String(input).includes("/guilds/g2/members/p-1") ? ["role-1"] : [] });
+    }) as typeof fetch;
+    const circles = async (who: string) =>
+      ((await (await call("GET", "/me", await as(who))).json()) as { circles: { id: string; role: string }[] }).circles;
+    // Asked by name, the one circle's role is waited for.
+    expect(await (await call("GET", "/circles/second", await as("p-1"))).json()).toMatchObject({ id: "second", role: "organiser" });
+    forgetOrganisers();
+    // Found by /me, it is never waited for: the first read starts the lookup, the next one knows.
+    expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");
+    await settleRoleLookups();
+    expect(await circles("p-1")).toContainEqual(expect.objectContaining({ id: "second", role: "organiser" }));
+    // Remembered: a third read asks Discord nothing more.
+    const before = asked;
+    await circles("p-1");
+    expect(asked).toBe(before);
+    // Gone stale, the last answer still stands while a fresh one is fetched: it never flickers off.
+    const realNow = Date.now;
+    Date.now = () => realNow() + 61_000;
+    try {
+      expect(await circles("p-1")).toContainEqual(expect.objectContaining({ id: "second", role: "organiser" }));
+      await settleRoleLookups();
+      expect(asked).toBe(before + 1);
+    } finally {
+      Date.now = realNow;
+    }
+    // Past five minutes stale it is no longer served: "no" until a fresh lookup lands.
+    Date.now = () => realNow() + 10 * 60_000;
+    try {
+      expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");
+      await settleRoleLookups();
+      expect(await circles("p-1")).toContainEqual(expect.objectContaining({ id: "second", role: "organiser" }));
+    } finally {
+      Date.now = realNow;
+    }
+    // A refresh that fails forgets the answer rather than serving it on.
+    globalThis.fetch = (async () => new Response("down", { status: 500 })) as typeof fetch;
+    Date.now = () => realNow() + 11 * 60_000 + 61_000;
+    try {
+      await circles("p-1");
+      await settleRoleLookups();
+      expect((await circles("p-1")).map((c) => c.id)).not.toContain("second");
+    } finally {
+      Date.now = realNow;
+    }
+    // Nobody else gets it from the role: gm-1 holds none.
+    await circles("gm-1");
+    await settleRoleLookups();
+    expect((await circles("gm-1")).map((c) => c.id)).not.toContain("second");
+    expect((await call("GET", "/circles/second", await as("gm-1"))).status).toBe(404);
+  });
+
+  it("shows an organiser Kith stores at once, even where the old answer was remembered", async () => {
+    const roleOf = async () =>
+      ((await (await call("GET", "/me", await as("p-1"))).json()) as { circles: { id: string; role: string }[] }).circles.find(
+        (c) => c.id === FIRST_CIRCLE_ID,
+      )?.role;
+    expect(await roleOf()).toBe("member");
+    // Written straight to D1, as another isolate would: nothing here is told to forget.
+    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "p-1" });
+    expect(await roleOf()).toBe("organiser");
+    await db(env).delete(schema.circleOrganisers).where(eq(schema.circleOrganisers.userId, "p-1"));
+    expect(await roleOf()).toBe("member");
   });
 
   it("is a write only from Kith itself", async () => {

@@ -1,4 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { sessionFrom } from "../../console/session.ts";
 import {
@@ -177,6 +178,16 @@ const pollResponseRoute = createRoute({
   },
 });
 
+/** The request's `waitUntil`, when it has one (a test calling the app directly has none). */
+function keepAliveOf(c: Context<V1Env>): ((work: Promise<unknown>) => void) | undefined {
+  try {
+    const ctx = c.executionCtx;
+    return (work) => ctx.waitUntil(work);
+  } catch {
+    return undefined;
+  }
+}
+
 export function v1Routes() {
   const v1 = new OpenAPIHono<V1Env>({
     defaultHook: (result, c) => {
@@ -207,7 +218,7 @@ export function v1Routes() {
   v1.openapi(meRoute, async (c) => {
     const userId = c.get("userId");
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const me = await meFor(c.env, userId);
+    const me = await meFor(c.env, userId, keepAliveOf(c));
     if (!me) return refuse(c, "unauthenticated", "Sign in with Discord first.");
     return c.json(me, 200);
   });
@@ -215,7 +226,7 @@ export function v1Routes() {
   v1.openapi(circleRoute, async (c) => {
     const userId = c.get("userId");
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const circle = await circleFor(c.env, c.req.valid("param").id, userId);
+    const circle = await circleFor(c.env, c.req.valid("param").id, userId, keepAliveOf(c));
     // Somebody else's circle and no circle at all answer the same.
     if (!circle) return refuse(c, "not_found", "No such circle.");
     return c.json(circle, 200);

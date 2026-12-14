@@ -3,7 +3,6 @@ import { FIRST_CIRCLE_ID } from "../circles/index.ts";
 import { db, schema } from "../db/index.ts";
 import { SETTING_KEYS, getSetting } from "../db/settings.ts";
 import type { Env } from "../env.ts";
-import { forgetOrganiser } from "./organiser-seen.ts";
 import { type Person, defaultAvatarUrl, personFrom } from "./people.ts";
 
 /**
@@ -101,15 +100,12 @@ export async function addOrganiser(env: Env, circleId: string, userId: string, a
   if (!known && !SNOWFLAKE.test(userId)) throw new OrganiserRefused("invalid", "That isn't a Discord id: it's a long number, from Copy User ID in Discord.");
   const circle = await d.select({ ownerUserId: schema.circles.ownerUserId }).from(schema.circles).where(eq(schema.circles.id, circleId)).get();
   if (circle?.ownerUserId === userId) return;
-  try {
-    // The change and its audit row commit together, or not at all.
-    await d.batch([
-      d.insert(schema.circleOrganisers).values({ circleId, userId, addedBy: actor }).onConflictDoNothing(),
-      audited(env, "circle.organiser.add", circleId, userId, actor),
-    ]);
-  } finally {
-    forgetOrganiser(circleId, userId);
-  }
+  // The change and its audit row commit together, or not at all. Nothing is
+  // remembered to forget: the site reads Kith's organisers fresh (organiser-seen.ts).
+  await d.batch([
+    d.insert(schema.circleOrganisers).values({ circleId, userId, addedBy: actor }).onConflictDoNothing(),
+    audited(env, "circle.organiser.add", circleId, userId, actor),
+  ]);
 }
 
 /** Stops somebody running the circle, unless no owner or other organiser would be left. */
@@ -122,12 +118,8 @@ export async function removeOrganiser(env: Env, circleId: string, userId: string
   // Kith keeps is left. A server role doesn't count here, since nobody may hold it.
   const leftToRun = sql`(exists (select 1 from circles where id = ${circleId} and owner_user_id is not null)
     or exists (select 1 from circle_organisers where circle_id = ${circleId} and user_id <> ${userId}))`;
-  try {
-    // The change and its audit row commit together, or not at all.
-    await d.batch([d.delete(schema.circleOrganisers).where(and(where, leftToRun)), audited(env, "circle.organiser.remove", circleId, userId, actor)]);
-  } finally {
-    forgetOrganiser(circleId, userId);
-  }
+  // The change and its audit row commit together, or not at all.
+  await d.batch([d.delete(schema.circleOrganisers).where(and(where, leftToRun)), audited(env, "circle.organiser.remove", circleId, userId, actor)]);
   if (await d.select().from(schema.circleOrganisers).where(where).get()) {
     throw new OrganiserRefused("conflict", "They're the last one who runs this circle: add somebody else first.");
   }

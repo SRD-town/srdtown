@@ -5,7 +5,7 @@ import { canAct } from "../../hub/visibility.ts";
 
 /**
  * The viewer as one circle sees them: who they are, and whether they run that
- * circle (the site's minute-long answer, `organiserSeenIn`). Asked per circle,
+ * circle (the site's answer, `organiserSeenIn`). Asked per circle,
  * so an organiser of one circle is nobody special in another.
  */
 export async function viewerIn(env: Env, userId: string | undefined, circleId: string): Promise<Viewer> {
@@ -15,7 +15,7 @@ export async function viewerIn(env: Env, userId: string | undefined, circleId: s
 
 /**
  * The same, for a write: whether they run the circle is asked afresh, not read
- * from the site's minute-long memory, so a role taken away stops a write at
+ * from the site's remembered role answer, so a role taken away stops a write at
  * once. Discord failing reads as "no", which only ever narrows a write.
  */
 export async function freshViewerIn(env: Env, userId: string | undefined, circleId: string): Promise<Viewer> {
