@@ -11,6 +11,12 @@ export type {
 export { commandList, renderCommandListModule } from './command-list'
 export type { CreditOptions } from './credit'
 export { JRVS_WORKS, ROLLS_BY_RANDSUM, familyCredit } from './credit'
+export type {
+  DeployAuth,
+  DeployCommandsOptions,
+  DeployCommandsResult
+} from './deploy-commands'
+export { DeployCommandsError, deployCommands, deployCommandsFromEnv } from './deploy-commands'
 export type { CustomIdOptions, CustomIds, Field, ParsedCustomId } from './custom-id'
 export {
   CUSTOM_ID_MAX,
