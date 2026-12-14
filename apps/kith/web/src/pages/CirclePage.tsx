@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@srdtown/ui/react/button";
 import { useCircleOrganisers, useCircles, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
+import { CircleGames } from "../components/CircleGames.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
@@ -141,6 +142,7 @@ function CircleBody({ id }: { id: string }) {
           </div>
         </section>
       ) : null}
+      {data ? <CircleGames circleId={id} /> : null}
     </main>
   );
 }

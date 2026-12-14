@@ -810,3 +810,55 @@ export const useCampaignRecord = (id: string) =>
     queryFn: () => api<CampaignRecord>(`/api/v1/campaigns/${encodeURIComponent(id)}/record`),
     retry: false,
   });
+
+/** One of a circle's games. Mirrors `CircleGame` in src/api/v1/schemas.ts. */
+export interface CircleGame {
+  id: string;
+  name: string;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  defaultDurationMinutes: number | null;
+  staging: boolean;
+  tables: { id: string; name: string }[];
+}
+
+export type CircleGameInput = Partial<Omit<CircleGame, "id" | "tables">> & { name: string };
+
+export const useCircleGames = (id: string) =>
+  useQuery({
+    queryKey: ["circle-games", id],
+    queryFn: () => api<{ games: CircleGame[] }>(`/api/v1/circles/${encodeURIComponent(id)}/games`),
+    select: (data) => data.games,
+    retry: false,
+  });
+
+/** Adds a game (no gameId), changes one, or deletes one (remove); the answer is the circle's games now. */
+export function useCircleGameEdit(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ gameId, remove, input }: { gameId?: string; remove?: boolean; input?: CircleGameInput }) => {
+      const base = `/api/v1/circles/${encodeURIComponent(id)}/games`;
+      if (!gameId) return api<{ games: CircleGame[] }>(base, { method: "POST", body: input });
+      return api<{ games: CircleGame[] }>(`${base}/${encodeURIComponent(gameId)}`, { method: remove ? "DELETE" : "PUT", body: remove ? {} : input });
+    },
+    onSuccess: (data) => {
+      client.setQueryData(["circle-games", id], data);
+      void client.invalidateQueries({ queryKey: ["games"] });
+      void client.invalidateQueries({ queryKey: ["campaign-plan"] });
+    },
+  });
+}
+
+/** Makes a forming table in a circle you run; the answer is its id. */
+export function useMakeTable(circleId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; gameId?: string }) =>
+      api<{ id: string }>(`/api/v1/circles/${encodeURIComponent(circleId)}/campaigns`, { method: "POST", body: input }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["my-tables"] });
+      void client.invalidateQueries({ queryKey: ["circle-games", circleId] });
+      void client.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+}

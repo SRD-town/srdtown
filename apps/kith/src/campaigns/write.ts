@@ -97,6 +97,7 @@ export async function createCampaign(
   env: Env,
   input: CampaignInput,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<string> {
   // Required on a create in a way they are not on an edit. Without this, a body
   // with no kind reached the NOT NULL constraint as a 500, and one with no name
@@ -122,8 +123,8 @@ export async function createCampaign(
   await d.batch([
     d.insert(schema.campaigns).values({
       id,
-      // The console's circle: a campaign made there is `HOME_CIRCLE`'s.
-      circleId: HOME_CIRCLE,
+      // The circle it was made in: the dashboard names it; the console's is `HOME_CIRCLE`.
+      circleId,
       name: input.name,
       kind: input.kind,
       ...columns(input),

@@ -564,3 +564,16 @@ export const CampaignRecord = z
   })
   .openapi("CampaignRecord");
 export type CampaignRecord = z.infer<typeof CampaignRecord>;
+
+/** One of a circle's games, with the tables that play it, for its Games page. */
+export const CircleGame = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    minPlayers: z.number().int().nullable(),
+    maxPlayers: z.number().int().nullable(),
+    defaultDurationMinutes: z.number().int().nullable(),
+    staging: z.boolean(),
+    tables: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "The tables that play it: it can't be deleted while any do." }),
+  })
+  .openapi("CircleGame");

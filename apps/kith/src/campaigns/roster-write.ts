@@ -193,6 +193,7 @@ export async function putGame(
   id: string | undefined,
   input: GameInput,
   actor: string,
+  circleId: string = HOME_CIRCLE,
 ): Promise<string> {
   validateGame(input);
 
@@ -202,9 +203,9 @@ export async function putGame(
     .from(schema.games)
     .where(eq(schema.games.id, gameId))
     .get();
-  // The console writes `HOME_CIRCLE`'s games. A slug another circle already
-  // holds is theirs: writing it would rename their game, not make a new one.
-  if (before && circleOf(before) !== HOME_CIRCLE) {
+  // A game is written in one circle (the console's is `HOME_CIRCLE`). A slug
+  // another circle already holds is theirs: writing it would rename their game.
+  if (before && circleOf(before) !== circleId) {
     throw new InvalidGame("another circle already has a game by that name; give this one another name");
   }
   if (
@@ -230,9 +231,9 @@ export async function putGame(
   await d.batch([
     d
       .insert(schema.games)
-      // A game made in the console is `HOME_CIRCLE`'s. An edit keeps the
-      // circle it has: `row` carries none, so the update never moves it.
-      .values({ id: gameId, circleId: HOME_CIRCLE, ...row })
+      // A game is made in the circle that asked. An edit keeps the circle it
+      // has: `row` carries none, so the update never moves it.
+      .values({ id: gameId, circleId, ...row })
       .onConflictDoUpdate({
         target: schema.games.id,
         set: { ...row, updatedAt: sql`(unixepoch())` },
