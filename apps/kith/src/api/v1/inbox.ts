@@ -62,6 +62,8 @@ function actsMemo(env: Env, userId: string) {
     let answer = memo.get(key);
     if (!answer) {
       answer = canAct(env, userId, campaignId ? { circleId, campaignId } : { circleId });
+      // Logged once per circle and table, however many items wait on it.
+      answer.catch((error: unknown) => console.warn("inbox: canAct failed", circleId, campaignId ?? "", error));
       memo.set(key, answer);
     }
     return answer;
@@ -80,25 +82,20 @@ async function hearsAbout(
   acts: ReturnType<typeof actsMemo>,
   { strict = false }: { strict?: boolean } = {},
 ): Promise<boolean> {
-  let runs: boolean;
-  try {
-    runs = await acts(game.circleId, game.campaignId);
-  } catch (error) {
-    // Discord can't say whether they hold the circle's role. Reading the inbox,
-    // Kith's own rows still answer (owner, organisers, the table's GMs), so an
-    // outage hides an alert from role-only organisers at most, never the whole
-    // inbox from everybody. Acting on one (`strict`), the failure stands.
-    if (strict) throw error;
-    console.warn("inbox: role check failed; answering from Kith's rows", game.circleId, error);
-    runs = await canAct(env, userId, {
-      circleId: game.circleId,
-      ...(game.campaignId ? { campaignId: game.campaignId } : {}),
-      memberRoles: [],
-    }).catch(() => false);
-  }
+  // `canAct` asks Discord last, after Kith's own rows (owner, organisers, the
+  // table's GMs) have said no, so a failure here means only "can't tell whether
+  // they hold the role". Reading the inbox, that is "no" for this one item,
+  // never a broken inbox; the GM and admin below still answer. Acting on one
+  // (`strict`), a "no" that rests on the failure is the failure.
+  let failed: unknown;
+  const runs = await acts(game.circleId, game.campaignId).catch((error: unknown) => {
+    failed = error;
+    return false;
+  });
   if (runs) return true;
-  if ((await runnerOf(env, game)) !== undefined) return false;
-  return (await adminUser(env, game.circleId)) === userId;
+  const hears = (await runnerOf(env, game)) === undefined && (await adminUser(env, game.circleId)) === userId;
+  if (!hears && strict && failed !== undefined) throw failed;
+  return hears;
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
