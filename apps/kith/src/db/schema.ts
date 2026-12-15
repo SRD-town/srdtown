@@ -925,11 +925,17 @@ export const discordTokens = sqliteTable('discord_tokens', {
  * `retired_at` until the cookie would have run out (both unix seconds), when
  * the clock sweeps the row. Dropped with `discord_tokens`.
  */
-export const retiredSessionCookies = sqliteTable('retired_session_cookies', {
-  hash: text('hash').primaryKey(),
-  retiredAt: integer('retired_at').notNull(),
-  expiresAt: integer('expires_at').notNull()
-})
+export const retiredSessionCookies = sqliteTable(
+  'retired_session_cookies',
+  {
+    hash: text('hash').primaryKey(),
+    retiredAt: integer('retired_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    /** The kit session it was swapped for (derived from the cookie), so signing out of that retires it too. */
+    sessionId: text('session_id')
+  },
+  t => [index('retired_session_cookies_by_session').on(t.sessionId)]
+)
 
 /**
  * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own

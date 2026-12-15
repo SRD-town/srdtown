@@ -204,15 +204,22 @@ export async function endSession(
 ): Promise<void> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return
-  if (KIT_TOKEN.test(raw)) return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
+  const nowSec = Math.floor(now.getTime() / 1000)
+  if (KIT_TOKEN.test(raw)) {
+    // A session an old cookie was swapped for: that cookie is retired now too,
+    // so neither it nor a swap still on its way brings the session back.
+    await db(env)
+      .update(schema.retiredSessionCookies)
+      .set({ retiredAt: sql`min(retired_at, ${nowSec})` })
+      .where(eq(schema.retiredSessionCookies.sessionId, await sha256Hex(raw)))
+    return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
+  }
   // An old signed cookie is retired now, until it would have run out anyway,
   // so it is never swapped again; and the session it was swapped for, if it
   // was, ends with it.
-  await retire(env, raw, now, Math.floor(now.getTime() / 1000))
-  await sqlOf(env).run(
-    `delete from ${SIGN_IN_TABLES.sessions} where id = ?`,
-    await swappedId(env, raw)
-  )
+  const id = await swappedId(env, raw)
+  await retire(env, raw, now, nowSec, id)
+  await sqlOf(env).run(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`, id)
 }
 
 /**
@@ -276,41 +283,39 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     .from(schema.retiredSessionCookies)
     .where(eq(schema.retiredSessionCookies.hash, hash))
     .get()
-  // Swapped already, in its grace minute (legacyUser has checked its session
-  // stands): the same cookie again, and no new session.
-  if (swapped) return kitSessionCookie(token)
+  const id = await sha256Hex(token)
+  const { sessions } = SIGN_IN_TABLES
+  const stands = async () =>
+    Boolean(await sqlOf(env).first<{ id: string }>(`select id from ${sessions} where id = ?`, id))
+  // Swapped already, in its grace minute: the same cookie again, and no new
+  // session, while that session still stands (a sign-out may just have ended it).
+  if (swapped) return (await stands()) ? kitSessionCookie(token) : undefined
   const at = now.getTime()
   const accountId = await kithAccount(env, userId, now)
-  const { sessions } = SIGN_IN_TABLES
   await sqlOf(env).run(
     `delete from ${sessions} where account_id = ? and expires_at <= ?`,
     accountId,
     at
   )
-  // Never once the cookie is retired: a sign-out while this swap was on its
-  // way has deleted this very session, and must not see it back.
-  const id = await sha256Hex(token)
+  // Never once a sign-out has retired the cookie (its time has come, by the
+  // database's clock at the insert, where a swap's grace is still ahead): it
+  // deleted this very session, and must not see it back.
   await sqlOf(env).run(
     `insert into ${sessions} (id, account_id, expires_at)
      select ?, ?, ? where not exists (
-       select 1 from retired_session_cookies where hash = ? and retired_at <= ?
+       select 1 from retired_session_cookies where hash = ? and retired_at <= unixepoch()
      ) on conflict (id) do nothing`,
     id,
     accountId,
     at + SESSION_MS,
-    hash,
-    Math.floor(at / 1000)
+    hash
   )
-  const opened = await sqlOf(env).first<{ id: string }>(
-    `select id from ${sessions} where id = ?`,
-    id
-  )
-  if (!opened || !(await stillHeld(env, userId, token))) return undefined
+  if (!(await stands()) || !(await stillHeld(env, userId, token))) return undefined
   // Retired once the session stands (a swap that fails leaves the old cookie
   // to try again), after a minute for the requests already on their way with
   // it: so signing out of the kit session leaves no old copy that gets back
   // in. Per cookie, so the person's other browsers swap theirs on their own.
-  await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS)
+  await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, id)
   return kitSessionCookie(token)
 }
 
@@ -318,12 +323,23 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
 const SWAP_GRACE_SECONDS = 60
 
 /** An old signed cookie retired from `from` (unix seconds) until it would have run out. */
-async function retire(env: Env, raw: string, now: Date, from: number): Promise<void> {
+async function retire(
+  env: Env,
+  raw: string,
+  now: Date,
+  from: number,
+  sessionId: string
+): Promise<void> {
   const claim = await readSessionClaim(env, raw, now)
   if (!claim) return
   await db(env)
     .insert(schema.retiredSessionCookies)
-    .values({ hash: await sha256Hex(raw), retiredAt: from, expiresAt: claim.expiresAt })
+    .values({
+      hash: await sha256Hex(raw),
+      retiredAt: from,
+      expiresAt: claim.expiresAt,
+      sessionId
+    })
     .onConflictDoUpdate({
       target: schema.retiredSessionCookies.hash,
       set: { retiredAt: sql`min(retired_at, excluded.retired_at)` }
