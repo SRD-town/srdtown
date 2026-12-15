@@ -48,7 +48,7 @@ export function CircleSettingsTab() {
           </div>
           <div className="panel-body stack" style={{ gap: 20 }}>
             {settings.data.map((field) => (
-              <SettingRow key={`${id}:${field.key}`} circleId={id} field={field} busy={edit.isPending} save={(value) => edit.mutate({ key: field.key, value })} />
+              <SettingRow key={`${id}:${field.key}`} circleId={id} field={field} busy={edit.isPending} save={(value, done) => edit.mutate({ key: field.key, value }, done ? { onSuccess: done } : {})} />
             ))}
           </div>
         </section>
@@ -149,12 +149,12 @@ function TestCircle({ id }: { id: string }) {
 
 const shown = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : value === null || value === undefined ? "" : String(value));
 
-function SettingRow(props: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+function SettingRow(props: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string, done?: () => void) => void }) {
   return props.field.kind === "person" && props.field.writable ? <PersonSettingRow {...props} /> : <FieldSettingRow {...props} />;
 }
 
 /** A person setting (the admin): who it is now, by name where Kith knows them, and a search to pick somebody else. */
-function PersonSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+function PersonSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string, done?: () => void) => void }) {
   const now = shown(field.value);
   const people = useCircleOrganisers(circleId).data;
   const known = [people?.owner, ...(people?.organisers ?? []), ...(people?.candidates ?? [])].find((p) => p?.id === now);
@@ -172,7 +172,7 @@ function PersonSettingRow({ circleId, field, busy, save }: { circleId: string; f
   );
 }
 
-function FieldSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+function FieldSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string, done?: () => void) => void }) {
   const [draft, setDraft] = useState(shown(field.value));
   const changed = draft.trim() !== shown(field.value);
   const inputId = `setting-${field.key}`;
@@ -186,7 +186,14 @@ function FieldSettingRow({ circleId, field, busy, save }: { circleId: string; fi
         <div className="field" style={{ flex: "1 1 260px" }}>
           <label htmlFor={inputId}>{field.label}</label>
           {field.writable && (field.kind === "channel" || field.kind === "role") ? (
-            <ServerSelect circleId={circleId} id={inputId} what={field.kind} value={draft} onChange={setDraft} />
+            <ServerSelect
+              circleId={circleId}
+              id={inputId}
+              what={field.kind}
+              value={draft}
+              onChange={setDraft}
+              blank={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : "Not set"}
+            />
           ) : (
             <input
               id={inputId}

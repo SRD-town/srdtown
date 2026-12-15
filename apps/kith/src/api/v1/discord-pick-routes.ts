@@ -133,7 +133,7 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
     if (guildId) {
       const members = await throughGovernor(c.env, guildId, () => searchGuildMembers(c.env, guildId, q)).catch(() => []);
       for (const m of members) {
-        found.set(m.user.id, { id: m.user.id, name: m.user.global_name ?? m.user.username, avatarUrl: avatarUrl(m.user.id, m.user.avatar) });
+        found.set(m.user.id, { id: m.user.id, name: m.nick ?? m.user.global_name ?? m.user.username, avatarUrl: avatarUrl(m.user.id, m.user.avatar) });
       }
     }
 

@@ -144,6 +144,8 @@ export function getGuildMember(env: BotAuth, guildId: string, userId: string) {
  * just means "can't tell".
  */
 export interface SearchedMember {
+  /** Their name in this server, when they set one. */
+  nick?: string | null;
   user: { id: string; username: string; global_name?: string | null; avatar?: string | null };
 }
 

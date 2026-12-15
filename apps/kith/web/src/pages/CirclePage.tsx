@@ -210,7 +210,7 @@ function CircleBody({ id }: { id: string }) {
               ))}
             </ul>
             {data.organisers.length === 0 ? <p className="empty">Nobody organises it beside its owner yet.</p> : null}
-            <AddOrganiser circleId={id} busy={edit.isPending} add={(userId) => edit.mutate({ userId })} />
+            <AddOrganiser circleId={id} candidates={data.candidates} busy={edit.isPending} add={(userId, done) => edit.mutate({ userId }, { onSuccess: done })} />
           </div>
         </section>
       ) : null}
@@ -229,6 +229,6 @@ function Face({ person }: { person: Person }) {
 }
 
 /** Somebody in its server or at its tables, found by name; a pasted id still works for anybody else. */
-function AddOrganiser({ circleId, busy, add }: { circleId: string; busy: boolean; add: (userId: string) => void }) {
-  return <PersonPick circleId={circleId} id="add-organiser" label="Add an organiser" action="Add organiser" busy={busy} onPick={add} />;
+function AddOrganiser({ circleId, candidates, busy, add }: { circleId: string; candidates: Person[]; busy: boolean; add: (userId: string, done: () => void) => void }) {
+  return <PersonPick circleId={circleId} id="add-organiser" label="Add an organiser" action="Add organiser" busy={busy} suggestions={candidates} onPick={add} />;
 }

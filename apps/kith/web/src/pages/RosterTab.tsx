@@ -53,7 +53,7 @@ export function RosterTab() {
             ) : (
               <p className="empty">Nobody is on it yet.</p>
             )}
-            <AddMember circleId={circleId} busy={edit.isPending} add={(userId) => edit.mutate({ userId, role: "player" })} />
+            <AddMember circleId={circleId} busy={edit.isPending} add={(userId, done) => edit.mutate({ userId, role: "player" }, { onSuccess: done })} />
           </div>
         </section>
       ) : null}
@@ -125,6 +125,6 @@ function Row({
 }
 
 /** Anybody in the server, found by name; a pasted id still works for somebody the search can't see. */
-function AddMember({ circleId, busy, add }: { circleId: string | undefined; busy: boolean; add: (userId: string) => void }) {
+function AddMember({ circleId, busy, add }: { circleId: string | undefined; busy: boolean; add: (userId: string, done: () => void) => void }) {
   return <PersonPick circleId={circleId} id="add-member" label="Add a player" action="Add as a player" busy={busy} onPick={add} />;
 }
