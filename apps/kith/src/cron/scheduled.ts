@@ -39,15 +39,16 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // Every RUNNING campaign with a cadence, out to the horizon. It inserts
         // and never updates, and the ids are derived, so running it twice in an
         // hour is free and running it after an outage catches up by itself.
-        await materialiseHorizon(env, new Date(event.scheduledTime))
         // Kith keeps no Discord token: any pair the Worker before the kit's
         // sign-in wrote while that release went out is blanked within the hour.
+        // First, and on its own, so nothing after it can skip it.
         try {
           await blankDiscordTokens(env)
           await pruneRetiredCookies(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('sign-in: could not tidy old sessions', error)
         }
+        await materialiseHorizon(env, new Date(event.scheduledTime))
         // Then the server's event list is made to match: every upcoming
         // session that should have an event gets one (or keeps it in step),
         // and every event that should not be there comes down. Hourly, so

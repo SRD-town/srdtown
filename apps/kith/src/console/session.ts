@@ -179,13 +179,17 @@ export async function openKithSession(env: Env, userId: string, now: Date): Prom
  * The session the cookie names is ended: signing out, and signing in again
  * over it (as the kit's own sign-in does).
  */
-export async function endSession(env: Env, cookieHeader: string | undefined): Promise<void> {
+export async function endSession(
+  env: Env,
+  cookieHeader: string | undefined,
+  now: Date = new Date()
+): Promise<void> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return
   if (KIT_TOKEN.test(raw)) return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
   // An old signed cookie has no row to close: it is retired now, until it
   // would have run out anyway, so it is never swapped again.
-  await retire(env, raw, Math.floor(Date.now() / 1000))
+  await retire(env, raw, Math.floor(now.getTime() / 1000))
 }
 
 /**
@@ -230,14 +234,22 @@ const swapping = new Map<string, Promise<string | undefined>>()
 async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
-  const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
-  if (!token) return undefined
-  // Retired once the browser holds its kit session, after a minute for the
-  // requests already on their way with it: so signing out of the kit session
-  // leaves no old copy that gets back in. Per cookie, so the person's other
-  // browsers swap theirs on their own next visit.
+  // Swapped already (by an earlier request, or on another isolate): the
+  // browser has its kit cookie, or is about to; no second session.
+  const hash = await sha256Hex(raw)
+  const swapped = await db(env)
+    .select({ hash: schema.retiredSessionCookies.hash })
+    .from(schema.retiredSessionCookies)
+    .where(eq(schema.retiredSessionCookies.hash, hash))
+    .get()
+  if (swapped) return undefined
+  // Retired first, once the browser holds its kit session, after a minute for
+  // the requests already on their way with it: so signing out of the kit
+  // session leaves no old copy that gets back in. Per cookie, so the person's
+  // other browsers swap theirs on their own next visit.
   await retire(env, raw, Math.floor(now.getTime() / 1000) + SWAP_GRACE_SECONDS)
-  return kitSessionCookie(token)
+  const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
+  return token ? kitSessionCookie(token) : undefined
 }
 
 /** How long an old cookie still reads after its swap, for the requests already on their way. */

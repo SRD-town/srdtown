@@ -217,3 +217,12 @@ describe('share links', () => {
     expect(() => createShares(db, { table: 'x; drop table accounts' })).toThrow('plain SQL name')
   })
 })
+
+describe('sharesSql', () => {
+  test("references a site's own accounts table, and refuses one that is not a plain name", () => {
+    expect(sharesSql({ accounts: 'sign_in_accounts' })).toContain(
+      'references sign_in_accounts(account_id)'
+    )
+    expect(() => sharesSql({ accounts: 'accounts; drop table x' })).toThrow('not a plain SQL name')
+  })
+})
