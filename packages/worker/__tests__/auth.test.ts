@@ -9,7 +9,7 @@ import {
   waitingFor
 } from '../src/auth'
 import { SIGN_IN_SQL, TEST_SIGN_IN_SQL } from '../src/d1'
-import { seedAccounts, testDatabase } from '../src/d1/testing'
+import { seedAccounts, seedAccountsIn, testDatabase } from '../src/d1/testing'
 
 const ORIGIN = 'https://site.example'
 let discordUser: Record<string, unknown>
@@ -599,6 +599,15 @@ describe('tables', () => {
     expect(sql.sqlite.query('select count(*) as n from sessions').get()).toEqual({ n: 0 })
     await answer(post(AUTH_PATHS.signOut, cookie), c)
     expect(sql.sqlite.query('select count(*) as n from sign_in_sessions').get()).toEqual({ n: 0 })
+    seedAccountsIn(
+      sql,
+      { accounts: 'sign_in_accounts', sessions: 'sign_in_sessions' },
+      {
+        accountId: 'a2',
+        discordId: '2'
+      }
+    )
+    expect(sql.sqlite.query('select count(*) as n from sign_in_accounts').get()).toEqual({ n: 2 })
   })
 
   test('a table name that is not a plain identifier is refused', () => {

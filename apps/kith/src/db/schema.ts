@@ -912,10 +912,9 @@ export const auditLog = sqliteTable(
  */
 /**
  * Retired: the Discord token pair Kith kept before it moved onto the kit's
- * sign-in. Nothing writes it now. A cookie from before that move still needs
- * its row to be swapped for a kit session (`src/console/session.ts`), which
- * deletes the row; the table is dropped in a later release, once the Worker
- * that read it is gone.
+ * sign-in. Nothing writes it now, and migration 0042 blanked the tokens. A
+ * cookie from before that move still needs its row to be swapped for a kit
+ * session (`src/console/session.ts`); the table is dropped in a later release.
  */
 export const discordTokens = sqliteTable('discord_tokens', {
   userId: text('user_id')

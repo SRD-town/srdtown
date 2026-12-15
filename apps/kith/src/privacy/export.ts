@@ -48,7 +48,8 @@ export async function exportUserData(
     circleVisits,
     serverRequests,
     pollResponses,
-    circlesYouOrganise
+    circlesYouOrganise,
+    signIn
   ] = await Promise.all([
     d
       .select()
@@ -91,6 +92,23 @@ export async function exportUserData(
       .select()
       .from(schema.circleOrganisers)
       .where(eq(schema.circleOrganisers.userId, discordId))
+      .all(),
+    // Their sign-in account, and when each browser's session runs out; never a
+    // session's id, which is the hash a cookie is checked against.
+    d
+      .select({
+        name: schema.signInAccounts.name,
+        avatarUrl: schema.signInAccounts.avatarUrl,
+        createdAt: schema.signInAccounts.createdAt,
+        updatedAt: schema.signInAccounts.updatedAt,
+        sessionExpiresAt: schema.signInSessions.expiresAt
+      })
+      .from(schema.signInAccounts)
+      .leftJoin(
+        schema.signInSessions,
+        eq(schema.signInSessions.accountId, schema.signInAccounts.accountId)
+      )
+      .where(eq(schema.signInAccounts.discordId, discordId))
       .all()
   ])
 
@@ -110,6 +128,17 @@ export async function exportUserData(
     circleVisits,
     serverRequests,
     pollResponses,
-    circlesYouOrganise
+    circlesYouOrganise,
+    signIn: signIn[0]
+      ? {
+          name: signIn[0].name,
+          avatarUrl: signIn[0].avatarUrl,
+          createdAt: signIn[0].createdAt,
+          updatedAt: signIn[0].updatedAt,
+          sessionsExpireAt: signIn.flatMap(row =>
+            row.sessionExpiresAt === null ? [] : [row.sessionExpiresAt]
+          )
+        }
+      : null
   }
 }

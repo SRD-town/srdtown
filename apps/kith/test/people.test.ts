@@ -166,8 +166,13 @@ describe('Download my data', () => {
       seats: unknown[]
       attendance: unknown[]
       apiTokens: { name: string }[]
+      signIn: { sessionsExpireAt: number[] } | null
     }
     expect(data.user.discordId).toBe(ADA)
+    // The sign-in this request came with, but never a session's id (its hash).
+    expect(data.signIn?.sessionsExpireAt).toHaveLength(1)
+    const ids = await env.DB.prepare('SELECT id FROM sign_in_sessions').all<{ id: string }>()
+    for (const { id } of ids.results) expect(body).not.toContain(id)
     expect(data.seats).toHaveLength(2)
     expect(data.attendance).toHaveLength(2)
     expect(data.apiTokens).toEqual([expect.objectContaining({ name: 'obs' })])

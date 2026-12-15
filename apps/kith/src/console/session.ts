@@ -51,7 +51,10 @@ export async function sessionFrom(
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
   if (KIT_TOKEN.test(raw)) {
-    const found = await readSession(sqlOf(env), raw, now.getTime(), false, SIGN_IN_TABLES)
+    // Renewed as it is read, in its second half; the middleware sets the cookie
+    // again (`swapOrRenew`), so any route that asks who is calling keeps it alive.
+    const found = await readSession(sqlOf(env), raw, now.getTime(), true, SIGN_IN_TABLES)
+    if (found?.renewed) renewed.add(raw)
     const userId = found?.account.discordId
     return userId ? { userId } : undefined
   }
@@ -156,34 +159,31 @@ export async function endSession(env: Env, cookieHeader: string | undefined): Pr
 export async function swapOrRenew(
   env: Env,
   cookieHeader: string | undefined,
-  now: Date,
-  renew: boolean
+  now: Date
 ): Promise<string | undefined> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
-  if (KIT_TOKEN.test(raw)) {
-    if (!renew) return undefined
-    const found = await readSession(sqlOf(env), raw, now.getTime(), true, SIGN_IN_TABLES)
-    return found?.renewed ? kitSessionCookie(raw) : undefined
-  }
-  return (await (swapping.get(raw) ?? swap(env, raw, now))) ?? undefined
+  // Renewed while this request read it (`sessionFrom`): no second read.
+  if (KIT_TOKEN.test(raw)) return renewed.delete(raw) ? kitSessionCookie(raw) : undefined
+  const inFlight = swapping.get(raw)
+  if (inFlight) return inFlight
+  const cookie = swap(env, raw, now).finally(() => swapping.delete(raw))
+  swapping.set(raw, cookie)
+  return cookie
 }
+
+/** Kit sessions renewed while a request read them, waiting for its middleware to set the cookie. */
+const renewed = new Set<string>()
 
 /**
  * One swap per old cookie at a time, per isolate: the dashboard asks for
  * several things at once, and each would otherwise open a session of its own
- * that the browser then drops (it keeps the last cookie set).
+ * that the browser then drops (it keeps the last cookie set). A request on
+ * another isolate can still open one; it is never used and runs out in 30 days.
  */
 const swapping = new Map<string, Promise<string | undefined>>()
 
-function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
-  const work = (async () => {
-    const userId = await legacyUser(env, raw, now)
-    if (!userId) return undefined
-    // The pair stays until `discord_tokens` is dropped: another request in
-    // flight with this cookie may still be reading it.
-    return kitSessionCookie(await openKithSession(env, userId, now))
-  })().finally(() => swapping.delete(raw))
-  swapping.set(raw, work)
-  return work
+async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
+  const userId = await legacyUser(env, raw, now)
+  return userId ? kitSessionCookie(await openKithSession(env, userId, now)) : undefined
 }

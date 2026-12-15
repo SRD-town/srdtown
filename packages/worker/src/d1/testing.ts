@@ -8,6 +8,7 @@ import { Database } from 'bun:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SIGN_IN_SQL } from './migrations'
+import { SIGN_IN_TABLES, type SignInTables, signInTables } from '../auth/store'
 import type { RoomRow, RoomSql, RoomValue } from '../rooms/sql'
 import type { D1Like, D1Statement, Sql, SqlValue } from './sql'
 
@@ -84,10 +85,20 @@ export function seedAccounts(
   db: TestDatabase,
   ...accounts: { accountId: string; discordId: string; name?: string | null }[]
 ): void {
+  seedAccountsIn(db, SIGN_IN_TABLES, ...accounts)
+}
+
+/** {@link seedAccounts}, into a site's own accounts table (`AuthConfig.tables`). */
+export function seedAccountsIn(
+  db: TestDatabase,
+  tables: SignInTables,
+  ...accounts: { accountId: string; discordId: string; name?: string | null }[]
+): void {
+  const { accounts: table } = signInTables(tables)
   for (const a of accounts)
     db.sqlite
       .query(
-        `insert into accounts (account_id, discord_id, name, created_at, updated_at)
+        `insert into ${table} (account_id, discord_id, name, created_at, updated_at)
          values (?, ?, ?, 0, 0)`
       )
       .run(a.accountId, a.discordId, a.name ?? null)
