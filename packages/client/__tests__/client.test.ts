@@ -48,6 +48,25 @@ describe('kithClient', () => {
     expect(JSON.parse(sent?.body ?? '')).toEqual({ intent: 'in', note: 'late' })
   })
 
+  test('presses the stop sign with a POST and no body', async () => {
+    const answer = {
+      id: 'p1',
+      posted: true,
+      unconfirmed: false,
+      emailed: true,
+      postGaveUp: false,
+      emailGaveUp: false
+    }
+    const f = fake(200, answer)
+    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
+    expect(await client.stop('camp/1')).toEqual(answer)
+    expect(f.seen[0]).toMatchObject({
+      method: 'POST',
+      url: 'https://kith.test/api/v1/homes/camp%2F1/stop',
+      body: ''
+    })
+  })
+
   test('throws a refusal as a KithError with its code', async () => {
     const client = kithClient({
       fetch: fake(404, { error: { code: 'not_found', message: 'No such campaign.' } }).fetch
@@ -95,14 +114,16 @@ describe('the contract', () => {
       client.poll('x'),
       client.rsvp('x', { intent: 'out' }),
       client.answerPoll('x', { dates: [] }),
-      client.directory()
+      client.directory(),
+      client.stop('x')
     ])
     const routes = doc.paths as Record<string, Record<string, unknown>>
     for (const sent of f.seen) {
       const path = new URL(sent.url).pathname
         .replace('/api/v1', '')
         .replace(/\/x(?=\/|$)/g, '/{id}')
-      expect(routes[path]?.[sent.method.toLowerCase()], `${sent.method} ${path}`).toBeDefined()
+      const route = routes[path] ?? routes[path.replace('{id}', '{slug}')]
+      expect(route?.[sent.method.toLowerCase()], `${sent.method} ${path}`).toBeDefined()
     }
     const codes = doc.components.schemas.Error.properties.error.properties.code.enum
     for (const code of codes) {
