@@ -14,6 +14,7 @@ import kithtown, {
   homeProblems,
   linksIn,
   missingHead,
+  notFoundProblems,
   pathProblem,
   readBuild,
   redirectProblems,
@@ -244,8 +245,18 @@ describe('home and head', () => {
       'dead link: / → /gone/'
     ])
     expect(
-      refusals(pages, known, { home: false, head: false, deadLinks: { allow: ['/gone'] } })
+      refusals(pages, known, {
+        home: false,
+        head: false,
+        deadLinks: { allow: ['/gone'] }
+      })
     ).toEqual([])
+    expect(
+      refusals(pages, known, { home: false, head: false, deadLinks: false, notFound: true })
+    ).toEqual(['the build has no 404 page (404.html): add src/pages/404.astro, prerendered'])
+    expect(notFoundProblems(facts(['/404.html']))).toEqual([])
+    // A route the server renders is not the file the asset server reads.
+    expect(notFoundProblems(facts([], { onDemand: [/^\/404\/?$/] }))).toHaveLength(1)
   })
 })
 
@@ -475,6 +486,7 @@ describe('the integration hooks', () => {
         join(dir, 'index.html'),
         '<html><head><title>x</title><style></style></head></html>'
       )
+      await writeFile(join(dir, '404.html'), '<html><head><title>Not found</title></head></html>')
       const run = async (routes: unknown[]) => {
         const hooks = kithtown({
           game,
@@ -984,7 +996,7 @@ describe('refusals with ignore', () => {
       }
     ]
     const known: SiteFacts = {
-      files: new Set(['/index.html', '/a.css', '/elsewhere/index.html']),
+      files: new Set(['/index.html', '/404.html', '/a.css', '/elsewhere/index.html']),
       redirects: new Set(),
       onDemand: []
     }
@@ -996,7 +1008,7 @@ describe('refusals with ignore', () => {
     expect(
       refusals(
         pages.slice(0, 1),
-        { ...known, files: new Set(['/index.html', '/a.css']) },
+        { ...known, files: new Set(['/index.html', '/404.html', '/a.css']) },
         { ignore: ['/elsewhere'] }
       )
     ).toEqual(['dead link: / → /elsewhere/'])

@@ -115,6 +115,30 @@ describe('an Astro build with kithtown()', () => {
     expect(await read(outDir, 'api/info.json')).toContain('"lantern-hollow"')
   }, 60_000)
 
+  test('notFound: true refuses a build with no 404 page', async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-build-'))
+    outs.push(outDir)
+    const error = await build({
+      root: fileURLToPath(new URL('./fixture-public/', import.meta.url)),
+      outDir,
+      logLevel: 'silent',
+      integrations: [kithtown({ game, sitemap: false, refuse: { notFound: true } })]
+    }).catch((e: unknown) => e)
+    expect((error as BuildRefusal).problems).toEqual([
+      'the build has no 404 page (404.html): add src/pages/404.astro, prerendered'
+    ])
+  }, 60_000)
+
+  test('headers: the baseline goes into _headers; off by default', async () => {
+    const plain = await buildSite()
+    expect(await read(plain, '_headers').catch(() => null)).toBeNull()
+    const out = await buildSite({ headers: { 'Permissions-Policy': false } })
+    const text = await read(out, '_headers')
+    expect(text).toContain('/*\n  Strict-Transport-Security: max-age=63072000; includeSubDomains\n')
+    expect(text).toContain('X-Frame-Options: DENY')
+    expect(text).not.toContain('Permissions-Policy')
+  }, 60_000)
+
   test('refuses a redirect chain before the build starts', async () => {
     const error = await buildSite({
       redirects: { '/a/': '/b/', '/b/': '/spells/lantern-light/' }

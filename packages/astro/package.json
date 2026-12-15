@@ -32,6 +32,12 @@
         "default": "./dist/head.js"
       }
     },
+    "./headers": {
+      "import": {
+        "types": "./dist/headers.d.ts",
+        "default": "./dist/headers.js"
+      }
+    },
     "./urlset": {
       "import": {
         "types": "./dist/urlset.d.ts",

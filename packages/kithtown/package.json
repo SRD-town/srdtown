@@ -50,6 +50,12 @@
         "default": "./dist/astro/head/index.js"
       }
     },
+    "./astro/headers": {
+      "import": {
+        "types": "./dist/astro/headers/index.d.ts",
+        "default": "./dist/astro/headers/index.js"
+      }
+    },
     "./astro/urlset": {
       "import": {
         "types": "./dist/astro/urlset/index.d.ts",
