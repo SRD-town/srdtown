@@ -337,6 +337,18 @@ describe('signing in from Discord', () => {
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
   })
 
+  it('signs nobody in from a link still good after Delete my data', async () => {
+    await env.DB.prepare(
+      "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-1001', unixepoch() - 60)"
+    ).run()
+    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
+    await deleteUserData(consoleEnv(), '1001')
+    const response = await postLink(token)
+    expect(response.status).toBe(400)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(await signIns('1001')).toBe(0)
+  })
+
   it('refuses a press posted from another site', async () => {
     const token = await issueLoginToken(consoleEnv(), '1001', new Date())
     const response = await postLink(token, 'https://evil.example')

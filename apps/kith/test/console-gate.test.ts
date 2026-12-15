@@ -233,8 +233,6 @@ describe('the session', () => {
     await env.DB.prepare(`UPDATE ${SIGN_IN_TABLES.sessions} SET expires_at = ?`)
       .bind(Date.now() + 86_400_000)
       .run()
-    // A route that never asks who is calling never pays the read.
-    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toBeNull()
     expect((await api('/api/v1/me', fresh)).headers.get('set-cookie')).toContain(
       fresh.slice(fresh.indexOf('=') + 1)
     )

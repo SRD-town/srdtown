@@ -51,10 +51,8 @@ export async function sessionFrom(
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
   if (KIT_TOKEN.test(raw)) {
-    // Renewed as it is read, in its second half; the middleware sets the cookie
-    // again (`swapOrRenew`), so any route that asks who is calling keeps it alive.
-    const found = await readSession(sqlOf(env), raw, now.getTime(), true, SIGN_IN_TABLES)
-    if (found?.renewed) renewed.add(raw)
+    // Never renews: only the middleware, which sets the cookie again, may.
+    const found = await readSession(sqlOf(env), raw, now.getTime(), false, SIGN_IN_TABLES)
     const userId = found?.account.discordId
     return userId ? { userId } : undefined
   }
@@ -163,17 +161,16 @@ export async function swapOrRenew(
 ): Promise<string | undefined> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
-  // Renewed while this request read it (`sessionFrom`): no second read.
-  if (KIT_TOKEN.test(raw)) return renewed.delete(raw) ? kitSessionCookie(raw) : undefined
+  if (KIT_TOKEN.test(raw)) {
+    const found = await readSession(sqlOf(env), raw, now.getTime(), true, SIGN_IN_TABLES)
+    return found?.renewed ? kitSessionCookie(raw) : undefined
+  }
   const inFlight = swapping.get(raw)
   if (inFlight) return inFlight
   const cookie = swap(env, raw, now).finally(() => swapping.delete(raw))
   swapping.set(raw, cookie)
   return cookie
 }
-
-/** Kit sessions renewed while a request read them, waiting for its middleware to set the cookie. */
-const renewed = new Set<string>()
 
 /**
  * One swap per old cookie at a time, per isolate: the dashboard asks for

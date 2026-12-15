@@ -45,6 +45,17 @@ import { storedWatch } from '../google/watch.ts'
 import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 
+/**
+ * The browser's earlier session, closed as a new one opens (as the kit's own
+ * sign-in does). Best effort: the new session stands even if this fails, and
+ * the earlier one runs out on its own.
+ */
+async function closeEarlier(env: Env, cookie: string | undefined): Promise<void> {
+  await endSession(env, cookie).catch(error =>
+    console.error('sign-in: could not close the earlier session', error)
+  )
+}
+
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
   const url = new URL(path, 'https://kith.invalid')
@@ -286,11 +297,13 @@ export function createApp() {
       new Date()
     )
     if (!userId) return c.html(loginLinkPage(undefined), 400)
-    await endSession(c.env, c.req.header('cookie'))
+    // Only somebody Kith holds: a link still good after Delete my data signs nobody in.
+    const who = await getUser(c.env, userId)
+    if (!who) return c.html(loginLinkPage(undefined), 400)
+    await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, userId, new Date())))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
-    const who = await getUser(c.env, userId)
-    if (who?.username) {
+    if (who.username) {
       try {
         await confirmClaimsFor(c.env, {
           id: userId,
@@ -351,7 +364,7 @@ export function createApp() {
       }
 
       c.header('set-cookie', clear(STATE_COOKIE))
-      await endSession(c.env, c.req.header('cookie'))
+      await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, user.id, new Date())), {
         append: true
       })

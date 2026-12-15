@@ -903,14 +903,6 @@ export const auditLog = sqliteTable(
 )
 
 /**
- * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own
- * names: `sessions` are game sessions here. An account is found by its Discord
- * id, which is what Kith keys everything else by; a session row holds only the
- * SHA-256 of the cookie's token, so a read of the database signs nobody in.
- * Kith keeps no Discord token: the code's access token is used once, to ask
- * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
- */
-/**
  * Retired: the Discord token pair Kith kept before it moved onto the kit's
  * sign-in. Nothing writes it now, and migration 0042 blanked the tokens. A
  * cookie from before that move still needs its row to be swapped for a kit
@@ -926,6 +918,14 @@ export const discordTokens = sqliteTable('discord_tokens', {
   updatedAt: integer('updated_at').notNull().default(now)
 })
 
+/**
+ * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own
+ * names: `sessions` are game sessions here. An account is found by its Discord
+ * id, which is what Kith keys everything else by; a session row holds only the
+ * SHA-256 of the cookie's token, so a read of the database signs nobody in.
+ * Kith keeps no Discord token: the code's access token is used once, to ask
+ * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
+ */
 export const signInAccounts = sqliteTable('sign_in_accounts', {
   accountId: text('account_id').primaryKey(),
   discordId: text('discord_id').unique(),
