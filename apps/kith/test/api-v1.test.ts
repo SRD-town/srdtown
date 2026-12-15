@@ -201,6 +201,7 @@ describe("GET /api/v1/openapi.json", () => {
       "/campaigns/{id}/surveys",
       "/campaigns/{id}/transition",
       "/campaigns/{id}/words",
+      "/circle-pages/{slug}",
       "/circles",
       "/circles/{id}",
       "/circles/{id}/campaigns",

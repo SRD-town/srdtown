@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, lte, notInArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { circleOf } from "../circles/index.ts";
 import { agendaFor, type HubAgendaRow } from "./agenda.ts";
 import { linksFor, pagesFor, type PageSummary, type TableLink } from "./knowledge.ts";
 import { listingFor, type Listing } from "./listings.ts";
@@ -271,18 +272,19 @@ async function campaignRoster(
  * The hub: every campaign the viewer may see. Concluded campaigns come last so
  * their pages are still one click away.
  */
-export async function gamesFor(env: Env, viewer: Viewer, now = new Date()): Promise<GameSummary[]> {
+export async function gamesFor(env: Env, viewer: Viewer, now = new Date(), circleId?: string): Promise<GameSummary[]> {
   const d = db(env);
   const agenda = await agendaFor(env, viewer, "public", now, HORIZON_DAYS);
   const nextFor = (campaignId: string) => agenda.rows.find((r) => r.campaignId === campaignId)?.startsAt ?? null;
 
   const out: GameSummary[] = [];
   const campaignIds = await d
-    .select({ id: schema.campaigns.id })
+    .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId })
     .from(schema.campaigns)
     .orderBy(asc(schema.campaigns.name))
     .all();
-  for (const { id } of campaignIds) {
+  // One circle's games, for its public page; every circle's otherwise.
+  for (const { id } of campaignIds.filter((row) => circleId === undefined || circleOf(row) === circleId)) {
     const listing = await listingFor(env, "campaign", id, viewer);
     if (!listing) continue;
     const mine = listing.mine !== null || (await isMemberOf(env, "campaign", id, viewer.userId));

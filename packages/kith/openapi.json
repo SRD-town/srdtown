@@ -3424,6 +3424,37 @@
           "open"
         ]
       },
+      "CirclePage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameSummary"
+            }
+          },
+          "hidden": {
+            "type": "integer",
+            "description": "Its other live members-only tables, which show only to the people on them."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "games",
+          "hidden"
+        ]
+      },
       "HomeBase": {
         "oneOf": [
           {
@@ -9816,6 +9847,67 @@
                     "asOf",
                     "games"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/circle-pages/{slug}": {
+      "get": {
+        "summary": "A circle's public page: the games of it you may see",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The circle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asOf": {
+                      "type": "integer"
+                    },
+                    "circle": {
+                      "$ref": "#/components/schemas/CirclePage"
+                    }
+                  },
+                  "required": [
+                    "asOf",
+                    "circle"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No circle here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

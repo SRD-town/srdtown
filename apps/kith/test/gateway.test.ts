@@ -201,6 +201,7 @@ describe("writes", () => {
 
   it("lists every write it takes", () => {
     expect(gatewayAllows("GET", "/campaigns/c")).toBe(true);
+    expect(gatewayAllows("GET", "/circle-pages/thursday-mechs")).toBe(true);
     expect(gatewayAllows("GET", "/anything")).toBe(false);
     expect(gatewayAllows("PUT", "/polls/p/response")).toBe(true);
     expect(gatewayAllows("PUT", "/campaigns/c/signup")).toBe(true);

@@ -1,0 +1,83 @@
+import { useParams } from "@tanstack/react-router";
+import { ApiError, useCirclePublicPage, useMe } from "../api.ts";
+import { signInHref } from "../signin.ts";
+import { Header } from "../components/Header.tsx";
+import { GetJarvis } from "../components/GetJarvis.tsx";
+import { GameCard } from "./Games.tsx";
+import { NotFound } from "./NotFound.tsx";
+
+/**
+ * A circle's public page, `/c/<slug>`: its name and the tables of it you may
+ * see, each opening to its own page. Signed out, that is its public tables;
+ * the rest show only to the people on them, so the page says how many.
+ */
+export function CirclePublic() {
+  const { slug } = useParams({ from: "/c/$slug" });
+  const circle = useCirclePublicPage(slug);
+  const me = useMe().data;
+  if (circle.isError) {
+    return circle.error instanceof ApiError && circle.error.status === 404 ? <NotFound /> : <Broken message={circle.error.message} />;
+  }
+  const data = circle.data;
+  const live = data?.games.filter((g) => g.state !== "CONCLUDED") ?? [];
+  const done = data?.games.filter((g) => g.state === "CONCLUDED") ?? [];
+  return (
+    <>
+      <Header />
+      <main className="page" aria-busy={circle.isPending}>
+        {data ? (
+          <>
+            <h1 style={{ fontSize: 40 }}>{data.name}</h1>
+            {data.games.length === 0 && data.hidden === 0 ? <p className="empty">It has no tables yet.</p> : null}
+            {data.games.length === 0 && data.hidden > 0 ? (
+              <p className="empty">
+                None of its tables show to you yet.{" "}
+                {me && !me.signedIn ? (
+                  <>
+                    Most show only to the people on them, so <a href={signInHref()}>sign in with Discord</a>.
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {live.length ? (
+              <div className="grid">
+                {live.map((game) => (
+                  <GameCard key={game.slug} game={game} />
+                ))}
+              </div>
+            ) : null}
+            {data.hidden > 0 && data.games.length > 0 ? (
+              <p className="muted">
+                {data.hidden === 1 ? "One more table shows" : `${data.hidden} more tables show`} only to the people on them.
+              </p>
+            ) : null}
+            {done.length ? (
+              <section className="stack" style={{ gap: 16 }}>
+                <h2>Concluded</h2>
+                <div className="grid">
+                  {done.map((game) => (
+                    <GameCard key={game.slug} game={game} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </>
+        ) : null}
+      </main>
+    </>
+  );
+}
+
+function Broken({ message }: { message: string }) {
+  return (
+    <>
+      <Header />
+      <main className="page">
+        <div className="notice error">
+          <p>{message}</p>
+          <GetJarvis />
+        </div>
+      </main>
+    </>
+  );
+}
