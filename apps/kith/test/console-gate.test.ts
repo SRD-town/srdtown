@@ -7,7 +7,7 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { SIGN_IN_TABLES, sessionFrom } from '../src/console/session.ts'
+import { SIGN_IN_TABLES, blankDiscordTokens, sessionFrom } from '../src/console/session.ts'
 import { issueLoginToken, issueSession } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
@@ -214,10 +214,12 @@ describe('the session', () => {
       userId: '1001'
     })
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
-    // Kith keeps no Discord token: the pair the old cookie stood on is blanked.
+    // Kith keeps no Discord token: the clock blanks any pair left.
+    await blankDiscordTokens(consoleEnv())
     expect(
       await env.DB.prepare('SELECT access_token, refresh_token FROM discord_tokens').first()
     ).toEqual({ access_token: '', refresh_token: '' })
+    expect(await sessionFrom(consoleEnv(), old, later)).toEqual({ userId: '1001' })
     // The person's other browsers still read until they swap theirs.
     expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toEqual({
       userId: '1001'

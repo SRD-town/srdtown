@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { eq } from 'drizzle-orm'
+import { eq, ne } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
@@ -191,14 +191,19 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
   const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
-  if (!token) return undefined
-  // A pair the Worker before this one wrote while the release went out is
-  // blanked too (migration 0042 blanked the rest).
+  return token ? kitSessionCookie(token) : undefined
+}
+
+/**
+ * Every stored Discord token blanked: migration 0042 blanked those there were,
+ * and the hourly clock blanks any the Worker before the kit's sign-in wrote
+ * while that release went out. The rows stay for old cookies' swaps.
+ */
+export async function blankDiscordTokens(env: Env): Promise<void> {
   await db(env)
     .update(schema.discordTokens)
     .set({ accessToken: '', refreshToken: '' })
-    .where(eq(schema.discordTokens.userId, userId))
-  return kitSessionCookie(token)
+    .where(ne(schema.discordTokens.refreshToken, ''))
 }
 
 /**

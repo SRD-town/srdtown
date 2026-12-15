@@ -52,7 +52,7 @@ export interface SignInTables {
 /** The tables `SIGN_IN_SQL` makes. */
 export const SIGN_IN_TABLES: SignInTables = { accounts: 'accounts', sessions: 'sessions' }
 
-const TABLE_NAME = /^[a-z_][a-z0-9_]*$/
+const TABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 /** The names, checked: they are written into the SQL, so only a plain identifier passes. */
 export function signInTables(tables: SignInTables = SIGN_IN_TABLES): SignInTables {

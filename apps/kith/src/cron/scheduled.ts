@@ -4,6 +4,7 @@ import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
+import { blankDiscordTokens } from '../console/session.ts'
 
 /**
  * The clock. One cron expression, every minute, and the four logical schedules
@@ -39,6 +40,13 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // and never updates, and the ids are derived, so running it twice in an
         // hour is free and running it after an outage catches up by itself.
         await materialiseHorizon(env, new Date(event.scheduledTime))
+        // Kith keeps no Discord token: any pair the Worker before the kit's
+        // sign-in wrote while that release went out is blanked within the hour.
+        try {
+          await blankDiscordTokens(env)
+        } catch (error) {
+          console.error('sign-in: could not blank old Discord tokens', error)
+        }
         // Then the server's event list is made to match: every upcoming
         // session that should have an event gets one (or keeps it in step),
         // and every event that should not be there comes down. Hourly, so
