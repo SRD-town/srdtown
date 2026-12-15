@@ -1,19 +1,19 @@
-import { Link } from "@tanstack/react-router";
-import { useIntent, type AgendaRow as Row, type Intent } from "../api.ts";
-import { time } from "../format.ts";
-import { TallySquares } from "./Squares.tsx";
-import { ToTable } from "./To.tsx";
-import { Button } from "@kithtown/ui/react/button";
+import { Link } from '@tanstack/react-router'
+import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
+import { time } from '../format.ts'
+import { TallySquares } from './Squares.tsx'
+import { ToTable } from './To.tsx'
+import { Button } from '@kithtown/ui/react/button'
 
 export function statusOf(row: Row): { label: string; tone: string } {
-  if (row.state === "CANCELLED") return { label: "Called off", tone: "out" };
+  if (row.state === 'CANCELLED') return { label: 'Called off', tone: 'out' }
   if (row.inJeopardy) {
-    const short = row.quorum.required !== null ? row.quorum.required - row.quorum.saidIn : 0;
-    return { label: short > 0 ? `Needs ${short} more` : "Jeopardy", tone: "maybe" };
+    const short = row.quorum.required !== null ? row.quorum.required - row.quorum.saidIn : 0
+    return { label: short > 0 ? `Needs ${short} more` : 'Jeopardy', tone: 'maybe' }
   }
-  if (row.quorum.confirmed || row.state === "CONFIRMED") return { label: "Confirmed", tone: "in" };
-  if (row.state === "LOCKED") return { label: "Locked", tone: "in" };
-  return { label: "Scheduled", tone: "accent" };
+  if (row.quorum.confirmed || row.state === 'CONFIRMED') return { label: 'Confirmed', tone: 'in' }
+  if (row.state === 'LOCKED') return { label: 'Locked', tone: 'in' }
+  return { label: 'Scheduled', tone: 'accent' }
 }
 
 /** One session on the agenda, with your own In / Maybe / Out when it is yours. */
@@ -22,35 +22,35 @@ export function AgendaRow({
   answer = true,
   tally = true,
   simple = false,
-  circle = null,
+  circle = null
 }: {
-  row: Row;
+  row: Row
   /** The circle's name, when the reader has more than one to tell apart. */
-  circle?: string | null;
-  answer?: boolean;
-  tally?: boolean;
+  circle?: string | null
+  answer?: boolean
+  tally?: boolean
   /**
    * One button instead of three. On a roster silence is already "in", so the
    * only thing a player needs to say is that they cannot make it, and take it back.
    */
-  simple?: boolean;
+  simple?: boolean
 }) {
-  const intent = useIntent();
-  const status = statusOf(row);
-  const taking = row.state !== "LOCKED" && row.state !== "CANCELLED" && row.state !== "PLAYED";
-  const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value });
+  const intent = useIntent()
+  const status = statusOf(row)
+  const taking = row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
+  const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
 
   return (
-    <article className={`panel-row${row.inJeopardy ? " jeopardy" : ""}`}>
-      <span className="num" style={{ minWidth: 72, fontSize: 15, whiteSpace: "nowrap" }}>
+    <article className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`}>
+      <span className="num" style={{ minWidth: 72, fontSize: 15, whiteSpace: 'nowrap' }}>
         {time(row.startsAt)}
       </span>
-      <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column' }}>
         {row.campaignId ? (
           <ToTable
             kind="campaign"
             id={row.campaignId}
-            style={{ fontWeight: 600, color: "var(--text)" }}
+            style={{ fontWeight: 600, color: 'var(--text)' }}
           >
             {row.title}
           </ToTable>
@@ -59,7 +59,7 @@ export function AgendaRow({
         )}
         {row.location || circle ? (
           <span className="muted" style={{ fontSize: 12 }}>
-            {[circle, row.location].filter(Boolean).join(" · ")}
+            {[circle, row.location].filter(Boolean).join(' · ')}
           </span>
         ) : null}
       </div>
@@ -71,10 +71,14 @@ export function AgendaRow({
           </span>
         </div>
       ) : null}
-      {row.role === "gm" ? (
+      {row.role === 'gm' ? (
         row.campaignId ? (
           // Where its GM moves it, locks it or calls it off.
-          <Link className="pill lead" to="/tables/$id/sessions/$sessionId" params={{ id: row.campaignId, sessionId: row.sessionId }}>
+          <Link
+            className="pill lead"
+            to="/tables/$id/sessions/$sessionId"
+            params={{ id: row.campaignId, sessionId: row.sessionId }}
+          >
             You run it
           </Link>
         ) : (
@@ -83,22 +87,23 @@ export function AgendaRow({
       ) : null}
       <span className={`pill ${status.tone}`}>{status.label}</span>
       {answer && row.canAnswer && taking && simple ? (
-        row.myIntent === "out" ? (
+        row.myIntent === 'out' ? (
           <div className="row" style={{ gap: 10 }}>
             <span className="pill out">You can't make it</span>
-            <Button size="sm" disabled={intent.isPending} onClick={() => choose("in")}>
+            <Button size="sm" disabled={intent.isPending} onClick={() => choose('in')}>
               Actually, I can
             </Button>
           </div>
         ) : (
-          <Button size="sm" disabled={intent.isPending} onClick={() => choose("out")}>
+          <Button size="sm" disabled={intent.isPending} onClick={() => choose('out')}>
             I can't make it
           </Button>
         )
       ) : null}
       {answer && row.canAnswer && taking && !simple ? (
+        // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
         <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
-          {(["in", "maybe", "out"] as const).map((value) => (
+          {(['in', 'maybe', 'out'] as const).map(value => (
             <Button
               key={value}
               size="sm"
@@ -107,12 +112,16 @@ export function AgendaRow({
               disabled={intent.isPending}
               onClick={() => choose(value)}
             >
-              {value === "in" ? "In" : value === "maybe" ? "Maybe" : "Out"}
+              {value === 'in' ? 'In' : value === 'maybe' ? 'Maybe' : 'Out'}
             </Button>
           ))}
         </div>
       ) : null}
-      {intent.error ? <p className="notice error" style={{ flex: "1 1 100%" }}>{intent.error.message}</p> : null}
+      {intent.error ? (
+        <p className="notice error" style={{ flex: '1 1 100%' }}>
+          {intent.error.message}
+        </p>
+      ) : null}
     </article>
-  );
+  )
 }

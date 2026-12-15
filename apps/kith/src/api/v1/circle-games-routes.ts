@@ -1,15 +1,15 @@
-import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import type { Context } from "hono";
-import { eq } from "drizzle-orm";
-import { circleOf } from "../../circles/index.ts";
-import { GameExists, type GameInput, InvalidGame, putGame } from "../../campaigns/roster-write.ts";
-import { InvalidCampaign, createCampaign } from "../../campaigns/write.ts";
-import { deleteGame, gameRows } from "../../console/games.ts";
-import { db, schema } from "../../db/index.ts";
-import type { Env } from "../../env.ts";
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
-import { CircleGame } from "./schemas.ts";
-import { circleToRun } from "./circle-routes.ts";
+import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import type { Context } from 'hono'
+import { eq } from 'drizzle-orm'
+import { circleOf } from '../../circles/index.ts'
+import { GameExists, type GameInput, InvalidGame, putGame } from '../../campaigns/roster-write.ts'
+import { InvalidCampaign, createCampaign } from '../../campaigns/write.ts'
+import { deleteGame, gameRows } from '../../console/games.ts'
+import { db, schema } from '../../db/index.ts'
+import type { Env } from '../../env.ts'
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { CircleGame } from './schemas.ts'
+import { circleToRun } from './circle-routes.ts'
 
 /**
  * What whoever runs a circle makes in it: a new table, and the circle's games.
@@ -17,203 +17,252 @@ import { circleToRun } from "./circle-routes.ts";
  * only ever wrote `HOME_CIRCLE`'s). Who may is `canAct` on the circle, asked
  * afresh; anybody else is told there is no such circle.
  */
-const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) });
-const count = (max: number) => z.number().int().min(1).max(max).nullable().optional();
-const GameInput = z
+const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) })
+const count = (max: number) => z.number().int().min(1).max(max).nullable().optional()
+const GameBody = z
   .object({
     name: z.string().trim().min(1).max(100),
     minPlayers: count(100),
     maxPlayers: count(100),
     defaultDurationMinutes: count(24 * 60),
-    staging: z.boolean().optional().openapi({ description: "A test game. Only before any table plays it." }),
+    staging: z
+      .boolean()
+      .optional()
+      .openapi({ description: 'A test game. Only before any table plays it.' })
   })
-  .strict();
-const Games = z.object({ games: z.array(CircleGame) });
+  .strict()
+const Games = z.object({ games: z.array(CircleGame) })
 
 const makeTableRoute = createRoute({
-  method: "post",
-  path: "/circles/{id}/campaigns",
+  method: 'post',
+  path: '/circles/{id}/campaigns',
   middleware: [writeGuard] as const,
-  summary: "Make a table in a circle you run. It starts forming, taking sign-ups",
+  summary: 'Make a table in a circle you run. It starts forming, taking sign-ups',
   request: {
     params: Id,
     ...body(
       z
         .object({
           name: z.string().trim().min(1).max(100),
-          kind: z.enum(["run", "play", "tracked"]).optional().openapi({ description: "Run (Kith schedules it), unless said otherwise." }),
-          gameId: z.string().min(1).max(80).nullable().optional().openapi({ description: "One of the circle's games." }),
+          kind: z
+            .enum(['run', 'play', 'tracked'])
+            .optional()
+            .openapi({ description: 'Run (Kith schedules it), unless said otherwise.' }),
+          gameId: z
+            .string()
+            .min(1)
+            .max(80)
+            .nullable()
+            .optional()
+            .openapi({ description: "One of the circle's games." })
         })
-        .strict(),
-    ),
+        .strict()
+    )
   },
   responses: {
-    201: json(z.object({ id: z.string().openapi({ description: "Its address: /tables/{id} in the dashboard." }) }), "Made"),
-    400: refusal("No name, a name already taken, or not one of its games"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a circle you run"),
-    415: refusal("Not JSON"),
-  },
-});
+    201: json(
+      z.object({
+        id: z.string().openapi({ description: 'Its address: /tables/{id} in the dashboard.' })
+      }),
+      'Made'
+    ),
+    400: refusal('No name, a name already taken, or not one of its games'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a circle you run'),
+    415: refusal('Not JSON')
+  }
+})
 
 const gamesRoute = createRoute({
-  method: "get",
-  path: "/circles/{id}/games",
+  method: 'get',
+  path: '/circles/{id}/games',
   summary: "A circle's games, and which of its tables play each",
   request: { params: Id },
-  responses: { 200: json(Games, "Its games"), 400: refusal("A malformed id"), 401: refusal("Not signed in"), 404: refusal("Not a circle you run") },
-});
+  responses: {
+    200: json(Games, 'Its games'),
+    400: refusal('A malformed id'),
+    401: refusal('Not signed in'),
+    404: refusal('Not a circle you run')
+  }
+})
 
 const addGameRoute = createRoute({
-  method: "post",
-  path: "/circles/{id}/games",
+  method: 'post',
+  path: '/circles/{id}/games',
   middleware: [writeGuard] as const,
-  summary: "Add a game to a circle you run",
-  request: { params: Id, ...body(GameInput) },
+  summary: 'Add a game to a circle you run',
+  request: { params: Id, ...body(GameBody) },
   responses: {
-    201: json(Games, "Its games now"),
+    201: json(Games, 'Its games now'),
     400: refusal("Not a game Kith can keep, or a name another circle's game has"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a circle you run"),
-    409: refusal("It already has a game by that name"),
-    415: refusal("Not JSON"),
-  },
-});
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a circle you run'),
+    409: refusal('It already has a game by that name'),
+    415: refusal('Not JSON')
+  }
+})
 
 const editGameRoute = createRoute({
-  method: "put",
-  path: "/circles/{id}/games/{gameId}",
+  method: 'put',
+  path: '/circles/{id}/games/{gameId}',
   middleware: [writeGuard] as const,
   summary: "Change one of a circle's games",
-  request: { params: GameParams, ...body(GameInput) },
+  request: { params: GameParams, ...body(GameBody) },
   responses: {
-    200: json(Games, "Its games now"),
-    400: refusal("Not a game Kith can keep"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a circle you run, or not its game"),
-    415: refusal("Not JSON"),
-  },
-});
+    200: json(Games, 'Its games now'),
+    400: refusal('Not a game Kith can keep'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a circle you run, or not its game'),
+    415: refusal('Not JSON')
+  }
+})
 
 const deleteGameRoute = createRoute({
-  method: "delete",
-  path: "/circles/{id}/games/{gameId}",
+  method: 'delete',
+  path: '/circles/{id}/games/{gameId}',
   middleware: [writeGuard] as const,
   summary: "Delete one of a circle's games that no table plays",
   request: { params: GameParams },
   responses: {
-    200: json(Games, "Its games now"),
-    400: refusal("A malformed id"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a circle you run, or not its game"),
-    409: refusal("A table plays it"),
-  },
-});
+    200: json(Games, 'Its games now'),
+    400: refusal('A malformed id'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a circle you run, or not its game'),
+    409: refusal('A table plays it')
+  }
+})
 
-const NOT_YOURS = "Kith has no circle here that you run.";
+const NOT_YOURS = 'Kith has no circle here that you run.'
 
 async function gamesOf(env: Env, circleId: string) {
-  const rows = await gameRows(env, circleId);
-  return Games.parse({ games: rows.map((row) => ({ ...row, tables: row.usage.campaigns })) });
+  const rows = await gameRows(env, circleId)
+  return Games.parse({ games: rows.map(row => ({ ...row, tables: row.usage.campaigns })) })
 }
 
 async function gameIn(env: Env, circleId: string, gameId: string): Promise<boolean> {
-  const game = await db(env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-  return Boolean(game && circleOf(game) === circleId);
+  const game = await db(env)
+    .select({ circleId: schema.games.circleId })
+    .from(schema.games)
+    .where(eq(schema.games.id, gameId))
+    .get()
+  return Boolean(game && circleOf(game) === circleId)
 }
 
 function invalid(c: Context<V1Env>, error: unknown) {
-  if (error instanceof InvalidGame || error instanceof InvalidCampaign) return refuse(c, "invalid", error.message);
-  throw error;
+  if (error instanceof InvalidGame || error instanceof InvalidCampaign)
+    return refuse(c, 'invalid', error.message)
+  throw error
 }
 
 export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
-  v1.openapi(makeTableRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
-    if (!circleId) return refuse(c, "not_found", NOT_YOURS);
-    const { name, kind, gameId } = c.req.valid("json");
-    if (gameId && !(await gameIn(c.env, circleId, gameId))) return refuse(c, "invalid", "That isn't one of this circle's games.");
+  v1.openapi(makeTableRoute, async c => {
+    const userId = c.get('userId')!
+    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
+    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
+    const { name, kind, gameId } = c.req.valid('json')
+    if (gameId && !(await gameIn(c.env, circleId, gameId)))
+      return refuse(c, 'invalid', "That isn't one of this circle's games.")
     // A table of a test game is a test table: it posts to Staging, like its game.
     const testGame = gameId
-      ? (await db(c.env).select({ staging: schema.games.staging }).from(schema.games).where(eq(schema.games.id, gameId)).get())?.staging === 1
-      : false;
+      ? (
+          await db(c.env)
+            .select({ staging: schema.games.staging })
+            .from(schema.games)
+            .where(eq(schema.games.id, gameId))
+            .get()
+        )?.staging === 1
+      : false
     try {
       const id = await createCampaign(
         c.env,
-        { name, kind: kind ?? "run", ...(gameId ? { gameId } : {}), ...(testGame ? { staging: true } : {}) },
+        {
+          name,
+          kind: kind ?? 'run',
+          ...(gameId ? { gameId } : {}),
+          ...(testGame ? { staging: true } : {})
+        },
         userId,
-        circleId,
-      );
-      return c.json({ id }, 201);
+        circleId
+      )
+      return c.json({ id }, 201)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-  });
+  })
 
-  v1.openapi(gamesRoute, async (c) => {
-    const userId = c.get("userId");
-    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
-    if (!circleId) return refuse(c, "not_found", NOT_YOURS);
-    return c.json(await gamesOf(c.env, circleId), 200);
-  });
+  v1.openapi(gamesRoute, async c => {
+    const userId = c.get('userId')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
+    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
+    return c.json(await gamesOf(c.env, circleId), 200)
+  })
 
-  v1.openapi(addGameRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
-    if (!circleId) return refuse(c, "not_found", NOT_YOURS);
-    const input = c.req.valid("json");
+  v1.openapi(addGameRoute, async c => {
+    const userId = c.get('userId')!
+    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
+    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
+    const input = c.req.valid('json')
     try {
       // A new game, never an edit by another door: a name this circle already has is a conflict.
-      const before = (await gameRows(c.env, circleId)).map((g) => g.name.toLowerCase());
-      if (before.includes(input.name.toLowerCase())) return refuse(c, "conflict", new GameExists().message);
-      await putGame(c.env, undefined, gameInput(input), userId, circleId);
+      const before = (await gameRows(c.env, circleId)).map(g => g.name.toLowerCase())
+      if (before.includes(input.name.toLowerCase()))
+        return refuse(c, 'conflict', new GameExists().message)
+      await putGame(c.env, undefined, gameInput(input), userId, circleId)
     } catch (error) {
-      if (error instanceof GameExists) return refuse(c, "conflict", error.message);
-      return invalid(c, error);
+      if (error instanceof GameExists) return refuse(c, 'conflict', error.message)
+      return invalid(c, error)
     }
-    return c.json(await gamesOf(c.env, circleId), 201);
-  });
+    return c.json(await gamesOf(c.env, circleId), 201)
+  })
 
-  v1.openapi(editGameRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id, gameId } = c.req.valid("param");
-    const circleId = await circleToRun(c.env, id, userId);
-    if (!circleId || !(await gameIn(c.env, circleId, gameId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(editGameRoute, async c => {
+    const userId = c.get('userId')!
+    const { id, gameId } = c.req.valid('param')
+    const circleId = await circleToRun(c.env, id, userId)
+    if (!circleId || !(await gameIn(c.env, circleId, gameId)))
+      return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await putGame(c.env, gameId, gameInput(c.req.valid("json")), userId, circleId);
+      await putGame(c.env, gameId, gameInput(c.req.valid('json')), userId, circleId)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-    return c.json(await gamesOf(c.env, circleId), 200);
-  });
+    return c.json(await gamesOf(c.env, circleId), 200)
+  })
 
-  v1.openapi(deleteGameRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id, gameId } = c.req.valid("param");
-    const circleId = await circleToRun(c.env, id, userId);
-    if (!circleId || !(await gameIn(c.env, circleId, gameId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(deleteGameRoute, async c => {
+    const userId = c.get('userId')!
+    const { id, gameId } = c.req.valid('param')
+    const circleId = await circleToRun(c.env, id, userId)
+    if (!circleId || !(await gameIn(c.env, circleId, gameId)))
+      return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await deleteGame(c.env, gameId, userId);
+      await deleteGame(c.env, gameId, userId)
     } catch (error) {
-      if (error instanceof InvalidGame) return refuse(c, "conflict", error.message);
-      throw error;
+      if (error instanceof InvalidGame) return refuse(c, 'conflict', error.message)
+      throw error
     }
-    return c.json(await gamesOf(c.env, circleId), 200);
-  });
+    return c.json(await gamesOf(c.env, circleId), 200)
+  })
 }
 
 /** The parsed body as `putGame` takes it: a field left out stays out, rather than arriving as undefined. */
-function gameInput(body: { name: string; minPlayers?: number | null | undefined; maxPlayers?: number | null | undefined; defaultDurationMinutes?: number | null | undefined; staging?: boolean | undefined }): GameInput {
-  const input: GameInput = { name: body.name };
-  if (body.minPlayers !== undefined) input.minPlayers = body.minPlayers;
-  if (body.maxPlayers !== undefined) input.maxPlayers = body.maxPlayers;
-  if (body.defaultDurationMinutes !== undefined) input.defaultDurationMinutes = body.defaultDurationMinutes;
-  if (body.staging !== undefined) input.staging = body.staging;
-  return input;
+function gameInput(body: {
+  name: string
+  minPlayers?: number | null | undefined
+  maxPlayers?: number | null | undefined
+  defaultDurationMinutes?: number | null | undefined
+  staging?: boolean | undefined
+}): GameInput {
+  const input: GameInput = { name: body.name }
+  if (body.minPlayers !== undefined) input.minPlayers = body.minPlayers
+  if (body.maxPlayers !== undefined) input.maxPlayers = body.maxPlayers
+  if (body.defaultDurationMinutes !== undefined)
+    input.defaultDurationMinutes = body.defaultDurationMinutes
+  if (body.staging !== undefined) input.staging = body.staging
+  return input
 }

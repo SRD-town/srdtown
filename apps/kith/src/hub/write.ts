@@ -1,7 +1,7 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { isVisibility } from "./visibility.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { isVisibility } from './visibility.ts'
 
 /**
  * The organiser's half of a listing and a catalog entry: words and links the
@@ -10,126 +10,135 @@ import { isVisibility } from "./visibility.ts";
  */
 export class InvalidListing extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "InvalidListing";
+    super(message)
+    this.name = 'InvalidListing'
   }
 }
 
 export interface ListingInput {
-  visibility?: unknown;
-  tagline?: unknown;
-  pitch?: unknown;
-  heroUrl?: unknown;
-  soundUrl?: unknown;
+  visibility?: unknown
+  tagline?: unknown
+  pitch?: unknown
+  heroUrl?: unknown
+  soundUrl?: unknown
 }
 
 export interface CatalogInput {
-  category?: unknown;
-  summary?: unknown;
-  coverUrl?: unknown;
+  category?: unknown
+  summary?: unknown
+  coverUrl?: unknown
 }
 
 export async function updateListing(
   env: Env,
-  _kind: "campaign",
+  _kind: 'campaign',
   id: string,
   input: ListingInput,
-  actor: string,
+  actor: string
 ): Promise<boolean> {
-  const set: Record<string, unknown> = {};
+  const set: Record<string, unknown> = {}
   // A table's words are its words entry now (src/cms/game-words.ts); writing
   // D1's older columns here would be hidden behind it.
-  if ([input.tagline, input.pitch, input.heroUrl, input.soundUrl].some((v) => v !== undefined)) {
-    throw new InvalidListing("A table's tagline, pitch, image and sound are written in its Table Page tab in the dashboard");
+  if ([input.tagline, input.pitch, input.heroUrl, input.soundUrl].some(v => v !== undefined)) {
+    throw new InvalidListing(
+      "A table's tagline, pitch, image and sound are written in its Table Page tab in the dashboard"
+    )
   }
   if (input.visibility !== undefined) {
-    if (!isVisibility(input.visibility)) throw new InvalidListing("visibility is public, members or organisers");
-    set.visibility = input.visibility;
+    if (!isVisibility(input.visibility))
+      throw new InvalidListing('visibility is public, members or organisers')
+    set.visibility = input.visibility
   }
-  if (Object.keys(set).length === 0) throw new InvalidListing("nothing to change");
+  if (Object.keys(set).length === 0) throw new InvalidListing('nothing to change')
 
-  const table = schema.campaigns;
-  const d = db(env);
-  const before = await d.select().from(table).where(eq(table.id, id)).get();
-  if (!before) return false;
+  const table = schema.campaigns
+  const d = db(env)
+  const before = await d.select().from(table).where(eq(table.id, id)).get()
+  if (!before) return false
 
   await d.batch([
-    d.update(table).set({ ...set, updatedAt: sql`(unixepoch())` }).where(eq(table.id, id)),
+    d
+      .update(table)
+      .set({ ...set, updatedAt: sql`(unixepoch())` })
+      .where(eq(table.id, id)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "campaign.listing",
-      targetType: "campaign",
+      action: 'campaign.listing',
+      targetType: 'campaign',
       targetId: id,
-      detail: { after: set },
-    }),
-  ]);
-  return true;
+      detail: { after: set }
+    })
+  ])
+  return true
 }
 
 export async function updateCatalogEntry(
   env: Env,
   gameId: string,
   input: CatalogInput,
-  actor: string,
+  actor: string
 ): Promise<boolean> {
-  const set: Record<string, unknown> = {};
+  const set: Record<string, unknown> = {}
   if (input.category !== undefined) {
-    if (input.category !== "ttrpg" && input.category !== "board") {
-      throw new InvalidListing("category is ttrpg or board");
+    if (input.category !== 'ttrpg' && input.category !== 'board') {
+      throw new InvalidListing('category is ttrpg or board')
     }
-    set.category = input.category;
+    set.category = input.category
   }
-  text(set, "summary", input.summary, 600);
-  url(set, "coverUrl", input.coverUrl);
-  if (Object.keys(set).length === 0) throw new InvalidListing("nothing to change");
+  text(set, 'summary', input.summary, 600)
+  url(set, 'coverUrl', input.coverUrl)
+  if (Object.keys(set).length === 0) throw new InvalidListing('nothing to change')
 
-  const d = db(env);
-  const before = await d.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!before) return false;
+  const d = db(env)
+  const before = await d.select().from(schema.games).where(eq(schema.games.id, gameId)).get()
+  if (!before) return false
 
   await d.batch([
-    d.update(schema.games).set({ ...set, updatedAt: sql`(unixepoch())` }).where(eq(schema.games.id, gameId)),
+    d
+      .update(schema.games)
+      .set({ ...set, updatedAt: sql`(unixepoch())` })
+      .where(eq(schema.games.id, gameId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "game.catalog",
-      targetType: "game",
+      action: 'game.catalog',
+      targetType: 'game',
       targetId: gameId,
-      detail: { after: set },
-    }),
-  ]);
-  return true;
+      detail: { after: set }
+    })
+  ])
+  return true
 }
 
 /** A string, trimmed, or null to clear it. */
 function text(set: Record<string, unknown>, key: string, value: unknown, max: number) {
-  if (value === undefined) return;
-  if (value === null || value === "") {
-    set[key] = null;
-    return;
+  if (value === undefined) return
+  if (value === null || value === '') {
+    set[key] = null
+    return
   }
-  if (typeof value !== "string") throw new InvalidListing(`${key} is text`);
-  const trimmed = value.trim();
-  if (trimmed.length > max) throw new InvalidListing(`${key} is at most ${max} characters`);
-  set[key] = trimmed || null;
+  if (typeof value !== 'string') throw new InvalidListing(`${key} is text`)
+  const trimmed = value.trim()
+  if (trimmed.length > max) throw new InvalidListing(`${key} is at most ${max} characters`)
+  set[key] = trimmed || null
 }
 
 /** An https URL, or null to clear it. A page that links to http is a mixed-content warning. */
 function url(set: Record<string, unknown>, key: string, value: unknown) {
-  if (value === undefined) return;
-  if (value === null || value === "") {
-    set[key] = null;
-    return;
+  if (value === undefined) return
+  if (value === null || value === '') {
+    set[key] = null
+    return
   }
-  if (typeof value !== "string") throw new InvalidListing(`${key} is a URL`);
-  let parsed: URL;
+  if (typeof value !== 'string') throw new InvalidListing(`${key} is a URL`)
+  let parsed: URL
   try {
-    parsed = new URL(value.trim());
+    parsed = new URL(value.trim())
   } catch {
-    throw new InvalidListing(`${key} is not a URL`);
+    throw new InvalidListing(`${key} is not a URL`)
   }
-  if (parsed.protocol !== "https:") throw new InvalidListing(`${key} has to start with https://`);
-  if (parsed.href.length > 2000) throw new InvalidListing(`${key} is too long`);
-  set[key] = parsed.href;
+  if (parsed.protocol !== 'https:') throw new InvalidListing(`${key} has to start with https://`)
+  if (parsed.href.length > 2000) throw new InvalidListing(`${key} is too long`)
+  set[key] = parsed.href
 }

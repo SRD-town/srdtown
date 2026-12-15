@@ -1,14 +1,14 @@
-import type { Env, OutboxMessage } from "../env.ts";
+import type { Env, OutboxMessage } from '../env.ts'
 import {
   projectDiscordEvent,
-  unprojectOrphanedEvent as unprojectOrphanedDiscordEvent,
-} from "../discord/events.ts";
+  unprojectOrphanedEvent as unprojectOrphanedDiscordEvent
+} from '../discord/events.ts'
 import {
   projectGoogleEvent,
-  unprojectOrphanedEvent as unprojectOrphanedGoogleEvent,
-} from "../google/calendar.ts";
-import { isProjectable, loadProjectionTarget } from "../projection/target.ts";
-import { publishesTo } from "../projection/staging.ts";
+  unprojectOrphanedEvent as unprojectOrphanedGoogleEvent
+} from '../google/calendar.ts'
+import { isProjectable, loadProjectionTarget } from '../projection/target.ts'
+import { publishesTo } from '../projection/staging.ts'
 
 /**
  * Outbound projection. Google Calendar and Discord *scheduled events* only —
@@ -24,15 +24,15 @@ import { publishesTo } from "../projection/staging.ts";
 export async function handleQueueBatch(
   batch: MessageBatch<OutboxMessage>,
   env: Env,
-  _ctx: ExecutionContext,
+  _ctx: ExecutionContext
 ): Promise<void> {
   for (const message of batch.messages) {
     try {
-      await project(message.body, env);
-      message.ack();
+      await project(message.body, env)
+      message.ack()
     } catch (error) {
-      console.error("projection failed", message.body, error);
-      message.retry();
+      console.error('projection failed', message.body, error)
+      message.retry()
     }
   }
 }
@@ -43,13 +43,13 @@ export async function handleQueueBatch(
  * from projecting once.
  */
 export async function project(body: OutboxMessage, env: Env): Promise<void> {
-  const target = await loadProjectionTarget(env, body.sessionId);
+  const target = await loadProjectionTarget(env, body.sessionId)
 
   // `isProjectable` guards what Kith *publishes*. A delete is the opposite —
   // it is how something published comes down — so gating it on the campaign
   // still running would strand a concluded campaign's events out there forever,
   // with an ack saying the work was done.
-  const retracting = body.kind === "discord.event.delete" || body.kind === "gcal.delete";
+  const retracting = body.kind === 'discord.event.delete' || body.kind === 'gcal.delete'
 
   if (!target) {
     // The session row is gone. For an upsert that is the end of it: there is
@@ -61,25 +61,26 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
     // here used to ack a retraction that had quietly done nothing — leaving the
     // event up with nobody holding its id. The ledger does not cascade, so it
     // still knows what to take down.
-    if (!retracting) return;
-    return body.kind === "discord.event.delete"
+    if (!retracting) return
+    return body.kind === 'discord.event.delete'
       ? unprojectOrphanedDiscordEvent(env, body.sessionId)
-      : unprojectOrphanedGoogleEvent(env, body.sessionId);
+      : unprojectOrphanedGoogleEvent(env, body.sessionId)
   }
 
-  if (!retracting && !isProjectable(target)) return;
+  if (!retracting && !isProjectable(target)) return
   // A test game keeps off the calendar people subscribe to, and off the
   // server's event list (src/projection/staging.ts). Deletes still pass, for
   // the same reason as above.
-  if (!retracting && !publishesTo(target, body.kind.startsWith("gcal") ? "google" : "discord")) return;
+  if (!retracting && !publishesTo(target, body.kind.startsWith('gcal') ? 'google' : 'discord'))
+    return
 
   switch (body.kind) {
-    case "discord.event.upsert":
-    case "discord.event.delete":
-      return projectDiscordEvent(env, target, body.kind);
+    case 'discord.event.upsert':
+    case 'discord.event.delete':
+      return projectDiscordEvent(env, target, body.kind)
 
-    case "gcal.upsert":
-    case "gcal.delete":
-      return projectGoogleEvent(env, target, body.kind);
+    case 'gcal.upsert':
+    case 'gcal.delete':
+      return projectGoogleEvent(env, target, body.kind)
   }
 }

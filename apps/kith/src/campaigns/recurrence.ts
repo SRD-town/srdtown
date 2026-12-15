@@ -17,35 +17,35 @@
  */
 export interface Cadence {
   /** Unix seconds. Any occurrence of the rule; commonly long past. */
-  anchor: number;
-  intervalWeeks: number;
+  anchor: number
+  intervalWeeks: number
   /** The number the anchor's own occurrence had. */
-  firstSessionNumber: number;
+  firstSessionNumber: number
   /** Unix seconds. Occurrences at or after this are returned. */
-  from: number;
-  count: number;
+  from: number
+  count: number
   /** IANA zone. The step is taken in wall-clock time here, not in seconds. */
-  timezone: string;
-  durationMinutes: number;
+  timezone: string
+  durationMinutes: number
 }
 
 export interface Occurrence {
-  number: number;
-  startsAt: number;
-  endsAt: number;
+  number: number
+  startsAt: number
+  endsAt: number
 }
 
 export function occurrencesFrom(cadence: Cadence): Occurrence[] {
   const { anchor, intervalWeeks, firstSessionNumber, from, count, timezone, durationMinutes } =
-    cadence;
+    cadence
 
   if (intervalWeeks <= 0) {
-    throw new Error(`interval_weeks must be positive, not ${intervalWeeks}`);
+    throw new Error(`interval_weeks must be positive, not ${intervalWeeks}`)
   }
-  if (count <= 0) return [];
+  if (count <= 0) return []
 
-  const wall = wallClockOf(anchor, timezone);
-  const stepDays = intervalWeeks * 7;
+  const wall = wallClockOf(anchor, timezone)
+  const stepDays = intervalWeeks * 7
 
   // Walk forward a whole interval at a time rather than dividing: the step is a
   // number of *days*, and days are not a fixed number of seconds. Dividing the
@@ -54,23 +54,23 @@ export function occurrencesFrom(cadence: Cadence): Occurrence[] {
   //
   // A first estimate gets within an interval or two of `from`, so the loop is
   // short even for an anchor years back.
-  let step = Math.max(0, Math.floor((from - anchor) / (stepDays * 86_400)));
-  while (startOf(wall, step * stepDays, timezone) < from) step++;
+  let step = Math.max(0, Math.floor((from - anchor) / (stepDays * 86_400)))
+  while (startOf(wall, step * stepDays, timezone) < from) step++
   // The estimate can overshoot by one when a DST change lands between the two.
-  while (step > 0 && startOf(wall, (step - 1) * stepDays, timezone) >= from) step--;
+  while (step > 0 && startOf(wall, (step - 1) * stepDays, timezone) >= from) step--
 
-  const occurrences: Occurrence[] = [];
+  const occurrences: Occurrence[] = []
   for (let i = 0; i < count; i++) {
-    const startsAt = startOf(wall, (step + i) * stepDays, timezone);
+    const startsAt = startOf(wall, (step + i) * stepDays, timezone)
     occurrences.push({
       // The number counts intervals from the anchor, not items returned — so
       // skipping the past does not renumber the future.
       number: firstSessionNumber + step + i,
       startsAt,
-      endsAt: startsAt + durationMinutes * 60,
-    });
+      endsAt: startsAt + durationMinutes * 60
+    })
   }
-  return occurrences;
+  return occurrences
 }
 
 /**
@@ -85,43 +85,43 @@ export function occurrencesFrom(cadence: Cadence): Occurrence[] {
  * clocks went back would be the same bug in a new place.
  */
 export function sameTimeDaysLater(from: number, days: number, timeZone: string): number {
-  return startOf(wallClockOf(from, timeZone), days, timeZone);
+  return startOf(wallClockOf(from, timeZone), days, timeZone)
 }
 
 /** The anchor as somebody in that zone would read it off a clock. */
 export interface WallClock {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  second: number;
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
 }
 
 export function wallClockOf(unixSeconds: number, timeZone: string): WallClock {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(new Date(unixSeconds * 1000));
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  }).formatToParts(new Date(unixSeconds * 1000))
 
-  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  const read = (type: string) => Number(parts.find(part => part.type === type)?.value ?? '0')
   // `hour12: false` renders midnight as 24 in some runtimes; 24:00 is 00:00.
-  const hour = read("hour") % 24;
+  const hour = read('hour') % 24
 
   return {
-    year: read("year"),
-    month: read("month"),
-    day: read("day"),
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
     hour,
-    minute: read("minute"),
-    second: read("second"),
-  };
+    minute: read('minute'),
+    second: read('second')
+  }
 }
 
 /**
@@ -130,8 +130,8 @@ export function wallClockOf(unixSeconds: number, timeZone: string): WallClock {
  * date keeps 19:00 at 19:00 across a DST change, where adding seconds does not.
  */
 function startOf(anchor: WallClock, days: number, timeZone: string): number {
-  const date = new Date(Date.UTC(anchor.year, anchor.month - 1, anchor.day));
-  date.setUTCDate(date.getUTCDate() + days);
+  const date = new Date(Date.UTC(anchor.year, anchor.month - 1, anchor.day))
+  date.setUTCDate(date.getUTCDate() + days)
 
   return instantOf(
     {
@@ -140,10 +140,10 @@ function startOf(anchor: WallClock, days: number, timeZone: string): number {
       day: date.getUTCDate(),
       hour: anchor.hour,
       minute: anchor.minute,
-      second: anchor.second,
+      second: anchor.second
     },
-    timeZone,
-  );
+    timeZone
+  )
 }
 
 /**
@@ -156,18 +156,18 @@ function startOf(anchor: WallClock, days: number, timeZone: string): number {
  * the instant the clock jumps to, which is the same thing every calendar does.
  */
 export function instantOf(wall: WallClock, timeZone: string): number {
-  const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+  const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second)
 
-  let instant = asIfUtc;
+  let instant = asIfUtc
   for (let pass = 0; pass < 2; pass++) {
-    instant = asIfUtc - offsetMs(instant, timeZone);
+    instant = asIfUtc - offsetMs(instant, timeZone)
   }
-  return Math.floor(instant / 1000);
+  return Math.floor(instant / 1000)
 }
 
 /** How far ahead of UTC the zone is at that instant, in milliseconds. */
 function offsetMs(instant: number, timeZone: string): number {
-  const wall = wallClockOf(Math.floor(instant / 1000), timeZone);
-  const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
-  return asIfUtc - instant;
+  const wall = wallClockOf(Math.floor(instant / 1000), timeZone)
+  const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second)
+  return asIfUtc - instant
 }

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from 'drizzle-orm'
 import {
   check,
   index,
@@ -6,8 +6,8 @@ import {
   primaryKey,
   sqliteTable,
   text,
-  uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+  uniqueIndex
+} from 'drizzle-orm/sqlite-core'
 
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one
@@ -22,33 +22,33 @@ import {
  * that actually reads it. See https://github.com/jrvs-works/kith-town/issues/1.
  */
 
-const now = sql`(unixepoch())`;
+const now = sql`(unixepoch())`
 
 /** Discord id is the primary key; names are a cache, never a source of truth. */
-export const users = sqliteTable("users", {
-  discordId: text("discord_id").primaryKey(),
-  username: text("username"),
-  globalName: text("global_name"),
+export const users = sqliteTable('users', {
+  discordId: text('discord_id').primaryKey(),
+  username: text('username'),
+  globalName: text('global_name'),
   /** Unguessable; the only credential an ICS subscriber can present. */
-  feedToken: text("feed_token").notNull().unique(),
+  feedToken: text('feed_token').notNull().unique(),
   /** open | closed — learned from error 50007, then treated as permanent. */
-  dmState: text("dm_state", { enum: ["unknown", "open", "closed"] })
+  dmState: text('dm_state', { enum: ['unknown', 'open', 'closed'] })
     .notNull()
-    .default("unknown"),
+    .default('unknown'),
   /**
    * Whether the bot may DM them about tables they play at (a table's
    * reminder, date poll and recap, when its GM turns those on). 1 unless they
    * turned it off on Account. A survey of theirs still reaches them.
    */
-  botDms: integer("bot_dms").notNull().default(1),
+  botDms: integer('bot_dms').notNull().default(1),
   /** Discord's avatar hash, a cache like the names. Null is Discord's default avatar. */
-  avatar: text("avatar"),
-  createdAt: integer("created_at").notNull().default(now),
-  updatedAt: integer("updated_at").notNull().default(now),
-});
+  avatar: text('avatar'),
+  createdAt: integer('created_at').notNull().default(now),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
 
 /** The group Kith was built for. Its id is fixed so code and migrations can name it. */
-export const FIRST_CIRCLE_ID = "kith";
+export const FIRST_CIRCLE_ID = 'kith'
 
 /**
  * A circle is one Discord server's space: its tables, its channels, its clock,
@@ -60,27 +60,27 @@ export const FIRST_CIRCLE_ID = "kith";
  * `guild_id` is null until a server is connected, and unique: a server is
  * never two circles. A GM with three servers has three circles.
  */
-export const circles = sqliteTable("circles", {
+export const circles = sqliteTable('circles', {
   /** The first circle's id is `kith`; later ones are minted (`src/db/ids.ts`). */
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
   /**
    * The GM who connected the server. A Discord id, but not a foreign key: the
    * owner may not have signed in yet, and a circle outlives a deleted account.
    */
-  ownerUserId: text("owner_user_id"),
-  guildId: text("guild_id").unique(),
+  ownerUserId: text('owner_user_id'),
+  guildId: text('guild_id').unique(),
   /**
    * A test circle: a second server connected so Kith can be watched working
    * without its tables reaching anybody. Every campaign and game made in it is
    * a test (`staging`), and it may post in its own scheduling channel, since
    * that is a test server's (src/projection/staging.ts).
    */
-  staging: integer("staging").notNull().default(0),
-  createdAt: integer("created_at").notNull().default(now),
-  updatedAt: integer("updated_at").notNull().default(now),
-});
+  staging: integer('staging').notNull().default(0),
+  createdAt: integer('created_at').notNull().default(now),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
 
 /**
  * A circle's own settings: its channels, its clock, its lead times (phase 9).
@@ -90,17 +90,17 @@ export const circles = sqliteTable("circles", {
  * but `circles.guild_id`.
  */
 export const circleSettings = sqliteTable(
-  "circle_settings",
+  'circle_settings',
   {
-    circleId: text("circle_id")
+    circleId: text('circle_id')
       .notNull()
-      .references(() => circles.id, { onDelete: "cascade" }),
-    key: text("key").notNull(),
-    value: text("value", { mode: "json" }).notNull(),
-    updatedAt: integer("updated_at").notNull().default(now),
+      .references(() => circles.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    value: text('value', { mode: 'json' }).notNull(),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.circleId, t.key] })],
-);
+  t => [primaryKey({ columns: [t.circleId, t.key] })]
+)
 
 /**
  * Every word a visitor reads, moved out of EmDash (docs/CMS.md): one row per
@@ -110,20 +110,20 @@ export const circleSettings = sqliteTable(
  * `source_id` is an imported entry's EmDash id.
  */
 export const words = sqliteTable(
-  "words",
+  'words',
   {
-    collection: text("collection").notNull(),
-    slug: text("slug").notNull(),
-    circleId: text("circle_id")
+    collection: text('collection').notNull(),
+    slug: text('slug').notNull(),
+    circleId: text('circle_id')
       .notNull()
-      .references(() => circles.id, { onDelete: "cascade" }),
-    data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
-    position: integer("position").notNull().default(0),
-    sourceId: text("source_id"),
-    updatedAt: integer("updated_at").notNull().default(now),
+      .references(() => circles.id, { onDelete: 'cascade' }),
+    data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    position: integer('position').notNull().default(0),
+    sourceId: text('source_id'),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.collection, t.slug] })],
-);
+  t => [primaryKey({ columns: [t.collection, t.slug] })]
+)
 
 /**
  * The people who may run a circle beside its owner: add a game, change its
@@ -136,17 +136,17 @@ export const words = sqliteTable(
  * organiser may be named before they first sign in.
  */
 export const circleOrganisers = sqliteTable(
-  "circle_organisers",
+  'circle_organisers',
   {
-    circleId: text("circle_id")
+    circleId: text('circle_id')
       .notNull()
-      .references(() => circles.id, { onDelete: "cascade" }),
-    userId: text("user_id").notNull(),
-    addedBy: text("added_by"),
-    createdAt: integer("created_at").notNull().default(now),
+      .references(() => circles.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    addedBy: text('added_by'),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.circleId, t.userId] })],
-);
+  t => [primaryKey({ columns: [t.circleId, t.userId] })]
+)
 
 /**
  * Who may see a thing on the site.
@@ -156,39 +156,38 @@ export const circleOrganisers = sqliteTable(
  * day's seats and host) and organisers. `organisers` is organisers only.
  * Checked in one place, `src/hub/visibility.ts`, like the quorum rule is.
  */
-export const VISIBILITY = ["public", "members", "organisers"] as const;
-export type Visibility = (typeof VISIBILITY)[number];
+export const VISIBILITY = ['public', 'members', 'organisers'] as const
+export type Visibility = (typeof VISIBILITY)[number]
 
 /** Single-guild key/value: guild id, channel ids, horizon size, feature flags. */
-export const settings = sqliteTable("settings", {
-  key: text("key").primaryKey(),
-  value: text("value", { mode: "json" }).notNull(),
-  updatedAt: integer("updated_at").notNull().default(now),
-});
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value', { mode: 'json' }).notNull(),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
 
 /**
  * Time-based work lives in D1 rather than a queue so it can be inspected,
  * cancelled and re-run. Idempotency key makes a double-drain harmless.
  */
 export const jobs = sqliteTable(
-  "jobs",
+  'jobs',
   {
-    id: text("id").primaryKey(),
-    kind: text("kind").notNull(),
-    payload: text("payload", { mode: "json" }).notNull(),
-    idempotencyKey: text("idempotency_key").notNull().unique(),
-    runAt: integer("run_at").notNull(),
-    state: text("state", { enum: ["pending", "claimed", "done", "failed", "cancelled"] })
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    payload: text('payload', { mode: 'json' }).notNull(),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    runAt: integer('run_at').notNull(),
+    state: text('state', { enum: ['pending', 'claimed', 'done', 'failed', 'cancelled'] })
       .notNull()
-      .default("pending"),
-    attempts: integer("attempts").notNull().default(0),
-    claimedUntil: integer("claimed_until"),
-    lastError: text("last_error"),
-    createdAt: integer("created_at").notNull().default(now),
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    claimedUntil: integer('claimed_until'),
+    lastError: text('last_error'),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [index("jobs_due_idx").on(t.state, t.runAt)],
-);
-
+  t => [index('jobs_due_idx').on(t.state, t.runAt)]
+)
 
 /**
  * A game is a thing you play, not a thing you schedule. Its player counts and
@@ -200,46 +199,51 @@ export const jobs = sqliteTable(
  * because a game day names one without any campaign existing at all.
  */
 export const games = sqliteTable(
-  "games",
+  'games',
   {
     /** A slug, like every other id Kith mints. */
-    id: text("id").primaryKey(),
+    id: text('id').primaryKey(),
     /**
      * The circle this belongs to (phase 9). Every insert in `src/` names it
      * (`test/circle-inserts.test.ts` holds that); there is no default to land
      * in. Nullable only because SQLite can't tighten a column in place: a null
      * is a row a test made, read as the first circle's (`circleOf`).
      */
-    circleId: text("circle_id").references(() => circles.id),
-    name: text("name").notNull(),
+    circleId: text('circle_id').references(() => circles.id),
+    name: text('name').notNull(),
     /** Both nullable: plenty of games are happy with however many turn up. */
-    minPlayers: integer("min_players"),
-    maxPlayers: integer("max_players"),
+    minPlayers: integer('min_players'),
+    maxPlayers: integer('max_players'),
     /** How long a session of it usually runs, in minutes. */
-    defaultDurationMinutes: integer("default_duration_minutes"),
+    defaultDurationMinutes: integer('default_duration_minutes'),
     /** A tabletop RPG or a board game. The catalog sorts and labels by it. */
-    category: text("category", { enum: ["ttrpg", "board"] }).notNull().default("ttrpg"),
+    category: text('category', { enum: ['ttrpg', 'board'] })
+      .notNull()
+      .default('ttrpg'),
     /** One or two sentences for the catalog card. */
-    summary: text("summary"),
+    summary: text('summary'),
     /** An https URL to a cover image. Kith stores the link, never the image. */
-    coverUrl: text("cover_url"),
+    coverUrl: text('cover_url'),
     /**
      * A test game: 1 sends its game days' posts to the Staging channels and keeps
      * it off the site for everybody but organisers. `src/projection/staging.ts`
      * is the one place that reads it.
      */
-    staging: integer("staging").notNull().default(0),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    staging: integer('staging').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
+  t => [
     // A game that needs more players than it seats cannot be run, and phase 5
     // reads both numbers to decide a game day's capacity. Catching it here is
     // cheaper than explaining an empty waitlist later.
-    check("games_players_ck", sql`${t.minPlayers} IS NULL OR ${t.maxPlayers} IS NULL
-       OR ${t.minPlayers} <= ${t.maxPlayers}`),
-  ],
-);
+    check(
+      'games_players_ck',
+      sql`${t.minPlayers} IS NULL OR ${t.maxPlayers} IS NULL
+       OR ${t.minPlayers} <= ${t.maxPlayers}`
+    )
+  ]
+)
 
 /**
  * A campaign: the thing sessions hang off. Phase 1 needed only enough of it to
@@ -254,64 +258,64 @@ export const games = sqliteTable(
  * already `SETTING_KEYS.timezone`.
  */
 export const campaigns = sqliteTable(
-  "campaigns",
+  'campaigns',
   {
     /** A slug, not a snowflake: Kith's own id, stable across Discord objects. */
-    id: text("id").primaryKey(),
+    id: text('id').primaryKey(),
     /**
      * The circle this belongs to (phase 9). Every insert in `src/` names it
      * (`test/circle-inserts.test.ts` holds that); there is no default to land
      * in. Nullable only because SQLite can't tighten a column in place: a null
      * is a row a test made, read as the first circle's (`circleOf`).
      */
-    circleId: text("circle_id").references(() => circles.id),
-    name: text("name").notNull(),
+    circleId: text('circle_id').references(() => circles.id),
+    name: text('name').notNull(),
     /** run = we play it here, play = someone else runs it, tracked = calendar only. */
-    kind: text("kind", { enum: ["run", "play", "tracked"] }).notNull(),
-    discordChannelId: text("discord_channel_id"),
-    discordRoleId: text("discord_role_id"),
+    kind: text('kind', { enum: ['run', 'play', 'tracked'] }).notNull(),
+    discordChannelId: text('discord_channel_id'),
+    discordRoleId: text('discord_role_id'),
     /** Discord's role colour, as the integer Discord stores. */
-    colour: integer("colour"),
+    colour: integer('colour'),
     /** Decides the Discord scheduled event's entity type: EXTERNAL vs VOICE. */
-    locationType: text("location_type", { enum: ["external", "voice"] })
+    locationType: text('location_type', { enum: ['external', 'voice'] })
       .notNull()
-      .default("external"),
+      .default('external'),
     /** Voice channel id when location_type is `voice`; otherwise unused. */
-    discordVoiceChannelId: text("discord_voice_channel_id"),
+    discordVoiceChannelId: text('discord_voice_channel_id'),
     /**
      * What is being played. Nullable, and `set null` on delete: a campaign whose
      * game row is removed is still a campaign, and losing the game must never take
      * the sessions people are coming to with it.
      */
-    gameId: text("game_id").references(() => games.id, { onDelete: "set null" }),
+    gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
     /**
      * Unix seconds. Any occurrence of the cadence — commonly the first session
      * ever played, which may be long past. The materialiser counts forward from it
      * in `interval_weeks` steps and skips what has already happened, which is what
      * makes "session 47" arithmetic rather than a counter somebody maintains.
      */
-    recurrenceAnchor: integer("recurrence_anchor"),
-    intervalWeeks: integer("interval_weeks"),
+    recurrenceAnchor: integer('recurrence_anchor'),
+    intervalWeeks: integer('interval_weeks'),
     /** How many `in` it takes for the session to be worth holding. Phase 3 acts on it. */
-    quorum: integer("quorum"),
+    quorum: integer('quorum'),
     /** How many seats the campaign has at all. */
-    capacity: integer("capacity"),
+    capacity: integer('capacity'),
     /** A campaign with an end in sight. Reaching it stops materialisation, not the campaign. */
-    maxSessions: integer("max_sessions"),
+    maxSessions: integer('max_sessions'),
     /**
      * History starts empty, so numbering has to be told where it is. The four real
      * campaigns continue Hermuz's numbering from a number entered by hand; a new
      * campaign starts at 1.
      */
-    firstSessionNumber: integer("first_session_number").notNull().default(1),
+    firstSessionNumber: integer('first_session_number').notNull().default(1),
     /**
      * FORMING, not RUNNING: `isProjectable` publishes only what is RUNNING, so
      * the default decides which way an insert that forgets to say fails. A
      * campaign nobody has started is the safe side of that.
      */
-    state: text("state", { enum: ["FORMING", "RUNNING", "HIATUS", "CONCLUDED"] })
+    state: text('state', { enum: ['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED'] })
       .notNull()
-      .default("FORMING"),
+      .default('FORMING'),
     /**
      * Whether a date poll for this campaign may close itself.
      *
@@ -319,37 +323,37 @@ export const campaigns = sqliteTable(
      * opens: an organiser who turns it off expects the *next* click to respect
      * that, not the next poll.
      */
-    autoResolvePolls: integer("auto_resolve_polls").notNull().default(0),
+    autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
     /**
      * The hour of the day-of reminder, on the session's own day in its
      * circle's zone (`src/attendance/day-of.ts`). Null for the circle's.
      */
-    dayOfHour: integer("day_of_hour"),
+    dayOfHour: integer('day_of_hour'),
     /**
      * Whether its players are DMed as well as the channel: the day-of
      * reminder, a date poll opening and a recap (`src/attendance/player-dm.ts`).
      * The GM's call, per table; each player may still say no on Account.
      */
-    playerDms: integer("player_dms").notNull().default(0),
+    playerDms: integer('player_dms').notNull().default(0),
     /**
      * The listing: what the site's games hub, home base and splash pages say about it.
      * All optional, all organiser-written. `visibility` defaults to `members`, so
      * nothing becomes public until an organiser says so.
      */
-    visibility: text("visibility", { enum: VISIBILITY }).notNull().default("members"),
-    tagline: text("tagline"),
-    pitch: text("pitch"),
+    visibility: text('visibility', { enum: VISIBILITY }).notNull().default('members'),
+    tagline: text('tagline'),
+    pitch: text('pitch'),
     /** https URLs. Kith links to the hero image and the sound; it hosts neither. */
-    heroUrl: text("hero_url"),
-    soundUrl: text("sound_url"),
+    heroUrl: text('hero_url'),
+    soundUrl: text('sound_url'),
     /**
      * A test campaign: 1 sends everything Kith would post for it to the Staging
      * channels instead of the real ones, and publishes nothing to the calendar.
      * `src/projection/staging.ts` is the one place that reads it.
      */
-    staging: integer("staging").notNull().default(0),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    staging: integer('staging').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
   /**
    * No CHECK on `interval_weeks`, and not for want of wanting one.
@@ -366,8 +370,8 @@ export const campaigns = sqliteTable(
    * by `ALTER TABLE ADD COLUMN`. `games` keeps its CHECK because it is a new
    * table with nothing pointing at it.
    */
-  () => [],
-);
+  () => []
+)
 
 /**
  * `kind` is explicit from day one so that game days (phases 4–5) add a parent
@@ -375,31 +379,31 @@ export const campaigns = sqliteTable(
  * that: a session hangs off exactly the parent its kind names.
  */
 export const sessions = sqliteTable(
-  "sessions",
+  'sessions',
   {
-    id: text("id").primaryKey(),
-    kind: text("kind", { enum: ["campaign_session", "one_off"] }).notNull(),
-    campaignId: text("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    id: text('id').primaryKey(),
+    kind: text('kind', { enum: ['campaign_session', 'one_off'] }).notNull(),
+    campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
     /**
      * A one-off's parent. A game day gets a session row so that attendance, the
      * thread, the Discord event and the Google event reuse the machinery they
      * already have rather than growing a second copy of it.
      */
-    gameDayId: text("game_day_id").references(() => gameDays.id, { onDelete: "cascade" }),
+    gameDayId: text('game_day_id').references(() => gameDays.id, { onDelete: 'cascade' }),
     /** Session number within the campaign. Display only — never an ordering key. */
-    number: integer("number"),
+    number: integer('number'),
     /** Unix seconds, UTC. The timezone is a rendering concern, held in settings. */
-    startsAt: integer("starts_at").notNull(),
-    endsAt: integer("ends_at").notNull(),
+    startsAt: integer('starts_at').notNull(),
+    endsAt: integer('ends_at').notNull(),
     /** Free text for an EXTERNAL event; ignored for a VOICE one. */
-    location: text("location"),
+    location: text('location'),
     /**
      * The episode's name, given after it is played by the table's GM or an
      * organiser ("The One Where the Mech Fell Over"). Optional, and words a
      * person reads rather than state a rule reads; it lives here rather than in
      * `words` because it belongs to one session row (docs/CMS.md). Nothing projects it: Discord and Google never see it.
      */
-    title: text("title"),
+    title: text('title'),
     /**
      * `LOCKED` joins the five in phase 6, and it costs **no migration**: this
      * column carries no CHECK — `sessions_parent_ck` is about `kind` and
@@ -412,18 +416,18 @@ export const sessions = sqliteTable(
      * unlocks, for the reason a locked game day does not: a table that can be
      * un-stopped by a click never really stopped.
      */
-    state: text("state", {
-      enum: ["SCHEDULED", "CONFIRMED", "JEOPARDY", "LOCKED", "CANCELLED", "PLAYED"],
+    state: text('state', {
+      enum: ['SCHEDULED', 'CONFIRMED', 'JEOPARDY', 'LOCKED', 'CANCELLED', 'PLAYED']
     })
       .notNull()
-      .default("SCHEDULED"),
+      .default('SCHEDULED'),
     /** Reconciled. May be replaced: Discord's terminal statuses are not undoable. */
-    discordEventId: text("discord_event_id"),
+    discordEventId: text('discord_event_id'),
     /** The content hash last written to that event; what makes a re-write skippable. */
-    discordEventFingerprint: text("discord_event_fingerprint"),
+    discordEventFingerprint: text('discord_event_fingerprint'),
     /** The attendance post. Recorded, then forgotten — messages are send-only. */
-    discordMessageId: text("discord_message_id"),
-    threadId: text("thread_id"),
+    discordMessageId: text('discord_message_id'),
+    threadId: text('thread_id'),
     /**
      * RFC 5545 `SEQUENCE` for the ICS feed: how many times this session has
      * moved or been called off since subscribers first saw it.
@@ -438,13 +442,13 @@ export const sessions = sqliteTable(
      * client re-prompting every attendee because somebody clicked Maybe is a
      * client nobody keeps subscribed.
      */
-    icsSequence: integer("ics_sequence").notNull().default(0),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    icsSequence: integer('ics_sequence').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
-    index("sessions_starts_idx").on(t.startsAt),
-    index("sessions_campaign_idx").on(t.campaignId, t.startsAt),
+  t => [
+    index('sessions_starts_idx').on(t.startsAt),
+    index('sessions_campaign_idx').on(t.campaignId, t.startsAt),
     /**
      * Phase 1's CHECK, **untouched**. It still says exactly what it said: a
      * campaign session has a campaign and a one-off does not.
@@ -462,12 +466,12 @@ export const sessions = sqliteTable(
      * same reason.
      */
     check(
-      "sessions_parent_ck",
+      'sessions_parent_ck',
       sql`(${t.kind} = 'campaign_session' AND ${t.campaignId} IS NOT NULL)
-       OR (${t.kind} = 'one_off' AND ${t.campaignId} IS NULL)`,
-    ),
-  ],
-);
+       OR (${t.kind} = 'one_off' AND ${t.campaignId} IS NULL)`
+    )
+  ]
+)
 
 /**
  * Exactly one parent, and the one its `kind` names.
@@ -477,13 +481,13 @@ export const sessions = sqliteTable(
  * it. Every path that writes a session goes through this.
  */
 export function hasExactlyOneParent(session: {
-  kind: string;
-  campaignId: string | null;
-  gameDayId: string | null;
+  kind: string
+  campaignId: string | null
+  gameDayId: string | null
 }): boolean {
-  return session.kind === "campaign_session"
+  return session.kind === 'campaign_session'
     ? session.campaignId !== null && session.gameDayId === null
-    : session.campaignId === null && session.gameDayId !== null;
+    : session.campaignId === null && session.gameDayId !== null
 }
 
 /**
@@ -493,17 +497,17 @@ export function hasExactlyOneParent(session: {
  * other.
  */
 export const attendance = sqliteTable(
-  "attendance",
+  'attendance',
   {
-    sessionId: text("session_id")
+    sessionId: text('session_id')
       .notNull()
-      .references(() => sessions.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
-    intent: text("intent", { enum: ["in", "out", "maybe"] }),
-    attended: integer("attended"),
-    attendedSource: text("attended_source", { enum: ["auto", "gm"] }),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    intent: text('intent', { enum: ['in', 'out', 'maybe'] }),
+    attended: integer('attended'),
+    attendedSource: text('attended_source', { enum: ['auto', 'gm'] }),
     /**
      * What this person actually played, on a day where several tables ran.
      *
@@ -511,12 +515,12 @@ export const attendance = sqliteTable(
      * person by construction — which is #7's open question settled: there is no
      * `tables` table and no per-table seating. Nothing reads this until `p5/13`.
      */
-    tablesPlayed: text("tables_played"),
-    note: text("note"),
-    updatedAt: integer("updated_at").notNull().default(now),
+    tablesPlayed: text('tables_played'),
+    note: text('note'),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.sessionId, t.userId] })],
-);
+  t => [primaryKey({ columns: [t.sessionId, t.userId] })]
+)
 
 /**
  * What was written down about a session after it was played.
@@ -530,7 +534,7 @@ export const attendance = sqliteTable(
  * log, oldest first" and there is no other question to ask of it.
  */
 export const sessionLogs = sqliteTable(
-  "session_logs",
+  'session_logs',
   {
     /**
      * Monotonic, and that is the point rather than a detail.
@@ -546,24 +550,24 @@ export const sessionLogs = sqliteTable(
      * on explicitly — the thing to avoid is leaning on an *implicit* rowid,
      * which is what an `ORDER BY` with no tie-break would be doing.
      */
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    sessionId: text("session_id")
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sessionId: text('session_id')
       .notNull()
-      .references(() => sessions.id, { onDelete: "cascade" }),
+      .references(() => sessions.id, { onDelete: 'cascade' }),
     /**
      * Who wrote it. Cascades, and is counted on the delete-my-data receipt: a
      * recap is somebody's own words about an evening, not a fact about the
      * campaign the way an `audit_log` row is, so forgetting the person means
      * removing it rather than anonymising it.
      */
-    author: text("author")
+    author: text('author')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
-    body: text("body").notNull(),
-    createdAt: integer("created_at").notNull().default(now),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [index("session_logs_session_idx").on(t.sessionId, t.createdAt)],
-);
+  t => [index('session_logs_session_idx').on(t.sessionId, t.createdAt)]
+)
 
 /**
  * One Google event per session, at an id Kith mints rather than discovers
@@ -571,15 +575,15 @@ export const sessionLogs = sqliteTable(
  * The fingerprint is what makes the write skippable, and what phase 7 compares
  * against to tell Kith's own echo from a human's edit.
  */
-export const calendarLinks = sqliteTable("calendar_links", {
-  sessionId: text("session_id")
+export const calendarLinks = sqliteTable('calendar_links', {
+  sessionId: text('session_id')
     .primaryKey()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  gcalEventId: text("gcal_event_id").notNull().unique(),
-  fingerprint: text("fingerprint"),
-  syncedAt: integer("synced_at"),
-  lastError: text("last_error"),
-});
+    .references(() => sessions.id, { onDelete: 'cascade' }),
+  gcalEventId: text('gcal_event_id').notNull().unique(),
+  fingerprint: text('fingerprint'),
+  syncedAt: integer('synced_at'),
+  lastError: text('last_error')
+})
 
 /**
  * Everything Kith has put into the world, and whether it is still there.
@@ -601,34 +605,34 @@ export const calendarLinks = sqliteTable("calendar_links", {
  * a second attendance post with live buttons.
  */
 export const publications = sqliteTable(
-  "publications",
+  'publications',
   {
     /** Derived: `<surface>:<kind>:<target_id>`. Two claims for one thing collide. */
-    id: text("id").primaryKey(),
-    surface: text("surface", { enum: ["discord", "google"] }).notNull(),
+    id: text('id').primaryKey(),
+    surface: text('surface', { enum: ['discord', 'google'] }).notNull(),
     /**
      * `thread` joins these in phase 3. There is no CHECK on this column, so
      * widening it is a TypeScript change and not a migration — which is worth
      * knowing rather than discovering: the enum here is advice, and the ledger's
      * integrity comes from the derived `id`, not from this.
      */
-    kind: text("kind", { enum: ["event", "message", "thread"] }).notNull(),
+    kind: text('kind', { enum: ['event', 'message', 'thread'] }).notNull(),
     /** A session id today. Deliberately not a foreign key — see above. */
-    targetId: text("target_id").notNull(),
+    targetId: text('target_id').notNull(),
     /** Null while claimed; the remote object's own id once it exists. */
-    remoteId: text("remote_id"),
+    remoteId: text('remote_id'),
     /** Where it was put, so a retraction knows where to look without the row. */
-    channelId: text("channel_id"),
-    state: text("state", { enum: ["claimed", "published", "retracted"] })
+    channelId: text('channel_id'),
+    state: text('state', { enum: ['claimed', 'published', 'retracted'] })
       .notNull()
-      .default("claimed"),
-    claimedAt: integer("claimed_at").notNull().default(now),
-    publishedAt: integer("published_at"),
-    retractedAt: integer("retracted_at"),
-    lastError: text("last_error"),
+      .default('claimed'),
+    claimedAt: integer('claimed_at').notNull().default(now),
+    publishedAt: integer('published_at'),
+    retractedAt: integer('retracted_at'),
+    lastError: text('last_error')
   },
-  (t) => [index("publications_target_idx").on(t.targetId, t.state)],
-);
+  t => [index('publications_target_idx').on(t.targetId, t.state)]
+)
 
 /**
  * The roster, and the answer to "who is this campaign for".
@@ -639,35 +643,35 @@ export const publications = sqliteTable(
  * there is no signup history to reconstruct, and none is needed.
  */
 export const campaignMembers = sqliteTable(
-  "campaign_members",
+  'campaign_members',
   {
-    campaignId: text("campaign_id")
+    campaignId: text('campaign_id')
       .notNull()
-      .references(() => campaigns.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
-    role: text("role", { enum: ["gm", "player"] })
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['gm', 'player'] })
       .notNull()
-      .default("player"),
-    characterName: text("character_name"),
+      .default('player'),
+    characterName: text('character_name'),
     /**
      * The rest of the character, as the player writes it on the site: a link
      * to their sheet and a few words about who they are. Players can't reach
      * the CMS admin, so what they write about their own character is kept
      * here, beside the roster row it describes (docs/CMS.md).
      */
-    characterSheetUrl: text("character_sheet_url"),
-    characterDescription: text("character_description"),
+    characterSheetUrl: text('character_sheet_url'),
+    characterDescription: text('character_description'),
     /**
      * When the player last saved their character on the site. Set, their
      * words win over a character kept in the words table; null, that one shows.
      */
-    characterSetAt: integer("character_set_at"),
-    joinedAt: integer("joined_at").notNull().default(now),
+    characterSetAt: integer('character_set_at'),
+    joinedAt: integer('joined_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.campaignId, t.userId] })],
-);
+  t => [primaryKey({ columns: [t.campaignId, t.userId] })]
+)
 
 /**
  * Claiming a place in something that has not started yet.
@@ -692,13 +696,13 @@ export const campaignMembers = sqliteTable(
  * `0006_roster_and_audit.sql` created.
  */
 export const signups = sqliteTable(
-  "signups",
+  'signups',
   {
-    targetType: text("target_type", { enum: ["campaign_forming", "game_day"] }).notNull(),
-    targetId: text("target_id").notNull(),
-    userId: text("user_id")
+    targetType: text('target_type', { enum: ['campaign_forming', 'game_day'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
     /**
      * `in` holds a place; `waitlisted` is queued behind capacity; `interested`
      * would like to come but holds no seat and is never promoted into one;
@@ -706,9 +710,9 @@ export const signups = sqliteTable(
      * migration: switching between In and Interested is un-signing up and
      * signing up again.
      */
-    state: text("state", { enum: ["in", "waitlisted", "interested", "out"] })
+    state: text('state', { enum: ['in', 'waitlisted', 'interested', 'out'] })
       .notNull()
-      .default("in"),
+      .default('in'),
     /**
      * Arrival order within a target: assigned when the claim is made and never
      * touched again while it stands.
@@ -719,21 +723,18 @@ export const signups = sqliteTable(
      * one column changing — see `src/game-days/signups.ts`. A forming campaign
      * has no capacity and so no queue, so its signups still leave this null.
      */
-    position: integer("position"),
-    characterName: text("character_name"),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    position: integer('position'),
+    characterName: text('character_name'),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
+  t => [
     // One claim per person per thing: clicking twice is not two seats.
     primaryKey({ columns: [t.targetType, t.targetId, t.userId] }),
-    index("signups_target_idx").on(t.targetType, t.targetId, t.position),
-    check(
-      "signups_target_ck",
-      sql`${t.targetType} IN ('campaign_forming', 'game_day')`,
-    ),
-  ],
-);
+    index('signups_target_idx').on(t.targetType, t.targetId, t.position),
+    check('signups_target_ck', sql`${t.targetType} IN ('campaign_forming', 'game_day')`)
+  ]
+)
 
 /**
  * Somebody who signed up from the site but is not in the Kith Discord server.
@@ -749,32 +750,36 @@ export const signups = sqliteTable(
  * `identify`, so Kith cannot add them to the server itself and never asks to.
  * `declined` gives their places back. Nothing here deletes a row.
  */
-export const serverRequests = sqliteTable("server_requests", {
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.discordId, { onDelete: "cascade" }),
-  /** Whose server the door opens on. Every request before phase 11 was the first circle's. */
-  circleId: text("circle_id")
-    .notNull()
-    .default(FIRST_CIRCLE_ID)
-    .references(() => circles.id, { onDelete: "cascade" }),
-  state: text("state", { enum: ["pending", "approved", "declined"] })
-    .notNull()
-    .default("pending"),
-  /** The invite code (discord.gg/<code>), once approved. Replaced when it runs out. */
-  inviteCode: text("invite_code"),
-  /** Unix seconds; when the invite stops working. */
-  inviteExpiresAt: integer("invite_expires_at"),
-  /** The approvals post in Discord. Recorded, then forgotten — messages are send-only. */
-  discordMessageId: text("discord_message_id"),
-  /** Who said yes or no. Null while pending. */
-  decidedBy: text("decided_by"),
-  decidedAt: integer("decided_at"),
-  /** When Kith first saw them in the server after approval. */
-  joinedAt: integer("joined_at"),
-  createdAt: integer("created_at").notNull().default(now),
-  updatedAt: integer("updated_at").notNull().default(now),
-}, (t) => [primaryKey({ columns: [t.userId, t.circleId] })]);
+export const serverRequests = sqliteTable(
+  'server_requests',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    /** Whose server the door opens on. Every request before phase 11 was the first circle's. */
+    circleId: text('circle_id')
+      .notNull()
+      .default(FIRST_CIRCLE_ID)
+      .references(() => circles.id, { onDelete: 'cascade' }),
+    state: text('state', { enum: ['pending', 'approved', 'declined'] })
+      .notNull()
+      .default('pending'),
+    /** The invite code (discord.gg/<code>), once approved. Replaced when it runs out. */
+    inviteCode: text('invite_code'),
+    /** Unix seconds; when the invite stops working. */
+    inviteExpiresAt: integer('invite_expires_at'),
+    /** The approvals post in Discord. Recorded, then forgotten — messages are send-only. */
+    discordMessageId: text('discord_message_id'),
+    /** Who said yes or no. Null while pending. */
+    decidedBy: text('decided_by'),
+    decidedAt: integer('decided_at'),
+    /** When Kith first saw them in the server after approval. */
+    joinedAt: integer('joined_at'),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
+  },
+  t => [primaryKey({ columns: [t.userId, t.circleId] })]
+)
 
 /**
  * "I'm interested", from somebody who didn't finish signing in with Discord.
@@ -787,23 +792,23 @@ export const serverRequests = sqliteTable("server_requests", {
  * Discord remains the only identity system.
  */
 export const interestClaims = sqliteTable(
-  "interest_claims",
+  'interest_claims',
   {
-    id: text("id").primaryKey(),
-    targetType: text("target_type", { enum: ["campaign_forming", "game_day"] }).notNull(),
-    targetId: text("target_id").notNull(),
+    id: text('id').primaryKey(),
+    targetType: text('target_type', { enum: ['campaign_forming', 'game_day'] }).notNull(),
+    targetId: text('target_id').notNull(),
     /** As typed, lower-cased, without a leading @. Discord usernames are unique. */
-    username: text("username").notNull(),
+    username: text('username').notNull(),
     /** Who signed in with that username and so made it a signup. Null while unconfirmed. */
-    confirmedBy: text("confirmed_by").references(() => users.discordId, { onDelete: "set null" }),
-    confirmedAt: integer("confirmed_at"),
-    createdAt: integer("created_at").notNull().default(now),
+    confirmedBy: text('confirmed_by').references(() => users.discordId, { onDelete: 'set null' }),
+    confirmedAt: integer('confirmed_at'),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [
-    uniqueIndex("interest_claims_once").on(t.targetType, t.targetId, t.username),
-    index("interest_claims_username_idx").on(t.username),
-  ],
-);
+  t => [
+    uniqueIndex('interest_claims_once').on(t.targetType, t.targetId, t.username),
+    index('interest_claims_username_idx').on(t.username)
+  ]
+)
 
 /**
  * The way in, step by step: sign-in started, finished or abandoned; a signup
@@ -816,20 +821,20 @@ export const interestClaims = sqliteTable(
  * somebody on their way in, including the things that went wrong.
  */
 export const funnelEvents = sqliteTable(
-  "funnel_events",
+  'funnel_events',
   {
-    id: text("id").primaryKey(),
-    at: integer("at").notNull().default(now),
+    id: text('id').primaryKey(),
+    at: integer('at').notNull().default(now),
     /** Null before Kith knows who it is (a sign-in started, a typed name). */
-    userId: text("user_id").references(() => users.discordId, { onDelete: "cascade" }),
-    step: text("step").notNull(),
+    userId: text('user_id').references(() => users.discordId, { onDelete: 'cascade' }),
+    step: text('step').notNull(),
     /** What it was about, as `campaign:<id>` or `game-day:<id>`, when it was about one. */
-    target: text("target"),
+    target: text('target'),
     /** Anything else worth reading later, e.g. why it failed. */
-    detail: text("detail"),
+    detail: text('detail')
   },
-  (t) => [index("funnel_events_at_idx").on(t.at), index("funnel_events_user_idx").on(t.userId, t.at)],
-);
+  t => [index('funnel_events_at_idx').on(t.at), index('funnel_events_user_idx').on(t.userId, t.at)]
+)
 
 /**
  * How many times each public page was opened, per day, signed in or not.
@@ -838,17 +843,17 @@ export const funnelEvents = sqliteTable(
  * viewer may see, so nobody can fill it with made-up pages; kept 90 days.
  */
 export const pageViews = sqliteTable(
-  "page_views",
+  'page_views',
   {
     /** UTC day, as `YYYY-MM-DD`. */
-    day: text("day").notNull(),
+    day: text('day').notNull(),
     /** `front`, `campaign:<id>`, `game:<id>` (a board game) or `game-day:<id>`, as funnel_events names them. */
-    target: text("target").notNull(),
-    signedIn: integer("signed_in").notNull(),
-    n: integer("n").notNull().default(0),
+    target: text('target').notNull(),
+    signedIn: integer('signed_in').notNull(),
+    n: integer('n').notNull().default(0)
   },
-  (t) => [primaryKey({ columns: [t.day, t.target, t.signedIn] })],
-);
+  t => [primaryKey({ columns: [t.day, t.target, t.signedIn] })]
+)
 
 /**
  * Who changed what.
@@ -863,27 +868,27 @@ export const pageViews = sqliteTable(
  * unreadable after the next rename.
  */
 export const auditLog = sqliteTable(
-  "audit_log",
+  'audit_log',
   {
-    id: text("id").primaryKey(),
+    id: text('id').primaryKey(),
     /**
      * Null is the clock. The materialiser and the reminders act on nobody's
      * behalf, and saying so is more honest than attributing them to whoever
      * happened to create the campaign.
      */
-    actorUserId: text("actor_user_id").references(() => users.discordId, {
-      onDelete: "set null",
+    actorUserId: text('actor_user_id').references(() => users.discordId, {
+      onDelete: 'set null'
     }),
     /** `campaign.start`, `member.remove` — the domain function's own name for it. */
-    action: text("action").notNull(),
-    targetType: text("target_type").notNull(),
-    targetId: text("target_id").notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
     /** `{ before, after }`, or whatever the action needs to be legible later. */
-    detail: text("detail", { mode: "json" }),
-    createdAt: integer("created_at").notNull().default(now),
+    detail: text('detail', { mode: 'json' }),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [index("audit_target_idx").on(t.targetType, t.targetId, t.createdAt)],
-);
+  t => [index('audit_target_idx').on(t.targetType, t.targetId, t.createdAt)]
+)
 
 /**
  * The Discord OAuth pair for one person, replaced whole on every refresh.
@@ -895,16 +900,16 @@ export const auditLog = sqliteTable(
  * It is user-keyed, so `src/privacy/delete.ts` deletes it and counts it: this is
  * the most sensitive thing Kith holds about anybody.
  */
-export const discordTokens = sqliteTable("discord_tokens", {
-  userId: text("user_id")
+export const discordTokens = sqliteTable('discord_tokens', {
+  userId: text('user_id')
     .primaryKey()
-    .references(() => users.discordId, { onDelete: "cascade" }),
-  accessToken: text("access_token").notNull(),
-  refreshToken: text("refresh_token").notNull(),
+    .references(() => users.discordId, { onDelete: 'cascade' }),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
   /** Unix seconds. Discord's access tokens last about a week. */
-  expiresAt: integer("expires_at").notNull(),
-  updatedAt: integer("updated_at").notNull().default(now),
-});
+  expiresAt: integer('expires_at').notNull(),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
 
 /**
  * A day that is being organised, as opposed to a session of a campaign.
@@ -923,38 +928,38 @@ export const discordTokens = sqliteTable("discord_tokens", {
  * parent until phase 5, and widening that CHECK before anything writes such a
  * session would be widening it on faith.
  */
-export const gameDays = sqliteTable("game_days", {
-  id: text("id").primaryKey(),
+export const gameDays = sqliteTable('game_days', {
+  id: text('id').primaryKey(),
   /**
    * The circle this belongs to (phase 9). Every insert in `src/` names it
    * (`test/circle-inserts.test.ts` holds that); there is no default to land
    * in. Nullable only because SQLite can't tighten a column in place: a null
    * is a row a test made, read as the first circle's (`circleOf`).
    */
-  circleId: text("circle_id").references(() => circles.id),
+  circleId: text('circle_id').references(() => circles.id),
   /** One table, or several running alongside each other on the same day. */
-  kind: text("kind", { enum: ["single", "multi"] })
+  kind: text('kind', { enum: ['single', 'multi'] })
     .notNull()
-    .default("single"),
-  startsAt: integer("starts_at").notNull(),
-  endsAt: integer("ends_at").notNull(),
-  title: text("title"),
+    .default('single'),
+  startsAt: integer('starts_at').notNull(),
+  endsAt: integer('ends_at').notNull(),
+  title: text('title'),
   /**
    * PROPOSED once a date has won, SEATING while people claim places, LOCKED when
    * the table is settled, PLAYED afterwards — or CANCELLED, which like every
    * terminal state in this schema is entered by a person and never by a job.
    */
-  state: text("state", {
-    enum: ["PROPOSED", "SEATING", "LOCKED", "PLAYED", "CANCELLED"],
+  state: text('state', {
+    enum: ['PROPOSED', 'SEATING', 'LOCKED', 'PLAYED', 'CANCELLED']
   })
     .notNull()
-    .default("PROPOSED"),
+    .default('PROPOSED'),
 
   /** What the EXTERNAL Discord event carries as its location. */
-  venue: text("venue"),
+  venue: text('venue'),
   /** Whoever is running it. Null until somebody says, and null again if they leave. */
-  hostUserId: text("host_user_id").references(() => users.discordId, {
-    onDelete: "set null",
+  hostUserId: text('host_user_id').references(() => users.discordId, {
+    onDelete: 'set null'
   }),
   /**
    * How many seats. Nullable on purpose.
@@ -963,9 +968,9 @@ export const gameDays = sqliteTable("game_days", {
    * override for the evening the table only has five chairs. On a `multi` day it
    * is the venue's cap, or nothing at all.
    */
-  capacity: integer("capacity"),
+  capacity: integer('capacity'),
   /** What is being played. Required on a `single` day — see `singleNamesGame`. */
-  gameId: text("game_id").references(() => games.id, { onDelete: "set null" }),
+  gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
   /**
    * How many people were queued when the table settled. Written once, by the
    * LOCK transition, and never again.
@@ -979,28 +984,28 @@ export const gameDays = sqliteTable("game_days", {
    *
    * Null on a day that has not locked. That is "not yet", never "nobody queued".
    */
-  waitlistAtLock: integer("waitlist_at_lock"),
+  waitlistAtLock: integer('waitlist_at_lock'),
 
   /** The three ids a day accumulates. Recorded, then never read back from. */
-  discordChannelId: text("discord_channel_id"),
-  discordMessageId: text("discord_message_id"),
-  threadId: text("thread_id"),
+  discordChannelId: text('discord_channel_id'),
+  discordMessageId: text('discord_message_id'),
+  threadId: text('thread_id'),
 
   /**
    * The listing: what the site's games hub, home base and splash pages say about it.
    * All optional, all organiser-written. `visibility` defaults to `members`, so
    * nothing becomes public until an organiser says so.
    */
-  visibility: text("visibility", { enum: VISIBILITY }).notNull().default("members"),
-  tagline: text("tagline"),
-  pitch: text("pitch"),
+  visibility: text('visibility', { enum: VISIBILITY }).notNull().default('members'),
+  tagline: text('tagline'),
+  pitch: text('pitch'),
   /** https URLs. Kith links to the hero image and the sound; it hosts neither. */
-  heroUrl: text("hero_url"),
-  soundUrl: text("sound_url"),
+  heroUrl: text('hero_url'),
+  soundUrl: text('sound_url'),
 
-  createdAt: integer("created_at").notNull().default(now),
-  updatedAt: integer("updated_at").notNull().default(now),
-});
+  createdAt: integer('created_at').notNull().default(now),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
 
 /**
  * A `single` day names a game.
@@ -1018,7 +1023,7 @@ export const gameDays = sqliteTable("game_days", {
  * destroys the data it is protecting is not a constraint worth having.
  */
 export function singleNamesGame(day: { kind: string; gameId: string | null }): boolean {
-  return day.kind !== "single" || day.gameId !== null;
+  return day.kind !== 'single' || day.gameId !== null
 }
 
 /**
@@ -1040,60 +1045,60 @@ export function singleNamesGame(day: { kind: string; gameId: string | null }): b
  * auto-resolve slice reads the campaign's flag live, through `campaign_id`.
  */
 export const datePolls = sqliteTable(
-  "date_polls",
+  'date_polls',
   {
-    id: text("id").primaryKey(),
+    id: text('id').primaryKey(),
     /**
      * The circle this belongs to (phase 9). Every insert in `src/` names it
      * (`test/circle-inserts.test.ts` holds that); there is no default to land
      * in. Nullable only because SQLite can't tighten a column in place: a null
      * is a row a test made, read as the first circle's (`circleOf`).
      */
-    circleId: text("circle_id").references(() => circles.id),
+    circleId: text('circle_id').references(() => circles.id),
     /**
      * The session this poll is trying to move, or null for a poll that is
      * looking for a day rather than moving one.
      */
-    targetSessionId: text("target_session_id").references(() => sessions.id, {
-      onDelete: "cascade",
+    targetSessionId: text('target_session_id').references(() => sessions.id, {
+      onDelete: 'cascade'
     }),
     /** Whose roster the quorum rule counts, and whose auto-resolve flag applies. */
-    campaignId: text("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
+    campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
     /** What would be played on the day this poll is looking for. */
-    gameId: text("game_id").references(() => games.id, { onDelete: "set null" }),
-    gameDayKind: text("game_day_kind", { enum: ["single", "multi"] }),
+    gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
+    gameDayKind: text('game_day_kind', { enum: ['single', 'multi'] }),
     /** What "winning" means for this poll. The rule itself is `src/polls/win-rule.ts`. */
-    winRule: text("win_rule", {
-      enum: ["min_players", "quorum_of_roster", "best_available", "organiser_picks"],
+    winRule: text('win_rule', {
+      enum: ['min_players', 'quorum_of_roster', 'best_available', 'organiser_picks']
     })
       .notNull()
-      .default("best_available"),
+      .default('best_available'),
     /** The number `min_players` compares against, or the fraction `quorum_of_roster` does. */
-    winThreshold: integer("win_threshold"),
-    status: text("status", { enum: ["open", "closed"] })
+    winThreshold: integer('win_threshold'),
+    status: text('status', { enum: ['open', 'closed'] })
       .notNull()
-      .default("open"),
-    openedBy: text("opened_by").references(() => users.discordId, { onDelete: "set null" }),
+      .default('open'),
+    openedBy: text('opened_by').references(() => users.discordId, { onDelete: 'set null' }),
     /** When answering stops. Canonising does not — closing the answers is not closing the poll. */
-    closesAt: integer("closes_at"),
+    closesAt: integer('closes_at'),
     /** Recorded when the post goes up, then abandoned. Kith never goes back to it. */
-    discordChannelId: text("discord_channel_id"),
-    discordMessageId: text("discord_message_id"),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    discordChannelId: text('discord_channel_id'),
+    discordMessageId: text('discord_message_id'),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
+  t => [
     /**
      * One open poll per session. The index skips nulls, so any number of
      * untargeted polls can be open at once — which is the point: those are not
      * competing over anything.
      */
-    uniqueIndex("date_polls_one_open_per_session")
+    uniqueIndex('date_polls_one_open_per_session')
       .on(t.targetSessionId)
       .where(sql`status = 'open' AND target_session_id IS NOT NULL`),
-    index("date_polls_campaign_idx").on(t.campaignId, t.status),
-  ],
-);
+    index('date_polls_campaign_idx').on(t.campaignId, t.status)
+  ]
+)
 
 /**
  * One candidate date. `outcome` is written once, when the poll is canonised:
@@ -1103,31 +1108,31 @@ export const datePolls = sqliteTable(
  * `withdrawn` exists because #34 names it. Nothing in phase 4 writes it.
  */
 export const pollDates = sqliteTable(
-  "poll_dates",
+  'poll_dates',
   {
-    id: text("id").primaryKey(),
-    pollId: text("poll_id")
+    id: text('id').primaryKey(),
+    pollId: text('poll_id')
       .notNull()
-      .references(() => datePolls.id, { onDelete: "cascade" }),
-    startsAt: integer("starts_at").notNull(),
-    endsAt: integer("ends_at").notNull(),
-    outcome: text("outcome", { enum: ["open", "won", "lost", "withdrawn"] })
+      .references(() => datePolls.id, { onDelete: 'cascade' }),
+    startsAt: integer('starts_at').notNull(),
+    endsAt: integer('ends_at').notNull(),
+    outcome: text('outcome', { enum: ['open', 'won', 'lost', 'withdrawn'] })
       .notNull()
-      .default("open"),
+      .default('open'),
     /**
      * What this date became, once it won. Null for every date that did not, and
      * null again if the day is deleted — the poll is still a true record of what
      * people said, and losing that because a day was called off would be losing
      * the only account of how the date was chosen.
      */
-    gameDayId: text("game_day_id").references(() => gameDays.id, { onDelete: "set null" }),
-    createdAt: integer("created_at").notNull().default(now),
+    gameDayId: text('game_day_id').references(() => gameDays.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [
-    index("poll_dates_poll_idx").on(t.pollId, t.startsAt),
-    check("poll_dates_order_ck", sql`ends_at > starts_at`),
-  ],
-);
+  t => [
+    index('poll_dates_poll_idx').on(t.pollId, t.startsAt),
+    check('poll_dates_order_ck', sql`ends_at > starts_at`)
+  ]
+)
 
 /**
  * "Yes, that one works." One row per person per date, and **only** yeses: a
@@ -1139,19 +1144,19 @@ export const pollDates = sqliteTable(
  * complete selection every time.
  */
 export const pollResponses = sqliteTable(
-  "poll_responses",
+  'poll_responses',
   {
-    pollDateId: text("poll_date_id")
+    pollDateId: text('poll_date_id')
       .notNull()
-      .references(() => pollDates.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+      .references(() => pollDates.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
-    available: integer("available").notNull().default(1),
-    respondedAt: integer("responded_at").notNull().default(now),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    available: integer('available').notNull().default(1),
+    respondedAt: integer('responded_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.pollDateId, t.userId] })],
-);
+  t => [primaryKey({ columns: [t.pollDateId, t.userId] })]
+)
 
 /**
  * What a table points at and what it knows: the hub's links and knowledge
@@ -1160,52 +1165,52 @@ export const pollResponses = sqliteTable(
  * key for the same reason it is not one there. Each row carries its own
  * visibility, read through `src/hub/visibility.ts`.
  */
-export const HUB_TARGETS = ["campaign", "game_day"] as const;
+export const HUB_TARGETS = ['campaign', 'game_day'] as const
 
 export const links = sqliteTable(
-  "links",
+  'links',
   {
-    id: text("id").primaryKey(),
-    targetType: text("target_type", { enum: HUB_TARGETS }).notNull(),
-    targetId: text("target_id").notNull(),
-    label: text("label").notNull(),
+    id: text('id').primaryKey(),
+    targetType: text('target_type', { enum: HUB_TARGETS }).notNull(),
+    targetId: text('target_id').notNull(),
+    label: text('label').notNull(),
     /** Always https; checked by the one writer. */
-    url: text("url").notNull(),
+    url: text('url').notNull(),
     /** Only an icon and a sort: vtt, sheet, rules, doc, discord, other. */
-    kind: text("kind", { enum: ["vtt", "sheet", "rules", "doc", "discord", "other"] })
+    kind: text('kind', { enum: ['vtt', 'sheet', 'rules', 'doc', 'discord', 'other'] })
       .notNull()
-      .default("other"),
-    visibility: text("visibility", { enum: VISIBILITY }).notNull().default("members"),
-    position: integer("position").notNull().default(0),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+      .default('other'),
+    visibility: text('visibility', { enum: VISIBILITY }).notNull().default('members'),
+    position: integer('position').notNull().default(0),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
-    index("links_target_idx").on(t.targetType, t.targetId, t.position),
-    check("links_target_ck", sql`${t.targetType} IN ('campaign', 'game_day')`),
-  ],
-);
+  t => [
+    index('links_target_idx').on(t.targetType, t.targetId, t.position),
+    check('links_target_ck', sql`${t.targetType} IN ('campaign', 'game_day')`)
+  ]
+)
 
 export const pages = sqliteTable(
-  "pages",
+  'pages',
   {
-    targetType: text("target_type", { enum: HUB_TARGETS }).notNull(),
-    targetId: text("target_id").notNull(),
+    targetType: text('target_type', { enum: HUB_TARGETS }).notNull(),
+    targetId: text('target_id').notNull(),
     /** Lowercase words and hyphens, unique within the table: house-rules, npcs. */
-    slug: text("slug").notNull(),
-    title: text("title").notNull(),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
     /** Markdown. Rendered by the site's own small renderer, never as raw HTML. */
-    body: text("body").notNull().default(""),
-    visibility: text("visibility", { enum: VISIBILITY }).notNull().default("members"),
-    updatedBy: text("updated_by").references(() => users.discordId, { onDelete: "set null" }),
-    createdAt: integer("created_at").notNull().default(now),
-    updatedAt: integer("updated_at").notNull().default(now),
+    body: text('body').notNull().default(''),
+    visibility: text('visibility', { enum: VISIBILITY }).notNull().default('members'),
+    updatedBy: text('updated_by').references(() => users.discordId, { onDelete: 'set null' }),
+    createdAt: integer('created_at').notNull().default(now),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [
+  t => [
     primaryKey({ columns: [t.targetType, t.targetId, t.slug] }),
-    check("pages_target_ck", sql`${t.targetType} IN ('campaign', 'game_day')`),
-  ],
-);
+    check('pages_target_ck', sql`${t.targetType} IN ('campaign', 'game_day')`)
+  ]
+)
 
 /**
  * A game's home base, as the stop sign and the suggestion box name it: a
@@ -1213,7 +1218,7 @@ export const pages = sqliteTable(
  * game's id (`src/hub/home-base.ts`). Not a foreign key, for the same reason
  * `pages` has none: one column points at two tables.
  */
-export const GAME_KINDS = ["campaign", "board"] as const;
+export const GAME_KINDS = ['campaign', 'board'] as const
 
 /**
  * Somebody pressed the stop sign on a game's home base.
@@ -1225,25 +1230,25 @@ export const GAME_KINDS = ["campaign", "board"] as const;
  * delivery is recorded on it as it lands so a retry sends only what is missing.
  */
 export const stopSigns = sqliteTable(
-  "stop_signs",
+  'stop_signs',
   {
-    id: text("id").primaryKey(),
-    gameKind: text("game_kind", { enum: GAME_KINDS }).notNull(),
-    gameId: text("game_id").notNull(),
+    id: text('id').primaryKey(),
+    gameKind: text('game_kind', { enum: GAME_KINDS }).notNull(),
+    gameId: text('game_id').notNull(),
     /** Who pressed it. A stop sign is never anonymous: the alert names them. */
-    userId: text("user_id")
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
     /** Where the alert went. Recorded, then forgotten: messages are send-only. */
-    channelId: text("channel_id"),
-    discordMessageId: text("discord_message_id"),
-    emailedAt: integer("emailed_at"),
+    channelId: text('channel_id'),
+    discordMessageId: text('discord_message_id'),
+    emailedAt: integer('emailed_at'),
     /** The last thing that went wrong delivering it, shown on the Inbox item. */
-    lastError: text("last_error"),
-    createdAt: integer("created_at").notNull().default(now),
+    lastError: text('last_error'),
+    createdAt: integer('created_at').notNull().default(now)
   },
-  (t) => [index("stop_signs_game_idx").on(t.gameKind, t.gameId, t.createdAt)],
-);
+  t => [index('stop_signs_game_idx').on(t.gameKind, t.gameId, t.createdAt)]
+)
 
 /**
  * The suggestion box: a note for the organiser about how a game could be
@@ -1254,21 +1259,21 @@ export const stopSigns = sqliteTable(
  * can't tell who wrote it from when it arrived.
  */
 export const suggestions = sqliteTable(
-  "suggestions",
+  'suggestions',
   {
-    id: text("id").primaryKey(),
-    gameKind: text("game_kind", { enum: GAME_KINDS }).notNull(),
-    gameId: text("game_id").notNull(),
+    id: text('id').primaryKey(),
+    gameKind: text('game_kind', { enum: GAME_KINDS }).notNull(),
+    gameId: text('game_id').notNull(),
     /** Null when it was left anonymously. */
-    authorUserId: text("author_user_id").references(() => users.discordId, { onDelete: "cascade" }),
-    body: text("body").notNull(),
+    authorUserId: text('author_user_id').references(() => users.discordId, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
     /** When an organiser marked it read. Null while it is new. */
-    readAt: integer("read_at"),
+    readAt: integer('read_at'),
     /** Unix seconds; midnight UTC of the day for an anonymous one. */
-    createdAt: integer("created_at").notNull(),
+    createdAt: integer('created_at').notNull()
   },
-  (t) => [index("suggestions_game_idx").on(t.gameKind, t.gameId, t.createdAt)],
-);
+  t => [index('suggestions_game_idx').on(t.gameKind, t.gameId, t.createdAt)]
+)
 
 /**
  * A person's API tokens, for `api.kith.town/v1` (phase 13): each one is that
@@ -1277,22 +1282,22 @@ export const suggestions = sqliteTable(
  * the token: it is shown once, when it is made. Revoking one deletes its row.
  */
 export const apiTokens = sqliteTable(
-  "api_tokens",
+  'api_tokens',
   {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
+    id: text('id').primaryKey(),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
     /** What its holder called it, to tell their tokens apart. */
-    name: text("name").notNull(),
+    name: text('name').notNull(),
     /** Hex SHA-256 of the whole token. */
-    hash: text("hash").notNull().unique(),
-    createdAt: integer("created_at").notNull().default(now),
+    hash: text('hash').notNull().unique(),
+    createdAt: integer('created_at').notNull().default(now),
     /** Unix seconds, to the hour: when it last let somebody in. */
-    lastUsedAt: integer("last_used_at"),
+    lastUsedAt: integer('last_used_at')
   },
-  (t) => [index("api_tokens_user").on(t.userId)],
-);
+  t => [index('api_tokens_user').on(t.userId)]
+)
 
 /**
  * Who Kith has seen in which circle's server (phase 14): an interaction from
@@ -1302,25 +1307,25 @@ export const apiTokens = sqliteTable(
  * somebody may press a button before they ever sign in.
  */
 export const circleVisits = sqliteTable(
-  "circle_visits",
+  'circle_visits',
   {
-    userId: text("user_id").notNull(),
-    circleId: text("circle_id")
+    userId: text('user_id').notNull(),
+    circleId: text('circle_id')
       .notNull()
-      .references(() => circles.id, { onDelete: "cascade" }),
+      .references(() => circles.id, { onDelete: 'cascade' }),
     /** Unix seconds, to the day. */
-    seenAt: integer("seen_at").notNull(),
+    seenAt: integer('seen_at').notNull()
   },
-  (t) => [primaryKey({ columns: [t.userId, t.circleId] })],
-);
+  t => [primaryKey({ columns: [t.userId, t.circleId] })]
+)
 
 /** One question of a survey: answered in words, or by picking one of its choices. */
 export interface SurveyQuestion {
-  id: string;
-  prompt: string;
-  kind: "text" | "choice";
+  id: string
+  prompt: string
+  kind: 'text' | 'choice'
   /** A choice question's options, in order. */
-  choices?: string[];
+  choices?: string[]
 }
 
 /**
@@ -1329,38 +1334,38 @@ export interface SurveyQuestion {
  * read only by whoever runs the table. Never on the game's public page.
  */
 export const surveys = sqliteTable(
-  "surveys",
+  'surveys',
   {
-    id: text("id").primaryKey(),
-    circleId: text("circle_id")
+    id: text('id').primaryKey(),
+    circleId: text('circle_id')
       .notNull()
       .references(() => circles.id),
-    campaignId: text("campaign_id")
+    campaignId: text('campaign_id')
       .notNull()
-      .references(() => campaigns.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    questions: text("questions", { mode: "json" }).$type<SurveyQuestion[]>().notNull(),
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    questions: text('questions', { mode: 'json' }).$type<SurveyQuestion[]>().notNull(),
     /** Who sent it: a Discord id, kept when they leave. */
-    createdBy: text("created_by").notNull(),
-    createdAt: integer("created_at").notNull().default(now),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull().default(now),
     /** Unix seconds: closed to answers. Null while open. */
-    closedAt: integer("closed_at"),
+    closedAt: integer('closed_at')
   },
-  (t) => [index("surveys_campaign").on(t.campaignId)],
-);
+  t => [index('surveys_campaign').on(t.campaignId)]
+)
 
 /** One player's answers to a survey, by question id. Theirs and its GMs' only. */
 export const surveyAnswers = sqliteTable(
-  "survey_answers",
+  'survey_answers',
   {
-    surveyId: text("survey_id")
+    surveyId: text('survey_id')
       .notNull()
-      .references(() => surveys.id, { onDelete: "cascade" }),
-    userId: text("user_id")
+      .references(() => surveys.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
       .notNull()
-      .references(() => users.discordId, { onDelete: "cascade" }),
-    answers: text("answers", { mode: "json" }).$type<Record<string, string>>().notNull(),
-    updatedAt: integer("updated_at").notNull().default(now),
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    answers: text('answers', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+    updatedAt: integer('updated_at').notNull().default(now)
   },
-  (t) => [primaryKey({ columns: [t.surveyId, t.userId] })],
-);
+  t => [primaryKey({ columns: [t.surveyId, t.userId] })]
+)

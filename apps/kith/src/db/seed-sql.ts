@@ -1,4 +1,4 @@
-import { FIRST_CIRCLE_ID } from "./schema.ts";
+import { FIRST_CIRCLE_ID } from './schema.ts'
 
 /**
  * The SQL that puts one campaign and one session into D1 — phase 1 has no
@@ -18,32 +18,32 @@ import { FIRST_CIRCLE_ID } from "./schema.ts";
  */
 export interface CampaignSeed {
   /** Defaults to the slug of the name — Kith's own id, not a snowflake. */
-  id?: string | undefined;
-  name: string;
-  kind?: "run" | "play" | "tracked" | undefined;
-  discordChannelId?: string | null | undefined;
-  discordRoleId?: string | null | undefined;
-  colour?: number | null | undefined;
-  locationType?: "external" | "voice" | undefined;
-  discordVoiceChannelId?: string | null | undefined;
+  id?: string | undefined
+  name: string
+  kind?: 'run' | 'play' | 'tracked' | undefined
+  discordChannelId?: string | null | undefined
+  discordRoleId?: string | null | undefined
+  colour?: number | null | undefined
+  locationType?: 'external' | 'voice' | undefined
+  discordVoiceChannelId?: string | null | undefined
 }
 
 export interface SessionSeed {
-  id?: string | undefined;
-  number?: number | null | undefined;
+  id?: string | undefined
+  number?: number | null | undefined
   /** Unix seconds, UTC. */
-  startsAt: number;
-  endsAt: number;
-  location?: string | null | undefined;
+  startsAt: number
+  endsAt: number
+  location?: string | null | undefined
 }
 
 export function slugify(name: string): string {
   const slug = name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (!slug) throw new Error(`cannot make an id out of ${JSON.stringify(name)}`);
-  return slug;
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!slug) throw new Error(`cannot make an id out of ${JSON.stringify(name)}`)
+  return slug
 }
 
 /**
@@ -53,12 +53,12 @@ export function slugify(name: string): string {
  * one holding the Discord event and the posted message.
  */
 export function sessionIdFor(campaignId: string, session: SessionSeed): string {
-  if (session.id) return session.id;
-  if (session.number != null) return `${campaignId}-s${session.number}`;
+  if (session.id) return session.id
+  if (session.number != null) return `${campaignId}-s${session.number}`
   throw new Error(
-    "an un-numbered session needs an explicit id (--id): its date cannot be its identity, " +
-      "because moving the date would seed a second session rather than move this one",
-  );
+    'an un-numbered session needs an explicit id (--id): its date cannot be its identity, ' +
+      'because moving the date would seed a second session rather than move this one'
+  )
 }
 
 /**
@@ -72,20 +72,20 @@ export function sessionIdFor(campaignId: string, session: SessionSeed): string {
  *     at all, so a re-seed cannot orphan a projected event or a posted message.
  */
 export function seedStatements(campaign: CampaignSeed, session: SessionSeed): string[] {
-  const campaignId = campaign.id ?? slugify(campaign.name);
-  const locationType = campaign.locationType ?? "external";
+  const campaignId = campaign.id ?? slugify(campaign.name)
+  const locationType = campaign.locationType ?? 'external'
 
   if (session.endsAt <= session.startsAt) {
-    throw new Error("the session ends before it starts");
+    throw new Error('the session ends before it starts')
   }
-  if (locationType === "external" && !session.location) {
-    throw new Error("an EXTERNAL Discord event needs a location — pass one");
+  if (locationType === 'external' && !session.location) {
+    throw new Error('an EXTERNAL Discord event needs a location — pass one')
   }
-  if (locationType === "voice" && !campaign.discordVoiceChannelId) {
-    throw new Error("a VOICE campaign needs the voice channel id");
+  if (locationType === 'voice' && !campaign.discordVoiceChannelId) {
+    throw new Error('a VOICE campaign needs the voice channel id')
   }
 
-  const sessionId = sessionIdFor(campaignId, session);
+  const sessionId = sessionIdFor(campaignId, session)
 
   /**
    * Insert every column; overwrite only the ones this run actually spoke
@@ -95,23 +95,23 @@ export function seedStatements(campaign: CampaignSeed, session: SessionSeed): st
    * blank the channel and role they pasted in the first time.
    */
   const columns: { column: string; value: string; spoken: boolean }[] = [
-    { column: "name", value: lit(campaign.name), spoken: true },
-    { column: "kind", value: lit(campaign.kind ?? "run"), spoken: campaign.kind !== undefined },
+    { column: 'name', value: lit(campaign.name), spoken: true },
+    { column: 'kind', value: lit(campaign.kind ?? 'run'), spoken: campaign.kind !== undefined },
     {
-      column: "location_type",
+      column: 'location_type',
       value: lit(locationType),
-      spoken: campaign.locationType !== undefined,
+      spoken: campaign.locationType !== undefined
     },
-    ...optionalColumns(campaign),
-  ];
+    ...optionalColumns(campaign)
+  ]
 
-  const overwritten = columns.filter((c) => c.spoken);
+  const overwritten = columns.filter(c => c.spoken)
 
   return [
-    `INSERT INTO campaigns (id, ${columns.map((c) => c.column).join(", ")}, state, circle_id)
-     VALUES (${lit(campaignId)}, ${columns.map((c) => c.value).join(", ")}, 'RUNNING', ${lit(FIRST_CIRCLE_ID)})
+    `INSERT INTO campaigns (id, ${columns.map(c => c.column).join(', ')}, state, circle_id)
+     VALUES (${lit(campaignId)}, ${columns.map(c => c.value).join(', ')}, 'RUNNING', ${lit(FIRST_CIRCLE_ID)})
      ON CONFLICT(id) DO UPDATE SET
-       ${overwritten.map((c) => `${c.column} = excluded.${c.column}`).join(",\n       ")},
+       ${overwritten.map(c => `${c.column} = excluded.${c.column}`).join(',\n       ')},
        circle_id = COALESCE(campaigns.circle_id, excluded.circle_id),
        updated_at = unixepoch()`,
 
@@ -130,49 +130,49 @@ export function seedStatements(campaign: CampaignSeed, session: SessionSeed): st
     // outbox messages for Discord and Google. A job rather than a direct send
     // because the seed reaches D1 through wrangler and has no queue binding —
     // and because time-based work Kith can inspect and re-run lives in D1.
-    projectionJob("session.project", sessionId),
+    projectionJob('session.project', sessionId),
 
     // And post the attendance post. Guarded by the recorded message id rather
     // than by the job, so re-arming this one cannot produce a second post.
-    projectionJob("session.post-attendance", sessionId),
-  ];
+    projectionJob('session.post-attendance', sessionId)
+  ]
 }
 
 /** The ids and the colour: written when given, left alone when not. */
 function optionalColumns(campaign: CampaignSeed) {
   const fields: [string, string | number | null | undefined][] = [
-    ["discord_channel_id", campaign.discordChannelId],
-    ["discord_role_id", campaign.discordRoleId],
-    ["colour", campaign.colour],
-    ["discord_voice_channel_id", campaign.discordVoiceChannelId],
-  ];
+    ['discord_channel_id', campaign.discordChannelId],
+    ['discord_role_id', campaign.discordRoleId],
+    ['colour', campaign.colour],
+    ['discord_voice_channel_id', campaign.discordVoiceChannelId]
+  ]
   return fields.map(([column, value]) => ({
     column,
     value: lit(value ?? null),
-    spoken: value !== undefined,
-  }));
+    spoken: value !== undefined
+  }))
 }
 
 /** One standing job row per session per kind, re-armed rather than duplicated. */
 function projectionJob(kind: string, sessionId: string): string {
-  const id = `${kind}:${sessionId}`;
+  const id = `${kind}:${sessionId}`
   return `INSERT INTO jobs (id, kind, payload, idempotency_key, run_at)
      VALUES (${lit(id)}, ${lit(kind)}, ${lit(JSON.stringify({ sessionId }))}, ${lit(id)}, unixepoch())
      ON CONFLICT(id) DO UPDATE SET
        state = 'pending',
        attempts = 0,
        last_error = NULL,
-       run_at = unixepoch()`;
+       run_at = unixepoch()`
 }
 
 /** The seed's values come from an operator's shell, so quote everything. */
 function lit(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "NULL";
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error(`not a number: ${value}`);
-    return String(value);
+  if (value === null || value === undefined) return 'NULL'
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error(`not a number: ${value}`)
+    return String(value)
   }
-  return `'${value.replaceAll("'", "''")}'`;
+  return `'${value.replaceAll("'", "''")}'`
 }
 
 /**
@@ -180,18 +180,22 @@ function lit(value: string | number | null | undefined): string {
  * server, and the two settings a circle cannot run without, written onto that
  * circle (phase 9). Piped into `wrangler d1 execute`, like the seed above.
  */
-export function adoptionStatements(guildId: string, schedulingChannelId: string, timezone: string): string[] {
+export function adoptionStatements(
+  guildId: string,
+  schedulingChannelId: string,
+  timezone: string
+): string[] {
   const settings: [string, string][] = [
-    ["discord.scheduling_channel_id", schedulingChannelId],
-    ["timezone", timezone],
-  ];
+    ['discord.scheduling_channel_id', schedulingChannelId],
+    ['timezone', timezone]
+  ]
   return [
     `INSERT INTO circles (id, name, slug, guild_id) VALUES (${lit(FIRST_CIRCLE_ID)}, 'Kith.town', 'kith', ${lit(guildId)})
      ON CONFLICT(id) DO UPDATE SET guild_id = excluded.guild_id, updated_at = unixepoch()`,
     ...settings.map(
       ([key, value]) =>
         `INSERT INTO circle_settings (circle_id, key, value) VALUES (${lit(FIRST_CIRCLE_ID)}, ${lit(key)}, ${lit(JSON.stringify(value))})
-     ON CONFLICT(circle_id, key) DO UPDATE SET value = excluded.value, updated_at = unixepoch()`,
-    ),
-  ];
+     ON CONFLICT(circle_id, key) DO UPDATE SET value = excluded.value, updated_at = unixepoch()`
+    )
+  ]
 }

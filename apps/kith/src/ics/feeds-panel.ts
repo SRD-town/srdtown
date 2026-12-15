@@ -1,7 +1,7 @@
-import { asc, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { feedShows } from "./feed.ts";
+import { asc, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { feedShows } from './feed.ts'
 
 /**
  * The holder's own feed URLs, and the rotate.
@@ -17,12 +17,12 @@ import { feedShows } from "./feed.ts";
  * shows somebody else's feed URLs.
  */
 export interface FeedLink {
-  label: string;
-  url: string;
+  label: string
+  url: string
 }
 
 export interface FeedsPanel {
-  links: FeedLink[];
+  links: FeedLink[]
   /**
    * The lag, on the panel rather than in a tooltip.
    *
@@ -30,48 +30,53 @@ export interface FeedsPanel {
    * change made now reaches a subscribed Google Calendar tomorrow. Somebody who
    * does not know that reads a correct feed as a broken one.
    */
-  lag: string;
+  lag: string
 }
 
 export const LAG =
-  "Google refreshes a subscribed ICS feed every eight to twenty-four hours, so a change made now usually shows up tomorrow. The Kith calendar is the timely one; these feeds are for choosing what you see, not for seeing it sooner.";
+  'Google refreshes a subscribed ICS feed every eight to twenty-four hours, so a change made now usually shows up tomorrow. The Kith calendar is the timely one; these feeds are for choosing what you see, not for seeing it sooner.'
 
 export async function feedsPanel(
   env: Env,
   userId: string,
-  origin: string,
+  origin: string
 ): Promise<FeedsPanel | undefined> {
   const holder = await db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
     .where(eq(schema.users.discordId, userId))
-    .get();
-  if (!holder) return undefined;
+    .get()
+  if (!holder) return undefined
 
   const onRosters = await db(env)
-    .select({ id: schema.campaigns.id, name: schema.campaigns.name, role: schema.campaignMembers.role, staging: schema.campaigns.staging })
+    .select({
+      id: schema.campaigns.id,
+      name: schema.campaigns.name,
+      role: schema.campaignMembers.role,
+      staging: schema.campaigns.staging
+    })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
     .where(eq(schema.campaignMembers.userId, userId))
     .orderBy(asc(schema.campaigns.name))
-    .all();
+    .all()
   // The same tables the feeds themselves carry: a test table only for its GMs.
-  const campaigns = onRosters.filter(feedShows);
+  const campaigns = onRosters.filter(feedShows)
 
   // Built from the request's own origin. A hardcoded host is a URL that is wrong
   // on every environment but one, and the person copying it has no way to tell.
-  const base = `${origin}/ics/${encodeURIComponent(holder.feedToken)}`;
+  const base = `${origin}/ics/${encodeURIComponent(holder.feedToken)}`
 
   return {
     links: [
-      { label: "Everything", url: `${base}/all.ics` },
-      ...campaigns.map((campaign) => ({
+      { label: 'Everything', url: `${base}/all.ics` },
+      ...campaigns.map(campaign => ({
         label: campaign.name,
-        url: `${base}/campaign/${encodeURIComponent(campaign.id)}.ics`,
-      })),
+        url: `${base}/campaign/${encodeURIComponent(campaign.id)}.ics`
+      }))
     ],
-    lag: LAG,
-  };
+    lag: LAG
+  }
 }
 
 /**
@@ -83,9 +88,9 @@ export async function feedsPanel(
  * is not a thing anybody can be told afterwards.
  */
 export async function rotateFeedToken(env: Env, userId: string): Promise<string | undefined> {
-  const token = crypto.randomUUID().replace(/-/g, "");
+  const token = crypto.randomUUID().replace(/-/g, '')
 
-  const d = db(env);
+  const d = db(env)
   const [updated] = await d.batch([
     d
       .update(schema.users)
@@ -95,14 +100,14 @@ export async function rotateFeedToken(env: Env, userId: string): Promise<string 
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: userId,
-      action: "feed.rotate",
-      targetType: "user",
+      action: 'feed.rotate',
+      targetType: 'user',
       targetId: userId,
       // No `before` and no `after`. Both would be credentials, and an audit log
       // holding one is a credential store with a retention policy nobody wrote.
-      detail: { rotated: true },
-    }),
-  ]);
+      detail: { rotated: true }
+    })
+  ])
 
-  return updated.length > 0 ? token : undefined;
+  return updated.length > 0 ? token : undefined
 }

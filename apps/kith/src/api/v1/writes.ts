@@ -1,20 +1,20 @@
-import { and, eq } from "drizzle-orm";
-import type { Env } from "../../env.ts";
-import { db, schema } from "../../db/index.ts";
-import type { InteractionUser } from "../../discord/types.ts";
-import { listingFor, type Listing } from "../../hub/listings.ts";
-import type { Viewer } from "../../hub/visibility.ts";
-import { atTheDoor, checkLater, isProvisional } from "../../hub/server-door.ts";
-import { loadProjectionTarget } from "../../projection/target.ts";
-import { takesIntent } from "../../sessions/lifecycle.ts";
-import { campaignTarget, track } from "../../obs/funnel.ts";
-import { joinForming, leaveForming, type FormingOutcome } from "../../campaigns/forming-signup.ts";
-import { rearm } from "../../jobs/arm.ts";
-import { roleJob } from "../../hub/game-role.ts";
-import { answerPoll } from "../../polls/respond.ts";
-import { pollAccess } from "./polls.ts";
-import { freshViewerIn } from "./viewer.ts";
-import { circleOfCampaign } from "../../circles/index.ts";
+import { and, eq } from 'drizzle-orm'
+import type { Env } from '../../env.ts'
+import { db, schema } from '../../db/index.ts'
+import type { InteractionUser } from '../../discord/types.ts'
+import { listingFor, type Listing } from '../../hub/listings.ts'
+import type { Viewer } from '../../hub/visibility.ts'
+import { atTheDoor, checkLater, isProvisional } from '../../hub/server-door.ts'
+import { loadProjectionTarget } from '../../projection/target.ts'
+import { takesIntent } from '../../sessions/lifecycle.ts'
+import { campaignTarget, track } from '../../obs/funnel.ts'
+import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
+import { rearm } from '../../jobs/arm.ts'
+import { roleJob } from '../../hub/game-role.ts'
+import { answerPoll } from '../../polls/respond.ts'
+import { pollAccess } from './polls.ts'
+import { freshViewerIn } from './viewer.ts'
+import { circleOfCampaign } from '../../circles/index.ts'
 
 /**
  * The writes a player makes with a button, as one set of functions every door
@@ -27,15 +27,25 @@ import { circleOfCampaign } from "../../circles/index.ts";
 
 /** Why a write was refused, for the door to put into words and a status. */
 export type Refused =
-  | { refused: "unknown"; message: string }
-  | { refused: "not-yours"; message: string }
-  | { refused: "closed"; message: string }
-  | { refused: "door"; message: string };
+  | { refused: 'unknown'; message: string }
+  | { refused: 'not-yours'; message: string }
+  | { refused: 'closed'; message: string }
+  | { refused: 'door'; message: string }
 
 /** A signed-in person as the locks take them. Undefined when Kith has no row for them. */
 export async function actorOf(env: Env, userId: string): Promise<InteractionUser | undefined> {
-  const user = await db(env).select().from(schema.users).where(eq(schema.users.discordId, userId)).get();
-  return user ? { id: user.discordId, username: user.username ?? user.discordId, global_name: user.globalName } : undefined;
+  const user = await db(env)
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.discordId, userId))
+    .get()
+  return user
+    ? {
+        id: user.discordId,
+        username: user.username ?? user.discordId,
+        global_name: user.globalName
+      }
+    : undefined
 }
 
 /**
@@ -46,22 +56,23 @@ export async function answerSession(
   env: Env,
   sessionId: string,
   actor: InteractionUser,
-  intent: "in" | "out" | "maybe",
-  note?: string,
+  intent: 'in' | 'out' | 'maybe',
+  note?: string
 ): Promise<{ ok: true } | Refused> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return { refused: "unknown", message: "Kith does not know that session." };
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return { refused: 'unknown', message: 'Kith does not know that session.' }
   if (!(await atTable(env, target, actor.id))) {
-    return { refused: "not-yours", message: "That is for the people at that table." };
+    return { refused: 'not-yours', message: 'That is for the people at that table.' }
   }
-  if (!takesIntent(target.session)) return { refused: "closed", message: "That session has stopped taking answers." };
+  if (!takesIntent(target.session))
+    return { refused: 'closed', message: 'That session has stopped taking answers.' }
 
-  const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId));
-  await lock.setIntent({ sessionId, actor, intent });
+  const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
+  await lock.setIntent({ sessionId, actor, intent })
   // Two writes, not one: the answer stands even if the note after it fails,
   // as it would if the two buttons were pressed one after the other.
-  if (note !== undefined) await lock.setNote({ sessionId, actor, note });
-  return { ok: true };
+  if (note !== undefined) await lock.setNote({ sessionId, actor, note })
+  return { ok: true }
 }
 
 /**
@@ -75,27 +86,45 @@ export async function signUpForming(
   env: Env,
   campaignId: string,
   actor: InteractionUser,
-  action: "seat" | "waitlist" | "interested" | "out",
-  viewer: Viewer,
-): Promise<{ ok: true; outcome: Exclude<FormingOutcome, "not-forming" | "no-such-campaign">; listing: Listing | undefined } | Refused> {
+  action: 'seat' | 'waitlist' | 'interested' | 'out',
+  viewer: Viewer
+): Promise<
+  | {
+      ok: true
+      outcome: Exclude<FormingOutcome, 'not-forming' | 'no-such-campaign'>
+      listing: Listing | undefined
+    }
+  | Refused
+> {
   // Visibility first: a campaign you cannot see is not one you can join.
-  const listing = await listingFor(env, "campaign", campaignId, viewer);
-  if (!listing) return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
-  if (action !== "out") {
-    if (!listing.open) return { refused: "closed", message: "That campaign has stopped taking signups." };
-    const refused = await doorRefusal(env, actor.id, await circleOfCampaign(env, campaignId));
-    if (refused) return refused;
+  const listing = await listingFor(env, 'campaign', campaignId, viewer)
+  if (!listing)
+    return { refused: 'unknown', message: 'Kith has no listing here, or it is not public.' }
+  if (action !== 'out') {
+    if (!listing.open)
+      return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
+    const refused = await doorRefusal(env, actor.id, await circleOfCampaign(env, campaignId))
+    if (refused) return refused
   }
   const outcome =
-    action === "out" ? await leaveForming(env, campaignId, actor.id) : await joinForming(env, campaignId, actor.id, action);
-  if (outcome === "not-forming") return { refused: "closed", message: "That campaign has stopped taking signups." };
-  if (outcome === "no-such-campaign") return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
-  const joined = outcome === "seated" || outcome === "waitlisted" || outcome === "interested";
+    action === 'out'
+      ? await leaveForming(env, campaignId, actor.id)
+      : await joinForming(env, campaignId, actor.id, action)
+  if (outcome === 'not-forming')
+    return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
+  if (outcome === 'no-such-campaign')
+    return { refused: 'unknown', message: 'Kith has no listing here, or it is not public.' }
+  const joined = outcome === 'seated' || outcome === 'waitlisted' || outcome === 'interested'
   if (joined) {
-    await track(env, "signup.made", { userId: actor.id, target: campaignTarget(campaignId), detail: outcome });
-    if (!(await isProvisional(env, actor.id, await circleOfCampaign(env, campaignId)))) await rearm(db(env), [roleJob(actor.id, campaignId)]);
+    await track(env, 'signup.made', {
+      userId: actor.id,
+      target: campaignTarget(campaignId),
+      detail: outcome
+    })
+    if (!(await isProvisional(env, actor.id, await circleOfCampaign(env, campaignId))))
+      await rearm(db(env), [roleJob(actor.id, campaignId)])
   }
-  return { ok: true, outcome, listing: await listingFor(env, "campaign", campaignId, viewer) };
+  return { ok: true, outcome, listing: await listingFor(env, 'campaign', campaignId, viewer) }
 }
 
 /**
@@ -107,51 +136,63 @@ export async function answerDates(
   env: Env,
   pollId: string,
   actor: InteractionUser,
-  pollDateIds: string[],
+  pollDateIds: string[]
 ): Promise<{ ok: true } | Refused> {
-  const access = await pollAccess(env, pollId, actor.id, freshViewerIn);
-  if (!access?.answers) return { refused: "unknown", message: "Kith does not know that poll." };
-  const answer = await answerPoll(env, pollId, actor, pollDateIds);
+  const access = await pollAccess(env, pollId, actor.id, freshViewerIn)
+  if (!access?.answers) return { refused: 'unknown', message: 'Kith does not know that poll.' }
+  const answer = await answerPoll(env, pollId, actor, pollDateIds)
   if (!answer.ok) {
-    return answer.reason === "closed"
-      ? { refused: "closed", message: "That poll has stopped taking answers." }
-      : { refused: "unknown", message: "Kith does not know that poll." };
+    return answer.reason === 'closed'
+      ? { refused: 'closed', message: 'That poll has stopped taking answers.' }
+      : { refused: 'unknown', message: 'Kith does not know that poll.' }
   }
-  return { ok: true };
+  return { ok: true }
 }
 
 /** "Not this time" at the server door, or nothing; Discord failing asks again later rather than refusing. */
-export async function doorRefusal(env: Env, userId: string, circleId: string): Promise<Refused | undefined> {
-  let standing;
+export async function doorRefusal(
+  env: Env,
+  userId: string,
+  circleId: string
+): Promise<Refused | undefined> {
+  let standing: Awaited<ReturnType<typeof atTheDoor>>
   try {
-    standing = await atTheDoor(env, userId, circleId);
+    standing = await atTheDoor(env, userId, circleId)
   } catch (error) {
     // Discord being slow must not cost a member their seat. The signup goes
     // ahead, and a job asks again in a minute.
-    console.warn("server membership check failed; checking again later", error);
-    await checkLater(env, userId, circleId);
-    return undefined;
+    console.warn('server membership check failed; checking again later', error)
+    await checkLater(env, userId, circleId)
+    return undefined
   }
-  if (standing === "declined") {
-    return { refused: "door", message: "Kith can't sign you up here, because you haven't been let into the Kith server." };
+  if (standing === 'declined') {
+    return {
+      refused: 'door',
+      message: "Kith can't sign you up here, because you haven't been let into the Kith server."
+    }
   }
-  return undefined;
+  return undefined
 }
 
 /** On the roster of the session's campaign. */
 async function atTable(
   env: Env,
   target: NonNullable<Awaited<ReturnType<typeof loadProjectionTarget>>>,
-  userId: string,
+  userId: string
 ): Promise<boolean> {
-  const d = db(env);
+  const d = db(env)
   if (target.campaign) {
     const member = await d
       .select({ userId: schema.campaignMembers.userId })
       .from(schema.campaignMembers)
-      .where(and(eq(schema.campaignMembers.campaignId, target.campaign.id), eq(schema.campaignMembers.userId, userId)))
-      .get();
-    return member !== undefined;
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, target.campaign.id),
+          eq(schema.campaignMembers.userId, userId)
+        )
+      )
+      .get()
+    return member !== undefined
   }
-  return false;
+  return false
 }

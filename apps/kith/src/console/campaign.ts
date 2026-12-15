@@ -1,21 +1,12 @@
-import { and, asc, count, eq, gte } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import {
-  SETTING_DEFAULTS,
-  SETTING_KEYS,
-  getSetting,
-  settingOr,
-} from "../db/settings.ts";
-import {
-  remainingSessions,
-  rosterOf,
-  type RosterMember,
-} from "../campaigns/roster.ts";
-import type { CampaignState } from "../campaigns/lifecycle.ts";
-import { agendaBetween, windowAround, type AgendaRow } from "./agenda.ts";
-import { syncStateOf, type SyncState } from "./session-detail.ts";
-import { circleOf } from "../circles/index.ts";
+import { and, asc, count, eq, gte } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'
+import { remainingSessions, rosterOf, type RosterMember } from '../campaigns/roster.ts'
+import type { CampaignState } from '../campaigns/lifecycle.ts'
+import { agendaBetween, windowAround, type AgendaRow } from './agenda.ts'
+import { syncStateOf, type SyncState } from './session-detail.ts'
+import { circleOf } from '../circles/index.ts'
 
 /**
  * One campaign, as the console shows it: the *plan*.
@@ -38,7 +29,7 @@ import { circleOf } from "../circles/index.ts";
  * the source of truth; a console that asked Google would be showing a projection
  * as though it were the thing projected.
  */
-const HORIZON_DAYS = 365;
+const HORIZON_DAYS = 365
 
 /**
  * A cadence is two columns and it only means anything with both.
@@ -50,43 +41,43 @@ const HORIZON_DAYS = 365;
  * table and letting the organiser guess.
  */
 export interface Cadence {
-  anchor: number | null;
-  intervalWeeks: number | null;
-  stated: boolean;
+  anchor: number | null
+  intervalWeeks: number | null
+  stated: boolean
 }
 
 /** An agenda row with the chip the session rail introduced. */
 export interface UpcomingSession extends AgendaRow {
-  sync: { state: SyncState; syncedAt: number | null; lastError: string | null };
+  sync: { state: SyncState; syncedAt: number | null; lastError: string | null }
 }
 
 export interface CampaignPage {
-  id: string;
-  name: string;
-  kind: "run" | "play" | "tracked";
-  state: CampaignState;
+  id: string
+  name: string
+  kind: 'run' | 'play' | 'tracked'
+  state: CampaignState
   /**
    * Where it may go from here, read off the one edge map rather than restated.
    * Empty for CONCLUDED, which is terminal — so the page renders no actions for
    * one without needing to know why.
    */
-  nextStates: CampaignState[];
-  gameId: string | null;
-  gameName: string | null;
-  quorum: number | null;
-  capacity: number | null;
-  maxSessions: number | null;
-  firstSessionNumber: number;
+  nextStates: CampaignState[]
+  gameId: string | null
+  gameName: string | null
+  quorum: number | null
+  capacity: number | null
+  maxSessions: number | null
+  firstSessionNumber: number
   /** Null for an open-ended campaign: no maximum means no remainder. */
-  remaining: number | null;
-  cadence: Cadence;
+  remaining: number | null
+  cadence: Cadence
   /** Assembled from ids. Never a reason to call Discord. */
-  channelUrl: string | null;
-  roleId: string | null;
+  channelUrl: string | null
+  roleId: string | null
   /** A test campaign: posts go to Staging (src/projection/staging.ts). */
-  staging: boolean;
-  roster: RosterMember[];
-  upcoming: UpcomingSession[];
+  staging: boolean
+  roster: RosterMember[]
+  upcoming: UpcomingSession[]
   /**
    * Why `upcoming` is empty, in words, or null when it is not empty.
    *
@@ -96,31 +87,31 @@ export interface CampaignPage {
    * blank rectangle for all three is a page that sends the organiser to the
    * database.
    */
-  upcomingNote: string | null;
+  upcomingNote: string | null
 }
 
 export async function campaignPage(
   env: Env,
   campaignId: string,
-  asOf: Date,
+  asOf: Date
 ): Promise<CampaignPage | undefined> {
   const row = await db(env)
     .select({ campaign: schema.campaigns, gameName: schema.games.name })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  if (!row) return undefined;
+    .get()
+  if (!row) return undefined
 
-  const { campaign } = row;
-  const circleId = circleOf(campaign);
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId);
+  const { campaign } = row
+  const circleId = circleOf(campaign)
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   const timeZone = await settingOr<string>(
     env,
     SETTING_KEYS.timezone,
     SETTING_DEFAULTS[SETTING_KEYS.timezone],
-    circleId,
-  );
+    circleId
+  )
 
   const cadence: Cadence = {
     anchor: campaign.recurrenceAnchor,
@@ -128,12 +119,12 @@ export async function campaignPage(
     stated:
       campaign.recurrenceAnchor !== null &&
       campaign.intervalWeeks !== null &&
-      campaign.intervalWeeks > 0,
-  };
+      campaign.intervalWeeks > 0
+  }
 
-  const materialised = await sessionCount(env, campaignId);
-  const remaining = remainingSessions(campaign, materialised);
-  const upcoming = await upcomingFor(env, campaignId, asOf, timeZone);
+  const materialised = await sessionCount(env, campaignId)
+  const remaining = remainingSessions(campaign, materialised)
+  const upcoming = await upcomingFor(env, campaignId, asOf, timeZone)
 
   return {
     id: campaign.id,
@@ -161,8 +152,8 @@ export async function campaignPage(
     // attendance post about who is on a campaign.
     roster: await rosterOf(env, campaignId),
     upcoming,
-    upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length),
-  };
+    upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length)
+  }
 }
 
 /**
@@ -178,28 +169,28 @@ async function upcomingFor(
   env: Env,
   campaignId: string,
   asOf: Date,
-  timeZone: string,
+  timeZone: string
 ): Promise<UpcomingSession[]> {
   // The window opens at the caller's `asOf`, not at the clock's. Everything in
   // this file takes the instant as an argument so a test — and the ICS feed in
   // `p6/15` — can ask what the page said on a Tuesday in November without
   // moving the machine's clock underneath it.
-  const { from, to } = windowAround(asOf, HORIZON_DAYS);
-  const { rows } = await agendaBetween(env, from, to, asOf, timeZone);
+  const { from, to } = windowAround(asOf, HORIZON_DAYS)
+  const { rows } = await agendaBetween(env, from, to, asOf, timeZone)
 
-  const mine = rows.filter((row) => row.campaignId === campaignId);
-  if (mine.length === 0) return [];
+  const mine = rows.filter(row => row.campaignId === campaignId)
+  if (mine.length === 0) return []
 
   const links = await db(env)
     .select()
     .from(schema.calendarLinks)
     .all()
-    .then((all) => new Map(all.map((link) => [link.sessionId, link])));
+    .then(all => new Map(all.map(link => [link.sessionId, link])))
 
-  return mine.map((row) => ({
+  return mine.map(row => ({
     ...row,
-    sync: syncStateOf(links.get(row.sessionId)),
-  }));
+    sync: syncStateOf(links.get(row.sessionId))
+  }))
 }
 
 /** How many sessions this campaign has, ever — the denominator `remaining` counts down from. */
@@ -208,8 +199,8 @@ async function sessionCount(env: Env, campaignId: string): Promise<number> {
     .select({ n: count() })
     .from(schema.sessions)
     .where(eq(schema.sessions.campaignId, campaignId))
-    .get();
-  return row?.n ?? 0;
+    .get()
+  return row?.n ?? 0
 }
 
 /**
@@ -222,14 +213,14 @@ async function sessionCount(env: Env, campaignId: string): Promise<number> {
  */
 function nextStatesOf(state: CampaignState): CampaignState[] {
   switch (state) {
-    case "FORMING":
-      return ["RUNNING"];
-    case "RUNNING":
-      return ["HIATUS", "CONCLUDED"];
-    case "HIATUS":
-      return ["RUNNING", "CONCLUDED"];
-    case "CONCLUDED":
-      return [];
+    case 'FORMING':
+      return ['RUNNING']
+    case 'RUNNING':
+      return ['HIATUS', 'CONCLUDED']
+    case 'HIATUS':
+      return ['RUNNING', 'CONCLUDED']
+    case 'CONCLUDED':
+      return []
   }
 }
 
@@ -237,23 +228,23 @@ function noteFor(
   state: CampaignState,
   cadence: Cadence,
   remaining: number | null,
-  upcoming: number,
+  upcoming: number
 ): string | null {
-  if (upcoming > 0) return null;
-  if (state === "CONCLUDED") {
-    return "This campaign has concluded. Nothing further is materialised, and nothing will be.";
+  if (upcoming > 0) return null
+  if (state === 'CONCLUDED') {
+    return 'This campaign has concluded. Nothing further is materialised, and nothing will be.'
   }
-  if (state === "FORMING") {
-    return "Nothing is materialised until the campaign starts. Start it to close the roster and fill the horizon.";
+  if (state === 'FORMING') {
+    return 'Nothing is materialised until the campaign starts. Start it to close the roster and fill the horizon.'
   }
-  if (state === "HIATUS") {
-    return "On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.";
+  if (state === 'HIATUS') {
+    return 'On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.'
   }
   if (!cadence.stated) {
-    return "No cadence set, so nothing is materialised. An anchor and an interval in weeks are what the horizon counts from.";
+    return 'No cadence set, so nothing is materialised. An anchor and an interval in weeks are what the horizon counts from.'
   }
   if (remaining === 0) {
-    return "This campaign has materialised every session it was going to. Raise the maximum, or conclude it.";
+    return 'This campaign has materialised every session it was going to. Raise the maximum, or conclude it.'
   }
-  return "Nothing inside the horizon yet. The clock fills this in — it does not need asking.";
+  return 'Nothing inside the horizon yet. The clock fills this in — it does not need asking.'
 }

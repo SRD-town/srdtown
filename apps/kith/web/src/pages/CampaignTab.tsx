@@ -1,24 +1,42 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams } from "@tanstack/react-router";
-import { Button } from "@kithtown/ui/react/button";
-import { Confirm } from "@kithtown/ui/react/confirm";
-import { useCampaignEdit, useCampaignPlan, useCampaignTransition, type CampaignEdit, type CampaignPlan, type CampaignState } from "../api.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { ServerSelect } from "../components/ServerPick.tsx";
-import { TableFrame } from "./TablePage.tsx";
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useParams } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
+import { Confirm } from '@kithtown/ui/react/confirm'
+import {
+  useCampaignEdit,
+  useCampaignPlan,
+  useCampaignTransition,
+  type CampaignEdit,
+  type CampaignPlan,
+  type CampaignState
+} from '../api.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { ServerSelect } from '../components/ServerPick.tsx'
+import { TableFrame } from './TablePage.tsx'
 
-const STATE: Record<CampaignState, string> = { FORMING: "Forming", RUNNING: "Running", HIATUS: "On hiatus", CONCLUDED: "Concluded" };
+const STATE: Record<CampaignState, string> = {
+  FORMING: 'Forming',
+  RUNNING: 'Running',
+  HIATUS: 'On hiatus',
+  CONCLUDED: 'Concluded'
+}
 
 /** What each move is called from where the table is, and what to say before it happens. */
 function move(from: CampaignState, to: CampaignState): { label: string; confirm?: string } {
-  if (to === "RUNNING") {
-    return from === "FORMING"
-      ? { label: "Start it", confirm: "Everybody signed up to it joins its roster, and it stops taking sign-ups." }
-      : { label: "Bring it back" };
+  if (to === 'RUNNING') {
+    return from === 'FORMING'
+      ? {
+          label: 'Start it',
+          confirm: 'Everybody signed up to it joins its roster, and it stops taking sign-ups.'
+        }
+      : { label: 'Bring it back' }
   }
-  if (to === "HIATUS") return { label: "Rest it" };
-  return { label: "Conclude it", confirm: "A concluded table stays concluded: it can't be started again." };
+  if (to === 'HIATUS') return { label: 'Rest it' }
+  return {
+    label: 'Conclude it',
+    confirm: "A concluded table stays concluded: it can't be started again."
+  }
 }
 
 /**
@@ -27,8 +45,8 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
  * may change it; its Discord channels, role and test flag only the latter.
  */
 export function CampaignTab() {
-  const { id } = useParams({ from: "/shell/dashboard/tables/$id/campaign" });
-  const plan = useCampaignPlan(id);
+  const { id } = useParams({ from: '/shell/dashboard/tables/$id/campaign' })
+  const plan = useCampaignPlan(id)
   return (
     <TableFrame id={id}>
       {plan.isError ? (
@@ -46,48 +64,54 @@ export function CampaignTab() {
         </>
       ) : null}
     </TableFrame>
-  );
+  )
 }
 
 function Lifecycle({ plan }: { plan: CampaignPlan }) {
-  const transition = useCampaignTransition(plan.id);
-  const [asking, setAsking] = useState<CampaignState | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
+  const transition = useCampaignTransition(plan.id)
+  const [asking, setAsking] = useState<CampaignState | null>(null)
+  const [said, setSaid] = useState<string | null>(null)
   const go = (to: CampaignState) => {
-    setSaid(null);
+    setSaid(null)
     transition.mutate(to, {
       onSuccess: ({ membersAdded, plan: now }) =>
-        setSaid(`It is ${STATE[now.state].toLowerCase()} now.${membersAdded ? ` ${membersAdded} joined its roster.` : ""}`),
-    });
-  };
-  const pending = asking ? move(plan.state, asking) : null;
+        setSaid(
+          `It is ${STATE[now.state].toLowerCase()} now.${membersAdded ? ` ${membersAdded} joined its roster.` : ''}`
+        )
+    })
+  }
+  const pending = asking ? move(plan.state, asking) : null
   return (
     <section className="panel">
       <div className="panel-head label">
         <span>Where it is</span>
-        <span role="status">{said ?? ""}</span>
+        <span role="status">{said ?? ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p>
           <span className="pill">{STATE[plan.state]}</span>
-          {plan.remaining !== null ? <span className="muted"> · {plan.remaining} sessions left</span> : null}
-          {plan.staging ? <span className="muted"> · A test table: it posts only to the Staging channels</span> : null}
+          {plan.remaining !== null ? (
+            <span className="muted"> · {plan.remaining} sessions left</span>
+          ) : null}
+          {plan.staging ? (
+            <span className="muted"> · A test table: it posts only to the Staging channels</span>
+          ) : null}
         </p>
         {transition.error ? <p className="notice error">{transition.error.message}</p> : null}
         {plan.nextStates.length ? (
           <div className="row">
-            {plan.nextStates.map((to) => {
-              const m = move(plan.state, to);
+            {plan.nextStates.map(to => {
+              const m = move(plan.state, to)
               return (
                 <Button
                   key={to}
-                  variant={to === "CONCLUDED" ? "danger" : to === "RUNNING" ? "primary" : undefined}
+                  variant={to === 'CONCLUDED' ? 'danger' : to === 'RUNNING' ? 'primary' : undefined}
                   disabled={transition.isPending}
                   onClick={() => (m.confirm ? setAsking(to) : go(to))}
                 >
                   {m.label}
                 </Button>
-              );
+              )
             })}
           </div>
         ) : (
@@ -96,20 +120,20 @@ function Lifecycle({ plan }: { plan: CampaignPlan }) {
       </div>
       <Confirm
         open={pending !== null}
-        heading={pending ? `${pending.label}?` : ""}
-        message={pending?.confirm ?? ""}
-        confirmLabel={pending?.label ?? ""}
+        heading={pending ? `${pending.label}?` : ''}
+        message={pending?.confirm ?? ''}
+        confirmLabel={pending?.label ?? ''}
         cancelLabel="Not yet"
-        {...(asking === "CONCLUDED" ? { danger: true } : {})}
+        {...(asking === 'CONCLUDED' ? { danger: true } : {})}
         onStConfirm={() => {
-          const to = asking;
-          setAsking(null);
-          if (to) go(to);
+          const to = asking
+          setAsking(null)
+          if (to) go(to)
         }}
         onStCancel={() => setAsking(null)}
       />
     </section>
-  );
+  )
 }
 
 function ComingUp({ plan }: { plan: CampaignPlan }) {
@@ -121,58 +145,61 @@ function ComingUp({ plan }: { plan: CampaignPlan }) {
       <div className="panel-body">
         {plan.upcoming.length ? (
           <ul className="plan-list">
-            {plan.upcoming.map((s) => (
+            {plan.upcoming.map(s => (
               <li key={s.sessionId}>
-                <Link to="/tables/$id/sessions/$sessionId" params={{ id: plan.id, sessionId: s.sessionId }}>
+                <Link
+                  to="/tables/$id/sessions/$sessionId"
+                  params={{ id: plan.id, sessionId: s.sessionId }}
+                >
                   <strong>{s.title}</strong>
                 </Link>
                 <span className="muted">
                   {s.dayLabel}
-                  {s.inJeopardy ? " · On hold" : ""}
+                  {s.inJeopardy ? ' · On hold' : ''}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">{plan.upcomingNote ?? "Nothing is coming up."}</p>
+          <p className="muted">{plan.upcomingNote ?? 'Nothing is coming up.'}</p>
         )}
       </div>
     </section>
-  );
+  )
 }
 
 /** The form's fields as text, so an empty box can mean "not set". */
 interface Draft {
-  name: string;
-  kind: CampaignPlan["kind"];
-  gameId: string;
-  anchor: string;
-  intervalWeeks: string;
-  quorum: string;
-  capacity: string;
-  maxSessions: string;
-  firstSessionNumber: string;
-  autoResolvePolls: boolean;
-  locationType: CampaignPlan["locationType"];
-  discordChannelId: string;
-  discordRoleId: string;
-  discordVoiceChannelId: string;
-  staging: boolean;
+  name: string
+  kind: CampaignPlan['kind']
+  gameId: string
+  anchor: string
+  intervalWeeks: string
+  quorum: string
+  capacity: string
+  maxSessions: string
+  firstSessionNumber: string
+  autoResolvePolls: boolean
+  locationType: CampaignPlan['locationType']
+  discordChannelId: string
+  discordRoleId: string
+  discordVoiceChannelId: string
+  staging: boolean
 }
 
-const num = (n: number | null) => (n === null ? "" : String(n));
+const num = (n: number | null) => (n === null ? '' : String(n))
 /** Unix seconds as a `datetime-local` value, in the reader's own clock. */
 function localInput(seconds: number | null): string {
-  if (seconds === null) return "";
-  const d = new Date(seconds * 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (seconds === null) return ''
+  const d = new Date(seconds * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 const draftOf = (p: CampaignPlan): Draft => ({
   name: p.name,
   kind: p.kind,
-  gameId: p.gameId ?? "",
+  gameId: p.gameId ?? '',
   anchor: localInput(p.cadence.anchor),
   intervalWeeks: num(p.cadence.intervalWeeks),
   quorum: num(p.quorum),
@@ -181,143 +208,183 @@ const draftOf = (p: CampaignPlan): Draft => ({
   firstSessionNumber: String(p.firstSessionNumber),
   autoResolvePolls: p.autoResolvePolls,
   locationType: p.locationType,
-  discordChannelId: p.discordChannelId ?? "",
-  discordRoleId: p.discordRoleId ?? "",
-  discordVoiceChannelId: p.discordVoiceChannelId ?? "",
-  staging: p.staging,
-});
+  discordChannelId: p.discordChannelId ?? '',
+  discordRoleId: p.discordRoleId ?? '',
+  discordVoiceChannelId: p.discordVoiceChannelId ?? '',
+  staging: p.staging
+})
 
-const orNull = (text: string) => (text.trim() === "" ? null : Number(text));
-const idOrNull = (text: string) => (text.trim() === "" ? null : text.trim());
+const orNull = (text: string) => (text.trim() === '' ? null : Number(text))
+const idOrNull = (text: string) => (text.trim() === '' ? null : text.trim())
 
 /** The changed fields, as the API takes them. The cadence goes as a pair, since it is both halves or neither. */
 function editOf(draft: Draft, base: Draft): CampaignEdit {
-  const edit: CampaignEdit = {};
-  const changed = (key: keyof Draft) => draft[key] !== base[key];
-  if (changed("name")) edit.name = draft.name.trim();
-  if (changed("kind")) edit.kind = draft.kind;
-  if (changed("gameId")) edit.gameId = idOrNull(draft.gameId);
-  if (changed("anchor") || changed("intervalWeeks")) {
-    edit.recurrenceAnchor = draft.anchor ? Math.floor(new Date(draft.anchor).getTime() / 1000) : null;
-    edit.intervalWeeks = orNull(draft.intervalWeeks);
+  const edit: CampaignEdit = {}
+  const changed = (key: keyof Draft) => draft[key] !== base[key]
+  if (changed('name')) edit.name = draft.name.trim()
+  if (changed('kind')) edit.kind = draft.kind
+  if (changed('gameId')) edit.gameId = idOrNull(draft.gameId)
+  if (changed('anchor') || changed('intervalWeeks')) {
+    edit.recurrenceAnchor = draft.anchor
+      ? Math.floor(new Date(draft.anchor).getTime() / 1000)
+      : null
+    edit.intervalWeeks = orNull(draft.intervalWeeks)
   }
-  if (changed("quorum")) edit.quorum = orNull(draft.quorum);
-  if (changed("capacity")) edit.capacity = orNull(draft.capacity);
-  if (changed("maxSessions")) edit.maxSessions = orNull(draft.maxSessions);
-  if (changed("firstSessionNumber")) edit.firstSessionNumber = Number(draft.firstSessionNumber || "0");
-  if (changed("autoResolvePolls")) edit.autoResolvePolls = draft.autoResolvePolls;
-  if (changed("locationType")) edit.locationType = draft.locationType;
-  if (changed("discordChannelId")) edit.discordChannelId = idOrNull(draft.discordChannelId);
-  if (changed("discordRoleId")) edit.discordRoleId = idOrNull(draft.discordRoleId);
-  if (changed("discordVoiceChannelId")) edit.discordVoiceChannelId = idOrNull(draft.discordVoiceChannelId);
-  if (changed("staging")) edit.staging = draft.staging;
-  return edit;
+  if (changed('quorum')) edit.quorum = orNull(draft.quorum)
+  if (changed('capacity')) edit.capacity = orNull(draft.capacity)
+  if (changed('maxSessions')) edit.maxSessions = orNull(draft.maxSessions)
+  if (changed('firstSessionNumber'))
+    edit.firstSessionNumber = Number(draft.firstSessionNumber || '0')
+  if (changed('autoResolvePolls')) edit.autoResolvePolls = draft.autoResolvePolls
+  if (changed('locationType')) edit.locationType = draft.locationType
+  if (changed('discordChannelId')) edit.discordChannelId = idOrNull(draft.discordChannelId)
+  if (changed('discordRoleId')) edit.discordRoleId = idOrNull(draft.discordRoleId)
+  if (changed('discordVoiceChannelId'))
+    edit.discordVoiceChannelId = idOrNull(draft.discordVoiceChannelId)
+  if (changed('staging')) edit.staging = draft.staging
+  return edit
 }
 
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
-  const edit = useCampaignEdit(plan.id);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(plan));
+  const edit = useCampaignEdit(plan.id)
+  const [draft, setDraft] = useState<Draft>(() => draftOf(plan))
   // What the draft was made from, so a refetch never reads as this person's edit.
-  const [base, setBase] = useState<Draft>(() => draftOf(plan));
-  const [saved, setSaved] = useState(false);
-  const patch = editOf(draft, base);
-  const dirty = Object.keys(patch).length > 0;
+  const [base, setBase] = useState<Draft>(() => draftOf(plan))
+  const [saved, setSaved] = useState(false)
+  const patch = editOf(draft, base)
+  const dirty = Object.keys(patch).length > 0
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    setSaved(false);
-    setDraft((d) => ({ ...d, [key]: value }));
-  };
+    setSaved(false)
+    setDraft(d => ({ ...d, [key]: value }))
+  }
   useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), 6_000);
-    return () => clearTimeout(timer);
-  }, [saved]);
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 6_000)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   const save = (event: FormEvent) => {
-    event.preventDefault();
+    event.preventDefault()
     edit.mutate(patch, {
-      onSuccess: (now) => {
-        const fresh = draftOf(now);
-        setDraft(fresh);
-        setBase(fresh);
-        setSaved(true);
-      },
-    });
-  };
+      onSuccess: now => {
+        const fresh = draftOf(now)
+        setDraft(fresh)
+        setBase(fresh)
+        setSaved(true)
+      }
+    })
+  }
 
-  const field = (key: keyof Draft, label: string, input: ReactNode, width = "0 1 200px") => (
+  const field = (key: keyof Draft, label: string, input: ReactNode, width = '0 1 200px') => (
     <div className="field" style={{ flex: width }}>
       <label htmlFor={`cs-${key}`}>{label}</label>
       {input}
     </div>
-  );
-  const text = (key: "name", extra: Record<string, unknown> = {}) => (
-    <input id={`cs-${key}`} value={draft[key]} onChange={(e) => set(key, e.target.value)} {...extra} />
-  );
-  const count = (key: "intervalWeeks" | "quorum" | "capacity" | "maxSessions" | "firstSessionNumber", min = 0) => (
-    <input id={`cs-${key}`} type="number" inputMode="numeric" min={min} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
-  );
+  )
+  const text = (key: 'name', extra: Record<string, unknown> = {}) => (
+    <input
+      id={`cs-${key}`}
+      value={draft[key]}
+      onChange={e => set(key, e.target.value)}
+      {...extra}
+    />
+  )
+  const count = (
+    key: 'intervalWeeks' | 'quorum' | 'capacity' | 'maxSessions' | 'firstSessionNumber',
+    min = 0
+  ) => (
+    <input
+      id={`cs-${key}`}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      value={draft[key]}
+      onChange={e => set(key, e.target.value)}
+    />
+  )
 
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
         <span>How it runs</span>
-        <span role="status">{saved ? "Saved." : dirty ? "Not saved yet" : ""}</span>
+        <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="row">
-          {field("name", "Name", text("name", { maxLength: 100, required: true }), "1 1 260px")}
+          {field('name', 'Name', text('name', { maxLength: 100, required: true }), '1 1 260px')}
           {field(
-            "kind",
-            "Kind",
-            <select id="cs-kind" value={draft.kind} onChange={(e) => set("kind", e.target.value as Draft["kind"])}>
+            'kind',
+            'Kind',
+            <select
+              id="cs-kind"
+              value={draft.kind}
+              onChange={e => set('kind', e.target.value as Draft['kind'])}
+            >
               <option value="run">A campaign Kith schedules</option>
               <option value="play">One people play in</option>
               <option value="tracked">Tracked only</option>
-            </select>,
+            </select>
           )}
           {field(
-            "gameId",
-            "Game",
-            <select id="cs-gameId" value={draft.gameId} onChange={(e) => set("gameId", e.target.value)}>
+            'gameId',
+            'Game',
+            <select
+              id="cs-gameId"
+              value={draft.gameId}
+              onChange={e => set('gameId', e.target.value)}
+            >
               <option value="">None</option>
-              {plan.games.map((g) => (
+              {plan.games.map(g => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
-            </select>,
+            </select>
           )}
         </div>
         <div className="row">
           {field(
-            "anchor",
-            "A session it counts from, in your time",
-            <input id="cs-anchor" type="datetime-local" value={draft.anchor} onChange={(e) => set("anchor", e.target.value)} />,
-            "0 1 260px",
+            'anchor',
+            'A session it counts from, in your time',
+            <input
+              id="cs-anchor"
+              type="datetime-local"
+              value={draft.anchor}
+              onChange={e => set('anchor', e.target.value)}
+            />,
+            '0 1 260px'
           )}
-          {field("intervalWeeks", "Every how many weeks", count("intervalWeeks", 1))}
+          {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           Set both for Kith to make its sessions, or clear both to schedule by hand.
         </p>
         <div className="row">
-          {field("quorum", "Players it needs (empty: the whole roster)", count("quorum"))}
-          {field("capacity", "Most it seats (empty: no limit)", count("capacity"))}
-          {field("maxSessions", "Sessions in all (empty: open-ended)", count("maxSessions", 1))}
-          {field("firstSessionNumber", "Number of its first session", count("firstSessionNumber"))}
+          {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}
+          {field('capacity', 'Most it seats (empty: no limit)', count('capacity'))}
+          {field('maxSessions', 'Sessions in all (empty: open-ended)', count('maxSessions', 1))}
+          {field('firstSessionNumber', 'Number of its first session', count('firstSessionNumber'))}
         </div>
         <div className="row">
           {field(
-            "locationType",
-            "Where it plays",
-            <select id="cs-locationType" value={draft.locationType} onChange={(e) => set("locationType", e.target.value as Draft["locationType"])}>
+            'locationType',
+            'Where it plays',
+            <select
+              id="cs-locationType"
+              value={draft.locationType}
+              onChange={e => set('locationType', e.target.value as Draft['locationType'])}
+            >
               <option value="external">Somewhere else</option>
               <option value="voice">A voice channel</option>
-            </select>,
+            </select>
           )}
-          <label className="check" style={{ alignSelf: "end" }}>
-            <input type="checkbox" checked={draft.autoResolvePolls} onChange={(e) => set("autoResolvePolls", e.target.checked)} /> Settle date polls on
-            their own
+          <label className="check" style={{ alignSelf: 'end' }}>
+            <input
+              type="checkbox"
+              checked={draft.autoResolvePolls}
+              onChange={e => set('autoResolvePolls', e.target.checked)}
+            />{' '}
+            Settle date polls on their own
           </label>
         </div>
         {plan.runsCircle ? (
@@ -325,30 +392,47 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             <legend className="label">Its place in the server</legend>
             <div className="row">
               {field(
-                "discordChannelId",
-                "Its channel",
-                <ServerSelect circleId={plan.circleId} id="cs-discordChannelId" what="channel" value={draft.discordChannelId} onChange={(v) => set("discordChannelId", v)} />,
+                'discordChannelId',
+                'Its channel',
+                <ServerSelect
+                  circleId={plan.circleId}
+                  id="cs-discordChannelId"
+                  what="channel"
+                  value={draft.discordChannelId}
+                  onChange={v => set('discordChannelId', v)}
+                />
               )}
               {field(
-                "discordRoleId",
-                "Its role",
-                <ServerSelect circleId={plan.circleId} id="cs-discordRoleId" what="role" value={draft.discordRoleId} onChange={(v) => set("discordRoleId", v)} />,
+                'discordRoleId',
+                'Its role',
+                <ServerSelect
+                  circleId={plan.circleId}
+                  id="cs-discordRoleId"
+                  what="role"
+                  value={draft.discordRoleId}
+                  onChange={v => set('discordRoleId', v)}
+                />
               )}
               {field(
-                "discordVoiceChannelId",
-                "Where it plays (voice)",
+                'discordVoiceChannelId',
+                'Where it plays (voice)',
                 <ServerSelect
                   circleId={plan.circleId}
                   id="cs-discordVoiceChannelId"
                   what="voice"
                   value={draft.discordVoiceChannelId}
-                  onChange={(v) => set("discordVoiceChannelId", v)}
-                />,
+                  onChange={v => set('discordVoiceChannelId', v)}
+                />
               )}
             </div>
             <label className="check">
-              <input type="checkbox" checked={draft.staging} onChange={(e) => set("staging", e.target.checked)} /> A test table: it posts only to the
-              Staging channels (only before it has sessions or polls)
+              <input
+                type="checkbox"
+                checked={draft.staging}
+                onChange={e => set('staging', e.target.checked)}
+              />{' '}
+              A test table: it posts only to the Staging channels (only before it has sessions or
+              polls)
             </label>
           </fieldset>
         ) : (
@@ -369,5 +453,5 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
         </div>
       </div>
     </form>
-  );
+  )
 }

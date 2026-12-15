@@ -1,40 +1,47 @@
-import { and, eq, lte, or } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { enqueueProjection } from "../projection/outbox.ts";
-import { surfacesFor } from "../campaigns/event-cap.ts";
-import { postAttendancePost } from "../attendance/post.ts";
-import { startSessionThread } from "../attendance/thread.ts";
-import { DAY_OF_JOB, armDayOf, isDayOf } from "../attendance/day-of.ts";
-import { dmDayOf, postDayOfOnce } from "../attendance/day-of-post.ts";
-import { postNoticeOnce } from "../attendance/notice.ts";
-import { checkJeopardy, jeopardyLabel } from "../attendance/jeopardy.ts";
-import { sendReminder } from "../attendance/reminders.ts";
-import { assumeAttendance, registerRows } from "../attendance/assume.ts";
-import { gmOf } from "../campaigns/roster.ts";
-import { attendanceRows } from "../attendance/rows.ts";
-import { quorumOf } from "../attendance/quorum.ts";
-import { RESCHEDULE_JOB, openRescheduleFor } from "../polls/reschedule.ts";
-import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from "../sessions/gm-call.ts";
-import { CANCELLED_NOTICE_JOB, postCancelledNotice } from "../sessions/lifecycle.ts";
-import { rearm } from "./arm.ts";
-import { confirmedNotice, correctionPost, jeopardyNotice } from "../attendance/render.ts";
-import { dmPoll, postCloseNotice, postPollPost } from "../polls/post.ts";
-import { APPLY_JOB, applyFollowUp } from "../polls/canonise.ts";
-import { SYNC_JOB, runSync } from "../google/sync.ts";
-import { loadProjectionTarget, targetCircle } from "../projection/target.ts";
-import { dmOnce, runnerOf } from "../discord/admin-dm.ts";
-import { ASK_JOB, CHECK_JOB, WATCH_JOB, atTheDoor, postAsk, watchForJoin } from "../hub/server-door.ts";
-import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from "../hub/interest-claims.ts";
-import { roleOutcome } from "../obs/role-alert.ts";
-import { ROLE_JOB, giveGameRole } from "../hub/game-role.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
-import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from "../hub/safety.ts";
-import { SURVEY_DM_JOB, dmSurvey } from "../surveys/index.ts";
-import { RECAP_DM_JOB, dmRecap } from "../logs/recap.ts";
+import { and, eq, lte, or } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { enqueueProjection } from '../projection/outbox.ts'
+import { surfacesFor } from '../campaigns/event-cap.ts'
+import { postAttendancePost } from '../attendance/post.ts'
+import { startSessionThread } from '../attendance/thread.ts'
+import { DAY_OF_JOB, armDayOf, isDayOf } from '../attendance/day-of.ts'
+import { dmDayOf, postDayOfOnce } from '../attendance/day-of-post.ts'
+import { postNoticeOnce } from '../attendance/notice.ts'
+import { checkJeopardy, jeopardyLabel } from '../attendance/jeopardy.ts'
+import { sendReminder } from '../attendance/reminders.ts'
+import { assumeAttendance, registerRows } from '../attendance/assume.ts'
+import { gmOf } from '../campaigns/roster.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
+import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
+import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
+import { rearm } from './arm.ts'
+import { confirmedNotice, correctionPost, jeopardyNotice } from '../attendance/render.ts'
+import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
+import { APPLY_JOB, applyFollowUp } from '../polls/canonise.ts'
+import { SYNC_JOB, runSync } from '../google/sync.ts'
+import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
+import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
+import {
+  ASK_JOB,
+  CHECK_JOB,
+  WATCH_JOB,
+  atTheDoor,
+  postAsk,
+  watchForJoin
+} from '../hub/server-door.ts'
+import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from '../hub/interest-claims.ts'
+import { roleOutcome } from '../obs/role-alert.ts'
+import { ROLE_JOB, giveGameRole } from '../hub/game-role.ts'
+import { HOME_CIRCLE } from '../circles/index.ts'
+import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from '../hub/safety.ts'
+import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
+import { RECAP_DM_JOB, dmRecap } from '../logs/recap.ts'
 
-const CLAIM_SECONDS = 60;
-const BATCH = 25;
+const CLAIM_SECONDS = 60
+const BATCH = 25
 
 /**
  * A job this drain is allowed to take: one nobody holds, or one whose lease has
@@ -55,9 +62,9 @@ const BATCH = 25;
  */
 function reclaimable(now: number) {
   return or(
-    eq(schema.jobs.state, "pending"),
-    and(eq(schema.jobs.state, "claimed"), lte(schema.jobs.claimedUntil, now)),
-  );
+    eq(schema.jobs.state, 'pending'),
+    and(eq(schema.jobs.state, 'claimed'), lte(schema.jobs.claimedUntil, now))
+  )
 }
 
 /**
@@ -65,36 +72,36 @@ function reclaimable(now: number) {
  * tick cannot both execute the same job, then dispatches each one.
  */
 export async function drainJobs(env: Env): Promise<number> {
-  const d = db(env);
-  const now = Math.floor(Date.now() / 1000);
+  const d = db(env)
+  const now = Math.floor(Date.now() / 1000)
 
   const due = await d
     .select()
     .from(schema.jobs)
     .where(and(reclaimable(now), lte(schema.jobs.runAt, now)))
-    .limit(BATCH);
+    .limit(BATCH)
 
-  let ran = 0;
+  let ran = 0
   for (const job of due) {
     const claimed = await d
       .update(schema.jobs)
-      .set({ state: "claimed", claimedUntil: now + CLAIM_SECONDS, attempts: job.attempts + 1 })
+      .set({ state: 'claimed', claimedUntil: now + CLAIM_SECONDS, attempts: job.attempts + 1 })
       .where(and(eq(schema.jobs.id, job.id), reclaimable(now)))
-      .returning({ id: schema.jobs.id });
-    if (claimed.length === 0) continue;
+      .returning({ id: schema.jobs.id })
+    if (claimed.length === 0) continue
 
     try {
-      await runJob(job, env);
-      await d.update(schema.jobs).set({ state: "done" }).where(eq(schema.jobs.id, job.id));
-      ran++;
+      await runJob(job, env)
+      await d.update(schema.jobs).set({ state: 'done' }).where(eq(schema.jobs.id, job.id))
+      ran++
     } catch (error) {
       await d
         .update(schema.jobs)
-        .set({ state: "pending", lastError: String(error), runAt: now + 60 * job.attempts })
-        .where(eq(schema.jobs.id, job.id));
+        .set({ state: 'pending', lastError: String(error), runAt: now + 60 * job.attempts })
+        .where(eq(schema.jobs.id, job.id))
     }
   }
-  return ran;
+  return ran
 }
 
 async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<void> {
@@ -105,14 +112,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * later — and the row that says "this needs projecting" is a job, not a
      * queue message, so it can be seen, re-armed and re-run.
      */
-    case "session.project": {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`session.project job ${job.id} has no sessionId`);
+    case 'session.project': {
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`session.project job ${job.id} has no sessionId`)
       // Google always; Discord only while this session is one of its campaign's
       // next two. A scheduled event further out than that is a slot spent on
       // something nobody is looking at yet.
-      await enqueueProjection(env, sessionId, await surfacesFor(env, sessionId, new Date()));
-      return;
+      await enqueueProjection(env, sessionId, await surfacesFor(env, sessionId, new Date()))
+      return
     }
 
     /**
@@ -120,9 +127,9 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * id and never touches the message again — a re-run finds the id and does
      * nothing rather than posting a second one.
      */
-    case "session.post-attendance": {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`session.post-attendance job ${job.id} has no sessionId`);
+    case 'session.post-attendance': {
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`session.post-attendance job ${job.id} has no sessionId`)
 
       /**
        * A running campaign's session takes no signup post: it is reminded on the
@@ -133,14 +140,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
        * the rows already in `jobs` from before — so rather than teaching each of
        * them, the job hands itself on to the day-of job and posts nothing.
        */
-      const target = await loadProjectionTarget(env, sessionId);
+      const target = await loadProjectionTarget(env, sessionId)
       if (target && isDayOf(target)) {
-        await armDayOf(env, sessionId, target.session.startsAt, targetCircle(target));
-        return;
+        await armDayOf(env, sessionId, target.session.startsAt, targetCircle(target))
+        return
       }
 
-      await postAndThread(env, sessionId);
-      return;
+      await postAndThread(env, sessionId)
+      return
     }
 
     /**
@@ -148,28 +155,29 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * of, in the campaign's own channel, once per date (`postDayOfOnce`).
      */
     case DAY_OF_JOB: {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`${DAY_OF_JOB} job ${job.id} has no sessionId`);
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`${DAY_OF_JOB} job ${job.id} has no sessionId`)
 
-      const target = await loadProjectionTarget(env, sessionId);
+      const target = await loadProjectionTarget(env, sessionId)
       // Called off, played, or gone: there is nothing to remind anybody of.
-      if (!target || target.session.state === "CANCELLED" || target.session.state === "PLAYED") return;
+      if (!target || target.session.state === 'CANCELLED' || target.session.state === 'PLAYED')
+        return
       // Ran late enough that the evening has started. A reminder now is noise.
-      if (target.session.startsAt <= Math.floor(Date.now() / 1000)) return;
+      if (target.session.startsAt <= Math.floor(Date.now() / 1000)) return
       // Only a running campaign's session is reminded this way; a game day's has
       // its own post.
-      if (!isDayOf(target)) return;
+      if (!isDayOf(target)) return
 
-      const messageId = await postDayOfOnce(env, target);
-      if (!messageId) return;
+      const messageId = await postDayOfOnce(env, target)
+      if (!messageId) return
 
       // The thread hangs off the session's post, which the reminder has just
       // become if it had none. Re-read, because that write was just made.
-      const posted = await loadProjectionTarget(env, sessionId);
-      if (posted) await startSessionThread(env, posted);
+      const posted = await loadProjectionTarget(env, sessionId)
+      if (posted) await startSessionThread(env, posted)
       // Last, so a retry after a failed DM finds the post and thread already up.
-      await dmDayOf(env, target, messageId);
-      return;
+      await dmDayOf(env, target, messageId)
+      return
     }
 
     /**
@@ -177,17 +185,17 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * the claim under its own label is what makes "once" true, not this job
      * running once.
      */
-    case "session.confirmed-notice": {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`session.confirmed-notice job ${job.id} has no sessionId`);
+    case 'session.confirmed-notice': {
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`session.confirmed-notice job ${job.id} has no sessionId`)
 
-      const target = await loadProjectionTarget(env, sessionId);
+      const target = await loadProjectionTarget(env, sessionId)
       // The session is gone, or it is no longer confirmed — a notice saying it
       // is on would be worse than no notice at all.
-      if (!target || target.session.state !== "CONFIRMED") return;
+      if (!target || target.session.state !== 'CONFIRMED') return
 
-      await postNoticeOnce(env, target, "confirmed", confirmedNotice(target));
-      return;
+      await postNoticeOnce(env, target, 'confirmed', confirmedNotice(target))
+      return
     }
 
     /**
@@ -196,26 +204,26 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * response is a date poll, which is phase 4's, so this marks the session and
      * leaves the deciding to people.
      */
-    case "jeopardy.check": {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`jeopardy.check job ${job.id} has no sessionId`);
+    case 'jeopardy.check': {
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`jeopardy.check job ${job.id} has no sessionId`)
 
-      const target = await loadProjectionTarget(env, sessionId);
-      if (!target) return;
+      const target = await loadProjectionTarget(env, sessionId)
+      if (!target) return
 
-      const outcome = await checkJeopardy(env, target);
+      const outcome = await checkJeopardy(env, target)
       // Only the session that actually fell short gets a notice. The other three
       // outcomes are "nothing to say", and a notice asking whether a confirmed
       // session is happening is worse than silence.
-      if (outcome !== "in-jeopardy") return;
+      if (outcome !== 'in-jeopardy') return
 
       // The verdict, not a second reading of one column. `in-jeopardy` is reached
       // two ways — short of a quorum, or vetoed — and the notice is the thing that
       // knows the difference. Asking `requiredFor` here meant a rostered campaign
       // returned null and the notice was skipped for the one session that most
       // needed one.
-      const rows = await attendanceRows(env, sessionId);
-      const quorum = quorumOf(target, rows);
+      const rows = await attendanceRows(env, sessionId)
+      const quorum = quorumOf(target, rows)
 
       /**
        * Read again, and it can disagree with the one the check made.
@@ -228,7 +236,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
        * is nothing to say about an objection that has been taken back, and nothing
        * to arm either.
        */
-      if (quorum.rule === "unanimous" && quorum.vetoes.length === 0) return;
+      if (quorum.rule === 'unanimous' && quorum.vetoes.length === 0) return
 
       /**
        * Under the veto rule nothing goes to the table until the GM has decided:
@@ -236,11 +244,11 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
        * follows their answer. The clock has to be able to start this and not
        * only a click, because an `out` reaches D1 from the console too.
        */
-      if (quorum.rule === "unanimous") {
+      if (quorum.rule === 'unanimous') {
         if (!(await gmAsked(env, sessionId, target.session.startsAt))) {
-          await rearm(db(env), [gmAskJob(sessionId, quorum.vetoes[0] as string)]);
+          await rearm(db(env), [gmAskJob(sessionId, quorum.vetoes[0] as string)])
         }
-        return;
+        return
       }
 
       await postNoticeOnce(
@@ -255,28 +263,28 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
           rows,
           gmId: target.campaign ? await gmOf(env, target.campaign.id) : undefined,
           quorum,
-          asOf: new Date(),
-        }),
-      );
+          asOf: new Date()
+        })
+      )
 
-      return;
+      return
     }
 
     /** A roster member can't make it: ask the GM what happens next. */
     case GM_ASK_JOB: {
-      const { sessionId, by } = job.payload as { sessionId?: string; by?: string };
-      if (!sessionId) throw new Error(`${GM_ASK_JOB} job ${job.id} has no sessionId`);
-      const outcome = await askTheGm(env, sessionId, by);
-      if (outcome !== "asked-by-dm") console.log(GM_ASK_JOB, sessionId, outcome);
-      return;
+      const { sessionId, by } = job.payload as { sessionId?: string; by?: string }
+      if (!sessionId) throw new Error(`${GM_ASK_JOB} job ${job.id} has no sessionId`)
+      const outcome = await askTheGm(env, sessionId, by)
+      if (outcome !== 'asked-by-dm') console.log(GM_ASK_JOB, sessionId, outcome)
+      return
     }
 
     /** The GM called it off from their DM: tell the table. */
     case CANCELLED_NOTICE_JOB: {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`);
-      await postCancelledNotice(env, sessionId);
-      return;
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`)
+      await postCancelledNotice(env, sessionId)
+      return
     }
 
     /**
@@ -290,10 +298,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * whole job opens nothing twice and says nothing twice.
      */
     case RESCHEDULE_JOB: {
-      const { sessionId, by } = job.payload as { sessionId?: string; by?: string };
-      if (!sessionId) throw new Error(`${RESCHEDULE_JOB} job ${job.id} has no sessionId`);
+      const { sessionId, by } = job.payload as { sessionId?: string; by?: string }
+      if (!sessionId) throw new Error(`${RESCHEDULE_JOB} job ${job.id} has no sessionId`)
 
-      const opened = await openRescheduleFor(env, sessionId, { by, now: new Date() });
+      const opened = await openRescheduleFor(env, sessionId, { by, now: new Date() })
 
       /**
        * **`already-open` is not a reason to stop**, and returning on it was a bug
@@ -307,14 +315,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
        * it, or an objection that has been taken back, and those do stop: nothing
        * is wrong with the job and a retry would reach the same answer.
        */
-      if (!opened.ok && opened.reason !== "already-open") {
-        console.log(RESCHEDULE_JOB, sessionId, opened.reason);
-        return;
+      if (!opened.ok && opened.reason !== 'already-open') {
+        console.log(RESCHEDULE_JOB, sessionId, opened.reason)
+        return
       }
 
-      const target = await loadProjectionTarget(env, sessionId);
-      if (!target) return;
-      const rows = await attendanceRows(env, sessionId);
+      const target = await loadProjectionTarget(env, sessionId)
+      if (!target) return
+      const rows = await attendanceRows(env, sessionId)
 
       // The same notice the clock posts a day out, under the same date-scoped
       // label — so whichever of them gets there first is the one that speaks, and
@@ -328,10 +336,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
           rows,
           gmId: target.campaign ? await gmOf(env, target.campaign.id) : undefined,
           quorum: quorumOf(target, rows),
-          asOf: new Date(),
-        }),
-      );
-      return;
+          asOf: new Date()
+        })
+      )
+      return
     }
 
     /**
@@ -339,55 +347,55 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * assumption, and mark the session PLAYED. The correction post is the PR
      * above this one.
      */
-    case "attendance.assume": {
-      const { sessionId } = job.payload as { sessionId?: string };
-      if (!sessionId) throw new Error(`attendance.assume job ${job.id} has no sessionId`);
+    case 'attendance.assume': {
+      const { sessionId } = job.payload as { sessionId?: string }
+      if (!sessionId) throw new Error(`attendance.assume job ${job.id} has no sessionId`)
 
-      const target = await loadProjectionTarget(env, sessionId);
-      if (!target) return;
+      const target = await loadProjectionTarget(env, sessionId)
+      if (!target) return
 
-      const assumed = await assumeAttendance(env, target);
+      const assumed = await assumeAttendance(env, target)
 
       // Nobody on the roster and nobody who clicked: there is no register to
       // correct, and a post with no buttons is a post that says nothing.
-      if (assumed.length === 0) return;
+      if (assumed.length === 0) return
 
       // Re-read rather than rendering `assumed`: an organiser who corrected a
       // row before this ran keeps their answer, and the post has to show it.
-      const correction = correctionPost(target, await registerRows(env, sessionId), new Date());
+      const correction = correctionPost(target, await registerRows(env, sessionId), new Date())
 
       // The register and the recap are the GM's alone, so they go to them by
       // DM. A GM whose DMs are closed, or no GM at all, gets the thread.
-      const runner = await runnerOf(env, { campaignId: target.session.campaignId });
+      const runner = await runnerOf(env, { campaignId: target.session.campaignId })
       if (runner) {
         const sent = await dmOnce(env, {
           to: runner,
           targetId: sessionId,
-          label: "correction:dm",
+          label: 'correction:dm',
           payload: correction,
-          circleId: targetCircle(target),
-        });
-        if (sent.outcome !== "closed") return;
+          circleId: targetCircle(target)
+        })
+        if (sent.outcome !== 'closed') return
       }
 
-      await postNoticeOnce(env, target, "correction", correction);
-      return;
+      await postNoticeOnce(env, target, 'correction', correction)
+      return
     }
 
     /**
      * One rung of the ladder. A DM to everybody who has not answered, and one
      * shared message in the thread for everybody whose DMs are shut.
      */
-    case "reminder.step": {
-      const { sessionId, hours } = job.payload as { sessionId?: string; hours?: number };
-      if (!sessionId) throw new Error(`reminder.step job ${job.id} has no sessionId`);
-      if (hours === undefined) throw new Error(`reminder.step job ${job.id} has no hours`);
+    case 'reminder.step': {
+      const { sessionId, hours } = job.payload as { sessionId?: string; hours?: number }
+      if (!sessionId) throw new Error(`reminder.step job ${job.id} has no sessionId`)
+      if (hours === undefined) throw new Error(`reminder.step job ${job.id} has no hours`)
 
-      const target = await loadProjectionTarget(env, sessionId);
-      if (!target) return;
+      const target = await loadProjectionTarget(env, sessionId)
+      if (!target) return
 
-      await sendReminder(env, target, hours);
-      return;
+      await sendReminder(env, target, hours)
+      return
     }
 
     /**
@@ -395,13 +403,13 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * job, so a redelivery cannot produce a second post with a second live
      * select.
      */
-    case "poll.post": {
-      const { pollId } = job.payload as { pollId?: string };
-      if (!pollId) throw new Error(`poll.post job ${job.id} has no pollId`);
+    case 'poll.post': {
+      const { pollId } = job.payload as { pollId?: string }
+      if (!pollId) throw new Error(`poll.post job ${job.id} has no pollId`)
 
-      const messageId = await postPollPost(env, pollId);
-      if (messageId) await dmPoll(env, pollId, messageId);
-      return;
+      const messageId = await postPollPost(env, pollId)
+      if (messageId) await dmPoll(env, pollId, messageId)
+      return
     }
 
     /**
@@ -410,12 +418,12 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * send-only there is nothing to edit. The select is refused by the handler
      * from here on.
      */
-    case "poll.close": {
-      const { pollId } = job.payload as { pollId?: string };
-      if (!pollId) throw new Error(`poll.close job ${job.id} has no pollId`);
+    case 'poll.close': {
+      const { pollId } = job.payload as { pollId?: string }
+      if (!pollId) throw new Error(`poll.close job ${job.id} has no pollId`)
 
-      await postCloseNotice(env, pollId);
-      return;
+      await postCloseNotice(env, pollId)
+      return
     }
 
     /**
@@ -429,97 +437,108 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      */
     case APPLY_JOB: {
       const { pollId, sessionId, wasStartsAt } = job.payload as {
-        pollId?: string;
-        sessionId?: string;
-        wasStartsAt?: number;
-      };
-      if (!pollId) throw new Error(`${APPLY_JOB} job ${job.id} has no pollId`);
-      if (!sessionId) return;
+        pollId?: string
+        sessionId?: string
+        wasStartsAt?: number
+      }
+      if (!pollId) throw new Error(`${APPLY_JOB} job ${job.id} has no pollId`)
+      if (!sessionId) return
 
-      await applyFollowUp(env, pollId, sessionId, wasStartsAt);
-      return;
+      await applyFollowUp(env, pollId, sessionId, wasStartsAt)
+      return
     }
 
     /** Somebody not in the server signed up: ask an organiser to let them in. */
     case ASK_JOB: {
       // A job armed before doors were per circle names none: it is the first circle's.
-      const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
-      if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`);
-      await postAsk(env, userId, circleId);
-      return;
+      const { userId, circleId = HOME_CIRCLE } = job.payload as {
+        userId?: string
+        circleId?: string
+      }
+      if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`)
+      await postAsk(env, userId, circleId)
+      return
     }
 
     /** A recap just written: DM its table's players, when its GM asked for that. */
     case RECAP_DM_JOB: {
-      const { logId } = job.payload as { logId?: number };
-      if (logId === undefined) throw new Error(`${RECAP_DM_JOB} job ${job.id} has no logId`);
-      await dmRecap(env, logId);
-      return;
+      const { logId } = job.payload as { logId?: number }
+      if (logId === undefined) throw new Error(`${RECAP_DM_JOB} job ${job.id} has no logId`)
+      await dmRecap(env, logId)
+      return
     }
 
     /** A survey just sent: DM each player of its table, once each. */
     case SURVEY_DM_JOB: {
-      const { surveyId } = job.payload as { surveyId?: string };
-      if (!surveyId) throw new Error(`${SURVEY_DM_JOB} job ${job.id} has no surveyId`);
-      await dmSurvey(env, surveyId);
-      return;
+      const { surveyId } = job.payload as { surveyId?: string }
+      if (!surveyId) throw new Error(`${SURVEY_DM_JOB} job ${job.id} has no surveyId`)
+      await dmSurvey(env, surveyId)
+      return
     }
 
     /** A stop sign whose alert or email didn't go when it was pressed. */
     case SUGGESTION_JOB: {
-      const { suggestionId } = job.payload as { suggestionId?: string };
-      if (!suggestionId) throw new Error(`${SUGGESTION_JOB} job ${job.id} has no suggestionId`);
-      await notifySuggestion(env, suggestionId);
-      return;
+      const { suggestionId } = job.payload as { suggestionId?: string }
+      if (!suggestionId) throw new Error(`${SUGGESTION_JOB} job ${job.id} has no suggestionId`)
+      await notifySuggestion(env, suggestionId)
+      return
     }
 
     case STOP_SIGN_JOB: {
-      const { stopSignId } = job.payload as { stopSignId?: string };
-      if (!stopSignId) throw new Error(`${STOP_SIGN_JOB} job ${job.id} has no stopSignId`);
-      await retryStopSign(env, stopSignId);
-      return;
+      const { stopSignId } = job.payload as { stopSignId?: string }
+      if (!stopSignId) throw new Error(`${STOP_SIGN_JOB} job ${job.id} has no stopSignId`)
+      await retryStopSign(env, stopSignId)
+      return
     }
 
     /** A typed username from somebody who fell off sign-in: match it, and tell the GM. */
     case TELL_JOB: {
-      const { claimId } = job.payload as { claimId?: string };
-      if (!claimId) throw new Error(`${TELL_JOB} job ${job.id} has no claimId`);
-      await tellAboutClaim(env, claimId);
-      return;
+      const { claimId } = job.payload as { claimId?: string }
+      if (!claimId) throw new Error(`${TELL_JOB} job ${job.id} has no claimId`)
+      await tellAboutClaim(env, claimId)
+      return
     }
 
     /** Somebody signed in whose username has typed-name claims waiting. */
     case CONFIRM_JOB: {
-      const { userId } = job.payload as { userId?: string };
-      if (!userId) throw new Error(`${CONFIRM_JOB} job ${job.id} has no userId`);
-      await confirmClaimsNow(env, userId);
-      return;
+      const { userId } = job.payload as { userId?: string }
+      if (!userId) throw new Error(`${CONFIRM_JOB} job ${job.id} has no userId`)
+      await confirmClaimsNow(env, userId)
+      return
     }
 
     /** A signup Discord couldn't vouch for at the time: ask whether they're in now. */
     case CHECK_JOB: {
-      const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
-      if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`);
-      await atTheDoor(env, userId, circleId);
-      return;
+      const { userId, circleId = HOME_CIRCLE } = job.payload as {
+        userId?: string
+        circleId?: string
+      }
+      if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`)
+      await atTheDoor(env, userId, circleId)
+      return
     }
 
     /** Somebody let into the server: have they arrived yet? */
     case WATCH_JOB: {
-      const { userId, circleId = HOME_CIRCLE, step } = job.payload as { userId?: string; circleId?: string; step?: number };
-      if (!userId) throw new Error(`${WATCH_JOB} job ${job.id} has no userId`);
-      await watchForJoin(env, userId, circleId, step ?? 0);
-      return;
+      const {
+        userId,
+        circleId = HOME_CIRCLE,
+        step
+      } = job.payload as { userId?: string; circleId?: string; step?: number }
+      if (!userId) throw new Error(`${WATCH_JOB} job ${job.id} has no userId`)
+      await watchForJoin(env, userId, circleId, step ?? 0)
+      return
     }
 
     /** Somebody signed up for a campaign and is in the server: its role. */
     case ROLE_JOB: {
-      const { userId, campaignId } = job.payload as { userId?: string; campaignId?: string };
-      if (!userId || !campaignId) throw new Error(`${ROLE_JOB} job ${job.id} has no userId or campaignId`);
-      const outcome = await giveGameRole(env, userId, campaignId);
-      if (outcome !== "given") console.log(ROLE_JOB, userId, campaignId, outcome);
-      await roleOutcome(env, userId, campaignId, outcome);
-      return;
+      const { userId, campaignId } = job.payload as { userId?: string; campaignId?: string }
+      if (!userId || !campaignId)
+        throw new Error(`${ROLE_JOB} job ${job.id} has no userId or campaignId`)
+      const outcome = await giveGameRole(env, userId, campaignId)
+      if (outcome !== 'given') console.log(ROLE_JOB, userId, campaignId, outcome)
+      await roleOutcome(env, userId, campaignId, outcome)
+      return
     }
 
     case SYNC_JOB: {
@@ -528,13 +547,13 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       // holds none either, only the minute it collapsed a burst into.
       //
       // Lists and classifies; acting on a verdict is the PR above.
-      await runSync(env);
-      return;
+      await runSync(env)
+      return
     }
 
     // horizon.extend — added in the phase that needs it.
     default:
-      throw new Error(`unknown job kind: ${job.kind}`);
+      throw new Error(`unknown job kind: ${job.kind}`)
   }
 }
 
@@ -543,15 +562,15 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
  * a re-run finds the recorded id and does nothing rather than posting again.
  */
 async function postAndThread(env: Env, sessionId: string): Promise<void> {
-  const messageId = await postAttendancePost(env, sessionId);
+  const messageId = await postAttendancePost(env, sessionId)
   // No post, no thread to hang off it. The job re-runs, and a post that went up
   // but was not recorded heals on the next drain — at which point this runs too,
   // because the thread is started from the *recorded* id rather than from the
   // one this call returned.
-  if (!messageId) return;
+  if (!messageId) return
 
   // Re-read: `postAttendancePost` has just written the message id, and the
   // thread hangs off it.
-  const target = await loadProjectionTarget(env, sessionId);
-  if (target) await startSessionThread(env, target);
+  const target = await loadProjectionTarget(env, sessionId)
+  if (target) await startSessionThread(env, target)
 }

@@ -1,4 +1,4 @@
-import type { Env } from "../env.ts";
+import type { Env } from '../env.ts'
 
 /**
  * Every outbound Discord call goes through the guild's governor, so that rate
@@ -10,5 +10,5 @@ import type { Env } from "../env.ts";
  * later, by which time the next queued call has already read the clock and gone.
  */
 export function throughGovernor<T>(env: Env, guildId: string, work: () => Promise<T>): Promise<T> {
-  return env.GUILD.get(env.GUILD.idFromName(guildId)).run(work);
+  return env.GUILD.get(env.GUILD.idFromName(guildId)).run(work)
 }

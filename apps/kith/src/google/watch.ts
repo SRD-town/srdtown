@@ -1,6 +1,6 @@
-import type { Env } from "../env.ts";
-import { SETTING_KEYS, getGlobalSetting, setGlobalSetting } from "../db/settings.ts";
-import { GoogleError, accessToken, watchCalendarId } from "./calendar.ts";
+import type { Env } from '../env.ts'
+import { SETTING_KEYS, getGlobalSetting, setGlobalSetting } from '../db/settings.ts'
+import { GoogleError, accessToken, watchCalendarId } from './calendar.ts'
 
 /**
  * The push channel on the Kith calendar.
@@ -19,7 +19,7 @@ import { GoogleError, accessToken, watchCalendarId } from "./calendar.ts";
  * that takes a calendar id from anywhere else: the user's own Social calendar is
  * not reachable from this file.
  */
-const API = "https://www.googleapis.com/calendar/v3";
+const API = 'https://www.googleapis.com/calendar/v3'
 
 /**
  * Replace a channel with less than this left on it.
@@ -31,7 +31,7 @@ const API = "https://www.googleapis.com/calendar/v3";
  * than `ASSUMED_TTL_SECONDS`, this number shrinks and the test that names both
  * is what says so.
  */
-export const RENEW_WITHIN_SECONDS = 48 * 3600;
+export const RENEW_WITHIN_SECONDS = 48 * 3600
 
 /**
  * What Google is understood to issue, pending the probe.
@@ -39,19 +39,19 @@ export const RENEW_WITHIN_SECONDS = 48 * 3600;
  * Stated here so the gap between it and the renewal window is a thing a test can
  * assert, rather than a number in a comment that nothing checks.
  */
-export const ASSUMED_TTL_SECONDS = 7 * 86_400;
+export const ASSUMED_TTL_SECONDS = 7 * 86_400
 
 export interface Watch {
-  channelId: string;
-  resourceId: string;
+  channelId: string
+  resourceId: string
   /** The channel's shared secret. Compared against every push; never logged. */
-  token: string;
+  token: string
   /** Unix seconds. Google's own expiry, stored as it gave it. */
-  expiresAt: number;
+  expiresAt: number
 }
 
 export function storedWatch(env: Env): Promise<Watch | undefined> {
-  return getGlobalSetting<Watch>(env, SETTING_KEYS.googleWatch);
+  return getGlobalSetting<Watch>(env, SETTING_KEYS.googleWatch)
 }
 
 /**
@@ -62,23 +62,23 @@ export function storedWatch(env: Env): Promise<Watch | undefined> {
  * its own, and throwing here would lose the new one that is already recorded.
  */
 export async function startWatch(env: Env): Promise<Watch> {
-  const previous = await storedWatch(env);
+  const previous = await storedWatch(env)
 
-  const channelId = crypto.randomUUID();
-  const token = crypto.randomUUID();
+  const channelId = crypto.randomUUID()
+  const token = crypto.randomUUID()
 
   const opened = (await googleFetch(env, `/calendars/${watchCalendarId(env)}/events/watch`, {
-    method: "POST",
+    method: 'POST',
     body: {
       id: channelId,
-      type: "web_hook",
+      type: 'web_hook',
       address: `${origin(env)}/google/notifications`,
-      token,
-    },
-  })) as { resourceId?: string; expiration?: string };
+      token
+    }
+  })) as { resourceId?: string; expiration?: string }
 
   if (!opened.resourceId) {
-    throw new Error("Google opened a channel without a resource id, so there is nothing to stop");
+    throw new Error('Google opened a channel without a resource id, so there is nothing to stop')
   }
 
   const watch: Watch = {
@@ -90,14 +90,14 @@ export async function startWatch(env: Env): Promise<Watch> {
     // which the renewal window will act on well before it matters.
     expiresAt: opened.expiration
       ? Math.floor(Number(opened.expiration) / 1000)
-      : Math.floor(Date.now() / 1000) + ASSUMED_TTL_SECONDS,
-  };
+      : Math.floor(Date.now() / 1000) + ASSUMED_TTL_SECONDS
+  }
 
   // Recorded first. Everything after this point is tidying.
-  await setGlobalSetting(env, SETTING_KEYS.googleWatch, watch);
+  await setGlobalSetting(env, SETTING_KEYS.googleWatch, watch)
 
-  if (previous) await stopWatch(env, previous);
-  return watch;
+  if (previous) await stopWatch(env, previous)
+  return watch
 }
 
 /**
@@ -106,14 +106,14 @@ export async function startWatch(env: Env): Promise<Watch> {
  */
 export async function stopWatch(env: Env, watch: Watch): Promise<void> {
   try {
-    await googleFetch(env, "/channels/stop", {
-      method: "POST",
-      body: { id: watch.channelId, resourceId: watch.resourceId },
-    });
+    await googleFetch(env, '/channels/stop', {
+      method: 'POST',
+      body: { id: watch.channelId, resourceId: watch.resourceId }
+    })
   } catch (error) {
     // 404 means it is already gone, which is the outcome asked for. Anything
     // else is a channel that will lapse by itself within the week.
-    if (!(error instanceof GoogleError)) throw error;
+    if (!(error instanceof GoogleError)) throw error
   }
 }
 
@@ -127,43 +127,43 @@ export async function stopWatch(env: Env, watch: Watch): Promise<void> {
  */
 export async function renewWatchIfDue(
   env: Env,
-  now = Math.floor(Date.now() / 1000),
-): Promise<"opened" | "renewed" | "current"> {
-  const watch = await storedWatch(env);
+  now = Math.floor(Date.now() / 1000)
+): Promise<'opened' | 'renewed' | 'current'> {
+  const watch = await storedWatch(env)
   if (!watch) {
-    await startWatch(env);
-    return "opened";
+    await startWatch(env)
+    return 'opened'
   }
 
-  if (watch.expiresAt - now > RENEW_WITHIN_SECONDS) return "current";
+  if (watch.expiresAt - now > RENEW_WITHIN_SECONDS) return 'current'
 
-  await startWatch(env);
-  return "renewed";
+  await startWatch(env)
+  return 'renewed'
 }
 
 function origin(env: Env): string {
-  if (!env.PUBLIC_ORIGIN) throw new Error("PUBLIC_ORIGIN is not set");
-  return env.PUBLIC_ORIGIN.replace(/\/+$/, "");
+  if (!env.PUBLIC_ORIGIN) throw new Error('PUBLIC_ORIGIN is not set')
+  return env.PUBLIC_ORIGIN.replace(/\/+$/, '')
 }
 
 async function googleFetch(
   env: Env,
   path: string,
-  init: { method: string; body?: unknown },
+  init: { method: string; body?: unknown }
 ): Promise<unknown> {
   const response = await fetch(`${API}${path}`, {
     method: init.method,
     headers: {
       authorization: `Bearer ${await accessToken(env)}`,
-      "content-type": "application/json",
+      'content-type': 'application/json'
     },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  });
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
+  })
 
   if (!response.ok) {
     // The body is echoed for the status and the path, never the request — the
     // channel token is in the request and belongs in no log line.
-    throw new GoogleError(response.status, `${init.method} ${path} -> ${response.status}`);
+    throw new GoogleError(response.status, `${init.method} ${path} -> ${response.status}`)
   }
-  return response.status === 204 ? undefined : await response.json();
+  return response.status === 204 ? undefined : await response.json()
 }

@@ -1,16 +1,21 @@
-import { env } from "cloudflare:test";
-import { asc, eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { db, schema } from "../src/db/index.ts";
-import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { campaignPage } from "../src/console/campaign.ts";
-import { campaignHistory } from "../src/console/campaign-history.ts";
-import { campaignPolls } from "../src/console/campaign-polls.ts";
-import { rosterOf } from "../src/campaigns/roster.ts";
-import { InvalidCampaign, createCampaign, updateCampaign, type CampaignInput } from "../src/campaigns/write.ts";
-import { IllegalTransition, transition } from "../src/campaigns/lifecycle.ts";
-import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { resetSettings } from "./reset-settings.ts";
+import { env } from 'cloudflare:test'
+import { asc, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db, schema } from '../src/db/index.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { campaignPage } from '../src/console/campaign.ts'
+import { campaignHistory } from '../src/console/campaign-history.ts'
+import { campaignPolls } from '../src/console/campaign-polls.ts'
+import { rosterOf } from '../src/campaigns/roster.ts'
+import {
+  InvalidCampaign,
+  createCampaign,
+  updateCampaign,
+  type CampaignInput
+} from '../src/campaigns/write.ts'
+import { IllegalTransition, transition } from '../src/campaigns/lifecycle.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { resetSettings } from './reset-settings.ts'
 
 /**
  * Entering a campaign and moving it through its lifecycle.
@@ -19,62 +24,63 @@ import { resetSettings } from "./reset-settings.ts";
  * same domain functions the bot uses and lands in `audit_log`. So most of these
  * assert on the log as much as on the row.
  */
-const realFetch = globalThis.fetch;
-const NOW = new Date("2026-09-14T12:00:00Z");
-const seconds = Math.floor(NOW.getTime() / 1000);
-const ORGANISER_ROLE = "role-organiser";
+const realFetch = globalThis.fetch
+const NOW = new Date('2026-09-14T12:00:00Z')
+const seconds = Math.floor(NOW.getTime() / 1000)
+const ORGANISER_ROLE = 'role-organiser'
 
-let roles = [ORGANISER_ROLE];
+let roles = [ORGANISER_ROLE]
 
 const valid = {
-  name: "Age of Umbra",
-  kind: "run",
-  discordChannelId: "chan-1",
-  discordRoleId: "role-1",
+  name: 'Age of Umbra',
+  kind: 'run',
+  discordChannelId: 'chan-1',
+  discordRoleId: 'role-1',
   recurrenceAnchor: seconds,
   intervalWeeks: 2,
   quorum: 3,
-  firstSessionNumber: 12,
-};
-
-function audit() {
-  return db(env).select().from(schema.auditLog).orderBy(asc(schema.auditLog.createdAt)).all();
+  firstSessionNumber: 12
 }
 
-function campaign(id = "age-of-umbra") {
-  return db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get();
+function audit() {
+  return db(env).select().from(schema.auditLog).orderBy(asc(schema.auditLog.createdAt)).all()
+}
+
+function campaign(id = 'age-of-umbra') {
+  return db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get()
 }
 
 beforeEach(async () => {
-  roles = [ORGANISER_ROLE];
+  roles = [ORGANISER_ROLE]
   globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes("/members/")) return Response.json({ roles });
-    return new Response("unexpected", { status: 500 });
-  }) as typeof fetch;
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('/members/')) return Response.json({ roles })
+    return new Response('unexpected', { status: 500 })
+  }) as typeof fetch
 
   for (const table of [
-    "audit_log",
-    "poll_responses",
-    "poll_dates",
-    "date_polls",
-    "calendar_links",
-    "attendance",
-    "campaign_members",
-    "signups",
-    "sessions",
-    "campaigns",
-    "games",
-    "discord_tokens",
-    "users",
-    "settings", "circle_settings",
+    'audit_log',
+    'poll_responses',
+    'poll_dates',
+    'date_polls',
+    'calendar_links',
+    'attendance',
+    'campaign_members',
+    'signups',
+    'sessions',
+    'campaigns',
+    'games',
+    'discord_tokens',
+    'users',
+    'settings',
+    'circle_settings'
   ]) {
-    await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await resetSettings();
-  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID);
-  await db(env).insert(schema.users).values({ discordId: "1001", username: "ada", feedToken: "t" });
+  await resetSettings()
+  await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
+  await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
   // Against the real clock rather than `NOW`. `sessionFrom` compares this to the
   // clock it is actually running on, so an expiry anchored to a frozen date is a
   // day of life measured from a day already gone. Every test through here then
@@ -82,166 +88,174 @@ beforeEach(async () => {
   // file turns red on a change to nothing.
   await db(env)
     .insert(schema.discordTokens)
-    .values({ userId: "1001", accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 });
-});
+    .values({
+      userId: '1001',
+      accessToken: 'at',
+      refreshToken: 'rt',
+      expiresAt: Math.floor(Date.now() / 1000) + 86_400
+    })
+})
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+  globalThis.fetch = realFetch
+})
 
 /** A domain write, answered the way a caller sees it: done, or the sentence it was refused with. */
 async function refusal(work: Promise<unknown>): Promise<string | undefined> {
   try {
-    await work;
-    return undefined;
+    await work
+    return undefined
   } catch (error) {
-    if (error instanceof InvalidCampaign || error instanceof IllegalTransition) return error.message;
-    throw error;
+    if (error instanceof InvalidCampaign || error instanceof IllegalTransition) return error.message
+    throw error
   }
 }
 
-const create = (input: Record<string, unknown>) => createCampaign(env, input as unknown as CampaignInput, "1001");
-const edit = (input: Record<string, unknown>, id = "age-of-umbra") =>
-  updateCampaign(env, id, input as Partial<CampaignInput>, "1001");
+const create = (input: Record<string, unknown>) =>
+  createCampaign(env, input as unknown as CampaignInput, '1001')
+const edit = (input: Record<string, unknown>, id = 'age-of-umbra') =>
+  updateCampaign(env, id, input as Partial<CampaignInput>, '1001')
 
-describe("entering a campaign", () => {
-  it("creates it FORMING, with the log entry in the same breath", async () => {
-    expect(await create(valid)).toBe("age-of-umbra");
+describe('entering a campaign', () => {
+  it('creates it FORMING, with the log entry in the same breath', async () => {
+    expect(await create(valid)).toBe('age-of-umbra')
 
     // FORMING, not RUNNING: starting a campaign closes its roster, and that goes
     // through `transition` like every other move.
     expect(await campaign()).toMatchObject({
-      state: "FORMING",
+      state: 'FORMING',
       intervalWeeks: 2,
-      firstSessionNumber: 12,
-    });
+      firstSessionNumber: 12
+    })
 
     expect(await audit()).toMatchObject([
-      { actorUserId: "1001", action: "campaign.create", targetId: "age-of-umbra" },
-    ]);
-  });
+      { actorUserId: '1001', action: 'campaign.create', targetId: 'age-of-umbra' }
+    ])
+  })
 
-  it("refuses a second campaign of the same name", async () => {
-    await create(valid);
-    expect(await refusal(create(valid))).toContain("name is taken");
-  });
+  it('refuses a second campaign of the same name', async () => {
+    await create(valid)
+    expect(await refusal(create(valid))).toContain('name is taken')
+  })
 
-  it("refuses the numbers that would break the materialiser", async () => {
+  it('refuses the numbers that would break the materialiser', async () => {
     for (const [field, value, hint] of [
-      ["intervalWeeks", 0, "never advances"],
-      ["maxSessions", 0, "concluded"],
-      ["firstSessionNumber", -1, "negative"],
+      ['intervalWeeks', 0, 'never advances'],
+      ['maxSessions', 0, 'concluded'],
+      ['firstSessionNumber', -1, 'negative']
     ] as const) {
-      expect(await refusal(create({ ...valid, [field]: value })), field).toContain(hint);
+      expect(await refusal(create({ ...valid, [field]: value })), field).toContain(hint)
     }
 
     // Refused writes are not history.
-    expect(await audit()).toEqual([]);
-  });
+    expect(await audit()).toEqual([])
+  })
 
-  it("refuses a body missing the two things a campaign cannot be without", async () => {
+  it('refuses a body missing the two things a campaign cannot be without', async () => {
     // Each of these used to be a 500: no kind reached the NOT NULL constraint,
     // and no name reached `slugify(undefined)`. A bad request wearing a fault's
     // clothes is a bad request nobody reports.
-    expect(await refusal(create({ ...valid, kind: undefined }))).toContain("kind");
-    expect(await refusal(create({ ...valid, name: undefined }))).toContain("name");
-    expect(await db(env).select().from(schema.campaigns).all()).toEqual([]);
-  });
+    expect(await refusal(create({ ...valid, kind: undefined }))).toContain('kind')
+    expect(await refusal(create({ ...valid, name: undefined }))).toContain('name')
+    expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
+  })
 
-  it("refuses a voice campaign with nowhere to be", async () => {
+  it('refuses a voice campaign with nowhere to be', async () => {
     // Not mentioning the channel is the common way to get this wrong, and the
     // guard used to look only for an explicit null.
-    expect(await refusal(create({ ...valid, locationType: "voice" }))).toContain("voice channel id");
-  });
+    expect(await refusal(create({ ...valid, locationType: 'voice' }))).toContain('voice channel id')
+  })
 
-  it("refuses half a cadence", async () => {
-    expect(await refusal(create({ ...valid, intervalWeeks: undefined }))).toBeDefined();
+  it('refuses half a cadence', async () => {
+    expect(await refusal(create({ ...valid, intervalWeeks: undefined }))).toBeDefined()
 
     // Neither half is fine: the campaign simply is not materialised.
-    expect(await refusal(create({ name: "Occasional", kind: "run" }))).toBeUndefined();
-  });
-});
+    expect(await refusal(create({ name: 'Occasional', kind: 'run' }))).toBeUndefined()
+  })
+})
 
-describe("editing one", () => {
+describe('editing one', () => {
   beforeEach(async () => {
-    await create(valid);
-    await env.DB.prepare("DELETE FROM audit_log").run();
-  });
+    await create(valid)
+    await env.DB.prepare('DELETE FROM audit_log').run()
+  })
 
-  it("changes what it was told about and nothing else", async () => {
-    await edit({ quorum: 4 });
+  it('changes what it was told about and nothing else', async () => {
+    await edit({ quorum: 4 })
 
-    const row = await campaign();
-    expect(row?.quorum).toBe(4);
+    const row = await campaign()
+    expect(row?.quorum).toBe(4)
     // The ids somebody pasted in on a different page are still there.
-    expect(row).toMatchObject({ discordChannelId: "chan-1", intervalWeeks: 2 });
-  });
+    expect(row).toMatchObject({ discordChannelId: 'chan-1', intervalWeeks: 2 })
+  })
 
-  it("logs both sides of what moved, and only what moved", async () => {
-    await edit({ quorum: 4 });
+  it('logs both sides of what moved, and only what moved', async () => {
+    await edit({ quorum: 4 })
 
     expect(await audit()).toMatchObject([
       {
-        action: "campaign.update",
-        detail: { before: { quorum: 3 }, after: { quorum: 4 } },
-      },
-    ]);
-  });
+        action: 'campaign.update',
+        detail: { before: { quorum: 3 }, after: { quorum: 4 } }
+      }
+    ])
+  })
 
-  it("will not set the state, whatever the input says", async () => {
-    await edit({ state: "CONCLUDED", quorum: 5 });
+  it('will not set the state, whatever the input says', async () => {
+    await edit({ state: 'CONCLUDED', quorum: 5 })
 
     // A form that could conclude a campaign would be a second way to do the one
     // thing that is meant to have exactly one.
-    expect(await campaign()).toMatchObject({ state: "FORMING", quorum: 5 });
-  });
+    expect(await campaign()).toMatchObject({ state: 'FORMING', quorum: 5 })
+  })
 
-  it("lets a partial edit alone about fields it did not mention", async () => {
+  it('lets a partial edit alone about fields it did not mention', async () => {
     // The campaign already has an anchor. Sending only the interval used to be
     // refused as "half a cadence" — a valid edit rejected for a field it did not
     // mention, because the rule was read against the request rather than the row.
-    expect(await refusal(edit({ intervalWeeks: 3 }))).toBeUndefined();
-    expect(await campaign()).toMatchObject({ intervalWeeks: 3 });
-  });
+    expect(await refusal(edit({ intervalWeeks: 3 }))).toBeUndefined()
+    expect(await campaign()).toMatchObject({ intervalWeeks: 3 })
+  })
 
-  it("still refuses an edit that would leave half a cadence behind", async () => {
-    expect(await refusal(edit({ recurrenceAnchor: null }))).toBeDefined();
-  });
+  it('still refuses an edit that would leave half a cadence behind', async () => {
+    expect(await refusal(edit({ recurrenceAnchor: null }))).toBeDefined()
+  })
 
-  it("says so plainly about a campaign that does not exist", async () => {
-    expect(await refusal(edit({ quorum: 4 }, "nope"))).toContain("no campaign");
-  });
-});
+  it('says so plainly about a campaign that does not exist', async () => {
+    expect(await refusal(edit({ quorum: 4 }, 'nope'))).toContain('no campaign')
+  })
+})
 
-describe("moving it through its lifecycle", () => {
+describe('moving it through its lifecycle', () => {
   beforeEach(async () => {
-    await create(valid);
-  });
+    await create(valid)
+  })
 
-  it("starts it, and says how many signups became members", async () => {
+  it('starts it, and says how many signups became members', async () => {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: "2002", username: "bob", feedToken: "t2" });
+      .values({ discordId: '2002', username: 'bob', feedToken: 't2' })
     await db(env).insert(schema.signups).values({
-      targetType: "campaign_forming",
-      targetId: "age-of-umbra",
-      userId: "2002",
-      state: "in",
-    });
+      targetType: 'campaign_forming',
+      targetId: 'age-of-umbra',
+      userId: '2002',
+      state: 'in'
+    })
 
-    expect(await transition(env, "age-of-umbra", "RUNNING", "1001")).toMatchObject({
-      from: "FORMING",
-      to: "RUNNING",
-      membersAdded: 1,
-    });
-    expect(await campaign()).toMatchObject({ state: "RUNNING" });
-  });
+    expect(await transition(env, 'age-of-umbra', 'RUNNING', '1001')).toMatchObject({
+      from: 'FORMING',
+      to: 'RUNNING',
+      membersAdded: 1
+    })
+    expect(await campaign()).toMatchObject({ state: 'RUNNING' })
+  })
 
-  it("refuses an illegal move with the reason, not a stack trace", async () => {
-    expect(await refusal(transition(env, "age-of-umbra", "CONCLUDED", "1001"))).toContain("FORMING → CONCLUDED");
-    expect(await campaign()).toMatchObject({ state: "FORMING" });
-  });
-});
+  it('refuses an illegal move with the reason, not a stack trace', async () => {
+    expect(await refusal(transition(env, 'age-of-umbra', 'CONCLUDED', '1001'))).toContain(
+      'FORMING → CONCLUDED'
+    )
+    expect(await campaign()).toMatchObject({ state: 'FORMING' })
+  })
+})
 
 /**
  * The campaign's page: the *plan*, as against the writes above.
@@ -258,240 +272,225 @@ async function person(id: string) {
       discordId: id,
       username: id,
       globalName: `Player ${id}`,
-      feedToken: `t-${id}`,
+      feedToken: `t-${id}`
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
 }
 
-async function planned(
-  over: Partial<typeof schema.campaigns.$inferInsert> = {},
-) {
+async function planned(over: Partial<typeof schema.campaigns.$inferInsert> = {}) {
   await db(env)
     .insert(schema.campaigns)
     .values({
-      id: "umbra",
-      name: "Age of Umbra",
-      kind: "run",
-      state: "RUNNING",
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING',
       quorum: 2,
       recurrenceAnchor: seconds - 365 * 86_400,
       intervalWeeks: 2,
-      discordChannelId: "chan-1",
-      ...over,
-    });
-  for (const who of ["a", "b", "c"]) {
-    await person(who);
-    await db(env)
-      .insert(schema.campaignMembers)
-      .values({ campaignId: "umbra", userId: who });
+      discordChannelId: 'chan-1',
+      ...over
+    })
+  for (const who of ['a', 'b', 'c']) {
+    await person(who)
+    await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: who })
   }
-  return "umbra";
+  return 'umbra'
 }
 
 /** A session `days` from `NOW`. Negative is in the past. */
 async function played(number: number, days: number) {
-  const startsAt = seconds + days * 86_400;
+  const startsAt = seconds + days * 86_400
   await db(env)
     .insert(schema.sessions)
     .values({
       id: `umbra-s${number}`,
-      kind: "campaign_session",
-      campaignId: "umbra",
+      kind: 'campaign_session',
+      campaignId: 'umbra',
       number,
       startsAt,
       endsAt: startsAt + 4 * 3600,
-      location: "The Wreck",
-    });
-  return `umbra-s${number}`;
+      location: 'The Wreck'
+    })
+  return `umbra-s${number}`
 }
 
 function page(asOf = NOW) {
-  return campaignPage(env, "umbra", asOf);
+  return campaignPage(env, 'umbra', asOf)
 }
 
-describe("what is coming", () => {
-  it("splits on the asOf it is given, not on the clock", async () => {
-    await planned();
-    await played(1, -14);
-    await played(2, -1);
-    await played(3, 1);
-    await played(4, 30);
+describe('what is coming', () => {
+  it('splits on the asOf it is given, not on the clock', async () => {
+    await planned()
+    await played(1, -14)
+    await played(2, -1)
+    await played(3, 1)
+    await played(4, 30)
 
     // Every date in this file is a year out from any machine that runs it. A
     // split taken off `Date.now()` would pass today and fail in 2027, which is
     // the worst failure a scheduling repo can ship.
-    expect((await page())!.upcoming.map((row) => row.sessionId)).toEqual([
-      "umbra-s3",
-      "umbra-s4",
-    ]);
-  });
+    expect((await page())!.upcoming.map(row => row.sessionId)).toEqual(['umbra-s3', 'umbra-s4'])
+  })
 
-  it("moves the split when the caller moves the instant", async () => {
-    await planned();
-    await played(1, -14);
-    await played(2, -1);
-    await played(3, 1);
+  it('moves the split when the caller moves the instant', async () => {
+    await planned()
+    await played(1, -14)
+    await played(2, -1)
+    await played(3, 1)
 
-    const earlier = (await page(new Date(NOW.getTime() - 20 * 86_400_000)))!;
+    const earlier = (await page(new Date(NOW.getTime() - 20 * 86_400_000)))!
 
-    expect(earlier.upcoming.map((row) => row.sessionId)).toEqual([
-      "umbra-s1",
-      "umbra-s2",
-      "umbra-s3",
-    ]);
-  });
+    expect(earlier.upcoming.map(row => row.sessionId)).toEqual(['umbra-s1', 'umbra-s2', 'umbra-s3'])
+  })
 
-  it("carries the tally and the quorum the agenda carries", async () => {
-    await planned();
-    const id = await played(1, 1);
-    await db(env)
-      .insert(schema.attendance)
-      .values({ sessionId: id, userId: "a", intent: "in" });
+  it('carries the tally and the quorum the agenda carries', async () => {
+    await planned()
+    const id = await played(1, 1)
+    await db(env).insert(schema.attendance).values({ sessionId: id, userId: 'a', intent: 'in' })
 
-    const row = (await page())!.upcoming[0];
+    const row = (await page())!.upcoming[0]
 
     // One query behind both pages is the whole point of `p6/1`. Two pages
     // disagreeing about whether a session has quorum is worse than one of them
     // not saying.
-    expect(row?.tally).toMatchObject({ in: 1, noReply: 2 });
-    expect(row?.rosterSize).toBe(3);
-    expect(row?.quorum).toBeDefined();
-  });
+    expect(row?.tally).toMatchObject({ in: 1, noReply: 2 })
+    expect(row?.rosterSize).toBe(3)
+    expect(row?.quorum).toBeDefined()
+  })
 
-  it("says a projection has not happened rather than inventing a chip", async () => {
-    await planned();
-    await played(1, 1);
+  it('says a projection has not happened rather than inventing a chip', async () => {
+    await planned()
+    await played(1, 1)
 
     expect((await page())!.upcoming[0]?.sync).toEqual({
-      state: "not-projected",
+      state: 'not-projected',
       syncedAt: null,
-      lastError: null,
-    });
-  });
+      lastError: null
+    })
+  })
 
-  it("shows the failure the projector recorded, never one it asks Google for", async () => {
-    await planned();
-    const id = await played(1, 1);
+  it('shows the failure the projector recorded, never one it asks Google for', async () => {
+    await planned()
+    const id = await played(1, 1)
     await db(env)
       .insert(schema.calendarLinks)
       .values({
         sessionId: id,
-        gcalEventId: "ev-1",
+        gcalEventId: 'ev-1',
         syncedAt: seconds - 3600,
-        lastError: "403",
-      });
+        lastError: '403'
+      })
 
     expect((await page())!.upcoming[0]?.sync).toMatchObject({
-      state: "failing",
-      lastError: "403",
-    });
-  });
-});
+      state: 'failing',
+      lastError: '403'
+    })
+  })
+})
 
-describe("an empty horizon, in words", () => {
-  it("names the missing cadence rather than rendering nothing", async () => {
-    await planned({ recurrenceAnchor: null, intervalWeeks: null });
+describe('an empty horizon, in words', () => {
+  it('names the missing cadence rather than rendering nothing', async () => {
+    await planned({ recurrenceAnchor: null, intervalWeeks: null })
 
-    const plan = (await page())!;
+    const plan = (await page())!
 
-    expect(plan.upcoming).toEqual([]);
-    expect(plan.cadence.stated).toBe(false);
-    expect(plan.upcomingNote).toContain("No cadence set");
-  });
+    expect(plan.upcoming).toEqual([])
+    expect(plan.cadence.stated).toBe(false)
+    expect(plan.upcomingNote).toContain('No cadence set')
+  })
 
-  it("counts an interval of zero as no cadence at all", async () => {
-    await planned({ intervalWeeks: 0 });
+  it('counts an interval of zero as no cadence at all', async () => {
+    await planned({ intervalWeeks: 0 })
 
     // A zero interval is a materialiser that never advances. The column carries
     // no CHECK — `campaigns` cannot be rebuilt without cascading the attendance
     // history away — so this is one of the places that has to know.
-    expect((await page())!.cadence.stated).toBe(false);
-  });
+    expect((await page())!.cadence.stated).toBe(false)
+  })
 
-  it("says a forming campaign has not started, not that it has no cadence", async () => {
-    await planned({ state: "FORMING" });
+  it('says a forming campaign has not started, not that it has no cadence', async () => {
+    await planned({ state: 'FORMING' })
 
-    expect((await page())!.upcomingNote).toContain("until the campaign starts");
-  });
+    expect((await page())!.upcomingNote).toContain('until the campaign starts')
+  })
 
-  it("says a hiatus is a hiatus", async () => {
-    await planned({ state: "HIATUS" });
+  it('says a hiatus is a hiatus', async () => {
+    await planned({ state: 'HIATUS' })
 
-    expect((await page())!.upcomingNote).toContain("On hiatus");
-  });
+    expect((await page())!.upcomingNote).toContain('On hiatus')
+  })
 
-  it("says a campaign that has run out has run out", async () => {
-    await planned({ maxSessions: 2 });
-    await played(1, -14);
-    await played(2, -1);
+  it('says a campaign that has run out has run out', async () => {
+    await planned({ maxSessions: 2 })
+    await played(1, -14)
+    await played(2, -1)
 
-    const plan = (await page())!;
+    const plan = (await page())!
 
-    expect(plan.remaining).toBe(0);
-    expect(plan.upcomingNote).toContain("every session it was going to");
-  });
+    expect(plan.remaining).toBe(0)
+    expect(plan.upcomingNote).toContain('every session it was going to')
+  })
 
-  it("says nothing at all when there is something to show", async () => {
-    await planned();
-    await played(1, 1);
+  it('says nothing at all when there is something to show', async () => {
+    await planned()
+    await played(1, 1)
 
-    expect((await page())!.upcomingNote).toBeNull();
-  });
-});
+    expect((await page())!.upcomingNote).toBeNull()
+  })
+})
 
-describe("where the page says it may go", () => {
-  it("offers a concluded campaign nothing, and still renders it", async () => {
-    await planned({ state: "CONCLUDED" });
-    await played(1, -30);
+describe('where the page says it may go', () => {
+  it('offers a concluded campaign nothing, and still renders it', async () => {
+    await planned({ state: 'CONCLUDED' })
+    await played(1, -30)
 
-    const plan = (await page())!;
+    const plan = (await page())!
 
     // The page is how an organiser reads what happened to a campaign. Refusing
     // to render one because it is over would put the only record of it behind a
     // database client.
-    expect(plan.name).toBe("Age of Umbra");
-    expect(plan.roster).toHaveLength(3);
-    expect(plan.nextStates).toEqual([]);
-    expect(plan.upcomingNote).toContain("concluded");
-  });
+    expect(plan.name).toBe('Age of Umbra')
+    expect(plan.roster).toHaveLength(3)
+    expect(plan.nextStates).toEqual([])
+    expect(plan.upcomingNote).toContain('concluded')
+  })
 
-  it("offers what the edge map offers, and nothing else", async () => {
-    await planned();
-    expect((await page())!.nextStates).toEqual(["HIATUS", "CONCLUDED"]);
+  it('offers what the edge map offers, and nothing else', async () => {
+    await planned()
+    expect((await page())!.nextStates).toEqual(['HIATUS', 'CONCLUDED'])
 
     await db(env)
       .update(schema.campaigns)
-      .set({ state: "FORMING" })
-      .where(eq(schema.campaigns.id, "umbra"));
-    expect((await page())!.nextStates).toEqual(["RUNNING"]);
-  });
-});
+      .set({ state: 'FORMING' })
+      .where(eq(schema.campaigns.id, 'umbra'))
+    expect((await page())!.nextStates).toEqual(['RUNNING'])
+  })
+})
 
-describe("who the page says is on it", () => {
-  it("is the list the roster itself gives, not a second cut of it", async () => {
-    await planned();
+describe('who the page says is on it', () => {
+  it('is the list the roster itself gives, not a second cut of it', async () => {
+    await planned()
 
     // This slice's review focus: a roster block that diverges from the one below
     // the fork is the console disagreeing with the attendance post about who is
     // on a campaign.
-    expect((await page())!.roster).toEqual(await rosterOf(env, "umbra"));
-  });
+    expect((await page())!.roster).toEqual(await rosterOf(env, 'umbra'))
+  })
 
-  it("is the claimants while it is still forming", async () => {
-    await planned({ state: "FORMING" });
-    await person("d");
-    await db(env)
-      .insert(schema.signups)
-      .values({
-        targetType: "campaign_forming",
-        targetId: "umbra",
-        userId: "d",
-        state: "in",
-      });
+  it('is the claimants while it is still forming', async () => {
+    await planned({ state: 'FORMING' })
+    await person('d')
+    await db(env).insert(schema.signups).values({
+      targetType: 'campaign_forming',
+      targetId: 'umbra',
+      userId: 'd',
+      state: 'in'
+    })
 
-    expect((await page())!.roster.map((row) => row.userId)).toEqual(["d"]);
-  });
-});
+    expect((await page())!.roster.map(row => row.userId)).toEqual(['d'])
+  })
+})
 
 /**
  * The campaign's record, and what it implies.
@@ -502,37 +501,37 @@ describe("who the page says is on it", () => {
  * register was actually written for.
  */
 async function joined(userId: string, daysAgo: number) {
-  await person(userId);
+  await person(userId)
   await db(env)
     .insert(schema.campaignMembers)
     .values({
-      campaignId: "umbra",
+      campaignId: 'umbra',
       userId,
-      joinedAt: seconds - daysAgo * 86_400,
+      joinedAt: seconds - daysAgo * 86_400
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
 }
 
 /** A played session `daysAgo` back, with the register rows given. */
 async function ran(
   number: number,
   daysAgo: number,
-  register: [string, "in" | "out" | "maybe" | null, boolean | null][],
+  register: [string, 'in' | 'out' | 'maybe' | null, boolean | null][]
 ) {
-  const startsAt = seconds - daysAgo * 86_400;
-  const id = `umbra-p${number}`;
+  const startsAt = seconds - daysAgo * 86_400
+  const id = `umbra-p${number}`
   await db(env)
     .insert(schema.sessions)
     .values({
       id,
-      kind: "campaign_session",
-      campaignId: "umbra",
+      kind: 'campaign_session',
+      campaignId: 'umbra',
       number,
       startsAt,
       endsAt: startsAt + 4 * 3600,
-      location: "The Wreck",
-      state: "PLAYED",
-    });
+      location: 'The Wreck',
+      state: 'PLAYED'
+    })
   for (const [userId, intent, attended] of register) {
     await db(env)
       .insert(schema.attendance)
@@ -541,10 +540,10 @@ async function ran(
         userId,
         intent,
         attended: attended === null ? null : attended ? 1 : 0,
-        ...(attended === null ? {} : { attendedSource: "auto" as const }),
-      });
+        ...(attended === null ? {} : { attendedSource: 'auto' as const })
+      })
   }
-  return id;
+  return id
 }
 
 /**
@@ -555,371 +554,332 @@ async function ran(
  * field goes through and touches no poll, and a poll the rule already likes is
  * reported as *waiting* rather than acted on.
  */
-async function opened(
-  pollId: string,
-  over: Partial<typeof schema.datePolls.$inferInsert> = {},
-) {
+async function opened(pollId: string, over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
   await db(env)
     .insert(schema.datePolls)
     .values({
       id: pollId,
-      campaignId: "umbra",
-      winRule: "min_players",
+      campaignId: 'umbra',
+      winRule: 'min_players',
       winThreshold: 2,
-      status: "open",
-      discordChannelId: "chan-1",
-      discordMessageId: "msg-1",
-      ...over,
-    });
-  return pollId;
+      status: 'open',
+      discordChannelId: 'chan-1',
+      discordMessageId: 'msg-1',
+      ...over
+    })
+  return pollId
 }
 
-async function candidate(
-  pollId: string,
-  id: string,
-  days: number,
-  yeses: string[],
-) {
-  const startsAt = seconds + days * 86_400;
+async function candidate(pollId: string, id: string, days: number, yeses: string[]) {
+  const startsAt = seconds + days * 86_400
   await db(env)
     .insert(schema.pollDates)
-    .values({ id, pollId, startsAt, endsAt: startsAt + 4 * 3600 });
+    .values({ id, pollId, startsAt, endsAt: startsAt + 4 * 3600 })
   for (const userId of yeses) {
-    await person(userId);
-    await db(env)
-      .insert(schema.pollResponses)
-      .values({ pollDateId: id, userId });
+    await person(userId)
+    await db(env).insert(schema.pollResponses).values({ pollDateId: id, userId })
   }
-  return id;
+  return id
 }
 
-function record(
-  userId: string,
-  history: Awaited<ReturnType<typeof campaignHistory>>,
-) {
-  return history.members.find((member) => member.userId === userId);
+function record(userId: string, history: Awaited<ReturnType<typeof campaignHistory>>) {
+  return history.members.find(member => member.userId === userId)
 }
 
-describe("the denominator", () => {
-  it("does not score somebody against sessions that ran before they joined", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("old", 400);
-    await joined("new", 7);
+describe('the denominator', () => {
+  it('does not score somebody against sessions that ran before they joined', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('old', 400)
+    await joined('new', 7)
     for (const n of [1, 2, 3, 4, 5]) {
       await ran(n, 100 - n, [
-        ["old", "in", true],
-        ...(n === 5
-          ? ([["new", "in", true]] as [string, "in", boolean][])
-          : []),
-      ]);
+        ['old', 'in', true],
+        ...(n === 5 ? ([['new', 'in', true]] as [string, 'in', boolean][]) : [])
+      ])
     }
     // Session 5 ran 95 days ago, which is still before `new` joined a week ago.
-    const history = await campaignHistory(env, "umbra");
+    const history = await campaignHistory(env, 'umbra')
 
     // "Came to 1 of 5" about somebody who was on the roster for none of them is
     // the worst thing this module could say.
-    expect(record("old", history)?.played).toBe(5);
-    expect(record("new", history)?.played).toBe(0);
-    expect(record("new", history)?.attended).toBe(0);
-  });
+    expect(record('old', history)?.played).toBe(5)
+    expect(record('new', history)?.played).toBe(0)
+    expect(record('new', history)?.attended).toBe(0)
+  })
 
-  it("counts a session with no register toward neither side", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 30, [["ada", "in", true]]);
-    await ran(2, 20, [["ada", "in", null]]);
-    await ran(3, 10, [["ada", "in", false]]);
+  it('counts a session with no register toward neither side', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    await ran(1, 30, [['ada', 'in', true]])
+    await ran(2, 20, [['ada', 'in', null]])
+    await ran(3, 10, [['ada', 'in', false]])
 
-    const history = await campaignHistory(env, "umbra");
+    const history = await campaignHistory(env, 'umbra')
 
     // Two answers, not three. A session Kith holds no answer about is not one
     // she failed to come to, and putting it in the denominator turns missing
     // data into an accusation.
-    expect(record("ada", history)?.played).toBe(2);
-    expect(record("ada", history)?.attended).toBe(1);
-    expect(history.sessions.find((row) => row.number === 2)).toMatchObject({
+    expect(record('ada', history)?.played).toBe(2)
+    expect(record('ada', history)?.attended).toBe(1)
+    expect(history.sessions.find(row => row.number === 2)).toMatchObject({
       came: 0,
       missed: 0,
-      unrecorded: 1,
-    });
-  });
+      unrecorded: 1
+    })
+  })
 
-  it("counts only played sessions, never a cancelled or a coming one", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 30, [["ada", "in", true]]);
-    const cancelled = await ran(2, 20, [["ada", "in", false]]);
+  it('counts only played sessions, never a cancelled or a coming one', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    await ran(1, 30, [['ada', 'in', true]])
+    const cancelled = await ran(2, 20, [['ada', 'in', false]])
     await db(env)
       .update(schema.sessions)
-      .set({ state: "CANCELLED" })
-      .where(eq(schema.sessions.id, cancelled));
+      .set({ state: 'CANCELLED' })
+      .where(eq(schema.sessions.id, cancelled))
 
-    const history = await campaignHistory(env, "umbra");
+    const history = await campaignHistory(env, 'umbra')
 
-    expect(history.sessions.map((row) => row.number)).toEqual([1]);
-    expect(record("ada", history)?.played).toBe(1);
-  });
-});
+    expect(history.sessions.map(row => row.number)).toEqual([1])
+    expect(record('ada', history)?.played).toBe(1)
+  })
+})
 
-describe("the streak", () => {
-  it("breaks on a session they came to", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 40, [["ada", "in", false]]);
-    await ran(2, 30, [["ada", "in", false]]);
-    await ran(3, 20, [["ada", "in", true]]);
-    await ran(4, 10, [["ada", "in", false]]);
+describe('the streak', () => {
+  it('breaks on a session they came to', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    await ran(1, 40, [['ada', 'in', false]])
+    await ran(2, 30, [['ada', 'in', false]])
+    await ran(3, 20, [['ada', 'in', true]])
+    await ran(4, 10, [['ada', 'in', false]])
 
     // "Missed two, came, missed one" is a streak of one. Saying three would be a
     // lie about now.
-    expect(
-      record("ada", await campaignHistory(env, "umbra"))?.noShowStreak,
-    ).toBe(1);
-  });
+    expect(record('ada', await campaignHistory(env, 'umbra'))?.noShowStreak).toBe(1)
+  })
 
-  it("does not break on a session they said out to, and does not count it either", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 30, [["ada", "in", false]]);
-    await ran(2, 20, [["ada", "out", false]]);
-    await ran(3, 10, [["ada", "in", false]]);
+  it('does not break on a session they said out to, and does not count it either', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    await ran(1, 30, [['ada', 'in', false]])
+    await ran(2, 20, [['ada', 'out', false]])
+    await ran(3, 10, [['ada', 'in', false]])
 
     // Saying out and not coming is not a no-show — it is the system working.
     // What the streak is about is people who said they would be there.
-    const ada = record("ada", await campaignHistory(env, "umbra"));
-    expect(ada?.noShowStreak).toBe(1);
-    expect(ada?.played).toBe(3);
-  });
-});
+    const ada = record('ada', await campaignHistory(env, 'umbra'))
+    expect(ada?.noShowStreak).toBe(1)
+    expect(ada?.played).toBe(3)
+  })
+})
 
-describe("a record with nothing in it", () => {
-  it("says so in words rather than showing a column of zeroes", async () => {
-    await planned();
+describe('a record with nothing in it', () => {
+  it('says so in words rather than showing a column of zeroes', async () => {
+    await planned()
 
-    const history = await campaignHistory(env, "umbra");
+    const history = await campaignHistory(env, 'umbra')
 
-    expect(history.sessions).toEqual([]);
-    expect(history.members.map((member) => member.played)).toEqual([0, 0, 0]);
-    expect(history.note).toContain("History starts empty");
-  });
+    expect(history.sessions).toEqual([])
+    expect(history.members.map(member => member.played)).toEqual([0, 0, 0])
+    expect(history.note).toContain('History starts empty')
+  })
 
-  it("states no proportion at all below the threshold", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    await ran(1, 30, [["ada", "in", true]]);
-    await ran(2, 20, [["ada", "in", false]]);
+  it('states no proportion at all below the threshold', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    await ran(1, 30, [['ada', 'in', true]])
+    await ran(2, 20, [['ada', 'in', false]])
 
-    const ada = record("ada", await campaignHistory(env, "umbra"));
+    const ada = record('ada', await campaignHistory(env, 'umbra'))
 
     // "Came to 1 of 2" reads as a judgement rather than as the shrug it should
     // be. The absence is the warning, made structural rather than left to a
     // caption somebody can miss.
-    expect(ada?.enough).toBe(false);
-    expect(ada?.rate).toBeNull();
-    expect(ada?.played).toBe(2);
-  });
+    expect(ada?.enough).toBe(false)
+    expect(ada?.rate).toBeNull()
+    expect(ada?.played).toBe(2)
+  })
 
-  it("states one once there is enough to state", async () => {
-    await db(env)
-      .insert(schema.campaigns)
-      .values({
-        id: "umbra",
-        name: "Age of Umbra",
-        kind: "run",
-        state: "RUNNING",
-      });
-    await joined("ada", 400);
-    for (const n of [1, 2, 3, 4])
-      await ran(n, 40 - n, [["ada", "in", n !== 4]]);
+  it('states one once there is enough to state', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'umbra',
+      name: 'Age of Umbra',
+      kind: 'run',
+      state: 'RUNNING'
+    })
+    await joined('ada', 400)
+    for (const n of [1, 2, 3, 4]) await ran(n, 40 - n, [['ada', 'in', n !== 4]])
 
-    const ada = record("ada", await campaignHistory(env, "umbra"));
+    const ada = record('ada', await campaignHistory(env, 'umbra'))
 
-    expect(ada?.enough).toBe(true);
-    expect(ada?.rate).toBeCloseTo(3 / 4);
-    expect((await campaignHistory(env, "umbra")).note).toBeNull();
-  });
-});
+    expect(ada?.enough).toBe(true)
+    expect(ada?.rate).toBeCloseTo(3 / 4)
+    expect((await campaignHistory(env, 'umbra')).note).toBeNull()
+  })
+})
 
 /** Somebody on the roster, optionally running it. */
-async function member(userId: string, role: "gm" | "player" = "player") {
-  await person(userId);
+async function member(userId: string, role: 'gm' | 'player' = 'player') {
+  await person(userId)
   await db(env)
     .insert(schema.campaignMembers)
-    .values({ campaignId: "umbra", userId, role })
-    .onConflictDoNothing();
+    .values({ campaignId: 'umbra', userId, role })
+    .onConflictDoNothing()
 }
 
-describe("the open polls", () => {
-  it("lists candidate dates with the yeses they have, and links to the post", async () => {
-    await planned();
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b"]);
-    await candidate("p1", "d2", 14, ["a"]);
+describe('the open polls', () => {
+  it('lists candidate dates with the yeses they have, and links to the post', async () => {
+    await planned()
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b'])
+    await candidate('p1', 'd2', 14, ['a'])
 
-    const { polls } = await campaignPolls(env, "umbra");
+    const { polls } = await campaignPolls(env, 'umbra')
 
-    expect(polls).toHaveLength(1);
-    expect(polls[0]?.dates.map((date) => date.yes)).toEqual([2, 1]);
-    expect(polls[0]?.postUrl).toBe(
-      "https://discord.com/channels/g1/chan-1/msg-1",
-    );
-    expect(polls[0]?.required).toBe(2);
-  });
+    expect(polls).toHaveLength(1)
+    expect(polls[0]?.dates.map(date => date.yes)).toEqual([2, 1])
+    expect(polls[0]?.postUrl).toBe('https://discord.com/channels/g1/chan-1/msg-1')
+    expect(polls[0]?.required).toBe(2)
+  })
 
-  it("says what the rule proposes without being the thing that acts on it", async () => {
-    await planned();
-    await member("gm", "gm");
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b", "gm"]);
+  it('says what the rule proposes without being the thing that acts on it', async () => {
+    await planned()
+    await member('gm', 'gm')
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b', 'gm'])
 
-    const { polls } = await campaignPolls(env, "umbra");
+    const { polls } = await campaignPolls(env, 'umbra')
 
-    expect(polls[0]?.proposed).toEqual(["d1"]);
+    expect(polls[0]?.proposed).toEqual(['d1'])
     // The poll is still open, and nothing on this page closed it. Canonise is an
     // organiser-only button on the post; a page load must never be the thing
     // that decides a date.
-    const open = await db(env).select().from(schema.datePolls).all();
-    expect(open.map((poll) => poll.status)).toEqual(["open"]);
-  });
+    const open = await db(env).select().from(schema.datePolls).all()
+    expect(open.map(poll => poll.status)).toEqual(['open'])
+  })
 
-  it("is waiting on the organiser once the rule and the GM both agree", async () => {
-    await planned();
-    await member("gm", "gm");
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b", "gm"]);
+  it('is waiting on the organiser once the rule and the GM both agree', async () => {
+    await planned()
+    await member('gm', 'gm')
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b', 'gm'])
 
-    expect((await campaignPolls(env, "umbra")).polls[0]?.waitingOn).toBe(
-      "organiser",
-    );
-  });
+    expect((await campaignPolls(env, 'umbra')).polls[0]?.waitingOn).toBe('organiser')
+  })
 
-  it("is waiting on the GM when the threshold is met on a night they have not marked", async () => {
-    await planned();
-    await member("gm", "gm");
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b", "c"]);
+  it('is waiting on the GM when the threshold is met on a night they have not marked', async () => {
+    await planned()
+    await member('gm', 'gm')
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b', 'c'])
 
-    const poll = (await campaignPolls(env, "umbra")).polls[0];
+    const poll = (await campaignPolls(env, 'umbra')).polls[0]
 
     // Three players past a threshold of two, on a night the GM has not said they
     // can make. That is not a win, it is a scheduling accident — and a poll that
     // closed itself on one would have to be reopened by hand.
-    expect(poll?.proposed).toEqual(["d1"]);
-    expect(poll?.dates[0]?.gmAvailable).toBe(false);
-    expect(poll?.waitingOn).toBe("gm");
-  });
+    expect(poll?.proposed).toEqual(['d1'])
+    expect(poll?.dates[0]?.gmAvailable).toBe(false)
+    expect(poll?.waitingOn).toBe('gm')
+  })
 
-  it("is waiting on responses while the rule proposes nothing", async () => {
-    await planned();
-    await member("gm", "gm");
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a"]);
+  it('is waiting on responses while the rule proposes nothing', async () => {
+    await planned()
+    await member('gm', 'gm')
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a'])
 
-    const poll = (await campaignPolls(env, "umbra")).polls[0];
-    expect(poll?.proposed).toEqual([]);
-    expect(poll?.waitingOn).toBe("responses");
-  });
+    const poll = (await campaignPolls(env, 'umbra')).polls[0]
+    expect(poll?.proposed).toEqual([])
+    expect(poll?.waitingOn).toBe('responses')
+  })
 
-  it("says nobody was asked rather than that the GM said no", async () => {
-    await planned();
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b"]);
+  it('says nobody was asked rather than that the GM said no', async () => {
+    await planned()
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b'])
 
     // A campaign with no GM is a real state. Rendering `false` would read as a
     // refusal by somebody who does not exist.
-    expect(
-      (await campaignPolls(env, "umbra")).polls[0]?.dates[0]?.gmAvailable,
-    ).toBeNull();
-  });
+    expect((await campaignPolls(env, 'umbra')).polls[0]?.dates[0]?.gmAvailable).toBeNull()
+  })
 
-  it("lists no closed poll", async () => {
-    await planned();
-    await opened("p1", { status: "closed" });
-    await candidate("p1", "d1", 7, ["a", "b"]);
+  it('lists no closed poll', async () => {
+    await planned()
+    await opened('p1', { status: 'closed' })
+    await candidate('p1', 'd1', 7, ['a', 'b'])
 
-    expect((await campaignPolls(env, "umbra")).polls).toEqual([]);
-  });
-});
+    expect((await campaignPolls(env, 'umbra')).polls).toEqual([])
+  })
+})
 
-describe("the auto-resolve toggle", () => {
-  it("writes exactly one audit row and touches no open poll", async () => {
-    await planned();
-    await opened("p1");
-    await candidate("p1", "d1", 7, ["a", "b", "c"]);
+describe('the auto-resolve toggle', () => {
+  it('writes exactly one audit row and touches no open poll', async () => {
+    await planned()
+    await opened('p1')
+    await candidate('p1', 'd1', 7, ['a', 'b', 'c'])
 
-    await edit({ autoResolvePolls: true }, "umbra");
+    await edit({ autoResolvePolls: true }, 'umbra')
 
-    expect((await campaignPolls(env, "umbra")).autoResolvePolls).toBe(true);
+    expect((await campaignPolls(env, 'umbra')).autoResolvePolls).toBe(true)
 
     // One row, through the same `updateCampaign` every other campaign field goes
     // through. A second write path for one boolean is a second thing to review.
-    const rows = await audit();
-    expect(rows).toHaveLength(1);
+    const rows = await audit()
+    expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
-      action: "campaign.update",
-      targetId: "umbra",
-    });
+      action: 'campaign.update',
+      targetId: 'umbra'
+    })
 
     // Turning it on is a statement about the *next* click, not about the polls
     // already open. Nothing here closed, canonised or re-decided one.
-    const polls = await db(env).select().from(schema.datePolls).all();
-    expect(polls.map((poll) => poll.status)).toEqual(["open"]);
-    const dates = await db(env).select().from(schema.pollDates).all();
-    expect(dates.map((date) => date.outcome)).toEqual(["open"]);
-  });
+    const polls = await db(env).select().from(schema.datePolls).all()
+    expect(polls.map(poll => poll.status)).toEqual(['open'])
+    const dates = await db(env).select().from(schema.pollDates).all()
+    expect(dates.map(date => date.outcome)).toEqual(['open'])
+  })
 
-  it("turns off again, and is read live rather than copied onto a poll", async () => {
-    await planned({ autoResolvePolls: 1 });
-    await opened("p1");
+  it('turns off again, and is read live rather than copied onto a poll', async () => {
+    await planned({ autoResolvePolls: 1 })
+    await opened('p1')
 
-    await edit({ autoResolvePolls: false }, "umbra");
+    await edit({ autoResolvePolls: false }, 'umbra')
 
     // An organiser who turns it off expects the next click to respect that, not
     // the next poll. Nothing copies the flag onto `date_polls`, and this is what
     // would fail if something started.
-    expect((await campaignPolls(env, "umbra")).autoResolvePolls).toBe(false);
-  });
-});
-
+    expect((await campaignPolls(env, 'umbra')).autoResolvePolls).toBe(false)
+  })
+})

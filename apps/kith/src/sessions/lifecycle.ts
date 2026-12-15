@@ -1,10 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { enqueueUnprojection } from "../projection/outbox.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
-import { postNoticeOnce } from "../attendance/notice.ts";
-import { cancelledSessionNotice } from "../attendance/render.ts";
+import { and, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { enqueueUnprojection } from '../projection/outbox.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
+import { postNoticeOnce } from '../attendance/notice.ts'
+import { cancelledSessionNotice } from '../attendance/render.ts'
 
 /**
  * Locking a session, and calling one off.
@@ -17,7 +17,7 @@ import { cancelledSessionNotice } from "../attendance/render.ts";
  * The third action #43 asks for, opening a targeted poll, is already a domain
  * function: `openPoll`. There is deliberately nothing here for it.
  */
-export type SessionAction = "locked" | "cancelled" | "already" | "no-session" | "too-late";
+export type SessionAction = 'locked' | 'cancelled' | 'already' | 'no-session' | 'too-late'
 
 /**
  * The table has stopped moving.
@@ -33,28 +33,28 @@ export type SessionAction = "locked" | "cancelled" | "already" | "no-session" | 
 export async function lockSession(
   env: Env,
   sessionId: string,
-  actor: string | null = null,
+  actor: string | null = null
 ): Promise<SessionAction> {
-  const d = db(env);
+  const d = db(env)
   const session = await d
     .select({ state: schema.sessions.state })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
+    .get()
 
-  if (!session) return "no-session";
-  if (session.state === "LOCKED") return "already";
-  if (session.state === "PLAYED" || session.state === "CANCELLED") return "too-late";
+  if (!session) return 'no-session'
+  if (session.state === 'LOCKED') return 'already'
+  if (session.state === 'PLAYED' || session.state === 'CANCELLED') return 'too-late'
 
   await d.batch([
     d
       .update(schema.sessions)
-      .set({ state: "LOCKED", updatedAt: sql`(unixepoch())` })
+      .set({ state: 'LOCKED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
-    audit(d, actor, "session.lock", sessionId, { before: session.state, after: "LOCKED" }),
-  ]);
+    audit(d, actor, 'session.lock', sessionId, { before: session.state, after: 'LOCKED' })
+  ])
 
-  return "locked";
+  return 'locked'
 }
 
 /**
@@ -74,32 +74,32 @@ export async function lockSession(
  * the bump for free the moment both roots are in `main`. A handler that
  * incremented a sequence itself would be the second place that does.
  */
-export const CANCELLED_NOTICE_JOB = "session.cancelled-notice";
+export const CANCELLED_NOTICE_JOB = 'session.cancelled-notice'
 
 export async function cancelSession(
   env: Env,
   sessionId: string,
   actor: string | null = null,
   /** Post the notice from the next drain, for a caller inside a click's three seconds. */
-  { noticeLater = false }: { noticeLater?: boolean } = {},
+  { noticeLater = false }: { noticeLater?: boolean } = {}
 ): Promise<SessionAction> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return "no-session";
-  if (target.session.state === "CANCELLED") return "already";
-  if (target.session.state === "PLAYED") return "too-late";
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return 'no-session'
+  if (target.session.state === 'CANCELLED') return 'already'
+  if (target.session.state === 'PLAYED') return 'too-late'
 
-  const before = target.session.state;
-  const d = db(env);
+  const before = target.session.state
+  const d = db(env)
 
   await d.batch([
     d
       .update(schema.sessions)
-      .set({ state: "CANCELLED", updatedAt: sql`(unixepoch())` })
+      .set({ state: 'CANCELLED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
-    audit(d, actor, "session.cancel", sessionId, { before, after: "CANCELLED" }),
-  ]);
+    audit(d, actor, 'session.cancel', sessionId, { before, after: 'CANCELLED' })
+  ])
 
-  await enqueueUnprojection(env, sessionId);
+  await enqueueUnprojection(env, sessionId)
 
   if (noticeLater) {
     await d
@@ -109,14 +109,14 @@ export async function cancelSession(
         kind: CANCELLED_NOTICE_JOB,
         payload: { sessionId },
         idempotencyKey: `${CANCELLED_NOTICE_JOB}:${sessionId}`,
-        runAt: sql`(unixepoch())`,
+        runAt: sql`(unixepoch())`
       })
-      .onConflictDoNothing();
-    return "cancelled";
+      .onConflictDoNothing()
+    return 'cancelled'
   }
 
-  await postCancelledNotice(env, sessionId);
-  return "cancelled";
+  await postCancelledNotice(env, sessionId)
+  return 'cancelled'
 }
 
 /**
@@ -128,14 +128,14 @@ export async function cancelSession(
 export async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
   // Re-read: the notice says the session is off, and it should be rendering the
   // row that says so rather than the one from before the write.
-  const off = await loadProjectionTarget(env, sessionId);
-  if (!off || off.session.state !== "CANCELLED") return;
+  const off = await loadProjectionTarget(env, sessionId)
+  if (!off || off.session.state !== 'CANCELLED') return
   // A new message, claimed under its own label so a second cancel posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
-  await postNoticeOnce(env, off, "cancelled", cancelledSessionNotice(off), {
-    inChannel: off.campaign !== null,
-  });
+  await postNoticeOnce(env, off, 'cancelled', cancelledSessionNotice(off), {
+    inChannel: off.campaign !== null
+  })
 }
 
 /**
@@ -148,36 +148,36 @@ export async function postCancelledNotice(env: Env, sessionId: string): Promise<
 export async function cancelPlayed(
   env: Env,
   sessionId: string,
-  actor: string | null = null,
-): Promise<"cancelled" | "already" | "not-played" | "no-session"> {
-  const d = db(env);
+  actor: string | null = null
+): Promise<'cancelled' | 'already' | 'not-played' | 'no-session'> {
+  const d = db(env)
   const session = await d
     .select({ state: schema.sessions.state })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
-  if (!session) return "no-session";
-  if (session.state === "CANCELLED") return "already";
-  if (session.state !== "PLAYED") return "not-played";
+    .get()
+  if (!session) return 'no-session'
+  if (session.state === 'CANCELLED') return 'already'
+  if (session.state !== 'PLAYED') return 'not-played'
 
   await d.batch([
     d
       .update(schema.sessions)
-      .set({ state: "CANCELLED", updatedAt: sql`(unixepoch())` })
-      .where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.state, "PLAYED"))),
+      .set({ state: 'CANCELLED', updatedAt: sql`(unixepoch())` })
+      .where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.state, 'PLAYED'))),
     d
       .update(schema.attendance)
       .set({ attended: null, attendedSource: null })
       .where(eq(schema.attendance.sessionId, sessionId)),
-    audit(d, actor, "session.cancel-after", sessionId, { before: "PLAYED", after: "CANCELLED" }),
-  ]);
-  await enqueueUnprojection(env, sessionId);
-  return "cancelled";
+    audit(d, actor, 'session.cancel-after', sessionId, { before: 'PLAYED', after: 'CANCELLED' })
+  ])
+  await enqueueUnprojection(env, sessionId)
+  return 'cancelled'
 }
 
 /** Whether a click may still change what somebody said. */
 export function takesIntent(session: { state: string }): boolean {
-  return session.state !== "LOCKED" && session.state !== "CANCELLED" && session.state !== "PLAYED";
+  return session.state !== 'LOCKED' && session.state !== 'CANCELLED' && session.state !== 'PLAYED'
 }
 
 function audit(
@@ -185,14 +185,14 @@ function audit(
   actorUserId: string | null,
   action: string,
   targetId: string,
-  detail: Record<string, unknown>,
+  detail: Record<string, unknown>
 ) {
   return d.insert(schema.auditLog).values({
     id: crypto.randomUUID(),
     actorUserId,
     action,
-    targetType: "session",
+    targetType: 'session',
     targetId,
-    detail,
-  });
+    detail
+  })
 }

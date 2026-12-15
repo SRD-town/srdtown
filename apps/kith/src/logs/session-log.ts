@@ -1,6 +1,6 @@
-import { asc, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
+import { asc, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
 
 /**
  * What was written down about a session, and the one way to write it.
@@ -10,28 +10,28 @@ import { db, schema } from "../db/index.ts";
  * implementations that drift.
  */
 export interface SessionLog {
-  id: number;
-  sessionId: string;
-  author: string;
-  body: string;
-  createdAt: number;
+  id: number
+  sessionId: string
+  author: string
+  body: string
+  createdAt: number
 }
 
 export async function addSessionLog(
   env: Env,
-  entry: { sessionId: string; authorId: string; body: string },
+  entry: { sessionId: string; authorId: string; body: string }
 ): Promise<SessionLog | undefined> {
-  const body = normaliseLogBody(entry.body);
+  const body = normaliseLogBody(entry.body)
   // Nothing to log is not an error and is not an empty row. A recap is appended,
   // never replaced, so there is no "clear it" to express.
-  if (!body) return undefined;
+  if (!body) return undefined
 
   const [row] = await db(env)
     .insert(schema.sessionLogs)
     .values({ sessionId: entry.sessionId, author: entry.authorId, body })
-    .returning();
+    .returning()
 
-  return row;
+  return row
 }
 
 /**
@@ -48,7 +48,7 @@ export function sessionLogs(env: Env, sessionId: string): Promise<SessionLog[]> 
     .from(schema.sessionLogs)
     .where(eq(schema.sessionLogs.sessionId, sessionId))
     .orderBy(asc(schema.sessionLogs.createdAt), asc(schema.sessionLogs.id))
-    .all();
+    .all()
 }
 
 /**
@@ -66,13 +66,13 @@ export function sessionLogs(env: Env, sessionId: string): Promise<SessionLog[]> 
  */
 export function normaliseLogBody(body: string): string | null {
   const cleaned = body
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+$/, ""))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/[ \t]+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, 4000);
+    .slice(0, 4000)
 
-  return cleaned.length > 0 ? cleaned : null;
+  return cleaned.length > 0 ? cleaned : null
 }

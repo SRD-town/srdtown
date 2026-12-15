@@ -1,31 +1,25 @@
-import { eq, isNotNull, sql } from "drizzle-orm";
-import type { Env, OutboxMessage } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { requireGuildId } from "../db/settings.ts";
+import { eq, isNotNull, sql } from 'drizzle-orm'
+import type { Env, OutboxMessage } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { requireGuildId } from '../db/settings.ts'
 import {
   discordFingerprint,
   locationOf,
   sessionLink,
   sessionTitle,
   targetCircle,
-  type ProjectionTarget,
-} from "../projection/target.ts";
-import {
-  find,
-  record,
-  retract,
-  standing,
-  type PublicationRef,
-} from "../projection/publications.ts";
-import { throughGovernor } from "./governor.ts";
+  type ProjectionTarget
+} from '../projection/target.ts'
+import { find, record, retract, standing, type PublicationRef } from '../projection/publications.ts'
+import { throughGovernor } from './governor.ts'
 import {
   createScheduledEvent,
   deleteScheduledEvent,
   isLapsedEvent,
   isUnknownEvent,
   listScheduledEvents,
-  modifyScheduledEvent,
-} from "./rest.ts";
+  modifyScheduledEvent
+} from './rest.ts'
 
 /**
  * Discord scheduled events are the only Discord objects Kith reconciles. A
@@ -35,8 +29,8 @@ import {
  * or frozen without anyone touching it. Phase 4 mints a replacement when a
  * lapsed session moves; here, a vanished event is simply made again.
  */
-export const EntityType = { STAGE_INSTANCE: 1, VOICE: 2, EXTERNAL: 3 } as const;
-const GUILD_ONLY = 2;
+export const EntityType = { STAGE_INSTANCE: 1, VOICE: 2, EXTERNAL: 3 } as const
+const GUILD_ONLY = 2
 
 /**
  * Kith's mark on a scheduled event, carried in the description.
@@ -61,11 +55,11 @@ const GUILD_ONLY = 2;
  * this marker, and a new one would stop Kith finding them.
  */
 export function markerFor(sessionId: string): string {
-  return `[orrey:session:${sessionId}]`;
+  return `[orrey:session:${sessionId}]`
 }
 
 export function isMarkedFor(event: { description?: string | null }, sessionId: string): boolean {
-  return (event.description ?? "").includes(markerFor(sessionId));
+  return (event.description ?? '').includes(markerFor(sessionId))
 }
 
 /**
@@ -74,24 +68,24 @@ export function isMarkedFor(event: { description?: string | null }, sessionId: s
  * as part of the sentence.
  */
 export function eventDescription(target: ProjectionTarget): string {
-  const link = sessionLink(target);
-  const marker = markerFor(target.session.id);
-  return link ? `Who's coming, and everything else: ${link}\n\n${marker}` : marker;
+  const link = sessionLink(target)
+  const marker = markerFor(target.session.id)
+  return link ? `Who's coming, and everything else: ${link}\n\n${marker}` : marker
 }
 
 export function scheduledEventBody(target: ProjectionTarget): Record<string, unknown> {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   const base = {
     name: sessionTitle(target),
     privacy_level: GUILD_ONLY,
     scheduled_start_time: isoOf(session.startsAt),
     scheduled_end_time: isoOf(session.endsAt),
-    description: eventDescription(target),
-  };
+    description: eventDescription(target)
+  }
 
   // A VOICE event lives in a channel and needs no location; an EXTERNAL one is
   // the opposite, and Discord rejects it without both an end time and a place.
-  if (campaign?.locationType === "voice" && campaign.discordVoiceChannelId) {
+  if (campaign?.locationType === 'voice' && campaign.discordVoiceChannelId) {
     // entity_metadata: null for the same reason the other branch sends
     // channel_id: null — converting an existing event between the two types is
     // a PATCH, and Discord rejects one that still carries the old type's field.
@@ -99,8 +93,8 @@ export function scheduledEventBody(target: ProjectionTarget): Record<string, unk
       ...base,
       entity_type: EntityType.VOICE,
       channel_id: campaign.discordVoiceChannelId,
-      entity_metadata: null,
-    };
+      entity_metadata: null
+    }
   }
   return {
     ...base,
@@ -108,65 +102,65 @@ export function scheduledEventBody(target: ProjectionTarget): Record<string, unk
     channel_id: null,
     // The day's venue when there is a day — `locationOf` is the one place that
     // decides, so the two fingerprints and the event body cannot disagree.
-    entity_metadata: { location: locationOf(target) ?? "To be confirmed" },
-  };
+    entity_metadata: { location: locationOf(target) ?? 'To be confirmed' }
+  }
 }
 
 export async function projectDiscordEvent(
   env: Env,
   target: ProjectionTarget,
-  kind: "discord.event.upsert" | "discord.event.delete",
+  kind: 'discord.event.upsert' | 'discord.event.delete'
 ): Promise<void> {
-  const guildId = await requireGuildId(env, targetCircle(target));
-  return kind === "discord.event.delete"
+  const guildId = await requireGuildId(env, targetCircle(target))
+  return kind === 'discord.event.delete'
     ? unproject(env, target, guildId)
-    : upsert(env, target, guildId);
+    : upsert(env, target, guildId)
 }
 
 /** This session's entry in the ledger of what Kith has put into the world. */
 function refFor(sessionId: string): PublicationRef {
-  return { surface: "discord", kind: "event", targetId: sessionId };
+  return { surface: 'discord', kind: 'event', targetId: sessionId }
 }
 
 async function upsert(env: Env, target: ProjectionTarget, guildId: string): Promise<void> {
-  const { session } = target;
+  const { session } = target
 
   // A cancelled session has no evening to point at. Its cancel already asked
   // for the event to come down; an upsert arriving after it (a redelivery, or
   // the hourly reconcile racing the cancel) must not put it back up.
-  if (session.state === "CANCELLED") return unproject(env, target, guildId);
-  const fingerprint = await discordFingerprint(target);
+  if (session.state === 'CANCELLED') return unproject(env, target, guildId)
+  const fingerprint = await discordFingerprint(target)
 
   // The redelivery case, and the "nothing actually changed" case: a write that
   // would set what is already set is a rate-limit slot spent for nothing. The
   // record of it is not skippable, though — see the same guard in the Google
   // projector for why.
   if (session.discordEventId && session.discordEventFingerprint === fingerprint) {
-    await ensureRecorded(env, session.id, session.discordEventId);
-    return;
+    await ensureRecorded(env, session.id, session.discordEventId)
+    return
   }
 
-  const body = scheduledEventBody(target);
-  const ref = refFor(session.id);
+  const body = scheduledEventBody(target)
+  const ref = refFor(session.id)
 
   // The id the session remembers, or the one the ledger does. The ledger is
   // written before `sessions` is, so it is ahead by exactly the window that used
   // to orphan an event: POST returns, the id write fails, the retry finds a null
   // `discord_event_id` and creates a second one.
-  const ledger = await find(env, ref);
+  const ledger = await find(env, ref)
   const remembered =
-    session.discordEventId ?? (ledger?.state === "published" ? ledger.remoteId : null);
+    session.discordEventId ?? (ledger?.state === 'published' ? ledger.remoteId : null)
 
   const event = await throughGovernor(env, guildId, async () => {
     // And if even the ledger write was lost, ask Discord. An event Kith made
     // carries this session's marker, so the guild's own list is the last record
     // standing — bounded by the 100-per-guild cap, which is what makes looking
     // before creating affordable.
-    const known = remembered ?? (await adoptable(env, guildId, session.id));
+    const known = remembered ?? (await adoptable(env, guildId, session.id))
 
-    if (!known) return createScheduledEvent(env, guildId, body);
+    if (!known) return createScheduledEvent(env, guildId, body)
     try {
-      return await modifyScheduledEvent(env, guildId, known, body);
+      return await modifyScheduledEvent(env, guildId, known, body)
     } catch (error) {
       // The session still wants an event, so make one rather than retrying
       // into the DLQ.
@@ -174,67 +168,66 @@ async function upsert(env: Env, target: ProjectionTarget, guildId: string): Prom
       // time has passed and Discord has already marked it COMPLETED — which
       // cannot be moved, only replaced.
       if (isUnknownEvent(error) || isLapsedEvent(error)) {
-        return createScheduledEvent(env, guildId, body);
+        return createScheduledEvent(env, guildId, body)
       }
-      throw error;
+      throw error
     }
-  });
+  })
 
   // The ledger first, then the session column. `sessions.discord_event_id`
   // cascades away with the row; this does not, and after a delete it is the only
   // thing that can still say what is up in Discord and needs taking down.
-  await record(env, refFor(session.id), event.id);
+  await record(env, refFor(session.id), event.id)
 
   await db(env)
     .update(schema.sessions)
     .set({
       discordEventId: event.id,
       discordEventFingerprint: fingerprint,
-      updatedAt: sql`(unixepoch())`,
+      updatedAt: sql`(unixepoch())`
     })
-    .where(eq(schema.sessions.id, session.id));
+    .where(eq(schema.sessions.id, session.id))
 }
 
 async function unproject(env: Env, target: ProjectionTarget, guildId: string): Promise<void> {
-  const { session } = target;
+  const { session } = target
 
   // The session column is no longer the only thing that knows. It is null in
   // exactly the case this has to handle — the id write was the thing that
   // failed — so returning on it alone left the event up and called it done.
-  const ledger = await find(env, refFor(session.id));
-  const eventId =
-    session.discordEventId ?? (ledger?.state === "published" ? ledger.remoteId : null);
-  if (!eventId) return;
+  const ledger = await find(env, refFor(session.id))
+  const eventId = session.discordEventId ?? (ledger?.state === 'published' ? ledger.remoteId : null)
+  if (!eventId) return
 
   try {
-    await throughGovernor(env, guildId, () => deleteScheduledEvent(env, guildId, eventId));
+    await throughGovernor(env, guildId, () => deleteScheduledEvent(env, guildId, eventId))
   } catch (error) {
     // Already gone is the outcome asked for.
-    if (!isUnknownEvent(error)) throw error;
+    if (!isUnknownEvent(error)) throw error
   }
 
   // Retracted, not forgotten: the row and its `remote_id` stay, so phase 7's
   // reconcile can account for an event it finds rather than being puzzled by it.
-  await retract(env, refFor(session.id));
+  await retract(env, refFor(session.id))
 
   await db(env)
     .update(schema.sessions)
     .set({ discordEventId: null, discordEventFingerprint: null, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.sessions.id, session.id));
+    .where(eq(schema.sessions.id, session.id))
 }
 
-export function isDiscordEventKind(kind: OutboxMessage["kind"]): boolean {
-  return kind === "discord.event.upsert" || kind === "discord.event.delete";
+export function isDiscordEventKind(kind: OutboxMessage['kind']): boolean {
+  return kind === 'discord.event.upsert' || kind === 'discord.event.delete'
 }
 
 function isoOf(unixSeconds: number): string {
-  return new Date(unixSeconds * 1000).toISOString();
+  return new Date(unixSeconds * 1000).toISOString()
 }
 
 /** An event already in the guild carrying this session's marker, if there is one. */
 async function adoptable(env: Env, guildId: string, sessionId: string): Promise<string | null> {
-  const events = await listScheduledEvents(env, guildId);
-  return events.find((event) => isMarkedFor(event, sessionId))?.id ?? null;
+  const events = await listScheduledEvents(env, guildId)
+  return events.find(event => isMarkedFor(event, sessionId))?.id ?? null
 }
 
 /**
@@ -250,32 +243,33 @@ export async function unprojectOrphanedEvent(env: Env, sessionId: string): Promi
   // The session, and with it the name of its circle, is gone. The event is in
   // one of the connected servers; every other one answers "unknown event",
   // which is the same as already gone.
-  const guilds = await connectedGuilds(env);
-  if (guilds.length === 0) throw new Error(`no circle has a server to take ${sessionId}'s event down from`);
+  const guilds = await connectedGuilds(env)
+  if (guilds.length === 0)
+    throw new Error(`no circle has a server to take ${sessionId}'s event down from`)
 
   for (const row of await standing(env, sessionId)) {
     // Messages are not retracted. They are send-only, and a message Kith can no
     // longer explain is a message a person reads and ignores — not a duplicate
     // that books people into something.
-    if (row.surface !== "discord" || row.kind !== "event" || !row.remoteId) continue;
+    if (row.surface !== 'discord' || row.kind !== 'event' || !row.remoteId) continue
 
-    const remoteId = row.remoteId;
+    const remoteId = row.remoteId
     // The first server that deletes it was its own. One that answers anything
     // but "unknown event" (a server the bot has left, or lacks Manage Events
     // in) is only worth reporting if no server took the event down.
-    let failure: unknown;
-    let deleted = false;
+    let failure: unknown
+    let deleted = false
     for (const guildId of guilds) {
       try {
-        await throughGovernor(env, guildId, () => deleteScheduledEvent(env, guildId, remoteId));
-        deleted = true;
-        break;
+        await throughGovernor(env, guildId, () => deleteScheduledEvent(env, guildId, remoteId))
+        deleted = true
+        break
       } catch (error) {
-        if (!isUnknownEvent(error)) failure ??= error;
+        if (!isUnknownEvent(error)) failure ??= error
       }
     }
-    if (!deleted && failure !== undefined) throw failure;
-    await retract(env, { surface: "discord", kind: "event", targetId: sessionId });
+    if (!deleted && failure !== undefined) throw failure
+    await retract(env, { surface: 'discord', kind: 'event', targetId: sessionId })
   }
 }
 
@@ -284,16 +278,16 @@ async function connectedGuilds(env: Env): Promise<string[]> {
     .select({ guildId: schema.circles.guildId })
     .from(schema.circles)
     .where(isNotNull(schema.circles.guildId))
-    .all();
-  return rows.map((row) => row.guildId as string);
+    .all()
+  return rows.map(row => row.guildId as string)
 }
 
 /** The ledger learns about an event published before there was a ledger. */
 async function ensureRecorded(env: Env, sessionId: string, eventId: string): Promise<void> {
-  const ref = refFor(sessionId);
-  const known = await find(env, ref);
-  if (known?.state === "published" && known.remoteId === eventId) return;
+  const ref = refFor(sessionId)
+  const known = await find(env, ref)
+  if (known?.state === 'published' && known.remoteId === eventId) return
   // A retraction is a decision, not a gap. Do not undo one by backfilling.
-  if (known?.state === "retracted") return;
-  await record(env, ref, eventId);
+  if (known?.state === 'retracted') return
+  await record(env, ref, eventId)
 }

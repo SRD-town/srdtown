@@ -9,14 +9,23 @@
  * OAuth callback, calendar feeds Google has subscribed to, push channels, the
  * health check the deploy verifies, and the JSON API.
  */
-export const LEGACY_HOSTS: readonly string[] = ["orrey.alxjrvs.com", "kith.alxjrvs.com"];
-export const CURRENT_ORIGIN = "https://kith.town";
+export const LEGACY_HOSTS: readonly string[] = ['orrey.alxjrvs.com', 'kith.alxjrvs.com']
+export const CURRENT_ORIGIN = 'https://kith.town'
 
-const STAYS = ["/interactions", "/ics/", "/google/", "/healthz", "/api/", "/console/callback", "/console/connect/", "/console/me/"];
+const STAYS = [
+  '/interactions',
+  '/ics/',
+  '/google/',
+  '/healthz',
+  '/api/',
+  '/console/callback',
+  '/console/connect/',
+  '/console/me/'
+]
 
 export function legacyRedirect(method: string, url: URL): string | null {
-  if (!LEGACY_HOSTS.includes(url.hostname)) return null;
-  if (method !== "GET" && method !== "HEAD") return null;
-  if (STAYS.some((prefix) => url.pathname === prefix || url.pathname.startsWith(prefix))) return null;
-  return `${CURRENT_ORIGIN}${url.pathname}${url.search}`;
+  if (!LEGACY_HOSTS.includes(url.hostname)) return null
+  if (method !== 'GET' && method !== 'HEAD') return null
+  if (STAYS.some(prefix => url.pathname === prefix || url.pathname.startsWith(prefix))) return null
+  return `${CURRENT_ORIGIN}${url.pathname}${url.search}`
 }

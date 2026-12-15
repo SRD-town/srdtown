@@ -1,5 +1,5 @@
-import type { AttendanceRow } from "./render.ts";
-import type { ProjectionTarget } from "../projection/target.ts";
+import type { AttendanceRow } from './render.ts'
+import type { ProjectionTarget } from '../projection/target.ts'
 
 /**
  * Does it run.
@@ -34,21 +34,21 @@ import type { ProjectionTarget } from "../projection/target.ts";
  * confirmed state. Nothing has to go back and edit anything. The veto rule is the
  * same shape for the same reason — a veto is a click too.
  */
-export type RuleKind = "quorum" | "unanimous";
+export type RuleKind = 'quorum' | 'unanimous'
 
 export interface Quorum {
   /** Which of the two questions this session is asking. */
-  rule: RuleKind;
+  rule: RuleKind
   /**
    * How many `in` it takes, under `quorum`. Null when the campaign has not said —
    * and null under `unanimous`, where there is no number at all: "nobody
    * objects" is not a count of anything.
    */
-  required: number | null;
+  required: number | null
   /** How many there are. */
-  saidIn: number;
+  saidIn: number
   /** How many people the session is for. Zero when nobody is assigned to it. */
-  roster: number;
+  roster: number
   /**
    * Who is holding it up, under `unanimous` — and only people on the roster,
    * because a veto is a seat saying it cannot make the date. Somebody who
@@ -57,11 +57,11 @@ export interface Quorum {
    *
    * Always empty under `quorum`, where an `out` is simply not an `in`.
    */
-  vetoes: string[];
+  vetoes: string[]
   /** Whether the rule says it runs, right now. */
-  met: boolean;
+  met: boolean
   /** Whether the session has been confirmed at some point. */
-  confirmed: boolean;
+  confirmed: boolean
   /**
    * The session's own state, carried so the line can be rendered from the verdict
    * alone.
@@ -73,13 +73,13 @@ export interface Quorum {
    * leaves the attendance post alone so the next click re-renders it, so a click
    * on a cancelled session was answered with "**On** — 3 on the roster".
    */
-  state: string;
+  state: string
   /**
    * Confirmed, and since fallen below. The post says so and nothing else
    * happens: whether that un-confirms the session is the organiser's call, and
    * #28 is explicit that Kith surfaces it rather than deciding it.
    */
-  slipped: boolean;
+  slipped: boolean
 }
 
 /**
@@ -100,7 +100,7 @@ export interface Quorum {
  * jeopardy notice and the console's quorum field are still asking for.
  */
 export function requiredFor(target: ProjectionTarget): number | null {
-  return target.campaign?.quorum ?? null;
+  return target.campaign?.quorum ?? null
 }
 
 /**
@@ -127,25 +127,21 @@ export function requiredFor(target: ProjectionTarget): number | null {
  * - **No quorum set.** The opt-out above.
  */
 function isUnanimous(target: ProjectionTarget, roster: number): boolean {
-  const { campaign } = target;
-  return (
-    campaign !== null && campaign.state === "RUNNING" && campaign.quorum === null && roster > 0
-  );
+  const { campaign } = target
+  return campaign !== null && campaign.state === 'RUNNING' && campaign.quorum === null && roster > 0
 }
 
 export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quorum {
-  const roster = rows.filter((row) => row.onRoster).length;
-  const saidIn = rows.filter((row) => row.intent === "in").length;
-  const confirmed = target.session.state === "CONFIRMED";
+  const roster = rows.filter(row => row.onRoster).length
+  const saidIn = rows.filter(row => row.intent === 'in').length
+  const confirmed = target.session.state === 'CONFIRMED'
 
   if (isUnanimous(target, roster)) {
-    const vetoes = rows
-      .filter((row) => row.onRoster && row.intent === "out")
-      .map((row) => row.userId);
-    const met = vetoes.length === 0;
+    const vetoes = rows.filter(row => row.onRoster && row.intent === 'out').map(row => row.userId)
+    const met = vetoes.length === 0
 
     return {
-      rule: "unanimous",
+      rule: 'unanimous',
       // There is no threshold under this rule, and reporting the roster size as
       // one would make every surface render "3 of 5 in" over a session that is
       // on — which is the reading this phase exists to stop.
@@ -156,15 +152,15 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
       met,
       confirmed,
       state: target.session.state,
-      slipped: confirmed && !met,
-    };
+      slipped: confirmed && !met
+    }
   }
 
-  const required = requiredFor(target);
-  const met = required !== null && saidIn >= required;
+  const required = requiredFor(target)
+  const met = required !== null && saidIn >= required
 
   return {
-    rule: "quorum",
+    rule: 'quorum',
     required,
     saidIn,
     roster,
@@ -172,8 +168,8 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
     met,
     confirmed,
     state: target.session.state,
-    slipped: confirmed && !met,
-  };
+    slipped: confirmed && !met
+  }
 }
 
 /**
@@ -196,10 +192,10 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
  * "It's on" about a session whose own post has said exactly that all along. That
  * rule moves a session in one direction only, and `vetoed` is that direction.
  */
-const WAITING = new Set(["SCHEDULED", "JEOPARDY"]);
+const WAITING = new Set(['SCHEDULED', 'JEOPARDY'])
 
 export function crossesThreshold(quorum: Quorum, target: ProjectionTarget): boolean {
-  return quorum.rule === "quorum" && quorum.met && WAITING.has(target.session.state);
+  return quorum.rule === 'quorum' && quorum.met && WAITING.has(target.session.state)
 }
 
 /**
@@ -222,17 +218,17 @@ export function crossesThreshold(quorum: Quorum, target: ProjectionTarget): bool
  * LOCKED, CANCELLED and PLAYED cannot get here at all: `takesIntent` refuses the
  * click before it reaches the tally.
  */
-const UNSETTLED = new Set(["SCHEDULED", "CONFIRMED", "JEOPARDY"]);
+const UNSETTLED = new Set(['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
 
 export function vetoed(quorum: Quorum, target: ProjectionTarget): boolean {
   return (
-    quorum.rule === "unanimous" && quorum.vetoes.length > 0 && UNSETTLED.has(target.session.state)
-  );
+    quorum.rule === 'unanimous' && quorum.vetoes.length > 0 && UNSETTLED.has(target.session.state)
+  )
 }
 
 /** The line the post carries about all this, or nothing when there is no rule to state. */
-export function quorumLine(quorum: Quorum, outButton = "Out"): string | undefined {
-  const { rule, required, saidIn, roster, vetoes, met, confirmed, slipped, state } = quorum;
+export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefined {
+  const { rule, required, saidIn, roster, vetoes, met, confirmed, slipped, state } = quorum
 
   /**
    * Under the veto rule the line is the rule, not a tally — because the tally is
@@ -246,27 +242,27 @@ export function quorumLine(quorum: Quorum, outButton = "Out"): string | undefine
    * its post — that is the whole of the send-only design — so this is a line
    * people will actually be shown.
    */
-  if (rule === "unanimous") {
-    if (state === "CANCELLED" || state === "PLAYED") {
+  if (rule === 'unanimous') {
+    if (state === 'CANCELLED' || state === 'PLAYED') {
       // The heading, the notice in the thread and the state itself all say what
       // happened. A line about whether it runs has nothing left to add.
-      return undefined;
+      return undefined
     }
     if (!met) {
-      const who = vetoes.length === 1 ? "one person" : `${vetoes.length} people`;
-      return `**Can't run as it stands** — ${who} out of ${roster}. A date poll is the next step.`;
+      const who = vetoes.length === 1 ? 'one person' : `${vetoes.length} people`
+      return `**Can't run as it stands** — ${who} out of ${roster}. A date poll is the next step.`
     }
-    if (state === "LOCKED") {
-      return `**On** — ${roster} on the roster, nobody out. Locked: answers are closed.`;
+    if (state === 'LOCKED') {
+      return `**On** — ${roster} on the roster, nobody out. Locked: answers are closed.`
     }
-    return `**On** — ${roster} on the roster, nobody out. Silence counts as in; press **${outButton}** if you cannot make it.`;
+    return `**On** — ${roster} on the roster, nobody out. Silence counts as in; press **${outButton}** if you cannot make it.`
   }
 
-  if (required === null) return undefined;
+  if (required === null) return undefined
 
   if (slipped) {
-    return `**Confirmed**, but ${saidIn} of ${required} are in now. Still on unless the GM says otherwise.`;
+    return `**Confirmed**, but ${saidIn} of ${required} are in now. Still on unless the GM says otherwise.`
   }
-  if (confirmed || met) return `**Confirmed** — ${saidIn} of ${required} in.`;
-  return `${saidIn} of ${required} in.`;
+  if (confirmed || met) return `**Confirmed** — ${saidIn} of ${required} in.`
+  return `${saidIn} of ${required} in.`
 }

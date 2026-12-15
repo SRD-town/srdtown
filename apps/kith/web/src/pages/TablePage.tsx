@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams } from "@tanstack/react-router";
-import { Button } from "@kithtown/ui/react/button";
-import { uploadMedia, useGameWords, useGameWordsEdit, useMyTables, type GameWords } from "../api.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { Markdown } from "../markdown.tsx";
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useParams } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
+import { uploadMedia, useGameWords, useGameWordsEdit, useMyTables, type GameWords } from '../api.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { Markdown } from '../markdown.tsx'
 
 /**
  * One table you run, in the dashboard. Its tabs are what you can change about
@@ -13,8 +13,8 @@ import { Markdown } from "../markdown.tsx";
  * site's: whoever runs it writes them here.
  */
 export function TablePage() {
-  const { id } = useParams({ from: "/shell/dashboard/tables/$id" });
-  const words = useGameWords(id);
+  const { id } = useParams({ from: '/shell/dashboard/tables/$id' })
+  const words = useGameWords(id)
 
   return (
     <TableFrame id={id}>
@@ -27,12 +27,12 @@ export function TablePage() {
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
     </TableFrame>
-  );
+  )
 }
 
 /** A table's head and its tabs, around whichever tab is open. */
 export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
-  const table = (useMyTables().data ?? []).find((t) => t.id === id);
+  const table = (useMyTables().data ?? []).find(t => t.id === id)
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -40,106 +40,136 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
           <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
             Tables
           </Link>
-          <h1>{table?.name ?? "A table"}</h1>
+          <h1>{table?.name ?? 'A table'}</h1>
         </div>
         <Link to="/games/$slug" params={{ slug: id }} className="btn">
           Open its page
         </Link>
       </div>
       <nav aria-label="Table" className="table-tabs">
-        <Link to="/tables/$id" params={{ id }} activeOptions={{ exact: true }} activeProps={{ "aria-current": "page" }}>
+        <Link
+          to="/tables/$id"
+          params={{ id }}
+          activeOptions={{ exact: true }}
+          activeProps={{ 'aria-current': 'page' }}
+        >
           Table page
         </Link>
-        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ "aria-current": "page" }}>
+        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Campaign
         </Link>
-        <Link to="/tables/$id/roster" params={{ id }} activeProps={{ "aria-current": "page" }}>
+        <Link to="/tables/$id/roster" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Roster
         </Link>
-        <Link to="/tables/$id/record" params={{ id }} activeProps={{ "aria-current": "page" }}>
+        <Link to="/tables/$id/record" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Record
         </Link>
-        <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ "aria-current": "page" }}>
+        <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Reminders
         </Link>
-        <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ "aria-current": "page" }}>
+        <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Surveys
         </Link>
       </nav>
       {children}
     </main>
-  );
+  )
 }
 
-type Draft = Record<keyof GameWords, string>;
+type Draft = Record<keyof GameWords, string>
 const draftOf = (w: GameWords): Draft => ({
-  tagline: w.tagline ?? "",
-  system: w.system ?? "",
-  pitch: w.pitch ?? "",
-  heroUrl: w.heroUrl ?? "",
-  logoUrl: w.logoUrl ?? "",
-  soundUrl: w.soundUrl ?? "",
-});
+  tagline: w.tagline ?? '',
+  system: w.system ?? '',
+  pitch: w.pitch ?? '',
+  heroUrl: w.heroUrl ?? '',
+  logoUrl: w.logoUrl ?? '',
+  soundUrl: w.soundUrl ?? ''
+})
 
 function WordsForm({ id, words }: { id: string; words: GameWords }) {
-  const edit = useGameWordsEdit(id);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(words));
+  const edit = useGameWordsEdit(id)
+  const [draft, setDraft] = useState<Draft>(() => draftOf(words))
   // What the draft was made from: a refetch of the words while it is open must
   // not make somebody else's save read as this person's edit.
-  const [saved0, setSaved0] = useState<Draft>(() => draftOf(words));
-  const [saved, setSaved] = useState(false);
-  const changed = (Object.keys(draft) as (keyof Draft)[]).filter((k) => draft[k] !== saved0[k]);
+  const [saved0, setSaved0] = useState<Draft>(() => draftOf(words))
+  const [saved, setSaved] = useState(false)
+  const changed = (Object.keys(draft) as (keyof Draft)[]).filter(k => draft[k] !== saved0[k])
   const set = (key: keyof Draft) => (value: string) => {
-    setSaved(false);
-    setDraft((d) => ({ ...d, [key]: value }));
-  };
+    setSaved(false)
+    setDraft(d => ({ ...d, [key]: value }))
+  }
   useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), 6_000);
-    return () => clearTimeout(timer);
-  }, [saved]);
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 6_000)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   const save = (event: FormEvent) => {
-    event.preventDefault();
+    event.preventDefault()
     // Only what changed, so a field somebody else just saved isn't written back.
-    const patch = Object.fromEntries(changed.map((k) => [k, draft[k]])) as Partial<GameWords>;
+    const patch = Object.fromEntries(changed.map(k => [k, draft[k]])) as Partial<GameWords>
     edit.mutate(patch, {
-      onSuccess: (now) => {
-        const fresh = draftOf(now);
+      onSuccess: now => {
+        const fresh = draftOf(now)
         // Only the fields this save sent, and only where they still read as sent:
         // anything typed while it was on its way stays.
-        const sent = Object.keys(patch) as (keyof Draft)[];
-        setDraft((d) => ({ ...d, ...Object.fromEntries(sent.filter((k) => d[k] === patch[k]).map((k) => [k, fresh[k]])) }));
-        setSaved0((b) => ({ ...b, ...Object.fromEntries(sent.map((k) => [k, fresh[k]])) }));
-        setSaved(true);
-      },
-    });
-  };
+        const sent = Object.keys(patch) as (keyof Draft)[]
+        setDraft(d => ({
+          ...d,
+          ...Object.fromEntries(sent.filter(k => d[k] === patch[k]).map(k => [k, fresh[k]]))
+        }))
+        setSaved0(b => ({ ...b, ...Object.fromEntries(sent.map(k => [k, fresh[k]])) }))
+        setSaved(true)
+      }
+    })
+  }
 
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
         <span>What its page says</span>
-        <span role="status">{saved ? "Saved. Its page shows it within half a minute." : changed.length ? "Not saved yet" : ""}</span>
+        <span role="status">
+          {saved
+            ? 'Saved. Its page shows it within half a minute.'
+            : changed.length
+              ? 'Not saved yet'
+              : ''}
+        </span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="row">
           <div className="field">
             <label htmlFor="tw-tagline">Tagline</label>
-            <input id="tw-tagline" value={draft.tagline} maxLength={140} onChange={(e) => set("tagline")(e.target.value)} />
+            <input
+              id="tw-tagline"
+              value={draft.tagline}
+              maxLength={140}
+              onChange={e => set('tagline')(e.target.value)}
+            />
           </div>
-          <div className="field" style={{ flex: "0 1 220px" }}>
+          <div className="field" style={{ flex: '0 1 220px' }}>
             <label htmlFor="tw-system">The game it plays</label>
-            <input id="tw-system" value={draft.system} maxLength={80} onChange={(e) => set("system")(e.target.value)} />
+            <input
+              id="tw-system"
+              value={draft.system}
+              maxLength={80}
+              onChange={e => set('system')(e.target.value)}
+            />
           </div>
         </div>
-        <div className="row" style={{ alignItems: "stretch" }}>
-          <div className="field" style={{ flex: "1 1 320px" }}>
+        <div className="row" style={{ alignItems: 'stretch' }}>
+          <div className="field" style={{ flex: '1 1 320px' }}>
             <label htmlFor="tw-pitch">The pitch (Markdown)</label>
-            <textarea id="tw-pitch" value={draft.pitch} maxLength={8000} rows={10} onChange={(e) => set("pitch")(e.target.value)} />
+            <textarea
+              id="tw-pitch"
+              value={draft.pitch}
+              maxLength={8000}
+              rows={10}
+              onChange={e => set('pitch')(e.target.value)}
+            />
           </div>
           {draft.pitch.trim() ? (
-            <div className="field" style={{ flex: "1 1 320px" }}>
+            <div className="field" style={{ flex: '1 1 320px' }}>
               <span className="label">As its page shows it</span>
               <div className="pitch-preview">
                 <Markdown source={draft.pitch} />
@@ -147,15 +177,29 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
             </div>
           ) : null}
         </div>
-        <MediaField id={id} field="heroUrl" label="Its image" accept="image/*" value={draft.heroUrl} onChange={set("heroUrl")} />
-        <MediaField id={id} field="logoUrl" label="Its crest, beside its name" accept="image/*" value={draft.logoUrl} onChange={set("logoUrl")} />
+        <MediaField
+          id={id}
+          field="heroUrl"
+          label="Its image"
+          accept="image/*"
+          value={draft.heroUrl}
+          onChange={set('heroUrl')}
+        />
+        <MediaField
+          id={id}
+          field="logoUrl"
+          label="Its crest, beside its name"
+          accept="image/*"
+          value={draft.logoUrl}
+          onChange={set('logoUrl')}
+        />
         <MediaField
           id={id}
           field="soundUrl"
           label="What its page plays: a file, or a SoundCloud or YouTube link"
           accept="audio/*"
           value={draft.soundUrl}
-          onChange={set("soundUrl")}
+          onChange={set('soundUrl')}
         />
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
         <div className="row">
@@ -170,7 +214,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
         </div>
       </div>
     </form>
-  );
+  )
 }
 
 /** A file kept on Kith, or a link: type one, or upload a file and its address fills in. */
@@ -180,56 +224,56 @@ function MediaField({
   label,
   accept,
   value,
-  onChange,
+  onChange
 }: {
-  id: string;
-  field: string;
-  label: string;
-  accept: string;
-  value: string;
-  onChange: (value: string) => void;
+  id: string
+  field: string
+  label: string
+  accept: string
+  value: string
+  onChange: (value: string) => void
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const image = accept.startsWith("image/") && value.trim();
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const image = accept.startsWith('image/') && value.trim()
   return (
     <div className="field">
       <label htmlFor={`tw-${field}`}>{label}</label>
-      <div className="row" style={{ alignItems: "center" }}>
+      <div className="row" style={{ alignItems: 'center' }}>
         <input
           id={`tw-${field}`}
           value={value}
           placeholder="https://… or upload a file"
-          style={{ flex: "1 1 260px" }}
-          onChange={(e) => onChange(e.target.value)}
+          style={{ flex: '1 1 260px' }}
+          onChange={e => onChange(e.target.value)}
         />
         <label className="btn" aria-busy={busy}>
-          {busy ? "Uploading…" : "Upload"}
+          {busy ? 'Uploading…' : 'Upload'}
           <input
             type="file"
             accept={accept}
             className="visually-hidden"
             disabled={busy}
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              setBusy(true);
-              setError(null);
+            onChange={async e => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              setBusy(true)
+              setError(null)
               try {
-                onChange(await uploadMedia(id, file));
+                onChange(await uploadMedia(id, file))
               } catch (err) {
-                setError(err instanceof Error ? err.message : "That upload didn't work.");
+                setError(err instanceof Error ? err.message : "That upload didn't work.")
               } finally {
-                setBusy(false);
+                setBusy(false)
               }
             }}
           />
         </label>
-        {value ? <Button onClick={() => onChange("")}>Remove</Button> : null}
+        {value ? <Button onClick={() => onChange('')}>Remove</Button> : null}
       </div>
       {image ? <img className="media-preview" src={value} alt="" /> : null}
       {error ? <p className="notice error">{error}</p> : null}
     </div>
-  );
+  )
 }

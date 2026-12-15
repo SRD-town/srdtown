@@ -1,5 +1,5 @@
-import { encodeCustomId } from "../discord/custom-id.ts";
-import { ButtonStyle, ComponentType } from "../discord/types.ts";
+import { encodeCustomId } from '../discord/custom-id.ts'
+import { ButtonStyle, ComponentType } from '../discord/types.ts'
 
 /**
  * **Suggest another day** — one mint, two places.
@@ -16,9 +16,9 @@ export function suggestButton(sessionId: string): Record<string, unknown> {
   return {
     type: ComponentType.BUTTON,
     style: ButtonStyle.SECONDARY,
-    label: "Suggest another day",
-    custom_id: encodeCustomId({ action: "suggest", target: sessionId }),
-  };
+    label: 'Suggest another day',
+    custom_id: encodeCustomId({ action: 'suggest', target: sessionId })
+  }
 }
 
 /**
@@ -26,5 +26,5 @@ export function suggestButton(sessionId: string): Record<string, unknown> {
  * five, which is Discord's limit per row.
  */
 export function suggestRow(sessionId: string): Record<string, unknown> {
-  return { type: ComponentType.ACTION_ROW, components: [suggestButton(sessionId)] };
+  return { type: ComponentType.ACTION_ROW, components: [suggestButton(sessionId)] }
 }
