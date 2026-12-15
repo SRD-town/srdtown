@@ -1,7 +1,7 @@
-import '@srdtown/ui/account-menu'
-import '@srdtown/ui/footer'
-import '@srdtown/ui/search'
-import '@srdtown/ui/state'
+import '@kithtown/ui/account-menu'
+import '@kithtown/ui/footer'
+import '@kithtown/ui/search'
+import '@kithtown/ui/state'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { html } from 'lit'
 

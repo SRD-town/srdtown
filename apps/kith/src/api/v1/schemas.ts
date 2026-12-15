@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 /**
  * The `/v1` contract: what each resource returns. `scripts/contract.ts` turns
- * them into `@srdtown/kith`'s OpenAPI file and types, so the sites and the
+ * them into `@kithtown/client`'s OpenAPI file and types, so the sites and the
  * dashboard compile against the same shapes Kith answers with. Once that is
  * on npm, `/v1` changes only by addition.
  */

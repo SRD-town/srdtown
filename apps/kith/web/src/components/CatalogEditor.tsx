@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useCatalogEdit, type CatalogEntry } from "../api.ts";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "./SubmitButton.tsx";
 
 /** An organiser's edit of a game's catalog card: its kind. Its summary and cover are kept in the words table. */

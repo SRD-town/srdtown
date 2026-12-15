@@ -1,12 +1,12 @@
 // <st-radio>: one option of several, its label its content, inside an
-// <st-radio-group> (`@srdtown/ui/radio-group`), which holds the choice. A
+// <st-radio-group> (`@kithtown/ui/radio-group`), which holds the choice. A
 // radio outside a group checks itself on a press and unchecks nothing.
 //
 // With `native`, <st-radio> holds the site's own <input type="radio"> (inside
 // the site's own <label>, or alone; a label outside names it with `for`) and stays out of the way: the browser
 // groups the inputs by `name`, the arrow keys and form behaviour are its own,
 // tests find it by role, and it works before script. The host draws nothing.
-// Its look is the site's own rules, or the kit's from `@srdtown/ui/choice.css`
+// Its look is the site's own rules, or the kit's from `@kithtown/ui/choice.css`
 // (at zero specificity, so the site's rules win). Parts: control (the radio's
 // row), box (its dot).
 import { css, html, nothing } from 'lit'

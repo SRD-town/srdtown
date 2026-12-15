@@ -1,13 +1,13 @@
-// srd.town: a script-less Worker serving the static Astro build. Deployed by
+// dev.kith.town: a script-less Worker serving the static Astro build. Deployed by
 // .github/workflows/deploy-site.yml once CI is green on main. The custom domain
-// attaches on deploy; it needs the srd.town zone in the same Cloudflare account.
+// attaches on deploy; it needs the dev.kith.town zone in the same Cloudflare account.
 {
-  "name": "srd-town",
+  "name": "kith-dev",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page"
   },
-  "routes": [{ "pattern": "srd.town", "custom_domain": true }],
+  "routes": [{ "pattern": "dev.kith.town", "custom_domain": true }],
   "workers_dev": false
 }

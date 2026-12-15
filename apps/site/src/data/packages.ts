@@ -4,12 +4,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 // Astro bundles this module, so its import.meta.url moves. astro.config.mjs,
-// which is not bundled, sets SRD_TOWN_ROOT to apps/site wherever Astro starts.
-const PACKAGES = resolve(process.env.SRD_TOWN_ROOT ?? process.cwd(), '../../packages')
-const REPO = 'https://github.com/SRD-town/srdtown'
+// which is not bundled, sets KITHTOWN_ROOT to apps/site wherever Astro starts.
+const PACKAGES = resolve(process.env.KITHTOWN_ROOT ?? process.cwd(), '../../packages')
+const REPO = 'https://github.com/kith-town/kith-town'
 
 export interface KitPackage {
-  /** The folder and the page slug: `ui` for @srdtown/ui. */
+  /** The folder and the page slug: `ui` for @kithtown/ui. */
   readonly slug: string
   readonly name: string
   readonly version: string
@@ -40,7 +40,7 @@ function load(slug: string): KitPackage | undefined {
   }
 }
 
-/** Every public package, @srdtown/core first, then by name. */
+/** Every public package, @kithtown/core first, then by name. */
 export const packages: readonly KitPackage[] = readdirSync(PACKAGES, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => load(entry.name))

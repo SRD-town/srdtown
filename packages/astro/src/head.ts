@@ -1,6 +1,6 @@
 /**
  * A page's head: its title, description, canonical address and link
- * preview, as the tags every SRD site writes. `@srdtown/astro/Head.astro`
+ * preview, as the tags every SRD site writes. `@kithtown/astro/Head.astro`
  * renders them; a React or other renderer can map {@link headTags} itself.
  */
 

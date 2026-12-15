@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNameSession, type PastSession } from "../api.ts";
 import { onDay } from "../format.ts";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "./SubmitButton.tsx";
 
 /** How many evenings show before "Show all". */

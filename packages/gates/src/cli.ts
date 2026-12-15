@@ -6,7 +6,7 @@ import type { GatesConfig } from './registry'
 import { GatesConfigError, gatesConfigProblems, runGates } from './registry'
 import { runRuleSets } from './rules'
 
-/** Config files `srdtown-gates` looks for. Under Node the `.ts` one is tried last. */
+/** Config files `kithtown-gates` looks for. Under Node the `.ts` one is tried last. */
 export const CONFIG_FILES: readonly string[] = [
   'gates.config.ts',
   'gates.config.mjs',
@@ -21,8 +21,8 @@ export function configOrder(bun: boolean = isBun()): readonly string[] {
 }
 
 const USAGE = `Usage:
-  srdtown-gates [ids…] [--profile=<p> | --fast] [--areas=a,b] [--skip=a,b] [--jobs=N] [--list] [--verbose] [--config=<file>]
-  srdtown-gates hygiene [--only=no-rules-text,bot-only]`
+  kithtown-gates [ids…] [--profile=<p> | --fast] [--areas=a,b] [--skip=a,b] [--jobs=N] [--list] [--verbose] [--config=<file>]
+  kithtown-gates hygiene [--only=no-rules-text,bot-only]`
 
 /** Where `main` reads and prints. */
 export interface CliOptions {

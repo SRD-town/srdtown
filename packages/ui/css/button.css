@@ -1,5 +1,5 @@
 /*
- * @srdtown/ui native buttons: the kit's look for a site's own <button> or <a>
+ * @kithtown/ui native buttons: the kit's look for a site's own <button> or <a>
  * inside <st-button native>. It is a page stylesheet, not the element's, so a
  * server-rendered page is styled before any script runs and nothing moves
  * when the element upgrades. Every selector is wrapped in :where(), so a

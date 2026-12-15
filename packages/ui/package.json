@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/ui",
+  "name": "@kithtown/ui",
   "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React, Vue, Svelte and Astro wrappers",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/ui"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "files": [
     "dist",
     "!dist/**/*.map",
@@ -139,10 +139,10 @@
         "default": "./dist/jrvs-works-stamp.js"
       }
     },
-    "./srdtown-stamp": {
+    "./kithtown-stamp": {
       "import": {
-        "types": "./dist/srdtown-stamp.d.ts",
-        "default": "./dist/srdtown-stamp.js"
+        "types": "./dist/kithtown-stamp.d.ts",
+        "default": "./dist/kithtown-stamp.js"
       }
     },
     "./month": {
@@ -319,10 +319,10 @@
         "default": "./dist/react/jrvs-works-stamp.js"
       }
     },
-    "./react/srdtown-stamp": {
+    "./react/kithtown-stamp": {
       "import": {
-        "types": "./dist/react/srdtown-stamp.d.ts",
-        "default": "./dist/react/srdtown-stamp.js"
+        "types": "./dist/react/kithtown-stamp.d.ts",
+        "default": "./dist/react/kithtown-stamp.js"
       }
     },
     "./react/month": {
@@ -667,10 +667,10 @@
         "default": "./dist/vue/jrvs-works-stamp.js"
       }
     },
-    "./vue/srdtown-stamp": {
+    "./vue/kithtown-stamp": {
       "import": {
-        "types": "./dist/vue/srdtown-stamp.d.ts",
-        "default": "./dist/vue/srdtown-stamp.js"
+        "types": "./dist/vue/kithtown-stamp.d.ts",
+        "default": "./dist/vue/kithtown-stamp.js"
       }
     },
     "./vue/month": {
@@ -840,7 +840,7 @@
     "./astro/offline-banner": "./astro/OfflineBanner.astro",
     "./astro/footer": "./astro/Footer.astro",
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
-    "./astro/srdtown-stamp": "./astro/SrdTownStamp.astro",
+    "./astro/kithtown-stamp": "./astro/KithTownStamp.astro",
     "./astro/tab": "./astro/Tab.astro",
     "./astro/theme-toggle": "./astro/ThemeToggle.astro",
     "./astro/discord-reply": "./astro/DiscordReply.astro",
@@ -862,7 +862,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@srdtown/core": "workspace:*",
+    "@kithtown/core": "workspace:*",
     "lit": "^3.3.3"
   },
   "peerDependencies": {

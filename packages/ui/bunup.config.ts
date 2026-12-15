@@ -22,7 +22,7 @@ export default defineConfig({
     'src/managed-panel.ts',
     'src/install-prompt.ts',
     'src/jrvs-works-stamp.ts',
-    'src/srdtown-stamp.ts',
+    'src/kithtown-stamp.ts',
     'src/month.ts',
     'src/note.ts',
     'src/offline-banner.ts',
@@ -51,7 +51,7 @@ export default defineConfig({
     'src/react/managed-panel.ts',
     'src/react/install-prompt.ts',
     'src/react/jrvs-works-stamp.ts',
-    'src/react/srdtown-stamp.ts',
+    'src/react/kithtown-stamp.ts',
     'src/react/month.ts',
     'src/react/note.ts',
     'src/react/offline-banner.ts',
@@ -110,7 +110,7 @@ export default defineConfig({
     'src/vue/managed-panel.ts',
     'src/vue/install-prompt.ts',
     'src/vue/jrvs-works-stamp.ts',
-    'src/vue/srdtown-stamp.ts',
+    'src/vue/kithtown-stamp.ts',
     'src/vue/month.ts',
     'src/vue/note.ts',
     'src/vue/offline-banner.ts',
@@ -147,5 +147,5 @@ export default defineConfig({
   sourceBase: './src',
   splitting: true,
   // Peers and Lit stay imports, so a site dedupes them.
-  external: [/^lit/, /^@lit-labs\//, 'react', 'vue', 'svelte', /^@srdtown\//]
+  external: [/^lit/, /^@lit-labs\//, 'react', 'vue', 'svelte', /^@kithtown\//]
 })

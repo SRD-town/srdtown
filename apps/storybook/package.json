@@ -1,14 +1,14 @@
 {
-  "name": "srd.town-storybook",
+  "name": "kithtown-storybook",
   "private": true,
   "type": "module",
-  "description": "The @srdtown/ui Storybook, built into srd.town at /storybook/",
+  "description": "The @kithtown/ui Storybook, built into dev.kith.town at /storybook/",
   "scripts": {
     "dev": "storybook dev -p 6006",
     "build": "storybook build --quiet -o ../site/public/storybook"
   },
   "dependencies": {
-    "@srdtown/ui": "workspace:*",
+    "@kithtown/ui": "workspace:*",
     "lit": "^3.3.3"
   },
   "devDependencies": {

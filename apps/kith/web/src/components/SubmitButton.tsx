@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, type ButtonVariant } from "@srdtown/ui/react/button";
+import { Button, type ButtonVariant } from "@kithtown/ui/react/button";
 
 /**
  * A form's submit button: the kit's button, plus a hidden native one in front

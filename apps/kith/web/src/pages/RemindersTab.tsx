@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { useCampaignEdit, useCampaignPlan, type CampaignPlan } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";

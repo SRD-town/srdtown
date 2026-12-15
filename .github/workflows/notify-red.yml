@@ -1,6 +1,6 @@
 # Posts one Slack message when CI (Test, Audit, Review) or Deploy Kith goes red on main, and
 # nothing when they pass. It came with Kith and covers Kith's path to production;
-# Deploy srd.town and Release are not watched. The GitHub Slack app's workflow subscription can't
+# Deploy dev.kith.town and Release are not watched. The GitHub Slack app's workflow subscription can't
 # filter by result, so subscribing it posts a green check for every run; this
 # replaces that with red only.
 #

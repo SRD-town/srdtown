@@ -1,4 +1,4 @@
-// @srdtown/bot: the Discord plumbing every SRD site's bot repeats, on
+// @kithtown/bot: the Discord plumbing every SRD site's bot repeats, on
 // @randsum/discord. Sites import Discord from here, never @randsum/discord.
 export * from '@randsum/discord'
 export type {

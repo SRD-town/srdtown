@@ -4,7 +4,7 @@ import { db, schema } from "../src/db/index.ts";
 import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
 import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { KITH_VIEWER_HEADER } from "../../../packages/kith/src/index.ts";
+import { KITH_VIEWER_HEADER } from "../../../packages/client/src/index.ts";
 import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from "../src/gateway/index.ts";
 import { KithGateway } from "../src/index.ts";
 import { resetSettings } from "./reset-settings.ts";
@@ -195,7 +195,7 @@ describe("writes", () => {
     }
   });
 
-  it("reads its person from the header @srdtown/kith sends", () => {
+  it("reads its person from the header @kithtown/client sends", () => {
     expect(VIEWER_HEADER).toBe(KITH_VIEWER_HEADER);
   });
 

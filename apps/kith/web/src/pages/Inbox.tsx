@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Button } from "@srdtown/ui/react/button";
-import { Confirm } from "@srdtown/ui/react/confirm";
-import { InboxItem as Item } from "@srdtown/ui/react/inbox-item";
-import { Status, type StatusTone } from "@srdtown/ui/react/status";
+import { Button } from "@kithtown/ui/react/button";
+import { Confirm } from "@kithtown/ui/react/confirm";
+import { InboxItem as Item } from "@kithtown/ui/react/inbox-item";
+import { Status, type StatusTone } from "@kithtown/ui/react/status";
 import { useCircles, useDoor, useGmCall, useInbox, useRecap, useSuggestionRead, type InboxItem } from "../api.ts";
 import { ago, asOf, isoDay, onDay, stamp } from "../format.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";

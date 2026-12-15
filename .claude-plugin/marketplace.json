@@ -1,22 +1,22 @@
 {
-  "name": "srdtown",
+  "name": "kithtown",
   "owner": {
     "name": "JRVS.works",
     "url": "https://jrvs.works"
   },
   "metadata": {
     "description": "The shared agent layer for JRVS.works repos: subagents, skills and hooks every repo enables",
-    "version": "0.2.0"
+    "version": "1.0.0"
   },
   "plugins": [
     {
-      "name": "srdtown",
-      "source": "./plugins/srdtown",
+      "name": "kithtown",
+      "source": "./plugins/kithtown",
       "description": "Shared subagents (rules lookup, gate fixer, design reviewer), skills (open a PR, stack PRs, site operations) and hooks (session install, generated-file guard, typecheck) for JRVS.works repos",
-      "homepage": "https://srd.town",
-      "repository": "https://github.com/SRD-town/srdtown",
+      "homepage": "https://dev.kith.town",
+      "repository": "https://github.com/kith-town/kith-town",
       "license": "MIT",
-      "keywords": ["srdtown", "jrvs-works", "agents", "hooks", "bun", "cloudflare-workers"],
+      "keywords": ["kithtown", "jrvs-works", "agents", "hooks", "bun", "cloudflare-workers"],
       "category": "development"
     }
   ]

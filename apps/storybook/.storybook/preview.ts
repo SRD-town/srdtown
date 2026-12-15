@@ -1,8 +1,8 @@
-// Every story wears srd.town's Sage theme; the toolbar switches day and night.
+// Every story wears dev.kith.town's Sage theme; the toolbar switches day and night.
 import '@fontsource/familjen-grotesk/400.css'
 import '@fontsource/familjen-grotesk/700.css'
 import '@fontsource/ibm-plex-mono/400.css'
-import '@srdtown/ui/themes/sage.css'
+import '@kithtown/ui/themes/sage.css'
 import type { Preview } from '@storybook/web-components-vite'
 
 const preview: Preview = {

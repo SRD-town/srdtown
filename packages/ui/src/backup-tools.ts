@@ -1,13 +1,13 @@
 // <st-backup-tools>: Import and Export all for a list a player keeps in this
 // browser (characters, campaigns), beside the list's title. It reads the file
 // a player picks and says what happened; the site turns the file into
-// entries and writes the export (`@srdtown/worker/backup` has the format).
+// entries and writes the export (`@kithtown/worker/backup` has the format).
 //
 //   tools.importer = text => addFromFile(text)   // returns what was added, in words
 //   tools.addEventListener('st-export', () => download(...))
 //
 // An importer that cannot use a file throws an error named `ImportError`
-// (as `@srdtown/worker/backup`'s), whose message the player reads. Anything
+// (as `@kithtown/worker/backup`'s), whose message the player reads. Anything
 // else it throws is a fault: the player reads `failed`, and the element fires
 // `st-import-error` with the error, for the site's error reports. The status
 // line is always there, so a screen reader hears it: empty and out of the

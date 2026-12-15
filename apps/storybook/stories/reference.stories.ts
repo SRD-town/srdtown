@@ -1,10 +1,10 @@
-// Reference entries for an invented game, Lanternfall: SRD.town ships no game text.
-import '@srdtown/ui/citation'
-import '@srdtown/ui/entity-card'
-import '@srdtown/ui/note'
-import '@srdtown/ui/prose'
-import '@srdtown/ui/stack'
-import '@srdtown/ui/stat-block'
+// Reference entries for an invented game, Lanternfall: Kith.town ships no game text.
+import '@kithtown/ui/citation'
+import '@kithtown/ui/entity-card'
+import '@kithtown/ui/note'
+import '@kithtown/ui/prose'
+import '@kithtown/ui/stack'
+import '@kithtown/ui/stat-block'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { html } from 'lit'
 

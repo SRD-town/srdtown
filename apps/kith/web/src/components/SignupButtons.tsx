@@ -11,7 +11,7 @@ import {
 } from "../signin.ts";
 import { InterestByName } from "./InterestByName.tsx";
 import { GetJarvis } from "./GetJarvis.tsx";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 
 const MINE: Record<NonNullable<Listing["mine"]>, string> = {
   in: "You're in",

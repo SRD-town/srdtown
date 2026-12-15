@@ -1,18 +1,18 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
-    "SRDTOWN_HOOKS_OFF": "typecheck"
+    "KITHTOWN_HOOKS_OFF": "typecheck"
   },
   "extraKnownMarketplaces": {
-    "srdtown": {
+    "kithtown": {
       "source": {
         "source": "github",
-        "repo": "SRD-town/srdtown"
+        "repo": "kith-town/kith-town"
       }
     }
   },
   "enabledPlugins": {
-    "srdtown@srdtown": true
+    "kithtown@kithtown": true
   },
   "permissions": {
     "allow": [

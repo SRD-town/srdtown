@@ -3,8 +3,8 @@
 // Svelte's markup. Import it once for types, and each element for its tag:
 //
 //   <script>
-//     import '@srdtown/ui/search'
-//     import type {} from '@srdtown/ui/svelte'
+//     import '@kithtown/ui/search'
+//     import type {} from '@kithtown/ui/svelte'
 //   </script>
 //   <st-search filter results={items} onst-select={e => go(e.detail.result)} />
 import type { HTMLAttributes } from 'svelte/elements'
@@ -301,7 +301,7 @@ declare module 'svelte/elements' {
       readonly target?: string
       readonly variant?: StampVariant
     }
-    'st-srdtown-stamp': Base & {
+    'st-kithtown-stamp': Base & {
       readonly href?: string
       readonly target?: string
       readonly 'mark-only'?: boolean

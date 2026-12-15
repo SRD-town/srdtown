@@ -1,16 +1,16 @@
-# @srdtown/rules
+# @kithtown/rules
 
 One package for a game's private rules text: extract the PDFs, find a rule with its page, and check a site's data against the books. It holds no rules text: each site points it at its own private rules repo.
 
 - `extractAll`, `extractPdf`: write `extracted/<book>.txt` (poppler's reading order) and `extracted/raw/<book>.txt` (content-stream order) from the PDFs, with a `<!-- page N -->` marker before each page. Needs `pdftotext`.
-- `extractRules`, `manifestTargets`, `unlistedTarget`, `extractTargets`: extract as a rules repo's `manifest.json` lists its PDFs (each entry's `text` and `raw` paths; a PDF on disk it doesn't list yet goes beside its listed neighbours). It writes only those files and deletes nothing, so a transcribed errata beside them stays; a listed PDF that isn't pulled is skipped. `srdtown-rules extract --manifest` uses it; without the flag, `extractAll`.
+- `extractRules`, `manifestTargets`, `unlistedTarget`, `extractTargets`: extract as a rules repo's `manifest.json` lists its PDFs (each entry's `text` and `raw` paths; a PDF on disk it doesn't list yet goes beside its listed neighbours). It writes only those files and deletes nothing, so a transcribed errata beside them stays; a listed PDF that isn't pulled is skipped. `kithtown-rules extract --manifest` uses it; without the flag, `extractAll`.
 - `findExtractDir`: finds the extract (`$RULES_EXTRACT_DIR`, `rules/extracted`, the main checkout's, or a sibling rules repo's).
 - `splitPages`, `readPages`: page number to text.
 - `fold`, `joinWraps`: typography folded and line wraps joined, so a term matches across a line break.
 - `findHits`, `formatHit`, `termPattern`, `snippets`: term search that cites `Book p.N`.
 - `pickLatest`: which extract file is which book, latest edition first.
 
-## The fidelity check (`@srdtown/rules/fidelity`)
+## The fidelity check (`@kithtown/rules/fidelity`)
 
 A site that copies rules text word for word holds every string to the books, and records a verdict for each in a lock that holds no book text, so CI can check it without the books.
 
@@ -22,7 +22,7 @@ A site that copies rules text word for word holds every string to the books, and
 - `runLockGate`: the CI gate. It fails on a string with no verdict for its current text, a stale or malformed entry, or a drift count off its baseline.
 
 ```ts
-import { collectProse, loadLibrary, verifyProse } from '@srdtown/rules/fidelity'
+import { collectProse, loadLibrary, verifyProse } from '@kithtown/rules/fidelity'
 ```
 
 ## CLI
@@ -30,12 +30,12 @@ import { collectProse, loadLibrary, verifyProse } from '@srdtown/rules/fidelity'
 Once the package is a dependency of the site:
 
 ```bash
-bunx srdtown-rules find ember die --dir=../example-rules/extracted
-bunx srdtown-rules extract rules
+bunx kithtown-rules find ember die --dir=../example-rules/extracted
+bunx kithtown-rules extract rules
 ```
 
 ```ts
-import { findHits, formatHit } from '@srdtown/rules'
+import { findHits, formatHit } from '@kithtown/rules'
 ```
 
-MIT. Part of [SRD.town](https://srd.town).
+MIT. Part of [Kith.town](https://dev.kith.town).

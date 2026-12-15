@@ -24,7 +24,7 @@ import type { StField } from '../src/field'
 import '../src/field'
 import '../src/footer'
 import '../src/jrvs-works-stamp'
-import '../src/srdtown-stamp'
+import '../src/kithtown-stamp'
 import '../src/note'
 import '../src/offline-banner'
 import type { StPopover } from '../src/popover'
@@ -2067,35 +2067,35 @@ describe('account, app and footer', () => {
     expect(link?.getAttribute('target')).toBe('_blank')
     expect(link?.getAttribute('rel')).toBe('noopener')
     const footer = await mount('<st-footer stamp-target="_blank"></st-footer>')
-    for (const tag of ['st-srdtown-stamp', 'st-jrvs-works-stamp']) {
+    for (const tag of ['st-kithtown-stamp', 'st-jrvs-works-stamp']) {
       const stamp = shadow(footer).querySelector(tag) as LitElement
       await stamp.updateComplete
       expect(shadow(stamp).querySelector('a')?.getAttribute('target')).toBe('_blank')
     }
   })
 
-  test('st-footer carries the SRD.town stamp, between the slotted stamps and JRVS.works', async () => {
+  test('st-footer carries the Kith.town stamp, between the slotted stamps and JRVS.works', async () => {
     const footer = await mount('<st-footer><a href="/about/">About</a></st-footer>')
     const row = shadow(footer).querySelector('.stamps')
     expect([...(row?.children ?? [])].map(child => child.localName)).toEqual([
       'slot',
-      'st-srdtown-stamp',
+      'st-kithtown-stamp',
       'st-jrvs-works-stamp'
     ])
-    const stamp = shadow(footer).querySelector('st-srdtown-stamp') as LitElement
+    const stamp = shadow(footer).querySelector('st-kithtown-stamp') as LitElement
     await stamp.updateComplete
     const link = shadow(stamp).querySelector('a')
-    expect(link?.getAttribute('href')).toBe('https://srd.town')
-    expect(link?.getAttribute('aria-label')).toBe('SRD.town')
+    expect(link?.getAttribute('href')).toBe('https://dev.kith.town')
+    expect(link?.getAttribute('aria-label')).toBe('Kith.town')
     expect(shadow(stamp).querySelector('svg')?.getAttribute('fill-rule')).toBe('evenodd')
     expect(shadow(stamp).querySelectorAll('path').length).toBe(2)
   })
 
-  test('st-srdtown-stamp mark-only drops the name', async () => {
-    const stamp = await mount('<st-srdtown-stamp mark-only></st-srdtown-stamp>')
+  test('st-kithtown-stamp mark-only drops the name', async () => {
+    const stamp = await mount('<st-kithtown-stamp mark-only></st-kithtown-stamp>')
     expect(shadow(stamp).querySelectorAll('path').length).toBe(1)
     expect(shadow(stamp).querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 64 64')
-    expect(shadow(stamp).querySelector('a')?.getAttribute('aria-label')).toBe('SRD.town')
+    expect(shadow(stamp).querySelector('a')?.getAttribute('aria-label')).toBe('Kith.town')
   })
 
   test('st-account-menu offers sign-in when signed out, and a menu when signed in', async () => {

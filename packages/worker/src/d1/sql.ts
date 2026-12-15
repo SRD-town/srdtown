@@ -1,7 +1,7 @@
 /**
  * The slice of D1 the kit's server code uses. Typed here rather than from
  * `@cloudflare/workers-types`, so a test hands in `bun:sqlite`
- * (`@srdtown/worker/d1/testing`) and a site's D1 binding fits as it is.
+ * (`@kithtown/worker/d1/testing`) and a site's D1 binding fits as it is.
  */
 
 export type SqlValue = string | number | null

@@ -3,8 +3,8 @@
 For every agent working here: Claude Code sessions, cloud threads, routines, bots.
 `CLAUDE.md` is a one-line `@AGENTS.md` shim; edit this file, never the shim.
 
-Kith lives in the srdtown repo as `apps/kith` (with `web/` and `cms/` beside its
-Worker), next to the kit it is built on. Its site takes `@srdtown/ui` from the workspace
+Kith lives in the kithtown repo as `apps/kith` (with `web/` and `cms/` beside its
+Worker), next to the kit it is built on. Its site takes `@kithtown/ui` from the workspace
 (`workspace:*`), so a kit change and Kith's use of it land, and deploy, together. The repo root's `AGENTS.md` covers the
 kit; this file covers Kith. Kith's history before the move, and its issues, stay
 in the archived [jrvs-works/kith-town](https://github.com/jrvs-works/kith-town).
@@ -107,7 +107,7 @@ bun run test         # builds the site, then vitest
 
 ## Agent tooling
 
-- The srdtown plugin's skills (`stack` cuts a phase as stacked PRs) and, in
+- The kithtown plugin's skills (`stack` cuts a phase as stacked PRs) and, in
   `.claude/skills/`, Kith's own `cutover` (phase 0's one-sitting cutover).
 - No MCP servers are declared. Prefer a hosted connector (a remote endpoint added by
   URL) to a local stdio server, and keep any secret it needs in 1Password under
@@ -118,7 +118,7 @@ bun run test         # builds the site, then vitest
 ## How work lands
 
 A phase is cut as a stack of small PRs, reviewed and merged bottom-first:
-the srdtown plugin's `stack` skill is the workflow, `docs/PHASE-1-STACK.md` is phase 1's
+the kithtown plugin's `stack` skill is the workflow, `docs/PHASE-1-STACK.md` is phase 1's
 slicing, and `bun run stack -- status p1` is where the chain's state lives.
 
 ## Shipping

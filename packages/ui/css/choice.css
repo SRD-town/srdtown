@@ -1,5 +1,5 @@
 /*
- * @srdtown/ui native choices: the kit's look for a site's own checkbox or
+ * @kithtown/ui native choices: the kit's look for a site's own checkbox or
  * radio inside <st-checkbox native> or <st-radio native>. A page stylesheet,
  * not the element's, so a server-rendered page is styled before any script
  * runs and nothing moves when the element upgrades. Every selector is wrapped

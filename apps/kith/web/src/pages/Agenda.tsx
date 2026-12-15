@@ -6,9 +6,9 @@ import { asOf, inDays, isoDay, time } from "../format.ts";
 import { signInHref } from "../signin.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { ToTable } from "../components/To.tsx";
-import { Button } from "@srdtown/ui/react/button";
-import { Month } from "@srdtown/ui/react/month";
-import { Segmented } from "@srdtown/ui/react/segmented";
+import { Button } from "@kithtown/ui/react/button";
+import { Month } from "@kithtown/ui/react/month";
+import { Segmented } from "@kithtown/ui/react/segmented";
 
 const SCOPES = [
   { value: "mine", label: "Your games" },

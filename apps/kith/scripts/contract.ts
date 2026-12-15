@@ -1,6 +1,6 @@
 /**
  * Kith's /v1 contract, written into the package other products install
- * (`packages/kith`): `openapi.json`, from the routes' own schemas, and
+ * (`packages/client`): `openapi.json`, from the routes' own schemas, and
  * `src/v1.generated.ts`, its types. `--check` fails when either is stale,
  * which `bun run kith:check` runs, so the package can't drift from the Worker.
  *
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
 import { v1Routes } from "../src/api/v1/routes.ts";
 
-const pkg = (path: string) => fileURLToPath(new URL(`../../../packages/kith/${path}`, import.meta.url).href);
+const pkg = (path: string) => fileURLToPath(new URL(`../../../packages/client/${path}`, import.meta.url).href);
 const files = { doc: pkg("openapi.json"), types: pkg("src/v1.generated.ts") };
 
 const response = await v1Routes().request("/openapi.json", {}, {} as never);
@@ -24,15 +24,15 @@ const types = banner + astToString(await openapiTS(JSON.parse(doc), { exportType
 
 if (process.argv.includes("--check")) {
   const stale = [];
-  if ((await readFile(files.doc, "utf8").catch(() => "")) !== doc) stale.push("packages/kith/openapi.json");
-  if ((await readFile(files.types, "utf8").catch(() => "")) !== types) stale.push("packages/kith/src/v1.generated.ts");
+  if ((await readFile(files.doc, "utf8").catch(() => "")) !== doc) stale.push("packages/client/openapi.json");
+  if ((await readFile(files.types, "utf8").catch(() => "")) !== types) stale.push("packages/client/src/v1.generated.ts");
   if (stale.length) {
-    console.error(`Kith's /v1 contract has drifted from ${stale.join(" and ")}: run bun run --filter kith contract (and, once @srdtown/kith is public, add a changeset for it).`);
+    console.error(`Kith's /v1 contract has drifted from ${stale.join(" and ")}: run bun run --filter kith contract (and, once @kithtown/client is public, add a changeset for it).`);
     process.exit(1);
   }
-  console.log("Kith's /v1 contract matches @srdtown/kith.");
+  console.log("Kith's /v1 contract matches @kithtown/client.");
 } else {
   await writeFile(files.doc, doc);
   await writeFile(files.types, types);
-  console.log("Wrote packages/kith/openapi.json and src/v1.generated.ts.");
+  console.log("Wrote packages/client/openapi.json and src/v1.generated.ts.");
 }

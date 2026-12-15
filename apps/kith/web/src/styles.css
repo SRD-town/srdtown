@@ -38,7 +38,7 @@
   --gutter: 18px;
 
   /*
-   * The kit's roles (@srdtown/ui reads only these), filled from the tokens
+   * The kit's roles (@kithtown/ui reads only these), filled from the tokens
    * above so its buttons, segments and footer wear Lantern.
    */
   --st-ground: var(--page);
@@ -587,7 +587,7 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) { padding-bottom: calc(
 .notice.error > p { margin: 0; }
 
 /*
- * The site footer (st-footer from the kit): Kith's links and the SRD.town and
+ * The site footer (st-footer from the kit): Kith's links and the Kith.town and
  * JRVS.works stamps on one slim line, no taller than the links themselves.
  */
 /* No scrolling a page does not need (Jrvs): the app is at least one screen tall
@@ -602,11 +602,11 @@ st-footer.site-footer::part(note) { display: none; }
 st-footer.site-footer::part(stamps) { margin-left: auto; }
 st-footer.site-footer :is(a) { font-size: 13px; color: var(--muted); }
 /* In the slideshow's bottom bar the stamp sits on the way-in row, shorter than its button. */
-st-srdtown-stamp.show-made, st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
-st-srdtown-stamp.show-made-narrow { display: none; }
+st-kithtown-stamp.show-made, st-jrvs-works-stamp.show-made { height: 24px; margin-right: 8px; color: var(--text); }
+st-kithtown-stamp.show-made-narrow { display: none; }
 @media (max-width: 640px) {
-  st-srdtown-stamp.show-made-wide { display: none; }
-  st-srdtown-stamp.show-made-narrow { display: inline-block; }
+  st-kithtown-stamp.show-made-wide { display: none; }
+  st-kithtown-stamp.show-made-narrow { display: inline-block; }
 }
 /* The one-screen slideshow carries the stamp in its own bottom bar instead. */
 html.no-scroll st-footer.site-footer, body:has(.show) st-footer.site-footer { display: none; }

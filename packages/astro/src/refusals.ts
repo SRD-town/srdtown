@@ -82,7 +82,7 @@ export class BuildRefusal extends Error {
     const shown = problems.slice(0, 25)
     const more =
       problems.length > shown.length ? `\n- …and ${problems.length - shown.length} more` : ''
-    super(`[srdtown] refusing to finish the build:\n- ${shown.join('\n- ')}${more}`)
+    super(`[kithtown] refusing to finish the build:\n- ${shown.join('\n- ')}${more}`)
     this.name = 'BuildRefusal'
     this.problems = problems
   }
@@ -215,7 +215,7 @@ export function linksIn(html: string): string[] {
  */
 export function sitePath(link: string, pageRoute: string, site?: string): string | null {
   if (link === '' || link.startsWith('#')) return null
-  const base = new URL(pageRoute, 'http://srdtown.invalid')
+  const base = new URL(pageRoute, 'http://kithtown.invalid')
   let url: URL
   try {
     url = new URL(link, base)

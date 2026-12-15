@@ -24,14 +24,14 @@ duality.town to it is their own work, later.
 - **No browser, no origin.** The write guard's origin check is for browsers; a
   binding has none, so the gateway skips it but still wants JSON. Links in its
   answers point at `PUBLIC_ORIGIN`, not at the binding.
-- **The client.** `@srdtown/kith`'s `kithGateway(env.KITH, discordId)` is
+- **The client.** `@kithtown/client`'s `kithGateway(env.KITH, discordId)` is
   `kithClient` aimed at the binding.
 
 ## The slices
 
 | Slice | What lands |
 | --- | --- |
-| g1 | `KithGateway`, its site list and its write list; `/v1` takes its viewer from a door; `kithGateway` in `@srdtown/kith`. |
+| g1 | `KithGateway`, its site list and its write list; `/v1` takes its viewer from a door; `kithGateway` in `@kithtown/client`. |
 
 ## Known, for later
 

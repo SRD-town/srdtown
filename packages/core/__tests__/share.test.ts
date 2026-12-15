@@ -8,7 +8,7 @@ import {
   shareSlug,
   VISIBILITIES,
   visibilityOf
-} from '@srdtown/core'
+} from '@kithtown/core'
 
 const ID = '0a1b2c3d-4e5f-4789-abcd-ef0123456789'
 

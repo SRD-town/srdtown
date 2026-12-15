@@ -10,8 +10,8 @@
     "includes": [
       "**",
       "!apps/kith",
-      "!packages/kith/openapi.json",
-      "!packages/kith/src/v1.generated.ts",
+      "!packages/client/openapi.json",
+      "!packages/client/src/v1.generated.ts",
       "!**/dist",
       "!**/coverage",
       "!**/*.d.ts",
@@ -61,12 +61,12 @@
             "patterns": [
               {
                 "group": [
-                  "@srdtown/*/src",
-                  "@srdtown/*/src/**",
-                  "@srdtown/*/dist",
-                  "@srdtown/*/dist/**"
+                  "@kithtown/*/src",
+                  "@kithtown/*/src/**",
+                  "@kithtown/*/dist",
+                  "@kithtown/*/dist/**"
                 ],
-                "message": "Import a published entry point (e.g. @srdtown/core), never a package's src/ or dist/."
+                "message": "Import a published entry point (e.g. @kithtown/core), never a package's src/ or dist/."
               }
             ]
           }

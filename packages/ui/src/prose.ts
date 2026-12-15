@@ -1,7 +1,7 @@
 // <st-prose>: long-form text (a rules section, an article, a note) styled
 // from the role tokens. It renders no shadow root: its content stays in the
 // page, so a site's markdown output, term links and search highlighting work
-// on it as they would anywhere. The element adopts @srdtown/ui/prose.css into
+// on it as they would anywhere. The element adopts @kithtown/ui/prose.css into
 // its document (or shadow root) once; link that file too for server-rendered
 // pages.
 import sheetText from '../css/prose.css' with { type: 'text' }

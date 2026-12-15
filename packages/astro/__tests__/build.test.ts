@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'astro'
-import srdtown, { BuildRefusal, type SrdTownOptions } from '../src'
+import kithtown, { BuildRefusal, type KithTownOptions } from '../src'
 import { game } from './game'
 
 // No telemetry from a test build.
@@ -23,8 +23,8 @@ const files = (): [string, string][] => [
 ]
 
 /** Builds the invented fixture site with the integration; returns its output folder. */
-async function buildSite(options: Partial<SrdTownOptions<string>> = {}): Promise<string> {
-  const outDir = await mkdtemp(join(tmpdir(), 'srdtown-astro-build-'))
+async function buildSite(options: Partial<KithTownOptions<string>> = {}): Promise<string> {
+  const outDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-build-'))
   outs.push(outDir)
   await build({
     root: ROOT,
@@ -34,7 +34,7 @@ async function buildSite(options: Partial<SrdTownOptions<string>> = {}): Promise
     trailingSlash: 'always',
     build: { format: 'directory' },
     integrations: [
-      srdtown({
+      kithtown({
         game,
         info: { api: { version: 1, path: '/api/v1' } },
         llms: { title: 'Lantern Hollow', summary: 'An invented game.', sections: [] },
@@ -54,7 +54,7 @@ async function buildSite(options: Partial<SrdTownOptions<string>> = {}): Promise
 
 const read = (dir: string, path: string): Promise<string> => readFile(join(dir, path), 'utf8')
 
-describe('an Astro build with srdtown()', () => {
+describe('an Astro build with kithtown()', () => {
   test('writes info, llms.txt, the site files, previews, the sitemap and the redirect', async () => {
     const out = await buildSite()
     const info = JSON.parse(await read(out, 'api/info.json'))
@@ -104,13 +104,13 @@ describe('an Astro build with srdtown()', () => {
   }, 60_000)
 
   test('a home page from public/ counts as the home page', async () => {
-    const outDir = await mkdtemp(join(tmpdir(), 'srdtown-astro-build-'))
+    const outDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-build-'))
     outs.push(outDir)
     await build({
       root: fileURLToPath(new URL('./fixture-public/', import.meta.url)),
       outDir,
       logLevel: 'silent',
-      integrations: [srdtown({ game, sitemap: false })]
+      integrations: [kithtown({ game, sitemap: false })]
     })
     expect(await read(outDir, 'api/info.json')).toContain('"lantern-hollow"')
   }, 60_000)
@@ -125,7 +125,7 @@ describe('an Astro build with srdtown()', () => {
   }, 60_000)
 
   test("a site with no game: llms.txt from its own text, with the sitemap's pages", async () => {
-    const outDir = await mkdtemp(join(tmpdir(), 'srdtown-astro-build-'))
+    const outDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-build-'))
     outs.push(outDir)
     await build({
       root: ROOT,
@@ -136,7 +136,7 @@ describe('an Astro build with srdtown()', () => {
       build: { format: 'directory' },
       redirects: { '/old-spells/': '/spells/lantern-light/' },
       integrations: [
-        srdtown({
+        kithtown({
           game: tool,
           info: false,
           llms: { text: '# Tool\n\n> A tool.\n\n', pages: 'Pages' },
@@ -145,7 +145,7 @@ describe('an Astro build with srdtown()', () => {
           refuse: { deadLinks: { allow: ['/api/'] } }
         }),
         // Adds, at setup, an integration that writes /llms.txt, as Starlight
-        // does with starlight-page-actions: it lands after anything srdtown() added.
+        // does with starlight-page-actions: it lands after anything kithtown() added.
         {
           name: 'adds-a-writer',
           hooks: {
@@ -177,7 +177,7 @@ describe('an Astro build with srdtown()', () => {
   test('refuses a file another integration wrote unless it is replaced', async () => {
     const error = await build({
       root: ROOT,
-      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      outDir: await mkdtemp(join(tmpdir(), 'kithtown-astro-build-')),
       site: 'https://tool.example',
       logLevel: 'silent',
       integrations: [
@@ -189,7 +189,7 @@ describe('an Astro build with srdtown()', () => {
             }
           }
         },
-        srdtown({ game: tool, info: false, llms: '# Tool\n', refuse: false })
+        kithtown({ game: tool, info: false, llms: '# Tool\n', refuse: false })
       ]
     }).catch((e: unknown) => e)
     expect((error as BuildRefusal).problems).toEqual([
@@ -200,9 +200,9 @@ describe('an Astro build with srdtown()', () => {
   test('refuses replaces naming a file the integration does not write', async () => {
     const error = await build({
       root: ROOT,
-      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      outDir: await mkdtemp(join(tmpdir(), 'kithtown-astro-build-')),
       logLevel: 'silent',
-      integrations: [srdtown({ game, replaces: ['/llms.txt'] })]
+      integrations: [kithtown({ game, replaces: ['/llms.txt'] })]
     }).catch((e: unknown) => e)
     expect((error as BuildRefusal).problems).toEqual([
       'replaces names "/llms.txt", which the integration does not write (it writes /api/info.json)'
@@ -212,11 +212,11 @@ describe('an Astro build with srdtown()', () => {
   test('refuses a file another integration writes over afterwards, unless it is replaced', async () => {
     const error = await build({
       root: ROOT,
-      outDir: await mkdtemp(join(tmpdir(), 'srdtown-astro-build-')),
+      outDir: await mkdtemp(join(tmpdir(), 'kithtown-astro-build-')),
       site: 'https://tool.example',
       logLevel: 'silent',
       integrations: [
-        srdtown({ game: tool, info: false, llms: '# Tool\n', refuse: { deadLinks: false } }),
+        kithtown({ game: tool, info: false, llms: '# Tool\n', refuse: { deadLinks: false } }),
         {
           name: 'writes-llms',
           hooks: {

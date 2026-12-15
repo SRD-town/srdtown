@@ -1,5 +1,5 @@
 ---
-// srd.town is one page: what the SRD.town framework is, a live specimen that
+// dev.kith.town is one page: what the Kith.town framework is, a live specimen that
 // wears every family site's theme, the sites built on it, where each package
 // runs, every package (its README opens in place), and the UI kit as an
 // embedded Storybook.
@@ -25,15 +25,15 @@ import '@fontsource/gabarito/latin-600.css'
 import '@fontsource/gabarito/latin-700.css'
 import '../styles/themes.css'
 import Roller from '@randsum/ui/astro/roller'
-import Button from '@srdtown/ui/astro/button'
-import Citation from '@srdtown/ui/astro/citation'
-import Cluster from '@srdtown/ui/astro/cluster'
-import EntityCard from '@srdtown/ui/astro/entity-card'
-import Note from '@srdtown/ui/astro/note'
-import Prose from '@srdtown/ui/astro/prose'
-import Segmented from '@srdtown/ui/astro/segmented'
-import Stack from '@srdtown/ui/astro/stack'
-import StatBlock from '@srdtown/ui/astro/stat-block'
+import Button from '@kithtown/ui/astro/button'
+import Citation from '@kithtown/ui/astro/citation'
+import Cluster from '@kithtown/ui/astro/cluster'
+import EntityCard from '@kithtown/ui/astro/entity-card'
+import Note from '@kithtown/ui/astro/note'
+import Prose from '@kithtown/ui/astro/prose'
+import Segmented from '@kithtown/ui/astro/segmented'
+import Stack from '@kithtown/ui/astro/stack'
+import StatBlock from '@kithtown/ui/astro/stat-block'
 import { marked } from 'marked'
 import Skyline from '../components/Skyline.astro'
 import Base from '../layouts/Base.astro'
@@ -53,7 +53,7 @@ const themes = [
   ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
 ]
 
-// The invented game the specimen shows: SRD.town ships no game text.
+// The invented game the specimen shows: Kith.town ships no game text.
 const keeper = [
   { label: 'Grit', value: 3 },
   { label: 'Wick', value: 2 },
@@ -62,8 +62,8 @@ const keeper = [
 ]
 
 // The framework package is every other package as a subpath: it heads the map.
-const framework = packages.find(pkg => pkg.slug === 'srdtown')
-const kit = packages.filter(pkg => pkg.slug !== 'srdtown')
+const framework = packages.find(pkg => pkg.slug === 'kithtown')
+const kit = packages.filter(pkg => pkg.slug !== 'kithtown')
 
 // A site's parts name packages by slug: refuse the build on one that names none.
 const slugs = new Set(kit.map(pkg => pkg.slug))
@@ -91,7 +91,7 @@ const map = layers.map(layer => ({
         bot and the server behind them. One TypeScript framework, one install.
       </p>
       <Cluster gap={3} align="center">
-        <pre class="install"><code>bun add srdtown</code></pre>
+        <pre class="install"><code>bun add kithtown</code></pre>
         <Button variant="primary" href={repo}>Source on GitHub</Button>
       </Cluster>
     </div>
@@ -130,10 +130,10 @@ const map = layers.map(layer => ({
   </section>
 
   <section id="family" aria-labelledby="family-h">
-    <h2 id="family-h">Built on SRD.town</h2>
+    <h2 id="family-h">Built on Kith.town</h2>
     <p>
       {family.length} sites run on the framework today. Each brings its own game, data and theme, and
-      takes the parts of SRD.town it needs: the rules sites run on nearly all of it.
+      takes the parts of Kith.town it needs: the rules sites run on nearly all of it.
     </p>
     <ul class="family">
       {family.map(site => (
@@ -164,7 +164,7 @@ const map = layers.map(layer => ({
         <span class="framework-name">{framework.name}</span>
         <span class="framework-does">
           The whole framework in one install: every package below as a subpath
-          (<code>srdtown/ui</code>, <code>srdtown/worker</code>), on one version. A site that needs one
+          (<code>kithtown/ui</code>, <code>kithtown/worker</code>), on one version. A site that needs one
           piece installs just that package.
         </span>
       </a>
@@ -216,7 +216,7 @@ const map = layers.map(layer => ({
     <iframe
       class="storybook"
       src="/storybook/?path=/story/reference--entity-card"
-      title="@srdtown/ui Storybook"
+      title="@kithtown/ui Storybook"
       loading="lazy"></iframe>
     <p><a href="/storybook/">Open Storybook</a></p>
   </section>

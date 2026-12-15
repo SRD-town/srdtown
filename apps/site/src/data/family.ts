@@ -1,4 +1,4 @@
-// What srd.town draws around the packages: where each one runs, and the sites
+// What dev.kith.town draws around the packages: where each one runs, and the sites
 // that wear the kit. Themes are in styles/themes.css, keyed by `theme`.
 
 export type Layer = 'page' | 'server' | 'under'
@@ -17,7 +17,7 @@ export const layers: readonly { readonly id: Layer; readonly name: string }[] = 
 
 /**
  * Where each package sits. A package missing here lands in Core with its own
- * description. The `srdtown` package is all of them, so it heads the map instead.
+ * description. The `kithtown` package is all of them, so it heads the map instead.
  */
 export const placements: Readonly<Record<string, Placement>> = {
   ui: { layer: 'page', does: 'Themeable web components' },
@@ -39,12 +39,12 @@ export interface FamilySite {
   readonly kind: string
   /** One sentence on what a visitor does there. */
   readonly pitch: string
-  /** The SRD.town packages it runs on, by slug. */
+  /** The Kith.town packages it runs on, by slug. */
   readonly parts: readonly string[]
 }
 
 /**
- * The sites built on SRD.town, each shown in its own theme. On a wide screen
+ * The sites built on Kith.town, each shown in its own theme. On a wide screen
  * the first two lead a row of their own and the rest share rows of three
  * (site.css).
  */
@@ -73,7 +73,7 @@ export const family: readonly FamilySite[] = [
     theme: 'kith',
     kind: 'Campaign hub',
     pitch:
-      'Campaigns and game days for a group, kept in one place and shown in Discord. Its API ships as @srdtown/kith.',
+      'Campaigns and game days for a group, kept in one place and shown in Discord. Its API ships as @kithtown/client.',
     parts: ['ui']
   },
   {
@@ -81,7 +81,7 @@ export const family: readonly FamilySite[] = [
     href: 'https://vellumhud.com/',
     theme: 'vellum',
     kind: 'Character HUD',
-    pitch: "A heads-up display for a character at the table, built from SRD.town's UI alone.",
+    pitch: "A heads-up display for a character at the table, built from Kith.town's UI alone.",
     parts: ['ui']
   },
   {
@@ -90,7 +90,7 @@ export const family: readonly FamilySite[] = [
     theme: 'randsum',
     kind: 'Dice',
     pitch:
-      "Dice notation and rollers; its UI extends SRD.town's, and the rules sites and srd.town roll with it.",
+      "Dice notation and rollers; its UI extends Kith.town's, and the rules sites and dev.kith.town roll with it.",
     parts: ['ui']
   }
 ]

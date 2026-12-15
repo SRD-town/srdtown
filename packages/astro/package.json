@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/astro",
+  "name": "@kithtown/astro",
   "description": "The Astro integration for SRD sites: one line in astro.config serves /api/info.json, llms.txt and the dataset API files, draws link previews, writes the sitemap, sets redirects, and refuses a broken build",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/astro"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",
@@ -51,8 +51,8 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
-    "@srdtown/api": "workspace:^",
-    "@srdtown/core": "workspace:^"
+    "@kithtown/api": "workspace:^",
+    "@kithtown/core": "workspace:^"
   },
   "peerDependencies": {
     "astro": "^7.4.0"

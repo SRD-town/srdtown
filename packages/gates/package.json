@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/gates",
+  "name": "@kithtown/gates",
   "description": "One registry for every check an SRD site runs: profiles, parallel runs and a pass/fail table, scan floors, rule sets with written exemptions, and the kit's hygiene gates",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/gates"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",
@@ -19,7 +19,7 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "srdtown-gates": "./dist/bin.js"
+    "kithtown-gates": "./dist/bin.js"
   },
   "exports": {
     ".": {

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useStopSign, useSuggestion } from "../api.ts";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "./SubmitButton.tsx";
 
 /**

@@ -2,7 +2,7 @@
 
 The plan for cutting [#7](https://github.com/jrvs-works/kith-town/issues/7) — issues
 #39–#42 — as thirteen stacked PRs. The workflow these follow is
-the srdtown plugin's `stack` skill; this file is only the slicing, and it is a
+the kithtown plugin's `stack` skill; this file is only the slicing, and it is a
 plan, not a contract: when a slice turns out wrong, change it here in the PR
 that diverged.
 

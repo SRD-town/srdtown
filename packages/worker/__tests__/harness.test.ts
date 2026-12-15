@@ -23,7 +23,7 @@ test('a batch is all or none', async () => {
 })
 
 test('a migrations folder is applied in name order', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'srdtown-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kithtown-'))
   writeFileSync(join(dir, '0002_more.sql'), 'alter table things add column size integer;')
   writeFileSync(join(dir, '0001_things.sql'), 'create table things (id text primary key);')
   const db = testDatabase({ migrations: dir })

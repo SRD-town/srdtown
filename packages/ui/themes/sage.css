@@ -1,9 +1,9 @@
 /*
- * Sage: the srd.town theme for @srdtown/ui. Sage ground, fern for actions,
+ * Sage: the dev.kith.town theme for @kithtown/ui. Sage ground, fern for actions,
  * rubric red for marks, Familjen Grotesk and IBM Plex Mono, a dot grid.
  * It sets only --st-* role tokens; the site loads the fonts.
  *
- *   <link rel="stylesheet" href="…/@srdtown/ui/themes/sage.css">
+ *   <link rel="stylesheet" href="…/@kithtown/ui/themes/sage.css">
  *
  * Light by default and dark when the system asks, on :root. Force one with
  * data-st-mode="light" or "dark" on <html> (or any element, for a section).

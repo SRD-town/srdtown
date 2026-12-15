@@ -15,7 +15,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    pre-push hook: run `bun run kith:check` at the repo root before you push.
 2. **On the PR:** three checks, all required to merge. They are the shared
    checks from [jrvs-works/ci](https://github.com/jrvs-works/ci) `@v1`, called
-   from the srdtown repo's `CI` workflow (`.github/workflows/ci.yml`), which
+   from the kithtown repo's `CI` workflow (`.github/workflows/ci.yml`), which
    runs the kit's check and then `bun run kith:check`.
    - `test / Test`: typecheck, tests and the site build.
    - `audit / Audit`: `bun audit`, failing only on advisories at `high` or
@@ -24,7 +24,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    - `review / Review`: every commit carries a matching, passing stamp. No
      model runs in CI; it proves a passing review was recorded for that exact
      diff, nothing more.
-3. **Merge:** squash, once green. The stack workflow (the srdtown plugin's `stack` skill)
+3. **Merge:** squash, once green. The stack workflow (the kithtown plugin's `stack` skill)
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's
@@ -52,7 +52,7 @@ schema and a Worker rollback never needs a schema rollback.
 ## Admin steps (Jrvs)
 
 These need repo admin, which an agent here doesn't have. They were written for
-the kith-town repo; in srdtown the deploy runs in the `kith` environment and the
+the kith-town repo; in kithtown the deploy runs in the `kith` environment and the
 health URL is fixed in `deploy-kith.yml`.
 
 1. **Rulesets.** Until 2026-11-21 `default-branch-protection` required a PR and

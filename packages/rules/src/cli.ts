@@ -1,7 +1,7 @@
 /**
- * `srdtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--raw] [--limit=N]`:
+ * `kithtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--raw] [--limit=N]`:
  * one line per passage, `Book p.N: …snippet…`, across every text in the extract.
- * `srdtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
+ * `kithtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
  * poppler); with `--manifest`, where the repo's `manifest.json` says.
  *
  * A site that labels its books or narrows the search wraps `runFind` with its own `texts`.
@@ -13,8 +13,8 @@ import { findHits, formatHit, type SearchText } from './find'
 import { joinWraps } from './fold'
 
 const USAGE =
-  'Usage: srdtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--raw] [--limit=N]\n' +
-  '       srdtown-rules extract [rules dir] [--manifest]'
+  'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--raw] [--limit=N]\n' +
+  '       kithtown-rules extract [rules dir] [--manifest]'
 
 /** What `runFind` reads and prints through. */
 export interface FindOptions {

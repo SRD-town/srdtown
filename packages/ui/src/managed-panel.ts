@@ -1,7 +1,7 @@
 // <st-managed-panel>: a table managed on Kith, shown on a game site's table
 // page: its name (linking to it on Kith), when it next plays, a line of facts
 // (who is in, a note), and the buttons that answer for the signed-in player.
-// The site fills it from KithGateway (`managedTable` in @srdtown/kith) and
+// The site fills it from KithGateway (`managedTable` in @kithtown/client) and
 // leaves it out when Kith can't be reached, so the table plays on without it.
 //
 //   <st-managed-panel heading="The Hollow Crown" href="https://kith.town/table/campaign/42"

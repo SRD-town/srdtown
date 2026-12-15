@@ -1,6 +1,6 @@
 # Stacking Kith PRs
 
-Kith's specifics for the srdtown plugin's `stack` skill. The skill reads this
+Kith's specifics for the kithtown plugin's `stack` skill. The skill reads this
 page first and lets it win where they differ.
 
 ## Branches and plans

@@ -11,7 +11,7 @@
  */
 
 /** The header the Worker sets to the member it signed in. */
-export const MEMBER_HEADER = 'x-srdtown-member'
+export const MEMBER_HEADER = 'x-kithtown-member'
 
 /**
  * A keep-alive the browser sends. Register the answer in the room's
