@@ -1317,7 +1317,7 @@
 
     "jju": ["jju@1.4.0", "", {}, "sha512-8wb9Yw966OSxApiCt0K3yNJL8pnNeIv+OEq2YMidz4FKP6nonSRoOXc80iXY4JaN2FC11B9qsNmDsm+ZOfMROA=="],
 
-    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#4ab9196", { "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs" } }, "jrvs-works-ci-4ab9196", "sha512-FO4A+AVo5iCHsn0XJvWKmIaSRka3QaIlhNRrkvu9GgqpSXCEecq0P7Xu9y7ym+Wi/rQ1zgwZqWxwUrL23Mtyqw=="],
+    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#ab81a87", { "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs" } }, "jrvs-works-ci-ab81a87", "sha512-q3B6AeTqN80Vvy5K0XIcPI4rjl7/GCq5DoGw0n+yHRDTpxlEUaqOg+7kTuMFTsa+2dHuF5/avXZaBhssrGkDQg=="],
 
     "js-levenshtein": ["js-levenshtein@1.1.6", "", {}, "sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g=="],
 
