@@ -11,7 +11,7 @@ bun add kithtown
 | `kithtown` | `@kithtown/core` |
 | `kithtown/api`, `kithtown/api/node` | `@kithtown/api` |
 | `kithtown/astro`, `kithtown/astro/head`, `kithtown/astro/headers`, `kithtown/astro/urlset`, `kithtown/astro/Head.astro` | `@kithtown/astro` |
-| `kithtown/bot` | `@kithtown/bot` |
+| `kithtown/bot`, `kithtown/bot/credit`, `kithtown/bot/stop-sign` | `@kithtown/bot` |
 | `kithtown/gates`, `kithtown/gates/workers-builds` | `@kithtown/gates` |
 | `kithtown/kith`, `kithtown/kith/openapi.json` | `@kithtown/client` |
 | `kithtown/rules`, `kithtown/rules/fidelity` | `@kithtown/rules` |

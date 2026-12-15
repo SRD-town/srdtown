@@ -30,6 +30,12 @@
         "types": "./dist/stop-sign.d.ts",
         "default": "./dist/stop-sign.js"
       }
+    },
+    "./credit": {
+      "import": {
+        "types": "./dist/credit.d.ts",
+        "default": "./dist/credit.js"
+      }
     }
   },
   "dependencies": {
