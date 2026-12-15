@@ -6,3 +6,8 @@ rules:
       policies:
         "jrvs-works/*": ref-pin
         "*": hash-pin
+  # The shared Deploy runs on main's green CI and checks out no PR code.
+  dangerous-triggers:
+    ignore:
+      - deploy-kith.yml
+      - deploy-site.yml
