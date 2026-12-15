@@ -1,10 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { mintFeedToken } from "../db/users.ts";
-import { InvalidCampaign } from "./write.ts";
-import { circleIsStaging, stagingIsSettled } from "../projection/staging.ts";
-import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
+import { and, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { mintFeedToken } from '../db/users.ts'
+import { InvalidCampaign } from './write.ts'
+import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
+import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
 /**
  * The roster, edited from the console. Same shape as every other write here: the
@@ -20,41 +20,41 @@ async function ensureUser(env: Env, discordId: string): Promise<void> {
   await db(env)
     .insert(schema.users)
     .values({ discordId, feedToken: mintFeedToken() })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
 }
 
 export interface MemberInput {
-  userId: string;
-  role?: "gm" | "player";
-  characterName?: string | null;
+  userId: string
+  role?: 'gm' | 'player'
+  characterName?: string | null
   /** A ghost keeps the seat but is left out of everything that reaches the table (`ghosts.ts`). */
-  ghost?: boolean;
+  ghost?: boolean
 }
 
-const ROLES = ["gm", "player"] as const;
+const ROLES = ['gm', 'player'] as const
 
 export async function putMember(
   env: Env,
   campaignId: string,
   input: MemberInput,
-  actor: string,
+  actor: string
 ): Promise<void> {
-  if (!input.userId?.trim()) throw new InvalidCampaign("a roster row needs a Discord id");
+  if (!input.userId?.trim()) throw new InvalidCampaign('a roster row needs a Discord id')
   // The column has no CHECK behind it — `campaign_members` could have kept one,
   // but the type is the only thing standing between JSON and the row, and a type
   // does not survive `await c.req.json()`. "OWNER" used to be stored happily.
   if (input.role !== undefined && !ROLES.includes(input.role)) {
-    throw new InvalidCampaign(`a roster role is gm or player — not ${JSON.stringify(input.role)}`);
+    throw new InvalidCampaign(`a roster role is gm or player — not ${JSON.stringify(input.role)}`)
   }
 
   const campaign = await db(env)
     .select({ id: schema.campaigns.id })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  if (!campaign) throw new InvalidCampaign(`no campaign ${campaignId}`);
+    .get()
+  if (!campaign) throw new InvalidCampaign(`no campaign ${campaignId}`)
 
-  await ensureUser(env, input.userId);
+  await ensureUser(env, input.userId)
 
   const before = await db(env)
     .select()
@@ -62,31 +62,37 @@ export async function putMember(
     .where(
       and(
         eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.userId, input.userId),
-      ),
+        eq(schema.campaignMembers.userId, input.userId)
+      )
     )
-    .get();
+    .get()
 
   // A GM runs the table, so a GM is never a ghost: the can't-make-it call and
   // the recap go to them. Make them a player first.
-  const role = input.role ?? before?.role ?? "player";
-  const ghost = input.ghost ?? (role === "gm" ? false : undefined);
-  if (role === "gm" && input.ghost === true) {
-    throw new InvalidCampaign("A GM can't be a ghost. Make them a player first.");
+  const role = input.role ?? before?.role ?? 'player'
+  const ghost = input.ghost ?? (role === 'gm' ? false : undefined)
+  if (role === 'gm' && input.ghost === true) {
+    throw new InvalidCampaign("A GM can't be a ghost. Make them a player first.")
   }
   // Somebody new who Discord already said is a bot comes in a ghost.
   const bornGhost =
     !before && ghost === undefined
-      ? (await db(env).select({ bot: schema.users.bot }).from(schema.users).where(eq(schema.users.discordId, input.userId)).get())?.bot === 1
-      : false;
+      ? (
+          await db(env)
+            .select({ bot: schema.users.bot })
+            .from(schema.users)
+            .where(eq(schema.users.discordId, input.userId))
+            .get()
+        )?.bot === 1
+      : false
 
   const row = {
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(input.characterName === undefined ? {} : { characterName: input.characterName }),
-    ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 }),
-  };
+    ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 })
+  }
 
-  const d = db(env);
+  const d = db(env)
   await d.batch([
     d
       .insert(schema.campaignMembers)
@@ -95,40 +101,42 @@ export async function putMember(
         target: [schema.campaignMembers.campaignId, schema.campaignMembers.userId],
         // An upsert that was told nothing still has to be a valid `set`, and
         // touching `joined_at` would rewrite when somebody joined.
-        set: Object.keys(row).length > 0 ? row : { userId: input.userId },
+        set: Object.keys(row).length > 0 ? row : { userId: input.userId }
       }),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: before ? "member.update" : "member.add",
-      targetType: "campaign",
+      action: before ? 'member.update' : 'member.add',
+      targetType: 'campaign',
       targetId: campaignId,
       detail: {
         userId: input.userId,
-        before: before ? { role: before.role, characterName: before.characterName, ghost: before.ghost } : null,
-        after: row,
-      },
-    }),
-  ]);
+        before: before
+          ? { role: before.role, characterName: before.characterName, ghost: before.ghost }
+          : null,
+        after: row
+      }
+    })
+  ])
 }
 
 export async function removeMember(
   env: Env,
   campaignId: string,
   userId: string,
-  actor: string,
+  actor: string
 ): Promise<void> {
-  const d = db(env);
+  const d = db(env)
   const where = and(
     eq(schema.campaignMembers.campaignId, campaignId),
-    eq(schema.campaignMembers.userId, userId),
-  );
+    eq(schema.campaignMembers.userId, userId)
+  )
 
-  const existing = await d.select().from(schema.campaignMembers).where(where).get();
+  const existing = await d.select().from(schema.campaignMembers).where(where).get()
 
   // Nobody was on the roster to remove. Not an error — the outcome asked for is
   // the outcome — but not history either.
-  if (!existing) return;
+  if (!existing) return
 
   // The delete and its audit row go together, like every other write in this
   // phase. Removing somebody and then failing to record it is the one outcome
@@ -138,12 +146,12 @@ export async function removeMember(
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "member.remove",
-      targetType: "campaign",
+      action: 'member.remove',
+      targetType: 'campaign',
       targetId: campaignId,
-      detail: { userId, before: { role: existing.role, characterName: existing.characterName } },
-    }),
-  ]);
+      detail: { userId, before: { role: existing.role, characterName: existing.characterName } }
+    })
+  ])
 }
 
 /**
@@ -161,36 +169,36 @@ export function rosterRows(env: Env, campaignId: string) {
       ghost: schema.campaignMembers.ghost,
       joinedAt: schema.campaignMembers.joinedAt,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
-    .all();
+    .all()
 }
 
 export interface GameInput {
-  name: string;
-  minPlayers?: number | null;
-  maxPlayers?: number | null;
-  defaultDurationMinutes?: number | null;
+  name: string
+  minPlayers?: number | null
+  maxPlayers?: number | null
+  defaultDurationMinutes?: number | null
   /** A test game: its game days post to the Staging channels (src/projection/staging.ts). */
-  staging?: boolean;
+  staging?: boolean
 }
 
 export class InvalidGame extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "InvalidGame";
+    super(message)
+    this.name = 'InvalidGame'
   }
 }
 
 /** A new game whose name comes out as a game this circle already has. */
 export class GameExists extends InvalidGame {
-  constructor(message = "this circle already has a game by that name") {
-    super(message);
-    this.name = "GameExists";
+  constructor(message = 'this circle already has a game by that name') {
+    super(message)
+    this.name = 'GameExists'
   }
 }
 
@@ -198,18 +206,18 @@ function validateGame(input: Partial<GameInput>): void {
   // Required, not merely non-empty. Without a name a create reached
   // `slug(undefined)` and an edit wrote `name: undefined`, which drizzle drops —
   // so the request said it had worked and had changed nothing.
-  if (typeof input.name !== "string" || input.name.trim() === "") {
-    throw new InvalidGame("a game needs a name");
+  if (typeof input.name !== 'string' || input.name.trim() === '') {
+    throw new InvalidGame('a game needs a name')
   }
-  for (const field of ["minPlayers", "maxPlayers", "defaultDurationMinutes"] as const) {
-    const value = input[field];
-    if (value != null && value <= 0) throw new InvalidGame(`${field} must be positive`);
+  for (const field of ['minPlayers', 'maxPlayers', 'defaultDurationMinutes'] as const) {
+    const value = input[field]
+    if (value != null && value <= 0) throw new InvalidGame(`${field} must be positive`)
   }
   // The CHECK on `games` says this too — it is a new table, so it could keep one
   // — and saying it here as well is what turns a constraint failure into a
   // sentence somebody can act on.
   if (input.minPlayers != null && input.maxPlayers != null && input.minPlayers > input.maxPlayers) {
-    throw new InvalidGame("a game cannot need more players than it seats");
+    throw new InvalidGame('a game cannot need more players than it seats')
   }
 }
 
@@ -218,38 +226,43 @@ export async function putGame(
   id: string | undefined,
   input: GameInput,
   actor: string,
-  circleId: string = HOME_CIRCLE,
+  circleId: string = HOME_CIRCLE
 ): Promise<string> {
-  validateGame(input);
+  validateGame(input)
   // Everything made in a test circle is a test, and stays one.
   if (await circleIsStaging(env, circleId)) {
-    if (input.staging === false) throw new InvalidGame("its circle is a test circle, so it stays a test");
-    input = { ...input, staging: true };
+    if (input.staging === false)
+      throw new InvalidGame('its circle is a test circle, so it stays a test')
+    input = { ...input, staging: true }
   }
 
-  const gameId = id ?? slug(input.name);
-  const before = await db(env)
-    .select()
-    .from(schema.games)
-    .where(eq(schema.games.id, gameId))
-    .get();
+  const gameId = id ?? slug(input.name)
+  const before = await db(env).select().from(schema.games).where(eq(schema.games.id, gameId)).get()
   // A game is written in one circle (the console's is `HOME_CIRCLE`). A slug
   // another circle already holds is theirs: writing it would rename their game.
   if (before && circleOf(before) !== circleId) {
     // A conflict on a new game (409), a refusal on an edit (400): either way, theirs stays theirs.
-    throw new GameExists("another circle already has a game by that name; give this one another name");
+    throw new GameExists(
+      'another circle already has a game by that name; give this one another name'
+    )
   }
   // No id means a new game. A name that slugs to one already here ("Blades in
   // the Dark!" beside "Blades in the Dark") is that game, and is not overwritten.
-  if (before && id === undefined) throw new GameExists();
+  if (before && id === undefined) throw new GameExists()
   if (
     before &&
     input.staging !== undefined &&
     (input.staging ? 1 : 0) !== before.staging &&
     ((await stagingIsSettled(env, { gameId })) ||
-      (await db(env).select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.gameId, gameId)).get()))
+      (await db(env)
+        .select({ id: schema.campaigns.id })
+        .from(schema.campaigns)
+        .where(eq(schema.campaigns.gameId, gameId))
+        .get()))
   ) {
-    throw new InvalidGame("a game a table plays, or one with polls, cannot become a test or stop being one; make a new one instead");
+    throw new InvalidGame(
+      'a game a table plays, or one with polls, cannot become a test or stop being one; make a new one instead'
+    )
   }
 
   const row = {
@@ -259,54 +272,63 @@ export async function putGame(
     ...(input.defaultDurationMinutes === undefined
       ? {}
       : { defaultDurationMinutes: input.defaultDurationMinutes }),
-    ...(input.staging === undefined ? {} : { staging: input.staging ? 1 : 0 }),
-  };
+    ...(input.staging === undefined ? {} : { staging: input.staging ? 1 : 0 })
+  }
 
-  const d = db(env);
+  const d = db(env)
   // A game is made in the circle that asked. An edit keeps the circle it
   // has: `row` carries none, so the update never moves it. A new game is a
   // plain insert, so two made at once under one slug can't write over each
   // other: the second fails on the key, and the batch with its audit row.
-  const insert = d.insert(schema.games).values({ id: gameId, circleId, ...row });
+  const insert = d.insert(schema.games).values({ id: gameId, circleId, ...row })
   const write =
     id === undefined
       ? insert
       : insert.onConflictDoUpdate({
           target: schema.games.id,
-          set: { ...row, updatedAt: sql`(unixepoch())` },
-        });
-  await d.batch([
-    write,
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actor,
-      action: before ? "game.update" : "game.create",
-      targetType: "game",
-      targetId: gameId,
-      detail: { before: before ?? null, after: row },
-    }),
-  ]).catch(async (error: unknown) => {
-    const said = `${String(error)} ${String((error as { cause?: unknown }).cause ?? "")}`;
-    if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) {
-      // Made a moment ago, by this circle or by another one: say which.
-      const winner = await db(env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-      if (!winner) throw new GameExists("somebody else was saving a game by that name just then; try again");
-      if (circleOf(winner) !== circleId) {
-        throw new GameExists("another circle already has a game by that name; give this one another name");
+          set: { ...row, updatedAt: sql`(unixepoch())` }
+        })
+  await d
+    .batch([
+      write,
+      d.insert(schema.auditLog).values({
+        id: crypto.randomUUID(),
+        actorUserId: actor,
+        action: before ? 'game.update' : 'game.create',
+        targetType: 'game',
+        targetId: gameId,
+        detail: { before: before ?? null, after: row }
+      })
+    ])
+    .catch(async (error: unknown) => {
+      const said = `${String(error)} ${String((error as { cause?: unknown }).cause ?? '')}`
+      if (id === undefined && /UNIQUE constraint failed: games\.id/.test(said)) {
+        // Made a moment ago, by this circle or by another one: say which.
+        const winner = await db(env)
+          .select({ circleId: schema.games.circleId })
+          .from(schema.games)
+          .where(eq(schema.games.id, gameId))
+          .get()
+        if (!winner)
+          throw new GameExists('somebody else was saving a game by that name just then; try again')
+        if (circleOf(winner) !== circleId) {
+          throw new GameExists(
+            'another circle already has a game by that name; give this one another name'
+          )
+        }
+        throw new GameExists()
       }
-      throw new GameExists();
-    }
-    throw error;
-  });
+      throw error
+    })
 
-  return gameId;
+  return gameId
 }
 
 function slug(name: string): string {
   const out = name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (!out) throw new InvalidGame(`cannot make an id out of ${JSON.stringify(name)}`);
-  return out;
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!out) throw new InvalidGame(`cannot make an id out of ${JSON.stringify(name)}`)
+  return out
 }

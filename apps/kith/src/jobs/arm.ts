@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
-import { schema, type Db } from "../db/index.ts";
+import { sql } from 'drizzle-orm'
+import { schema, type Db } from '../db/index.ts'
 
 /**
  * A standing job, described rather than written.
@@ -14,10 +14,10 @@ import { schema, type Db } from "../db/index.ts";
  * possible.
  */
 export interface ArmedJob {
-  id: string;
-  kind: string;
-  payload: Record<string, unknown>;
-  runAt: number;
+  id: string
+  kind: string
+  payload: Record<string, unknown>
+  runAt: number
 }
 
 /**
@@ -32,20 +32,20 @@ export interface ArmedJob {
 export function rearmStatement(d: Db, jobs: ArmedJob[]) {
   return d
     .insert(schema.jobs)
-    .values(jobs.map((job) => ({ ...job, idempotencyKey: job.id })))
+    .values(jobs.map(job => ({ ...job, idempotencyKey: job.id })))
     .onConflictDoUpdate({
       target: schema.jobs.id,
       set: {
         runAt: sql`excluded.run_at`,
-        state: "pending",
+        state: 'pending',
         attempts: 0,
-        lastError: null,
-      },
-    });
+        lastError: null
+      }
+    })
 }
 
 /** The same thing, written now, for the callers that are a round trip of their own. */
 export async function rearm(d: Db, jobs: ArmedJob[]): Promise<void> {
-  if (jobs.length === 0) return;
-  await rearmStatement(d, jobs);
+  if (jobs.length === 0) return
+  await rearmStatement(d, jobs)
 }

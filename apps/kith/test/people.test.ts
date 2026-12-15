@@ -1,118 +1,191 @@
-import { env } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Env } from "../src/env.ts";
-import { db, schema } from "../src/db/index.ts";
-import { createApp } from "../src/http/app.ts";
-import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
-import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { resetSettings } from "./reset-settings.ts";
+import { env } from 'cloudflare:test'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { db, schema } from '../src/db/index.ts'
+import { createApp } from '../src/http/app.ts'
+import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { resetSettings } from './reset-settings.ts'
 
 /** The dashboard's People: everybody at the tables you run, and only those tables. */
-const app = createApp();
-const realFetch = globalThis.fetch;
-const GM = "100000000000000001";
-const ADA = "100000000000000002";
-const BEA = "100000000000000003";
-const OTHER_GM = "100000000000000004";
-const HOUR = 3600;
+const app = createApp()
+const realFetch = globalThis.fetch
+const GM = '100000000000000001'
+const ADA = '100000000000000002'
+const BEA = '100000000000000003'
+const OTHER_GM = '100000000000000004'
+const HOUR = 3600
 
 function testEnv() {
-  return { ...env, CONSOLE_SESSION_SECRET: "a-secret", DISCORD_APPLICATION_ID: "app-1", DISCORD_CLIENT_SECRET: "shh", DISCORD_BOT_TOKEN: "bot-token" } as Env;
+  return {
+    ...env,
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  } as Env
 }
 
 async function people(who: string) {
-  const cookie = `${SESSION_COOKIE}=${await issueSession(testEnv(), who, new Date())}`;
-  return app.fetch(new Request("https://kith.test/api/v1/me/people", { headers: { cookie } }), testEnv());
+  const cookie = `${SESSION_COOKIE}=${await issueSession(testEnv(), who, new Date())}`
+  return app.fetch(
+    new Request('https://kith.test/api/v1/me/people', { headers: { cookie } }),
+    testEnv()
+  )
 }
 
-type Row = { person: { id: string; name: string }; tables: { id: string; role: string }[]; played: number; attended: number; lastOut: { sessionId: string; note: string | null } | null; dms: string; botDms: boolean; characters: string[] };
+type Row = {
+  person: { id: string; name: string }
+  tables: { id: string; role: string }[]
+  played: number
+  attended: number
+  lastOut: { sessionId: string; note: string | null } | null
+  dms: string
+  botDms: boolean
+  characters: string[]
+}
 
 beforeEach(async () => {
-  forgetOrganisers();
+  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] });
-    return new Response("unexpected", { status: 500 });
-  }) as typeof fetch;
-  for (const table of ["attendance", "sessions", "campaign_members", "campaigns", "discord_tokens", "users"]) {
-    await env.DB.prepare(`DELETE FROM ${table}`).run();
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] })
+    return new Response('unexpected', { status: 500 })
+  }) as typeof fetch
+  for (const table of [
+    'attendance',
+    'sessions',
+    'campaign_members',
+    'campaigns',
+    'discord_tokens',
+    'users'
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await resetSettings();
-  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
+  await resetSettings()
+  await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
     .insert(schema.users)
-    .values([GM, ADA, BEA, OTHER_GM].map((id, i) => ({ discordId: id, username: `u${i}`, globalName: ["Gale", "Ada", "Bea", "Oz"][i]!, feedToken: `t${i}` })));
+    .values(
+      [GM, ADA, BEA, OTHER_GM].map((id, i) => ({
+        discordId: id,
+        username: `u${i}`,
+        globalName: ['Gale', 'Ada', 'Bea', 'Oz'][i]!,
+        feedToken: `t${i}`
+      }))
+    )
   await db(env)
     .insert(schema.discordTokens)
-    .values([GM, ADA, BEA, OTHER_GM].map((userId) => ({ userId, accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 })));
-  await db(env).insert(schema.campaigns).values([
-    { id: "umbra", name: "Umbra", kind: "run", state: "RUNNING", circleId: FIRST_CIRCLE_ID },
-    { id: "rust", name: "Rust", kind: "run", state: "RUNNING", circleId: FIRST_CIRCLE_ID },
-  ]);
-  await db(env).insert(schema.campaignMembers).values([
-    { campaignId: "umbra", userId: GM, role: "gm" },
-    { campaignId: "umbra", userId: ADA, role: "player", characterName: "Thessaly" },
-    { campaignId: "rust", userId: OTHER_GM, role: "gm" },
-    { campaignId: "rust", userId: BEA, role: "player" },
-    { campaignId: "rust", userId: ADA, role: "player", characterName: "Quill" },
-  ]);
-  const past = Math.floor(Date.now() / 1000) - 7 * 24 * HOUR;
-  await db(env).insert(schema.sessions).values([
-    { id: "u1", kind: "campaign_session", campaignId: "umbra", startsAt: past, endsAt: past + HOUR, state: "PLAYED" },
-    { id: "r1", kind: "campaign_session", campaignId: "rust", startsAt: past + HOUR, endsAt: past + 2 * HOUR, state: "PLAYED" },
-  ]);
-  await db(env).insert(schema.attendance).values([
-    { sessionId: "u1", userId: ADA, intent: "out", attended: 0, note: "work trip" },
-    { sessionId: "r1", userId: ADA, intent: "out", attended: 0, note: "elsewhere" },
-  ]);
-  await env.DB.prepare(`UPDATE campaign_members SET joined_at = ${past - HOUR}`).run();
-  await env.DB.prepare(`UPDATE users SET dm_state = 'closed' WHERE discord_id = '${ADA}'`).run();
-});
+    .values(
+      [GM, ADA, BEA, OTHER_GM].map(userId => ({
+        userId,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        expiresAt: Math.floor(Date.now() / 1000) + 86_400
+      }))
+    )
+  await db(env)
+    .insert(schema.campaigns)
+    .values([
+      { id: 'umbra', name: 'Umbra', kind: 'run', state: 'RUNNING', circleId: FIRST_CIRCLE_ID },
+      { id: 'rust', name: 'Rust', kind: 'run', state: 'RUNNING', circleId: FIRST_CIRCLE_ID }
+    ])
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: 'umbra', userId: GM, role: 'gm' },
+      { campaignId: 'umbra', userId: ADA, role: 'player', characterName: 'Thessaly' },
+      { campaignId: 'rust', userId: OTHER_GM, role: 'gm' },
+      { campaignId: 'rust', userId: BEA, role: 'player' },
+      { campaignId: 'rust', userId: ADA, role: 'player', characterName: 'Quill' }
+    ])
+  const past = Math.floor(Date.now() / 1000) - 7 * 24 * HOUR
+  await db(env)
+    .insert(schema.sessions)
+    .values([
+      {
+        id: 'u1',
+        kind: 'campaign_session',
+        campaignId: 'umbra',
+        startsAt: past,
+        endsAt: past + HOUR,
+        state: 'PLAYED'
+      },
+      {
+        id: 'r1',
+        kind: 'campaign_session',
+        campaignId: 'rust',
+        startsAt: past + HOUR,
+        endsAt: past + 2 * HOUR,
+        state: 'PLAYED'
+      }
+    ])
+  await db(env)
+    .insert(schema.attendance)
+    .values([
+      { sessionId: 'u1', userId: ADA, intent: 'out', attended: 0, note: 'work trip' },
+      { sessionId: 'r1', userId: ADA, intent: 'out', attended: 0, note: 'elsewhere' }
+    ])
+  await env.DB.prepare(`UPDATE campaign_members SET joined_at = ${past - HOUR}`).run()
+  await env.DB.prepare(`UPDATE users SET dm_state = 'closed' WHERE discord_id = '${ADA}'`).run()
+})
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+  globalThis.fetch = realFetch
+})
 
-describe("People", () => {
-  it("lists everybody at your tables, counted from your tables only", async () => {
-    const res = await people(GM);
-    expect(res.status).toBe(200);
-    const { people: rows } = (await res.json()) as { people: Row[] };
-    expect(rows.map((r) => r.person.name)).toEqual(["Ada", "Gale"]);
-    const ada = rows[0]!;
-    expect(ada.tables).toEqual([{ id: "umbra", name: "Umbra", role: "player", ghost: false }]);
-    expect(ada.characters).toEqual(["Thessaly"]);
-    expect([ada.played, ada.attended]).toEqual([1, 0]);
-    expect(ada.lastOut).toMatchObject({ sessionId: "u1", note: "work trip" });
-    expect(ada.dms).toBe("closed");
-    expect(ada.botDms).toBe(true);
-  });
+describe('People', () => {
+  it('lists everybody at your tables, counted from your tables only', async () => {
+    const res = await people(GM)
+    expect(res.status).toBe(200)
+    const { people: rows } = (await res.json()) as { people: Row[] }
+    expect(rows.map(r => r.person.name)).toEqual(['Ada', 'Gale'])
+    const ada = rows[0]!
+    expect(ada.tables).toEqual([{ id: 'umbra', name: 'Umbra', role: 'player', ghost: false }])
+    expect(ada.characters).toEqual(['Thessaly'])
+    expect([ada.played, ada.attended]).toEqual([1, 0])
+    expect(ada.lastOut).toMatchObject({ sessionId: 'u1', note: 'work trip' })
+    expect(ada.dms).toBe('closed')
+    expect(ada.botDms).toBe(true)
+  })
 
-  it("is empty for somebody who runs nothing", async () => {
-    expect(await (await people(BEA)).json()).toEqual({ people: [] });
-  });
-});
+  it('is empty for somebody who runs nothing', async () => {
+    expect(await (await people(BEA)).json()).toEqual({ people: [] })
+  })
+})
 
-describe("Download my data", () => {
-  it("is everything about you, less your credentials", async () => {
-    await env.DB.prepare(`INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('tok1', '${ADA}', 'obs', 'secret-hash')`).run();
-    const cookie = `${SESSION_COOKIE}=${await issueSession(testEnv(), ADA, new Date())}`;
-    const res = await app.fetch(new Request("https://kith.test/api/v1/me/data", { headers: { cookie } }), testEnv());
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-disposition")).toContain("attachment");
-    const body = await res.text();
-    const data = JSON.parse(body) as { user: { discordId: string }; seats: unknown[]; attendance: unknown[]; apiTokens: { name: string }[] };
-    expect(data.user.discordId).toBe(ADA);
-    expect(data.seats).toHaveLength(2);
-    expect(data.attendance).toHaveLength(2);
-    expect(data.apiTokens).toEqual([expect.objectContaining({ name: "obs" })]);
-    expect(body).not.toContain("secret-hash");
-    expect(body).not.toContain('"t1"');
-  });
+describe('Download my data', () => {
+  it('is everything about you, less your credentials', async () => {
+    await env.DB.prepare(
+      `INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('tok1', '${ADA}', 'obs', 'secret-hash')`
+    ).run()
+    const cookie = `${SESSION_COOKIE}=${await issueSession(testEnv(), ADA, new Date())}`
+    const res = await app.fetch(
+      new Request('https://kith.test/api/v1/me/data', { headers: { cookie } }),
+      testEnv()
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-disposition')).toContain('attachment')
+    const body = await res.text()
+    const data = JSON.parse(body) as {
+      user: { discordId: string }
+      seats: unknown[]
+      attendance: unknown[]
+      apiTokens: { name: string }[]
+    }
+    expect(data.user.discordId).toBe(ADA)
+    expect(data.seats).toHaveLength(2)
+    expect(data.attendance).toHaveLength(2)
+    expect(data.apiTokens).toEqual([expect.objectContaining({ name: 'obs' })])
+    expect(body).not.toContain('secret-hash')
+    expect(body).not.toContain('"t1"')
+  })
 
-  it("asks you to sign in first", async () => {
-    expect((await app.fetch(new Request("https://kith.test/api/v1/me/data"), testEnv())).status).toBe(401);
-  });
-});
+  it('asks you to sign in first', async () => {
+    expect(
+      (await app.fetch(new Request('https://kith.test/api/v1/me/data'), testEnv())).status
+    ).toBe(401)
+  })
+})

@@ -1,13 +1,21 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { Button } from "@kithtown/ui/react/button";
-import { Confirm } from "@kithtown/ui/react/confirm";
-import { InboxItem as Item } from "@kithtown/ui/react/inbox-item";
-import { Status, type StatusTone } from "@kithtown/ui/react/status";
-import { useCircles, useDoor, useGmCall, useInbox, useRecap, useSuggestionRead, type InboxItem } from "../api.ts";
-import { ago, isoDay, onDay, stamp } from "../format.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { ToTable } from "../components/To.tsx";
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
+import { Confirm } from '@kithtown/ui/react/confirm'
+import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
+import { Status, type StatusTone } from '@kithtown/ui/react/status'
+import {
+  useCircles,
+  useDoor,
+  useGmCall,
+  useInbox,
+  useRecap,
+  useSuggestionRead,
+  type InboxItem
+} from '../api.ts'
+import { ago, isoDay, onDay, stamp } from '../format.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { ToTable } from '../components/To.tsx'
 
 /**
  * The dashboard's home: everything waiting on you, newest first. Each item is
@@ -15,24 +23,25 @@ import { ToTable } from "../components/To.tsx";
  * own button, so answering in either place clears both.
  */
 export function Inbox() {
-  const inbox = useInbox();
-  const circles = useCircles().data ?? [];
+  const inbox = useInbox()
+  const circles = useCircles().data ?? []
   // What the last answer did, in Kith's words: the item itself leaves the list.
-  const [done, setDone] = useState<ReactNode>(null);
+  const [done, setDone] = useState<ReactNode>(null)
   // It is news for a moment, then it goes, so it never sits beside later items.
   useEffect(() => {
-    if (done === null) return;
-    const timer = setTimeout(() => setDone(null), 10_000);
-    return () => clearTimeout(timer);
-  }, [done]);
+    if (done === null) return
+    const timer = setTimeout(() => setDone(null), 10_000)
+    return () => clearTimeout(timer)
+  }, [done])
   // "12 min ago" keeps counting while the page stays open.
-  const [, setTick] = useState(0);
+  const [, setTick] = useState(0)
   useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  const items = inbox.data?.items ?? [];
-  const circleName = (id: string) => (circles.length > 1 ? circles.find((c) => c.id === id)?.name ?? null : null);
+    const timer = setInterval(() => setTick(n => n + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const items = inbox.data?.items ?? []
+  const circleName = (id: string) =>
+    circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
     <main className="page dash-page">
@@ -57,8 +66,9 @@ export function Inbox() {
         </p>
       ) : null}
       {items.length > 0 ? (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away
         <ul role="list" className="inbox">
-          {items.map((item) => (
+          {items.map(item => (
             <li key={item.id}>
               <InboxEntry item={item} circle={circleName(item.circleId)} onDone={setDone} />
             </li>
@@ -66,26 +76,41 @@ export function Inbox() {
         </ul>
       ) : null}
     </main>
-  );
+  )
 }
 
-const KIND: Record<InboxItem["kind"], { label: string; tone: StatusTone }> = {
-  "on-hold": { label: "On hold", tone: "danger" },
-  door: { label: "At the door", tone: "warning" },
-  recap: { label: "Recap", tone: "brand" },
-  survey: { label: "Survey", tone: "brand" },
-  "stop-sign": { label: "Stop sign", tone: "danger" },
-  suggestion: { label: "Suggestion", tone: "neutral" },
-};
+const KIND: Record<InboxItem['kind'], { label: string; tone: StatusTone }> = {
+  'on-hold': { label: 'On hold', tone: 'danger' },
+  door: { label: 'At the door', tone: 'warning' },
+  recap: { label: 'Recap', tone: 'brand' },
+  survey: { label: 'Survey', tone: 'brand' },
+  'stop-sign': { label: 'Stop sign', tone: 'danger' },
+  suggestion: { label: 'Suggestion', tone: 'neutral' }
+}
 
-function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string | null; onDone: (words: ReactNode) => void }) {
-  const kind = KIND[item.kind];
-  const source = [item.table?.name, circle].filter(Boolean).join(" · ");
+function InboxEntry({
+  item,
+  circle,
+  onDone
+}: {
+  item: InboxItem
+  circle: string | null
+  onDone: (words: ReactNode) => void
+}) {
+  const kind = KIND[item.kind]
+  const source = [item.table?.name, circle].filter(Boolean).join(' · ')
 
-  const dayOnly = item.kind === "suggestion" && item.dayOnly;
+  const dayOnly = item.kind === 'suggestion' && item.dayOnly
   // A day-only time is the reader's own day, as `onDay` shows it.
-  const datetime = dayOnly ? isoDay(new Date(item.at * 1000)) : new Date(item.at * 1000).toISOString();
-  const shell = (heading: string, detail: ReactNode, actions: ReactNode = null, below: ReactNode = null) => (
+  const datetime = dayOnly
+    ? isoDay(new Date(item.at * 1000))
+    : new Date(item.at * 1000).toISOString()
+  const shell = (
+    heading: string,
+    detail: ReactNode,
+    actions: ReactNode = null,
+    below: ReactNode = null
+  ) => (
     <>
       <Item heading={heading} time={dayOnly ? onDay(item.at) : ago(item.at)} datetime={datetime}>
         <Status slot="status" tone={kind.tone}>
@@ -97,20 +122,22 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
       </Item>
       {below}
     </>
-  );
+  )
 
   switch (item.kind) {
-    case "on-hold":
-      return <OnHold item={item} shell={shell} onDone={onDone} />;
-    case "door":
-      return <Door item={item} shell={shell} onDone={onDone} />;
-    case "recap":
-      return <Recap item={item} shell={shell} onDone={onDone} />;
-    case "stop-sign":
+    case 'on-hold':
+      return <OnHold item={item} shell={shell} onDone={onDone} />
+    case 'door':
+      return <Door item={item} shell={shell} onDone={onDone} />
+    case 'recap':
+      return <Recap item={item} shell={shell} onDone={onDone} />
+    case 'stop-sign':
       return shell(
-        item.person ? `${item.person.name} put up a stop sign at ${item.game}` : `A stop sign went up at ${item.game}`,
+        item.person
+          ? `${item.person.name} put up a stop sign at ${item.game}`
+          : `A stop sign went up at ${item.game}`,
         <>
-          Raised {onDay(item.at)}. Talk to the table before the next session.{" "}
+          Raised {onDay(item.at)}. Talk to the table before the next session.{' '}
           {deliveryLine(item.delivery)}
         </>,
         item.table ? (
@@ -119,18 +146,22 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
               Open the game
             </ToTable>
           </span>
-        ) : null,
-      );
-    case "suggestion":
-      return <Suggestion item={item} shell={shell} onDone={onDone} />;
-    case "survey":
+        ) : null
+      )
+    case 'suggestion':
+      return <Suggestion item={item} shell={shell} onDone={onDone} />
+    case 'survey':
       return shell(
         item.title,
         <>Only whoever runs the table reads your answers.</>,
-        <Button slot="actions" variant="primary" href={`/surveys/${encodeURIComponent(item.surveyId)}`}>
+        <Button
+          slot="actions"
+          variant="primary"
+          href={`/surveys/${encodeURIComponent(item.surveyId)}`}
+        >
           Answer it
-        </Button>,
-      );
+        </Button>
+      )
   }
 }
 
@@ -138,38 +169,56 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
  * A refusal, shown at the top: the inbox is read again after it (it may have
  * been answered elsewhere), and the item may leave with any words beside it.
  */
-const refused = (error: Error): ReactNode => <span className="inbox-error">{error.message}</span>;
+const refused = (error: Error): ReactNode => <span className="inbox-error">{error.message}</span>
 
-type Shell = (heading: string, detail: ReactNode, actions?: ReactNode, below?: ReactNode) => ReactNode;
-type Of<K extends InboxItem["kind"]> = Extract<InboxItem, { kind: K }>;
-interface EntryProps<K extends InboxItem["kind"]> {
-  item: Of<K>;
-  shell: Shell;
-  onDone: (words: ReactNode) => void;
+type Shell = (
+  heading: string,
+  detail: ReactNode,
+  actions?: ReactNode,
+  below?: ReactNode
+) => ReactNode
+type Of<K extends InboxItem['kind']> = Extract<InboxItem, { kind: K }>
+interface EntryProps<K extends InboxItem['kind']> {
+  item: Of<K>
+  shell: Shell
+  onDone: (words: ReactNode) => void
 }
 
-function OnHold({ item, shell, onDone }: EntryProps<"on-hold">) {
-  const call = useGmCall();
-  const [confirming, setConfirming] = useState(false);
-  const choose = (choice: "cancel" | "move") => {
-    onDone(null);
+function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
+  const call = useGmCall()
+  const [confirming, setConfirming] = useState(false)
+  const choose = (choice: 'cancel' | 'move') => {
+    onDone(null)
     call.mutate(
       { sessionId: item.session.id, choice, startsAt: item.session.startsAt },
-      { onSuccess: (result) => onDone(result.message), onError: (error) => onDone(refused(error)) },
-    );
-  };
-  const who = item.out.length > 0 ? item.out.join(", ") : "Somebody";
+      { onSuccess: result => onDone(result.message), onError: error => onDone(refused(error)) }
+    )
+  }
+  const who = item.out.length > 0 ? item.out.join(', ') : 'Somebody'
   return shell(
     `${who} can't make ${item.session.title}`,
     <>
-      {stamp(item.session.startsAt)}. <span className="num">{item.saidIn} of {item.roster}</span> in. Nothing reaches the
-      table until you pick.
+      {stamp(item.session.startsAt)}.{' '}
+      <span className="num">
+        {item.saidIn} of {item.roster}
+      </span>{' '}
+      in. Nothing reaches the table until you pick.
     </>,
     <>
-      <Button slot="actions" variant="primary" disabled={call.isPending} onClick={() => choose("move")}>
+      <Button
+        slot="actions"
+        variant="primary"
+        disabled={call.isPending}
+        onClick={() => choose('move')}
+      >
         Find another date
       </Button>
-      <Button slot="actions" variant="danger" disabled={call.isPending} onClick={() => setConfirming(true)}>
+      <Button
+        slot="actions"
+        variant="danger"
+        disabled={call.isPending}
+        onClick={() => setConfirming(true)}
+      >
         Call it off
       </Button>
     </>,
@@ -181,51 +230,65 @@ function OnHold({ item, shell, onDone }: EntryProps<"on-hold">) {
       cancelLabel="Keep it on hold"
       danger
       onStConfirm={() => {
-        setConfirming(false);
-        choose("cancel");
+        setConfirming(false)
+        choose('cancel')
       }}
       onStCancel={() => setConfirming(false)}
-    />,
-  );
+    />
+  )
 }
 
-function Door({ item, shell, onDone }: EntryProps<"door">) {
-  const door = useDoor();
-  const [confirming, setConfirming] = useState(false);
-  const answer = (value: "let-in" | "turn-away") => {
-    onDone(null);
+function Door({ item, shell, onDone }: EntryProps<'door'>) {
+  const door = useDoor()
+  const [confirming, setConfirming] = useState(false)
+  const answer = (value: 'let-in' | 'turn-away') => {
+    onDone(null)
     door.mutate(
       { userId: item.person.id, circleId: item.circleId, answer: value },
       {
-        onSuccess: (result) =>
+        onSuccess: result =>
           onDone(
-            result.outcome === "turned-away" ? (
+            result.outcome === 'turned-away' ? (
               `${item.person.name} was turned away.${
-                result.kept.length > 0 ? ` They keep their place at ${result.kept.join(", ")}, which had already started.` : ""
+                result.kept.length > 0
+                  ? ` They keep their place at ${result.kept.join(', ')}, which had already started.`
+                  : ''
               }`
             ) : result.inviteUrl ? (
               <>
-                {item.person.name} is let in. If their DMs are closed, pass on their invite:{" "}
+                {item.person.name} is let in. If their DMs are closed, pass on their invite:{' '}
                 <a href={result.inviteUrl}>{result.inviteUrl}</a>
               </>
             ) : (
               `${item.person.name} is let in.`
-            ),
+            )
           ),
-        onError: (error) => onDone(refused(error)),
-      },
-    );
-  };
+        onError: error => onDone(refused(error))
+      }
+    )
+  }
   return shell(
     `${item.person.name} is waiting to be let in`,
     <>
-      {item.tables.length > 0 ? `Signed up to ${item.tables.join(", ")}.` : "Not signed up to a game yet."}
+      {item.tables.length > 0
+        ? `Signed up to ${item.tables.join(', ')}.`
+        : 'Not signed up to a game yet.'}
     </>,
     <>
-      <Button slot="actions" variant="primary" disabled={door.isPending} onClick={() => answer("let-in")}>
+      <Button
+        slot="actions"
+        variant="primary"
+        disabled={door.isPending}
+        onClick={() => answer('let-in')}
+      >
         Let them in
       </Button>
-      <Button slot="actions" variant="danger" disabled={door.isPending} onClick={() => setConfirming(true)}>
+      <Button
+        slot="actions"
+        variant="danger"
+        disabled={door.isPending}
+        onClick={() => setConfirming(true)}
+      >
         Turn them away
       </Button>
     </>,
@@ -237,19 +300,19 @@ function Door({ item, shell, onDone }: EntryProps<"door">) {
       cancelLabel="Keep them waiting"
       danger
       onStConfirm={() => {
-        setConfirming(false);
-        answer("turn-away");
+        setConfirming(false)
+        answer('turn-away')
       }}
       onStCancel={() => setConfirming(false)}
-    />,
-  );
+    />
+  )
 }
 
-function Recap({ item, shell, onDone }: EntryProps<"recap">) {
-  const recap = useRecap();
-  const [open, setOpen] = useState(false);
-  const [body, setBody] = useState("");
-  const field = `recap-${item.session.id}`;
+function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
+  const recap = useRecap()
+  const [open, setOpen] = useState(false)
+  const [body, setBody] = useState('')
+  const field = `recap-${item.session.id}`
   return shell(
     `Write up ${item.session.title}`,
     <>Played {onDay(item.session.startsAt)}. The recap is posted in the session's thread.</>,
@@ -261,22 +324,31 @@ function Recap({ item, shell, onDone }: EntryProps<"recap">) {
     open ? (
       <form
         className="panel inbox-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onDone(null);
+        onSubmit={event => {
+          event.preventDefault()
+          onDone(null)
           recap.mutate(
             { sessionId: item.session.id, body },
-            { onSuccess: () => onDone(`The recap of ${item.session.title} is posted.`), onError: (error) => onDone(refused(error)) },
-          );
+            {
+              onSuccess: () => onDone(`The recap of ${item.session.title} is posted.`),
+              onError: error => onDone(refused(error))
+            }
+          )
         }}
       >
         <div className="field">
           <label htmlFor={field}>What happened</label>
-          <textarea id={field} value={body} maxLength={4000} onChange={(event) => setBody(event.target.value)} required />
+          <textarea
+            id={field}
+            value={body}
+            maxLength={4000}
+            onChange={event => setBody(event.target.value)}
+            required
+          />
         </div>
         {recap.error ? <p className="notice error">{recap.error.message}</p> : null}
         <div className="row">
-          <Button type="submit" variant="primary" disabled={recap.isPending || body.trim() === ""}>
+          <Button type="submit" variant="primary" disabled={recap.isPending || body.trim() === ''}>
             Post the recap
           </Button>
           <Button disabled={recap.isPending} onClick={() => setOpen(false)}>
@@ -284,40 +356,48 @@ function Recap({ item, shell, onDone }: EntryProps<"recap">) {
           </Button>
         </div>
       </form>
-    ) : null,
-  );
+    ) : null
+  )
 }
 
-function Suggestion({ item, shell, onDone }: EntryProps<"suggestion">) {
-  const mark = useSuggestionRead();
+function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
+  const mark = useSuggestionRead()
   return shell(
     `A suggestion for ${item.game}`,
     <>
-      “{item.body}” {item.author ? `From ${item.author.name}.` : "Left anonymously."}
+      “{item.body}” {item.author ? `From ${item.author.name}.` : 'Left anonymously.'}
     </>,
     <Button
       slot="actions"
       disabled={mark.isPending}
       onClick={() => {
-        onDone(null);
-        mark.mutate({ suggestionId: item.suggestionId, read: true }, {
-          onSuccess: () => onDone(`The suggestion for ${item.game} is marked read.`),
-          onError: (error) => onDone(refused(error)),
-        });
+        onDone(null)
+        mark.mutate(
+          { suggestionId: item.suggestionId, read: true },
+          {
+            onSuccess: () => onDone(`The suggestion for ${item.game} is marked read.`),
+            onError: error => onDone(refused(error))
+          }
+        )
       }}
     >
       Mark it read
-    </Button>,
-  );
+    </Button>
+  )
 }
 
 /** Whether a stop sign's alert reached anybody, in a sentence. */
-function deliveryLine(delivery: { posted: boolean; unconfirmed: boolean; emailed: boolean; lastError: string | null }): string {
+function deliveryLine(delivery: {
+  posted: boolean
+  unconfirmed: boolean
+  emailed: boolean
+  lastError: string | null
+}): string {
   const channel = delivery.posted
     ? "The alert is up in the game's channel"
     : delivery.unconfirmed
       ? "Discord never confirmed the alert in the game's channel"
-      : "The alert hasn't reached the game's channel";
-  const email = delivery.emailed ? "and the email went out." : "and no email has gone out.";
-  return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ""}`;
+      : "The alert hasn't reached the game's channel"
+  const email = delivery.emailed ? 'and the email went out.' : 'and no email has gone out.'
+  return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
 }

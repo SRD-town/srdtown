@@ -4,16 +4,16 @@
  * so the Account page is gone before it could show the receipt. Kept in
  * memory only: a reload has nothing to show, and nothing is written anywhere.
  */
-let said: string | null = null;
+let said: string | null = null
 
 export function leaveFarewell(text: string): void {
-  said = text;
+  said = text
 }
 
 export function farewell(): string | null {
-  return said;
+  return said
 }
 
 export function clearFarewell(): void {
-  said = null;
+  said = null
 }

@@ -1,9 +1,9 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { slugify } from "../db/seed-sql.ts";
-import { circleIsStaging, stagingIsSettled } from "../projection/staging.ts";
-import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { slugify } from '../db/seed-sql.ts'
+import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
+import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
 /**
  * Creating and editing a campaign, with the audit row in the same batch as the
@@ -19,34 +19,34 @@ import { HOME_CIRCLE, circleOf } from "../circles/index.ts";
  * CONCLUDED would be a second way to do the one thing that is meant to have one.
  */
 export interface CampaignInput {
-  name: string;
-  kind: "run" | "play" | "tracked";
-  gameId?: string | null;
-  discordChannelId?: string | null;
-  discordRoleId?: string | null;
-  discordVoiceChannelId?: string | null;
-  colour?: number | null;
-  locationType?: "external" | "voice";
-  recurrenceAnchor?: number | null;
-  intervalWeeks?: number | null;
-  quorum?: number | null;
-  capacity?: number | null;
-  maxSessions?: number | null;
-  firstSessionNumber?: number;
+  name: string
+  kind: 'run' | 'play' | 'tracked'
+  gameId?: string | null
+  discordChannelId?: string | null
+  discordRoleId?: string | null
+  discordVoiceChannelId?: string | null
+  colour?: number | null
+  locationType?: 'external' | 'voice'
+  recurrenceAnchor?: number | null
+  intervalWeeks?: number | null
+  quorum?: number | null
+  capacity?: number | null
+  maxSessions?: number | null
+  firstSessionNumber?: number
   /** Whether a date poll for this campaign may close itself. Off by default. */
-  autoResolvePolls?: boolean;
+  autoResolvePolls?: boolean
   /** A test campaign: its posts go to the Staging channels (src/projection/staging.ts). */
-  staging?: boolean;
+  staging?: boolean
   /** The day-of reminder's hour, 0 to 23, or null for its circle's. */
-  dayOfHour?: number | null;
+  dayOfHour?: number | null
   /** Whether its players are DMed too (`src/attendance/player-dm.ts`). */
-  playerDms?: boolean;
+  playerDms?: boolean
 }
 
 export class InvalidCampaign extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "InvalidCampaign";
+    super(message)
+    this.name = 'InvalidCampaign'
   }
 }
 
@@ -56,7 +56,7 @@ export class InvalidCampaign extends Error {
  * (docs/GOTCHAS.md). They live here instead, in the code that writes the column,
  * which is where #77 said they would.
  */
-const KINDS = ["run", "play", "tracked"] as const;
+const KINDS = ['run', 'play', 'tracked'] as const
 
 /**
  * `merged` is the row as it will be *after* this request, which is not the same
@@ -64,36 +64,39 @@ const KINDS = ["run", "play", "tracked"] as const;
  * the body alone refuses `{intervalWeeks: 3}` on a campaign that already has an
  * anchor — a valid edit, rejected for a field it did not mention.
  */
-export function validate(input: Partial<CampaignInput>, merged: Partial<CampaignInput> = input): void {
-  if (input.name !== undefined && input.name.trim() === "") {
-    throw new InvalidCampaign("a campaign needs a name");
+export function validate(
+  input: Partial<CampaignInput>,
+  merged: Partial<CampaignInput> = input
+): void {
+  if (input.name !== undefined && input.name.trim() === '') {
+    throw new InvalidCampaign('a campaign needs a name')
   }
   if (input.kind !== undefined && !KINDS.includes(input.kind)) {
-    throw new InvalidCampaign(`kind is run, play or tracked — not ${JSON.stringify(input.kind)}`);
+    throw new InvalidCampaign(`kind is run, play or tracked — not ${JSON.stringify(input.kind)}`)
   }
   if (input.intervalWeeks != null && input.intervalWeeks <= 0) {
     throw new InvalidCampaign(
-      `interval_weeks must be positive, not ${input.intervalWeeks} — a cadence of zero never advances`,
-    );
+      `interval_weeks must be positive, not ${input.intervalWeeks} — a cadence of zero never advances`
+    )
   }
   if (input.firstSessionNumber != null && input.firstSessionNumber < 0) {
-    throw new InvalidCampaign("a campaign cannot start at a negative session number");
+    throw new InvalidCampaign('a campaign cannot start at a negative session number')
   }
   if (input.maxSessions != null && input.maxSessions <= 0) {
-    throw new InvalidCampaign("a campaign with no sessions left to play is concluded, not capped");
+    throw new InvalidCampaign('a campaign with no sessions left to play is concluded, not capped')
   }
   // A cadence is both halves or neither: an anchor with no interval never
   // produces anything, and an interval with no anchor has nothing to count from.
-  const anchor = merged.recurrenceAnchor;
-  const interval = merged.intervalWeeks;
+  const anchor = merged.recurrenceAnchor
+  const interval = merged.intervalWeeks
   if ((anchor == null) !== (interval == null)) {
-    throw new InvalidCampaign("a cadence needs both an anchor and an interval, or neither");
+    throw new InvalidCampaign('a cadence needs both an anchor and an interval, or neither')
   }
   // `== null` catches the absent case as well as the explicit null: asking for a
   // voice campaign and simply not mentioning a channel is the common way to get
   // this wrong, and it used to be accepted.
-  if (merged.locationType === "voice" && merged.discordVoiceChannelId == null) {
-    throw new InvalidCampaign("a voice campaign needs the voice channel id");
+  if (merged.locationType === 'voice' && merged.discordVoiceChannelId == null) {
+    throw new InvalidCampaign('a voice campaign needs the voice channel id')
   }
 }
 
@@ -101,36 +104,37 @@ export async function createCampaign(
   env: Env,
   input: CampaignInput,
   actor: string,
-  circleId: string = HOME_CIRCLE,
+  circleId: string = HOME_CIRCLE
 ): Promise<string> {
   // Required on a create in a way they are not on an edit. Without this, a body
   // with no kind reached the NOT NULL constraint as a 500, and one with no name
   // reached `slugify(undefined)` — both of which are a bad request wearing a
   // fault's clothes.
-  if (typeof input.name !== "string" || input.name.trim() === "") {
-    throw new InvalidCampaign("a campaign needs a name");
+  if (typeof input.name !== 'string' || input.name.trim() === '') {
+    throw new InvalidCampaign('a campaign needs a name')
   }
   if (input.kind === undefined) {
-    throw new InvalidCampaign("a campaign needs a kind: run, play or tracked");
+    throw new InvalidCampaign('a campaign needs a kind: run, play or tracked')
   }
-  validate(input);
+  validate(input)
   // Everything made in a test circle is a test.
   if (await circleIsStaging(env, circleId)) {
-    if (input.staging === false) throw new InvalidCampaign("its circle is a test circle, so it stays a test");
-    input = { ...input, staging: true };
+    if (input.staging === false)
+      throw new InvalidCampaign('its circle is a test circle, so it stays a test')
+    input = { ...input, staging: true }
   }
 
-  const id = slugify(input.name);
+  const id = slugify(input.name)
   const existing = await db(env)
     .select({ id: schema.campaigns.id })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, id))
-    .get();
+    .get()
   // Ids are Kith-wide, so the table holding the name may be another circle's,
   // or hidden: say only that the name is taken.
-  if (existing) throw new InvalidCampaign("that name is taken; give the table another one");
+  if (existing) throw new InvalidCampaign('that name is taken; give the table another one')
 
-  const d = db(env);
+  const d = db(env)
   await d.batch([
     d.insert(schema.campaigns).values({
       id,
@@ -138,43 +142,43 @@ export async function createCampaign(
       circleId,
       name: input.name,
       kind: input.kind,
-      ...columns(input),
+      ...columns(input)
     }),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "campaign.create",
-      targetType: "campaign",
+      action: 'campaign.create',
+      targetType: 'campaign',
       targetId: id,
-      detail: { after: columns(input) },
-    }),
-  ]);
+      detail: { after: columns(input) }
+    })
+  ])
 
   // FORMING by default, and nobody gets to skip that here: starting a campaign
   // is what closes its roster, and it goes through `transition`.
-  return id;
+  return id
 }
 
 export async function updateCampaign(
   env: Env,
   id: string,
   input: Partial<CampaignInput>,
-  actor: string,
+  actor: string
 ): Promise<void> {
   const before = await db(env)
     .select()
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, id))
-    .get();
-  if (!before) throw new InvalidCampaign(`no campaign ${id}`);
+    .get()
+  if (!before) throw new InvalidCampaign(`no campaign ${id}`)
 
   // The row as it will be afterwards, not the request. See `validate`.
-  validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input });
+  validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input })
 
-  const changes = columns(input);
-  if (Object.keys(changes).length === 0) return;
+  const changes = columns(input)
+  if (Object.keys(changes).length === 0) return
   if (changes.staging === 0 && (await circleIsStaging(env, circleOf(before)))) {
-    throw new InvalidCampaign("its circle is a test circle, so it stays a test");
+    throw new InvalidCampaign('its circle is a test circle, so it stays a test')
   }
   if (
     changes.staging !== undefined &&
@@ -182,11 +186,11 @@ export async function updateCampaign(
     (await stagingIsSettled(env, { campaignId: id }))
   ) {
     throw new InvalidCampaign(
-      "a campaign with sessions or polls cannot become a test or stop being one; make a new one instead",
-    );
+      'a campaign with sessions or polls cannot become a test or stop being one; make a new one instead'
+    )
   }
 
-  const d = db(env);
+  const d = db(env)
   await d.batch([
     d
       .update(schema.campaigns)
@@ -195,14 +199,14 @@ export async function updateCampaign(
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "campaign.update",
-      targetType: "campaign",
+      action: 'campaign.update',
+      targetType: 'campaign',
       targetId: id,
       // Only the fields that moved, and both sides of each. A diff is what makes
       // the log answer "who changed this, and to what" a year later.
-      detail: { before: pick(before, Object.keys(changes)), after: changes },
-    }),
-  ]);
+      detail: { before: pick(before, Object.keys(changes)), after: changes }
+    })
+  ])
 }
 
 /**
@@ -212,40 +216,44 @@ export async function updateCampaign(
  * blank the ids somebody pasted in on a different page.
  */
 const WRITABLE = [
-  "name",
-  "kind",
-  "gameId",
-  "discordChannelId",
-  "discordRoleId",
-  "discordVoiceChannelId",
-  "colour",
-  "locationType",
-  "recurrenceAnchor",
-  "intervalWeeks",
-  "quorum",
-  "capacity",
-  "maxSessions",
-  "firstSessionNumber",
-  "autoResolvePolls",
-  "staging",
-  "dayOfHour",
-  "playerDms",
-] as const;
+  'name',
+  'kind',
+  'gameId',
+  'discordChannelId',
+  'discordRoleId',
+  'discordVoiceChannelId',
+  'colour',
+  'locationType',
+  'recurrenceAnchor',
+  'intervalWeeks',
+  'quorum',
+  'capacity',
+  'maxSessions',
+  'firstSessionNumber',
+  'autoResolvePolls',
+  'staging',
+  'dayOfHour',
+  'playerDms'
+] as const
 
-type CampaignColumns = Partial<typeof schema.campaigns.$inferInsert>;
+type CampaignColumns = Partial<typeof schema.campaigns.$inferInsert>
 
 function columns(input: Partial<CampaignInput>): CampaignColumns {
-  const out: CampaignColumns = {};
+  const out: CampaignColumns = {}
   for (const field of WRITABLE) {
-    if (input[field] === undefined) continue;
+    if (input[field] === undefined) continue
     // The console sends a checkbox; the column is an integer, like every other
     // boolean in this schema.
-    (out as Record<string, unknown>)[field] =
-      field === "autoResolvePolls" || field === "staging" || field === "playerDms" ? (input[field] ? 1 : 0) : input[field];
+    ;(out as Record<string, unknown>)[field] =
+      field === 'autoResolvePolls' || field === 'staging' || field === 'playerDms'
+        ? input[field]
+          ? 1
+          : 0
+        : input[field]
   }
-  return out;
+  return out
 }
 
 function pick(row: Record<string, unknown>, fields: string[]): Record<string, unknown> {
-  return Object.fromEntries(fields.map((field) => [field, row[field]]));
+  return Object.fromEntries(fields.map(field => [field, row[field]]))
 }

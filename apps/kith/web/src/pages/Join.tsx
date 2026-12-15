@@ -1,4 +1,4 @@
-import { Navigate, useParams } from "@tanstack/react-router";
+import { Navigate, useParams } from '@tanstack/react-router'
 
 /**
  * `/join/<kind>/<id>`, the address of the old splash page, which links in
@@ -8,7 +8,7 @@ import { Navigate, useParams } from "@tanstack/react-router";
  * of games (the front page for somebody signed out).
  */
 export function Join() {
-  const { kind, id } = useParams({ from: "/join/$kind/$id" });
-  if (kind === "campaign") return <Navigate to="/games/$slug" params={{ slug: id }} replace />;
-  return <Navigate to="/games" replace />;
+  const { kind, id } = useParams({ from: '/join/$kind/$id' })
+  if (kind === 'campaign') return <Navigate to="/games/$slug" params={{ slug: id }} replace />
+  return <Navigate to="/games" replace />
 }

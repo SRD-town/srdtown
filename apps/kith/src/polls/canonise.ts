@@ -1,16 +1,16 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { circleOf } from "../circles/index.ts";
-import { canAct } from "../hub/visibility.ts";
-import { rosterOf } from "../campaigns/roster.ts";
-import { decide } from "./win-rule.ts";
-import { pollView } from "./rows.ts";
-import { moveSession } from "./move.ts";
-import { carryOver } from "./carry-over.ts";
-import { anchorFrom, isFormingPoll } from "./anchor.ts";
-import type { PollView } from "./render.ts";
-import type { Interaction } from "../discord/types.ts";
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { circleOf } from '../circles/index.ts'
+import { canAct } from '../hub/visibility.ts'
+import { rosterOf } from '../campaigns/roster.ts'
+import { decide } from './win-rule.ts'
+import { pollView } from './rows.ts'
+import { moveSession } from './move.ts'
+import { carryOver } from './carry-over.ts'
+import { anchorFrom, isFormingPoll } from './anchor.ts'
+import type { PollView } from './render.ts'
+import type { Interaction } from '../discord/types.ts'
 
 /**
  * The rule proposes, the organiser disposes.
@@ -42,17 +42,17 @@ export async function mayCanonise(
   env: Env,
   poll: { openedBy: string | null; circleId: string | null; campaignId: string | null },
   interaction: Interaction,
-  userId: string,
+  userId: string
 ): Promise<boolean> {
-  if (poll.openedBy && poll.openedBy === userId) return true;
+  if (poll.openedBy && poll.openedBy === userId) return true
   // Whoever may run the poll's circle, or its campaign (`canAct`), with the
   // roles read off the signed payload. Fails closed: a circle with no role
   // set lets only its owner, its organisers and the campaign's GMs in.
   return canAct(env, userId, {
     circleId: circleOf(poll),
     ...(poll.campaignId ? { campaignId: poll.campaignId } : {}),
-    memberRoles: interaction.member?.roles ?? [],
-  });
+    memberRoles: interaction.member?.roles ?? []
+  })
 }
 
 /** What the rule proposes for this poll, right now. */
@@ -61,18 +61,18 @@ export async function proposal(env: Env, pollId: string): Promise<string[]> {
     .select()
     .from(schema.datePolls)
     .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll) return [];
+    .get()
+  if (!poll) return []
 
-  const view = await pollView(env, pollId, new Date());
-  if (!view) return [];
+  const view = await pollView(env, pollId, new Date())
+  if (!view) return []
 
   return decide({
     rule: poll.winRule,
     threshold: poll.winThreshold,
     rosterSize: poll.campaignId ? (await rosterOf(env, poll.campaignId)).length : 0,
-    tallies: view.dates.map((date) => ({ pollDateId: date.id, yes: date.yes })),
-  }).won;
+    tallies: view.dates.map(date => ({ pollDateId: date.id, yes: date.yes }))
+  }).won
 }
 
 /**
@@ -92,32 +92,28 @@ export async function proposal(env: Env, pollId: string): Promise<string[]> {
 export async function stagePicks(
   env: Env,
   pollId: string,
-  wonIds: string[],
+  wonIds: string[]
 ): Promise<PollView | undefined> {
-  const d = db(env);
-  const poll = await d
-    .select()
-    .from(schema.datePolls)
-    .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll || poll.status !== "open") return pollView(env, pollId, new Date());
+  const d = db(env)
+  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, pollId)).get()
+  if (!poll || poll.status !== 'open') return pollView(env, pollId, new Date())
 
-  const ids = await pollDateIds(env, pollId);
-  const won = [...new Set(wonIds)].filter((id) => ids.includes(id));
-  const lost = ids.filter((id) => !won.includes(id));
+  const ids = await pollDateIds(env, pollId)
+  const won = [...new Set(wonIds)].filter(id => ids.includes(id))
+  const lost = ids.filter(id => !won.includes(id))
 
   await d.batch([
     d
       .update(schema.pollDates)
-      .set({ outcome: "lost" })
-      .where(inArray(schema.pollDates.id, lost.length ? lost : [""])),
+      .set({ outcome: 'lost' })
+      .where(inArray(schema.pollDates.id, lost.length ? lost : [''])),
     d
       .update(schema.pollDates)
-      .set({ outcome: "won" })
-      .where(inArray(schema.pollDates.id, won.length ? won : [""])),
-  ]);
+      .set({ outcome: 'won' })
+      .where(inArray(schema.pollDates.id, won.length ? won : ['']))
+  ])
 
-  return pollView(env, pollId, new Date());
+  return pollView(env, pollId, new Date())
 }
 
 /** What is currently marked won — what Apply will act on. */
@@ -126,8 +122,8 @@ export async function staged(env: Env, pollId: string): Promise<string[]> {
     .select({ id: schema.pollDates.id, outcome: schema.pollDates.outcome })
     .from(schema.pollDates)
     .where(eq(schema.pollDates.pollId, pollId))
-    .all();
-  return rows.filter((row) => row.outcome === "won").map((row) => row.id);
+    .all()
+  return rows.filter(row => row.outcome === 'won').map(row => row.id)
 }
 
 async function pollDateIds(env: Env, pollId: string): Promise<string[]> {
@@ -135,8 +131,8 @@ async function pollDateIds(env: Env, pollId: string): Promise<string[]> {
     .select({ id: schema.pollDates.id })
     .from(schema.pollDates)
     .where(eq(schema.pollDates.pollId, pollId))
-    .all();
-  return rows.map((row) => row.id);
+    .all()
+  return rows.map(row => row.id)
 }
 
 /**
@@ -157,21 +153,17 @@ async function pollDateIds(env: Env, pollId: string): Promise<string[]> {
 export async function applyOutcomes(
   env: Env,
   pollId: string,
-  wonIds: string[],
+  wonIds: string[]
 ): Promise<PollView | undefined> {
-  const d = db(env);
-  const poll = await d
-    .select()
-    .from(schema.datePolls)
-    .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll) return undefined;
-  if (poll.status !== "open") return pollView(env, pollId, new Date());
+  const d = db(env)
+  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, pollId)).get()
+  if (!poll) return undefined
+  if (poll.status !== 'open') return pollView(env, pollId, new Date())
 
-  const ids = await pollDateIds(env, pollId);
+  const ids = await pollDateIds(env, pollId)
   // A stale override naming a date that has since gone must not mark another
   // poll's date as won.
-  const won = [...new Set(wonIds)].filter((id) => ids.includes(id));
+  const won = [...new Set(wonIds)].filter(id => ids.includes(id))
 
   // Guarded on the status this read saw, as well as being serialised by
   // `PollLock`. The lock is what makes the check and the write one unit; this is
@@ -179,26 +171,24 @@ export async function applyOutcomes(
   // from closing a poll twice.
   const closed = d
     .update(schema.datePolls)
-    .set({ status: "closed", updatedAt: sql`(unixepoch())` })
-    .where(and(eq(schema.datePolls.id, pollId), eq(schema.datePolls.status, "open")));
+    .set({ status: 'closed', updatedAt: sql`(unixepoch())` })
+    .where(and(eq(schema.datePolls.id, pollId), eq(schema.datePolls.status, 'open')))
 
   // Everything that did not win, loses. Written as one statement over the ids
   // this poll actually has, so it cannot reach a date belonging to another.
   const lost = d
     .update(schema.pollDates)
-    .set({ outcome: "lost" })
+    .set({ outcome: 'lost' })
     .where(
       inArray(
         schema.pollDates.id,
-        ids.filter((id) => !won.includes(id)).length
-          ? ids.filter((id) => !won.includes(id))
-          : [""],
-      ),
-    );
+        ids.filter(id => !won.includes(id)).length ? ids.filter(id => !won.includes(id)) : ['']
+      )
+    )
 
   const marked = won.length
-    ? [d.update(schema.pollDates).set({ outcome: "won" }).where(inArray(schema.pollDates.id, won))]
-    : [];
+    ? [d.update(schema.pollDates).set({ outcome: 'won' }).where(inArray(schema.pollDates.id, won))]
+    : []
 
   /**
    * An anchor is decided before anything closes, because it is the one outcome
@@ -210,12 +200,12 @@ export async function applyOutcomes(
    * and Apply can simply be pressed again. The reverse would leave it closed
    * with no anchor and no way to make one.
    */
-  const forming = !poll.targetSessionId && (await isFormingPoll(env, poll.campaignId));
+  const forming = !poll.targetSessionId && (await isFormingPoll(env, poll.campaignId))
   if (forming && won.length > 0) {
-    const anchored = await anchorFrom(env, poll.campaignId as string, won);
+    const anchored = await anchorFrom(env, poll.campaignId as string, won)
     // Two dates cannot both be the slot. The poll stays open and the organiser
     // picks one.
-    if (anchored === "too-many") return pollView(env, pollId, new Date());
+    if (anchored === 'too-many') return pollView(env, pollId, new Date())
   }
 
   /**
@@ -244,7 +234,7 @@ export async function applyOutcomes(
         .from(schema.sessions)
         .where(eq(schema.sessions.id, poll.targetSessionId))
         .get()
-    : undefined;
+    : undefined
 
   const follow =
     poll.targetSessionId && won.length > 0
@@ -257,25 +247,25 @@ export async function applyOutcomes(
               payload: {
                 pollId,
                 sessionId: poll.targetSessionId,
-                ...(session ? { wasStartsAt: session.startsAt } : {}),
+                ...(session ? { wasStartsAt: session.startsAt } : {})
               },
               idempotencyKey: `${APPLY_JOB}:${pollId}`,
-              runAt: sql`(unixepoch())`,
+              runAt: sql`(unixepoch())`
             })
-            .onConflictDoNothing(),
+            .onConflictDoNothing()
         ]
-      : [];
+      : []
 
   // One batch. A poll marked closed with half its dates still `open` is a poll
   // whose consequences would fire against a record nobody can read. `closed`
   // leads so the tuple is non-empty however the dates fall.
-  await d.batch([closed, lost, ...marked, ...follow]);
+  await d.batch([closed, lost, ...marked, ...follow])
 
-  return pollView(env, pollId, new Date());
+  return pollView(env, pollId, new Date())
 }
 
 /** What closing a poll sets in motion, once the close itself has committed. */
-export const APPLY_JOB = "poll.apply";
+export const APPLY_JOB = 'poll.apply'
 
 /**
  * The move the closed poll decided on.
@@ -292,33 +282,33 @@ export async function applyFollowUp(
   env: Env,
   pollId: string,
   sessionId: string,
-  wasStartsAt?: number,
+  wasStartsAt?: number
 ): Promise<boolean> {
   const won = await db(env)
     .select({ id: schema.pollDates.id })
     .from(schema.pollDates)
-    .where(and(eq(schema.pollDates.pollId, pollId), eq(schema.pollDates.outcome, "won")))
-    .all();
-  if (won.length === 0) return false;
+    .where(and(eq(schema.pollDates.pollId, pollId), eq(schema.pollDates.outcome, 'won')))
+    .all()
+  if (won.length === 0) return false
 
   // The one date, because a session is on one day. A rule that returned a tie
   // was resolved in the override view before Apply ran; anything still tied here
   // is the organiser's own pick, and the earliest of it is the new date.
   const winner = await earliestOf(
     env,
-    won.map((row) => row.id),
-  );
-  if (!winner) return false;
+    won.map(row => row.id)
+  )
+  if (!winner) return false
 
-  const moved = await moveSession(env, sessionId, winner, wasStartsAt);
+  const moved = await moveSession(env, sessionId, winner, wasStartsAt)
 
   // Only when the date actually changed. A re-apply that settles on the date the
   // session is already on must not wipe everybody's answers — and `moveSession`
   // returns false for exactly that case, including on a retry, because the date
   // it moved *from* comes out of the job's payload rather than off the session.
-  if (moved) await carryOver(env, sessionId, winner.id);
+  if (moved) await carryOver(env, sessionId, winner.id)
 
-  return moved;
+  return moved
 }
 
 async function earliestOf(env: Env, ids: string[]) {
@@ -326,11 +316,11 @@ async function earliestOf(env: Env, ids: string[]) {
     .select({
       id: schema.pollDates.id,
       startsAt: schema.pollDates.startsAt,
-      endsAt: schema.pollDates.endsAt,
+      endsAt: schema.pollDates.endsAt
     })
     .from(schema.pollDates)
     .where(inArray(schema.pollDates.id, ids))
-    .all();
+    .all()
 
-  return rows.sort((a, b) => a.startsAt - b.startsAt)[0];
+  return rows.sort((a, b) => a.startsAt - b.startsAt)[0]
 }

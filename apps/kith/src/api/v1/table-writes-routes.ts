@@ -1,14 +1,14 @@
-import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { and, eq } from "drizzle-orm";
-import type { Context } from "hono";
-import { circleOf } from "../../circles/index.ts";
-import { openPollFromConsole } from "../../console/polls.ts";
-import { db, schema } from "../../db/index.ts";
-import { InvalidKnowledge, addLink, putPage, removeLink, removePage } from "../../hub/knowledge.ts";
-import { InvalidListing, updateCatalogEntry, updateListing } from "../../hub/write.ts";
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
-import { circleToRun } from "./circle-routes.ts";
-import { campaignToRun } from "./table-routes.ts";
+import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { and, eq } from 'drizzle-orm'
+import type { Context } from 'hono'
+import { circleOf } from '../../circles/index.ts'
+import { openPollFromConsole } from '../../console/polls.ts'
+import { db, schema } from '../../db/index.ts'
+import { InvalidKnowledge, addLink, putPage, removeLink, removePage } from '../../hub/knowledge.ts'
+import { InvalidListing, updateCatalogEntry, updateListing } from '../../hub/write.ts'
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { circleToRun } from './circle-routes.ts'
+import { campaignToRun } from './table-routes.ts'
 
 /**
  * The writes the console made for the site, moved under `/v1`: who may see a
@@ -16,35 +16,35 @@ import { campaignToRun } from "./table-routes.ts";
  * entry. Each calls the console's own function; who may is `canAct` on the
  * row's circle (and, for a table, its GMs), asked afresh.
  */
-const Visibility = z.enum(["public", "members", "organisers"]);
-const Ok = z.object({ ok: z.literal(true) });
-const TableParams = z.object({ kind: z.enum(["campaign"]), id: z.string().min(1).max(80) });
-const LinkParams = TableParams.extend({ linkId: z.string().min(1).max(80) });
-const PageParams = TableParams.extend({ slug: z.string().min(1).max(60) });
-const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) });
+const Visibility = z.enum(['public', 'members', 'organisers'])
+const Ok = z.object({ ok: z.literal(true) })
+const TableParams = z.object({ kind: z.enum(['campaign']), id: z.string().min(1).max(80) })
+const LinkParams = TableParams.extend({ linkId: z.string().min(1).max(80) })
+const PageParams = TableParams.extend({ slug: z.string().min(1).max(60) })
+const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) })
 
 const writeRefusals = {
-  400: refusal("Not something Kith can keep"),
-  401: refusal("Not signed in"),
-  403: refusal("Not sent from Kith"),
-  404: refusal("Not a table you run"),
-  415: refusal("Not JSON"),
-};
+  400: refusal('Not something Kith can keep'),
+  401: refusal('Not signed in'),
+  403: refusal('Not sent from Kith'),
+  404: refusal('Not a table you run'),
+  415: refusal('Not JSON')
+}
 
 const listingRoute = createRoute({
-  method: "put",
-  path: "/tables/{kind}/{id}/listing",
+  method: 'put',
+  path: '/tables/{kind}/{id}/listing',
   middleware: [writeGuard] as const,
-  summary: "Who may see a table you run",
+  summary: 'Who may see a table you run',
   request: { params: TableParams, ...body(z.object({ visibility: Visibility }).strict()) },
-  responses: { 200: json(Ok, "Saved"), ...writeRefusals },
-});
+  responses: { 200: json(Ok, 'Saved'), ...writeRefusals }
+})
 
 const addLinkRoute = createRoute({
-  method: "post",
-  path: "/tables/{kind}/{id}/links",
+  method: 'post',
+  path: '/tables/{kind}/{id}/links',
   middleware: [writeGuard] as const,
-  summary: "Add a link to a table you run",
+  summary: 'Add a link to a table you run',
   request: {
     params: TableParams,
     ...body(
@@ -52,74 +52,93 @@ const addLinkRoute = createRoute({
         .object({
           label: z.string().min(1).max(80),
           url: z.string().url().max(2000),
-          kind: z.enum(["vtt", "sheet", "rules", "doc", "discord", "other"]).optional(),
-          visibility: Visibility.optional(),
+          kind: z.enum(['vtt', 'sheet', 'rules', 'doc', 'discord', 'other']).optional(),
+          visibility: Visibility.optional()
         })
-        .strict(),
-    ),
+        .strict()
+    )
   },
-  responses: { 201: json(z.object({ id: z.string() }), "Added"), ...writeRefusals },
-});
+  responses: { 201: json(z.object({ id: z.string() }), 'Added'), ...writeRefusals }
+})
 
 const removeLinkRoute = createRoute({
-  method: "delete",
-  path: "/tables/{kind}/{id}/links/{linkId}",
+  method: 'delete',
+  path: '/tables/{kind}/{id}/links/{linkId}',
   middleware: [writeGuard] as const,
-  summary: "Take a link off a table you run",
+  summary: 'Take a link off a table you run',
   request: { params: LinkParams },
-  responses: { 200: json(Ok, "Removed"), ...writeRefusals },
-});
+  responses: { 200: json(Ok, 'Removed'), ...writeRefusals }
+})
 
 const putPageRoute = createRoute({
-  method: "put",
-  path: "/tables/{kind}/{id}/pages/{slug}",
+  method: 'put',
+  path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
   summary: "Write one of a table's knowledge pages",
   request: {
     params: PageParams,
-    ...body(z.object({ title: z.string().min(1).max(120), body: z.string().max(50_000), visibility: Visibility.optional() }).strict()),
+    ...body(
+      z
+        .object({
+          title: z.string().min(1).max(120),
+          body: z.string().max(50_000),
+          visibility: Visibility.optional()
+        })
+        .strict()
+    )
   },
-  responses: { 200: json(Ok, "Saved"), ...writeRefusals },
-});
+  responses: { 200: json(Ok, 'Saved'), ...writeRefusals }
+})
 
 const removePageRoute = createRoute({
-  method: "delete",
-  path: "/tables/{kind}/{id}/pages/{slug}",
+  method: 'delete',
+  path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
   summary: "Delete one of a table's knowledge pages",
   request: { params: PageParams },
-  responses: { 200: json(Ok, "Deleted"), ...writeRefusals },
-});
+  responses: { 200: json(Ok, 'Deleted'), ...writeRefusals }
+})
 
 const formingPollRoute = createRoute({
-  method: "post",
-  path: "/campaigns/{id}/poll",
+  method: 'post',
+  path: '/campaigns/{id}/poll',
   middleware: [writeGuard] as const,
-  summary: "Open a date poll to find a forming table its first day",
+  summary: 'Open a date poll to find a forming table its first day',
   request: {
     params: Id,
     ...body(
       z
         .object({
-          dates: z.string().min(1).max(2000).openapi({ description: "The days that might work, one per line." }),
-          winRule: z.enum(["min_players", "quorum_of_roster", "best_available", "organiser_picks"]).optional(),
+          dates: z
+            .string()
+            .min(1)
+            .max(2000)
+            .openapi({ description: 'The days that might work, one per line.' }),
+          winRule: z
+            .enum(['min_players', 'quorum_of_roster', 'best_available', 'organiser_picks'])
+            .optional(),
           winThreshold: z.number().int().min(1).max(100).optional(),
-          durationMinutes: z.number().int().min(15).max(24 * 60).optional(),
+          durationMinutes: z
+            .number()
+            .int()
+            .min(15)
+            .max(24 * 60)
+            .optional()
         })
-        .strict(),
-    ),
+        .strict()
+    )
   },
   responses: {
-    201: json(z.object({ id: z.string() }), "Opened"),
+    201: json(z.object({ id: z.string() }), 'Opened'),
     ...writeRefusals,
-    409: refusal("A poll is open for it already"),
-    500: refusal("Kith has nowhere to post it yet"),
-  },
-});
+    409: refusal('A poll is open for it already'),
+    500: refusal('Kith has nowhere to post it yet')
+  }
+})
 
 const catalogRoute = createRoute({
-  method: "patch",
-  path: "/circles/{id}/games/{gameId}/catalog",
+  method: 'patch',
+  path: '/circles/{id}/games/{gameId}/catalog',
   middleware: [writeGuard] as const,
   summary: "What the games page says about one of a circle's games",
   request: {
@@ -127,111 +146,132 @@ const catalogRoute = createRoute({
     ...body(
       z
         .object({
-          category: z.enum(["ttrpg", "board"]).optional(),
+          category: z.enum(['ttrpg', 'board']).optional(),
           summary: z.string().max(600).nullable().optional(),
-          coverUrl: z.string().max(2000).nullable().optional(),
+          coverUrl: z.string().max(2000).nullable().optional()
         })
-        .strict(),
-    ),
+        .strict()
+    )
   },
-  responses: { 200: json(Ok, "Saved"), ...writeRefusals, 404: refusal("Not a circle you run, or not its game") },
-});
+  responses: {
+    200: json(Ok, 'Saved'),
+    ...writeRefusals,
+    404: refusal('Not a circle you run, or not its game')
+  }
+})
 
-const NOT_YOURS = "Kith has no table here that you run.";
+const NOT_YOURS = 'Kith has no table here that you run.'
 
 function invalid(c: Context<V1Env>, error: unknown) {
-  if (error instanceof InvalidKnowledge || error instanceof InvalidListing) return refuse(c, "invalid", error.message);
-  throw error;
+  if (error instanceof InvalidKnowledge || error instanceof InvalidListing)
+    return refuse(c, 'invalid', error.message)
+  throw error
 }
 
 export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
-  v1.openapi(listingRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id } = c.req.valid("param");
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(listingRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await updateListing(c.env, "campaign", id, c.req.valid("json"), userId);
+      await updateListing(c.env, 'campaign', id, c.req.valid('json'), userId)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-    return c.json({ ok: true as const }, 200);
-  });
+    return c.json({ ok: true as const }, 200)
+  })
 
-  v1.openapi(addLinkRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { kind, id } = c.req.valid("param");
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(addLinkRoute, async c => {
+    const userId = c.get('userId')!
+    const { kind, id } = c.req.valid('param')
+    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     try {
-      return c.json({ id: await addLink(c.env, kind, id, c.req.valid("json"), userId) }, 201);
+      return c.json({ id: await addLink(c.env, kind, id, c.req.valid('json'), userId) }, 201)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-  });
+  })
 
-  v1.openapi(removeLinkRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id, linkId } = c.req.valid("param");
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(removeLinkRoute, async c => {
+    const userId = c.get('userId')!
+    const { id, linkId } = c.req.valid('param')
+    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     // Only one of this table's own links: an id from another table is not found.
     const link = await db(c.env)
       .select({ id: schema.links.id })
       .from(schema.links)
-      .where(and(eq(schema.links.id, linkId), eq(schema.links.targetType, "campaign"), eq(schema.links.targetId, id)))
-      .get();
-    if (!link) return refuse(c, "not_found", "That table has no such link.");
+      .where(
+        and(
+          eq(schema.links.id, linkId),
+          eq(schema.links.targetType, 'campaign'),
+          eq(schema.links.targetId, id)
+        )
+      )
+      .get()
+    if (!link) return refuse(c, 'not_found', 'That table has no such link.')
     try {
-      await removeLink(c.env, linkId, userId);
+      await removeLink(c.env, linkId, userId)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-    return c.json({ ok: true as const }, 200);
-  });
+    return c.json({ ok: true as const }, 200)
+  })
 
-  v1.openapi(putPageRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { kind, id, slug } = c.req.valid("param");
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(putPageRoute, async c => {
+    const userId = c.get('userId')!
+    const { kind, id, slug } = c.req.valid('param')
+    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await putPage(c.env, kind, id, slug, c.req.valid("json"), userId);
+      await putPage(c.env, kind, id, slug, c.req.valid('json'), userId)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-    return c.json({ ok: true as const }, 200);
-  });
+    return c.json({ ok: true as const }, 200)
+  })
 
-  v1.openapi(removePageRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { kind, id, slug } = c.req.valid("param");
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, "not_found", NOT_YOURS);
-    if (!(await removePage(c.env, kind, id, slug, userId))) return refuse(c, "not_found", "That table has no such page.");
-    return c.json({ ok: true as const }, 200);
-  });
+  v1.openapi(removePageRoute, async c => {
+    const userId = c.get('userId')!
+    const { kind, id, slug } = c.req.valid('param')
+    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    if (!(await removePage(c.env, kind, id, slug, userId)))
+      return refuse(c, 'not_found', 'That table has no such page.')
+    return c.json({ ok: true as const }, 200)
+  })
 
-  v1.openapi(formingPollRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id } = c.req.valid("param");
-    const campaign = await campaignToRun(c.env, id, userId);
-    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
-    const input = c.req.valid("json");
-    const result = await openPollFromConsole(c.env, { ...input, campaignId: id, ...(campaign.gameId ? { gameId: campaign.gameId } : {}) }, userId);
-    if (result.ok) return c.json({ id: result.pollId }, 201);
-    if (result.status === 409) return refuse(c, "conflict", result.error);
-    if (result.status === 503) return refuse(c, "internal", result.error);
-    return refuse(c, "invalid", result.error);
-  });
+  v1.openapi(formingPollRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    const campaign = await campaignToRun(c.env, id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    const input = c.req.valid('json')
+    const result = await openPollFromConsole(
+      c.env,
+      { ...input, campaignId: id, ...(campaign.gameId ? { gameId: campaign.gameId } : {}) },
+      userId
+    )
+    if (result.ok) return c.json({ id: result.pollId }, 201)
+    if (result.status === 409) return refuse(c, 'conflict', result.error)
+    if (result.status === 503) return refuse(c, 'internal', result.error)
+    return refuse(c, 'invalid', result.error)
+  })
 
-  v1.openapi(catalogRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const { id, gameId } = c.req.valid("param");
-    const circleId = await circleToRun(c.env, id, userId);
-    if (!circleId) return refuse(c, "not_found", "Kith has no circle here that you run.");
-    const game = await db(c.env).select({ circleId: schema.games.circleId }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-    if (!game || circleOf(game) !== circleId) return refuse(c, "not_found", "That circle has no such game.");
+  v1.openapi(catalogRoute, async c => {
+    const userId = c.get('userId')!
+    const { id, gameId } = c.req.valid('param')
+    const circleId = await circleToRun(c.env, id, userId)
+    if (!circleId) return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+    const game = await db(c.env)
+      .select({ circleId: schema.games.circleId })
+      .from(schema.games)
+      .where(eq(schema.games.id, gameId))
+      .get()
+    if (!game || circleOf(game) !== circleId)
+      return refuse(c, 'not_found', 'That circle has no such game.')
     try {
-      await updateCatalogEntry(c.env, gameId, c.req.valid("json"), userId);
+      await updateCatalogEntry(c.env, gameId, c.req.valid('json'), userId)
     } catch (error) {
-      return invalid(c, error);
+      return invalid(c, error)
     }
-    return c.json({ ok: true as const }, 200);
-  });
+    return c.json({ ok: true as const }, 200)
+  })
 }

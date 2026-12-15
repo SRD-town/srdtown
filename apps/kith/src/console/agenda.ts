@@ -1,11 +1,11 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS } from "../db/settings.ts";
-import { quorumOf, type Quorum } from "../attendance/quorum.ts";
-import type { AttendanceRow } from "../attendance/render.ts";
-import { isProjectable, sessionTitle, type ProjectionTarget } from "../projection/target.ts";
-import { notGhost } from "../campaigns/ghosts.ts";
+import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS } from '../db/settings.ts'
+import { quorumOf, type Quorum } from '../attendance/quorum.ts'
+import type { AttendanceRow } from '../attendance/render.ts'
+import { isProjectable, sessionTitle, type ProjectionTarget } from '../projection/target.ts'
+import { notGhost } from '../campaigns/ghosts.ts'
 
 /**
  * One query behind two agendas.
@@ -22,17 +22,17 @@ import { notGhost } from "../campaigns/ghosts.ts";
  * what a page renders the same thing a test can render.
  */
 export interface AgendaTally {
-  in: number;
-  out: number;
-  maybe: number;
+  in: number
+  out: number
+  maybe: number
   /** On the roster and has not said. Not the same as "out", and never counted as it. */
-  noReply: number;
+  noReply: number
 }
 
 export interface AgendaRow {
-  sessionId: string;
-  title: string;
-  startsAt: number;
+  sessionId: string
+  title: string
+  startsAt: number
   /**
    * The calendar day this falls on **in the guild's zone**, as `YYYY-MM-DD`, and
    * the heading a page puts above it.
@@ -42,23 +42,23 @@ export interface AgendaRow {
    * a session fall on different days: a Friday-evening session is a Friday
    * session for the table, whatever the reader's laptop says.
    */
-  day: string;
-  dayLabel: string;
-  endsAt: number;
-  state: string;
-  location: string | null;
-  campaignId: string | null;
+  day: string
+  dayLabel: string
+  endsAt: number
+  state: string
+  location: string | null
+  campaignId: string | null
   /** How many people the roster holds, so a tally reads against something. */
-  rosterSize: number;
-  tally: AgendaTally;
+  rosterSize: number
+  tally: AgendaTally
   /** The same shape `/upcoming` and the attendance post already render. */
-  quorum: Quorum;
+  quorum: Quorum
   /**
    * Whether the clock has raised it. Read off `sessions.state` and **never**
    * recomputed here: the jeopardy check is what decides, and a page that decided
    * it again would disagree with the notice that went out.
    */
-  inJeopardy: boolean;
+  inJeopardy: boolean
 }
 
 /** The envelope every page of the console reuses. */
@@ -67,8 +67,8 @@ export interface Agenda {
    * The console carries the same as-of line the Discord posts do, for the same
    * reason: what it shows is a reading, and the reader should know when of.
    */
-  asOf: number;
-  rows: AgendaRow[];
+  asOf: number
+  rows: AgendaRow[]
 }
 
 export async function agendaBetween(
@@ -76,7 +76,7 @@ export async function agendaBetween(
   from: number,
   to: number,
   asOf: Date,
-  timeZone: string = SETTING_DEFAULTS[SETTING_KEYS.timezone],
+  timeZone: string = SETTING_DEFAULTS[SETTING_KEYS.timezone]
 ): Promise<Agenda> {
   // Half-open. A session starting exactly at `to` belongs to the next window,
   // or a month grid would show the first of next month twice.
@@ -86,32 +86,37 @@ export async function agendaBetween(
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .where(and(gte(schema.sessions.startsAt, from), lt(schema.sessions.startsAt, to)))
     .orderBy(asc(schema.sessions.startsAt), asc(schema.sessions.id))
-    .all();
+    .all()
 
   // A campaign on hiatus contributes nothing, for the same reason
   // `isProjectable` refuses to publish it: a console listing a session Kith is
   // not putting on anybody's calendar shows the organiser a plan Discord does
   // not have. One rule, asked once, rather than a second answer that drifts.
   const live = rows
-    .map((row) => ({ ...row, target: row as ProjectionTarget }))
-    .filter(({ target }) => isProjectable(target));
+    .map(row => ({ ...row, target: row as ProjectionTarget }))
+    .filter(({ target }) => isProjectable(target))
 
-  if (live.length === 0) return { asOf: unix(asOf), rows: [] };
+  if (live.length === 0) return { asOf: unix(asOf), rows: [] }
 
-  const answers = await answersFor(env, live.map(({ session }) => session.id));
+  const answers = await answersFor(
+    env,
+    live.map(({ session }) => session.id)
+  )
   const rosters = await rosterMembers(
     env,
-    live.map(({ campaign }) => campaign?.id).filter((id): id is string => id !== undefined && id !== null),
-  );
+    live
+      .map(({ campaign }) => campaign?.id)
+      .filter((id): id is string => id !== undefined && id !== null)
+  )
 
   return {
     asOf: unix(asOf),
-    rows: live.map((row) => {
-      const said = answers.get(row.session.id) ?? [];
-      const assigned = row.campaign ? (rosters.get(row.campaign.id) ?? []) : [];
-      const rosterSize = assigned.length;
+    rows: live.map(row => {
+      const said = answers.get(row.session.id) ?? []
+      const assigned = row.campaign ? (rosters.get(row.campaign.id) ?? []) : []
+      const rosterSize = assigned.length
 
-      const tally = tallyOf(said, rosterSize);
+      const tally = tallyOf(said, rosterSize)
 
       return {
         sessionId: row.session.id,
@@ -131,10 +136,10 @@ export async function agendaBetween(
         // reads who is assigned and not only who answered. A page given the
         // answers alone would see a roster of however many people had clicked.
         quorum: quorumOf(row.target, rowsFor(said, assigned)),
-        inJeopardy: row.session.state === "JEOPARDY",
-      };
-    }),
-  };
+        inJeopardy: row.session.state === 'JEOPARDY'
+      }
+    })
+  }
 }
 
 /**
@@ -144,14 +149,14 @@ export async function agendaBetween(
  * of ten — `/upcoming` is the one that cuts to ten, and it does it afterwards.
  */
 export function windowAround(asOf: Date, days: number): { from: number; to: number } {
-  const from = unix(asOf);
-  return { from, to: from + days * 86_400 };
+  const from = unix(asOf)
+  return { from, to: from + days * 86_400 }
 }
 
 interface Said {
-  userId: string;
-  intent: "in" | "out" | "maybe" | null;
-  note: string | null;
+  userId: string
+  intent: 'in' | 'out' | 'maybe' | null
+  note: string | null
 }
 
 /**
@@ -164,36 +169,36 @@ interface Said {
  * row for a string thrown away.
  */
 function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
-  const onRoster = new Set(assigned);
-  const answered = said.map((row) => ({
+  const onRoster = new Set(assigned)
+  const answered = said.map(row => ({
     userId: row.userId,
     name: row.userId,
     intent: row.intent,
     note: row.note,
-    onRoster: onRoster.has(row.userId),
-  }));
+    onRoster: onRoster.has(row.userId)
+  }))
 
-  const heard = new Set(said.map((row) => row.userId));
+  const heard = new Set(said.map(row => row.userId))
   const silent = assigned
-    .filter((userId) => !heard.has(userId))
-    .map((userId) => ({ userId, name: userId, intent: null, note: null, onRoster: true }));
+    .filter(userId => !heard.has(userId))
+    .map(userId => ({ userId, name: userId, intent: null, note: null, onRoster: true }))
 
-  return [...answered, ...silent];
+  return [...answered, ...silent]
 }
 
 function tallyOf(said: Said[], rosterSize: number): AgendaTally {
-  const counted = (intent: Said["intent"]) => said.filter((row) => row.intent === intent).length;
-  const heard = said.filter((row) => row.intent !== null).length;
+  const counted = (intent: Said['intent']) => said.filter(row => row.intent === intent).length
+  const heard = said.filter(row => row.intent !== null).length
 
   return {
-    in: counted("in"),
-    out: counted("out"),
-    maybe: counted("maybe"),
+    in: counted('in'),
+    out: counted('out'),
+    maybe: counted('maybe'),
     // Roster members Kith has not heard from, floored at zero: somebody who
     // answered and then left the roster is still an answer, and would otherwise
     // make this negative.
-    noReply: Math.max(0, rosterSize - heard),
-  };
+    noReply: Math.max(0, rosterSize - heard)
+  }
 }
 
 /** Every answer for every session on the list, in one query rather than one each. */
@@ -203,19 +208,19 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
       sessionId: schema.attendance.sessionId,
       userId: schema.attendance.userId,
       intent: schema.attendance.intent,
-      note: schema.attendance.note,
+      note: schema.attendance.note
     })
     .from(schema.attendance)
     .where(inArray(schema.attendance.sessionId, sessionIds))
-    .all();
+    .all()
 
-  const said = new Map<string, Said[]>();
+  const said = new Map<string, Said[]>()
   for (const row of rows) {
-    const list = said.get(row.sessionId) ?? [];
-    list.push({ userId: row.userId, intent: row.intent, note: row.note });
-    said.set(row.sessionId, list);
+    const list = said.get(row.sessionId) ?? []
+    list.push({ userId: row.userId, intent: row.intent, note: row.note })
+    said.set(row.sessionId, list)
   }
-  return said;
+  return said
 }
 
 /**
@@ -231,39 +236,39 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
  * two things; two queries counting the same rows two ways eventually are.
  */
 async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<string, string[]>> {
-  const campaigns = new Map<string, string[]>();
-  if (campaignIds.length === 0) return campaigns;
+  const campaigns = new Map<string, string[]>()
+  if (campaignIds.length === 0) return campaigns
   const rows = await db(env)
     .select({
       campaignId: schema.campaignMembers.campaignId,
-      userId: schema.campaignMembers.userId,
+      userId: schema.campaignMembers.userId
     })
     .from(schema.campaignMembers)
     .where(and(inArray(schema.campaignMembers.campaignId, campaignIds), notGhost))
-    .all();
+    .all()
   for (const row of rows) {
-    const list = campaigns.get(row.campaignId) ?? [];
-    list.push(row.userId);
-    campaigns.set(row.campaignId, list);
+    const list = campaigns.get(row.campaignId) ?? []
+    list.push(row.userId)
+    campaigns.set(row.campaignId, list)
   }
-  return campaigns;
+  return campaigns
 }
 
 /** `YYYY-MM-DD` in the guild's zone. `en-CA` is the locale that formats that way. */
 export function dayOf(startsAt: number, timeZone: string): string {
-  return new Date(startsAt * 1000).toLocaleDateString("en-CA", { timeZone });
+  return new Date(startsAt * 1000).toLocaleDateString('en-CA', { timeZone })
 }
 
 /** `Saturday, 7 November` — what a day header says. */
 export function dayLabelOf(startsAt: number, timeZone: string): string {
-  return new Date(startsAt * 1000).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone,
-  });
+  return new Date(startsAt * 1000).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone
+  })
 }
 
 function unix(date: Date): number {
-  return Math.floor(date.getTime() / 1000);
+  return Math.floor(date.getTime() / 1000)
 }

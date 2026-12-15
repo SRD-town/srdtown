@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { circleOf } from "../circles/index.ts";
-import { db, schema } from "../db/index.ts";
-import { dmOnce } from "../discord/admin-dm.ts";
-import { rememberDmState } from "./dm.ts";
-import { notGhost } from "../campaigns/ghosts.ts";
+import { and, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { circleOf } from '../circles/index.ts'
+import { db, schema } from '../db/index.ts'
+import { dmOnce } from '../discord/admin-dm.ts'
+import { rememberDmState } from './dm.ts'
+import { notGhost } from '../campaigns/ghosts.ts'
 
 /**
  * A table's players, DMed as well as told in its channel (phase 11, Jrvs
@@ -23,36 +23,50 @@ export async function dmPlayers(
     campaignId,
     targetId,
     label,
-    content,
+    content
   }: {
-    campaignId: string;
+    campaignId: string
     /** What the DM is about (a session, a poll, a log), for the once-only ledger. */
-    targetId: string;
-    label: string;
-    content: string;
-  },
+    targetId: string
+    label: string
+    content: string
+  }
 ): Promise<string[]> {
-  const d = db(env);
+  const d = db(env)
   const campaign = await d
-    .select({ playerDms: schema.campaigns.playerDms, staging: schema.campaigns.staging, circleId: schema.campaigns.circleId })
+    .select({
+      playerDms: schema.campaigns.playerDms,
+      staging: schema.campaigns.staging,
+      circleId: schema.campaigns.circleId
+    })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  if (!campaign || campaign.playerDms !== 1 || campaign.staging === 1) return [];
-  const circleId = circleOf(campaign);
+    .get()
+  if (!campaign || campaign.playerDms !== 1 || campaign.staging === 1) return []
+  const circleId = circleOf(campaign)
 
   const players = await d
-    .select({ userId: schema.campaignMembers.userId, botDms: schema.users.botDms, dmState: schema.users.dmState })
+    .select({
+      userId: schema.campaignMembers.userId,
+      botDms: schema.users.botDms,
+      dmState: schema.users.dmState
+    })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
-    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player"), notGhost))
-    .all();
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, campaignId),
+        eq(schema.campaignMembers.role, 'player'),
+        notGhost
+      )
+    )
+    .all()
 
-  const sent: string[] = [];
-  let failed: unknown;
+  const sent: string[] = []
+  let failed: unknown
   for (const player of players) {
     // Somebody who never signed in has said nothing either way: the roster is the GM's word that they play.
-    if (player.botDms === 0 || player.dmState === "closed") continue;
+    if (player.botDms === 0 || player.dmState === 'closed') continue
     // One player Discord refuses never keeps the DM from the rest. The job fails
     // after them all, and its retry reaches only whoever missed it (`dmOnce`).
     try {
@@ -61,20 +75,20 @@ export async function dmPlayers(
         targetId,
         label: `${label}:${player.userId}`,
         circleId,
-        payload: { content, components: [], allowed_mentions: { parse: [], roles: [] } },
-      });
-      if (outcome.outcome === "closed") await rememberDmState(env, player.userId, "closed");
-      if (outcome.outcome === "sent") sent.push(player.userId);
+        payload: { content, components: [], allowed_mentions: { parse: [], roles: [] } }
+      })
+      if (outcome.outcome === 'closed') await rememberDmState(env, player.userId, 'closed')
+      if (outcome.outcome === 'sent') sent.push(player.userId)
     } catch (error) {
-      console.error("player DM failed", label, player.userId, error);
-      failed ??= error;
+      console.error('player DM failed', label, player.userId, error)
+      failed ??= error
     }
   }
-  if (failed !== undefined) throw failed;
-  return sent;
+  if (failed !== undefined) throw failed
+  return sent
 }
 
 /** A Discord message's address, for a DM that points at it. */
 export function messageUrl(guildId: string, channelId: string, messageId: string): string {
-  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`
 }

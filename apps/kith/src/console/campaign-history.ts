@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { logsForCampaign, type SessionLogs } from "./logs.ts";
-import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from "../campaigns/flake.ts";
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { logsForCampaign, type SessionLogs } from './logs.ts'
+import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from '../campaigns/flake.ts'
 
 /**
  * What a campaign has already done.
@@ -22,76 +22,76 @@ import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from "../campaigns
  * is skipped, no waitlist moves — and nothing in phase 6 reads it back.
  */
 export interface RegisterEntry {
-  userId: string;
-  name: string;
+  userId: string
+  name: string
   /** What they said beforehand. Null is "never asked", not "said nothing". */
-  intent: "in" | "out" | "maybe" | null;
+  intent: 'in' | 'out' | 'maybe' | null
   /**
    * Whether they came. **Null is not false.** A session Kith holds no answer
    * about is not one they failed to turn up to, and the two are shown
    * differently everywhere they appear.
    */
-  attended: boolean | null;
+  attended: boolean | null
   /** Whether a person decided that, as against Kith having assumed it. */
-  corrected: boolean;
+  corrected: boolean
 }
 
 export interface PlayedSession {
-  sessionId: string;
-  number: number | null;
-  startsAt: number;
-  location: string | null;
-  register: RegisterEntry[];
-  came: number;
-  missed: number;
+  sessionId: string
+  number: number | null
+  startsAt: number
+  location: string | null
+  register: RegisterEntry[]
+  came: number
+  missed: number
   /** Rows the register was never written for. Counted toward neither side. */
-  unrecorded: number;
+  unrecorded: number
 }
 
 export interface MemberRecord {
-  userId: string;
-  name: string;
+  userId: string
+  name: string
   /** Played sessions since they joined that the register was written for. */
-  played: number;
-  attended: number;
+  played: number
+  attended: number
   /**
    * Null under `ENOUGH` played sessions, and that is the design's own warning
    * made structural rather than left to a caption. "Came to 1 of 2" reads as a
    * judgement instead of the shrug it should be, so there is no number to render
    * until there is one worth rendering.
    */
-  rate: number | null;
-  enough: boolean;
+  rate: number | null
+  enough: boolean
   /** The current run of "said in, did not show". Zero when the last one was fine. */
-  noShowStreak: number;
+  noShowStreak: number
 }
 
 export interface CampaignHistory {
-  sessions: PlayedSession[];
-  members: MemberRecord[];
+  sessions: PlayedSession[]
+  members: MemberRecord[]
   /**
    * The written record beside the counted one, grouped under the evening each
    * entry belongs to. A recap without its session is a paragraph about nothing.
    */
-  logs: SessionLogs[];
+  logs: SessionLogs[]
   /**
    * Why there is nothing to show, in words. History starts empty, and a page
    * that renders a blank table and a column of zeroes instead of saying so is a
    * page that looks broken for the first couple of months.
    */
-  note: string | null;
+  note: string | null
 }
 
 export async function campaignHistory(env: Env, campaignId: string): Promise<CampaignHistory> {
-  const sessions = await playedSessions(env, campaignId);
-  const flakes = await flakeForRoster(env, campaignId);
+  const sessions = await playedSessions(env, campaignId)
+  const flakes = await flakeForRoster(env, campaignId)
   // A member who has not played yet has no register row to name them, so their
   // user row does, rather than a raw Discord mention.
   const named = await namesOf(
     env,
-    flakes.map((flake) => flake.userId).filter((id) => nameOf(sessions, id) === undefined),
-  );
-  const members = flakes.map((flake) => ({
+    flakes.map(flake => flake.userId).filter(id => nameOf(sessions, id) === undefined)
+  )
+  const members = flakes.map(flake => ({
     userId: flake.userId,
     name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? `<@${flake.userId}>`,
     played: flake.played,
@@ -99,15 +99,15 @@ export async function campaignHistory(env: Env, campaignId: string): Promise<Cam
     // Under ENOUGH there is no honest proportion to state, so there is none.
     rate: flake.played >= ENOUGH ? attendanceRate(flake) : null,
     enough: flake.played >= ENOUGH,
-    noShowStreak: flake.noShowStreak,
-  }));
+    noShowStreak: flake.noShowStreak
+  }))
 
   return {
     sessions,
     members,
     logs: await logsForCampaign(env, campaignId),
-    note: await noteFor(env, campaignId, sessions, members),
-  };
+    note: await noteFor(env, campaignId, sessions, members)
+  }
 }
 
 /**
@@ -129,19 +129,19 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
       attended: schema.attendance.attended,
       attendedSource: schema.attendance.attendedSource,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.sessions)
     .leftJoin(schema.attendance, eq(schema.attendance.sessionId, schema.sessions.id))
     .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
-    .where(and(eq(schema.sessions.campaignId, campaignId), eq(schema.sessions.state, "PLAYED")))
+    .where(and(eq(schema.sessions.campaignId, campaignId), eq(schema.sessions.state, 'PLAYED')))
     .orderBy(desc(schema.sessions.startsAt), asc(schema.attendance.userId))
-    .all();
+    .all()
 
-  const by = new Map<string, PlayedSession>();
+  const by = new Map<string, PlayedSession>()
 
   for (const row of rows) {
-    let session = by.get(row.sessionId);
+    let session = by.get(row.sessionId)
     if (!session) {
       session = {
         sessionId: row.sessionId,
@@ -151,62 +151,66 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
         register: [],
         came: 0,
         missed: 0,
-        unrecorded: 0,
-      };
-      by.set(row.sessionId, session);
+        unrecorded: 0
+      }
+      by.set(row.sessionId, session)
     }
 
     // The left join gives one all-null row for a session nobody has a row on.
     // That is a played session with an empty register, not a person.
-    if (row.userId === null) continue;
+    if (row.userId === null) continue
 
-    const attended = row.attended === null ? null : row.attended === 1;
+    const attended = row.attended === null ? null : row.attended === 1
     session.register.push({
       userId: row.userId,
       name: row.globalName ?? row.username ?? `<@${row.userId}>`,
       intent: row.intent,
       attended,
-      corrected: row.attendedSource === "gm",
-    });
+      corrected: row.attendedSource === 'gm'
+    })
 
-    if (attended === null) session.unrecorded++;
-    else if (attended) session.came++;
-    else session.missed++;
+    if (attended === null) session.unrecorded++
+    else if (attended) session.came++
+    else session.missed++
   }
 
-  return [...by.values()];
+  return [...by.values()]
 }
 
 /** Names for people the register doesn't carry, read off their user rows. */
 async function namesOf(env: Env, userIds: string[]): Promise<Map<string, string>> {
-  if (userIds.length === 0) return new Map();
+  if (userIds.length === 0) return new Map()
   const rows = await db(env)
-    .select({ id: schema.users.discordId, username: schema.users.username, globalName: schema.users.globalName })
+    .select({
+      id: schema.users.discordId,
+      username: schema.users.username,
+      globalName: schema.users.globalName
+    })
     .from(schema.users)
     .where(inArray(schema.users.discordId, userIds))
-    .all();
-  const names = new Map<string, string>();
+    .all()
+  const names = new Map<string, string>()
   for (const row of rows) {
-    const name = row.globalName ?? row.username;
-    if (name) names.set(row.id, name);
+    const name = row.globalName ?? row.username
+    if (name) names.set(row.id, name)
   }
-  return names;
+  return names
 }
 
 /** The name the register already carries, so this costs no second query. */
 function nameOf(sessions: PlayedSession[], userId: string): string | undefined {
   for (const session of sessions) {
-    const entry = session.register.find((row) => row.userId === userId);
-    if (entry) return entry.name;
+    const entry = session.register.find(row => row.userId === userId)
+    if (entry) return entry.name
   }
-  return undefined;
+  return undefined
 }
 
 async function noteFor(
   env: Env,
   campaignId: string,
   sessions: PlayedSession[],
-  members: MemberRecord[],
+  members: MemberRecord[]
 ): Promise<string | null> {
   if (sessions.length === 0) {
     // `hasHistory` and not `sessions.length`, because they can disagree: a
@@ -214,11 +218,11 @@ async function noteFor(
     // a thing, but a campaign whose roster is empty and whose sessions are not
     // is, and the sentence should be about the history rather than the roster.
     return (await hasHistory(env, campaignId))
-      ? "Nothing to count here yet."
-      : "Nothing played yet. History starts empty, so these numbers say nothing useful for the first couple of months.";
+      ? 'Nothing to count here yet.'
+      : 'Nothing played yet. History starts empty, so these numbers say nothing useful for the first couple of months.'
   }
-  if (members.length > 0 && members.every((member) => !member.enough)) {
-    return `Fewer than ${ENOUGH} played sessions each, which is too few to read a proportion from. The table below is the whole record.`;
+  if (members.length > 0 && members.every(member => !member.enough)) {
+    return `Fewer than ${ENOUGH} played sessions each, which is too few to read a proportion from. The table below is the whole record.`
   }
-  return null;
+  return null
 }

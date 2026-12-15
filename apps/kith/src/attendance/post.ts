@@ -1,14 +1,14 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { requireGuildId } from "../db/settings.ts";
-import { throughGovernor } from "../discord/governor.ts";
-import { asDiscordFailure, postMessage } from "../discord/rest.ts";
-import { loadProjectionTarget, targetCircle } from "../projection/target.ts";
-import { claim, record, recordFailure, release } from "../projection/publications.ts";
-import { renderAttendancePost } from "./render.ts";
-import { channelOf } from "./thread.ts";
-import { attendanceRows } from "./rows.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { requireGuildId } from '../db/settings.ts'
+import { throughGovernor } from '../discord/governor.ts'
+import { asDiscordFailure, postMessage } from '../discord/rest.ts'
+import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
+import { claim, record, recordFailure, release } from '../projection/publications.ts'
+import { renderAttendancePost } from './render.ts'
+import { channelOf } from './thread.ts'
+import { attendanceRows } from './rows.ts'
 
 /**
  * Posting the attendance post — once. The id is recorded and then forgotten:
@@ -28,20 +28,20 @@ import { attendanceRows } from "./rows.ts";
  * convenience that can be healed from it.
  */
 export async function postAttendancePost(env: Env, sessionId: string): Promise<string | undefined> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return undefined;
-  if (target.session.discordMessageId) return target.session.discordMessageId;
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return undefined
+  if (target.session.discordMessageId) return target.session.discordMessageId
 
   // A campaign session's post is the message its thread hangs off, so it goes
   // in the channel — never into a thread, its own least of all.
-  const channelId = await channelOf(env, target);
+  const channelId = await channelOf(env, target)
   if (!channelId) {
     throw new Error(
-      `no channel to post ${sessionId} in — its parent has none and neither does settings`,
-    );
+      `no channel to post ${sessionId} in — its parent has none and neither does settings`
+    )
   }
 
-  const ref = { surface: "discord", kind: "message", targetId: sessionId } as const;
+  const ref = { surface: 'discord', kind: 'message', targetId: sessionId } as const
 
   // Everything that can fail locally happens *before* the claim. A claim is
   // expensive to hold — nothing else may post while it stands — so burning one
@@ -50,30 +50,30 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
   const payload = renderAttendancePost({
     target,
     rows: await attendanceRows(env, sessionId),
-    asOf: new Date(),
-  });
-  const guildId = await requireGuildId(env, targetCircle(target));
+    asOf: new Date()
+  })
+  const guildId = await requireGuildId(env, targetCircle(target))
 
-  const { mine, publication } = await claim(env, ref, channelId);
+  const { mine, publication } = await claim(env, ref, channelId)
 
   if (!mine) {
     // The post already went up and only the `sessions` write was lost. Heal
     // from the ledger — that is what it is for — rather than posting again.
     if (publication.remoteId) {
-      await rememberMessageId(env, sessionId, publication.remoteId);
-      return publication.remoteId;
+      await rememberMessageId(env, sessionId, publication.remoteId)
+      return publication.remoteId
     }
 
     // A claim with no id: a previous attempt reached Discord and we never
     // learned the outcome. The post may be up. Under send-only a second one
     // cannot be tidied away, so the failure this prefers is *no post* — which a
     // person can re-arm by clearing the claim, having looked at the channel.
-    return undefined;
+    return undefined
   }
 
-  let message;
+  let message: Awaited<ReturnType<typeof postMessage>>
   try {
-    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload));
+    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload))
   } catch (error) {
     // Discord *refused* — a 4xx, so it read the request and declined it and
     // nothing was posted. The claim is then in the way of a retry that should be
@@ -84,26 +84,26 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
     // does not mean it did not create the message first. Not hearing a clear no
     // is not the same as it not having happened, and a second attendance post
     // with live buttons is the one thing send-only cannot undo.
-    if (refused(error)) await release(env, ref);
-    else await recordFailure(env, ref, String(error));
-    throw error;
+    if (refused(error)) await release(env, ref)
+    else await recordFailure(env, ref, String(error))
+    throw error
   }
 
-  await record(env, ref, message.id);
-  await rememberMessageId(env, sessionId, message.id);
+  await record(env, ref, message.id)
+  await rememberMessageId(env, sessionId, message.id)
 
-  return message.id;
+  return message.id
 }
 
 function rememberMessageId(env: Env, sessionId: string, messageId: string): Promise<unknown> {
   return db(env)
     .update(schema.sessions)
     .set({ discordMessageId: messageId, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.sessions.id, sessionId));
+    .where(eq(schema.sessions.id, sessionId))
 }
 
 /** Discord read the request and declined it, so nothing was created. 5xx is not this. */
 function refused(error: unknown): boolean {
-  const failure = asDiscordFailure(error);
-  return failure !== undefined && failure.status >= 400 && failure.status < 500;
+  const failure = asDiscordFailure(error)
+  return failure !== undefined && failure.status >= 400 && failure.status < 500
 }

@@ -1,17 +1,20 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { DataTable } from "@kithtown/ui/react/data-table";
-import { Status } from "@kithtown/ui/react/status";
-import { Button } from "@kithtown/ui/react/button";
-import { useGhostEdit, usePeople, type PersonAtYourTables } from "../api.ts";
-import { initials, onDay } from "../format.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { DataTable } from '@kithtown/ui/react/data-table'
+import { Status } from '@kithtown/ui/react/status'
+import { Button } from '@kithtown/ui/react/button'
+import { useGhostEdit, usePeople, type PersonAtYourTables } from '../api.ts'
+import { initials, onDay } from '../format.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
 
-const DMS: Record<PersonAtYourTables["dms"], { label: string; tone: "success" | "danger" | "neutral" }> = {
-  open: { label: "Open", tone: "success" },
-  closed: { label: "Closed", tone: "danger" },
-  unknown: { label: "Not tried", tone: "neutral" },
-};
+const DMS: Record<
+  PersonAtYourTables['dms'],
+  { label: string; tone: 'success' | 'danger' | 'neutral' }
+> = {
+  open: { label: 'Open', tone: 'success' },
+  closed: { label: 'Closed', tone: 'danger' },
+  unknown: { label: 'Not tried', tone: 'neutral' }
+}
 
 /**
  * The dashboard's People: everybody at the tables you run, with how often they
@@ -21,24 +24,35 @@ const DMS: Record<PersonAtYourTables["dms"], { label: string; tone: "success" | 
  * listed under Ghosts, where they can be brought back.
  */
 export function People() {
-  const people = usePeople();
-  const ghost = useGhostEdit();
-  const [find, setFind] = useState("");
-  const query = find.trim().toLowerCase();
+  const people = usePeople()
+  const ghost = useGhostEdit()
+  const [find, setFind] = useState('')
+  const query = find.trim().toLowerCase()
   const found = (people.data ?? []).filter(
-    (p) => !query || p.person.name.toLowerCase().includes(query) || p.characters.some((c) => c.toLowerCase().includes(query)),
-  );
+    p =>
+      !query ||
+      p.person.name.toLowerCase().includes(query) ||
+      p.characters.some(c => c.toLowerCase().includes(query))
+  )
   // Somebody who is a ghost everywhere you run is only under Ghosts.
-  const rows = found.filter((p) => p.tables.some((t) => !t.ghost));
-  const ghostSeats = found.flatMap((p) => p.tables.filter((t) => t.ghost).map((table) => ({ person: p, table })));
-  const setGhost = (userId: string, tableId: string, on: boolean) => ghost.mutate({ userId, tableId, ghost: on });
+  const rows = found.filter(p => p.tables.some(t => !t.ghost))
+  const ghostSeats = found.flatMap(p =>
+    p.tables.filter(t => t.ghost).map(table => ({ person: p, table }))
+  )
+  const setGhost = (userId: string, tableId: string, on: boolean) =>
+    ghost.mutate({ userId, tableId, ghost: on })
   return (
     <main className="page dash-page">
       <div className="page-head">
         <h1>People</h1>
         {people.data?.length ? (
           <div className="field" style={{ width: 260 }}>
-            <input aria-label="Find someone" placeholder="Find someone" value={find} onChange={(e) => setFind(e.target.value)} />
+            <input
+              aria-label="Find someone"
+              placeholder="Find someone"
+              value={find}
+              onChange={e => setFind(e.target.value)}
+            />
           </div>
         ) : null}
       </div>
@@ -53,7 +67,9 @@ export function People() {
           <p>{ghost.error.message}</p>
         </div>
       ) : null}
-      {people.isSuccess && people.data.length === 0 ? <p className="empty">Nobody sits at a table you run yet.</p> : null}
+      {people.isSuccess && people.data.length === 0 ? (
+        <p className="empty">Nobody sits at a table you run yet.</p>
+      ) : null}
       {people.data?.length ? (
         <DataTable>
           <table>
@@ -69,14 +85,21 @@ export function People() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <PersonRow key={row.person.id} row={row} busy={ghost.isPending} makeGhost={(tableId) => setGhost(row.person.id, tableId, true)} />
+              {rows.map(row => (
+                <PersonRow
+                  key={row.person.id}
+                  row={row}
+                  busy={ghost.isPending}
+                  makeGhost={tableId => setGhost(row.person.id, tableId, true)}
+                />
               ))}
             </tbody>
           </table>
         </DataTable>
       ) : null}
-      {people.data?.length && found.length === 0 ? <p className="muted">Nobody here by that name.</p> : null}
+      {people.data?.length && found.length === 0 ? (
+        <p className="muted">Nobody here by that name.</p>
+      ) : null}
       {ghostSeats.length ? (
         <section className="stack" style={{ gap: 12 }}>
           <h2>Ghosts</h2>
@@ -93,7 +116,7 @@ export function People() {
                 {ghostSeats.map(({ person, table }) => (
                   <tr key={`${person.person.id}:${table.id}`}>
                     <td>
-                      <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                      <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
                         <strong>{person.person.name}</strong>
                         {person.bot ? <Status tone="neutral">Bot</Status> : null}
                       </span>
@@ -104,7 +127,12 @@ export function People() {
                       </Link>
                     </td>
                     <td>
-                      <Button size="sm" type="button" disabled={ghost.isPending} onClick={() => setGhost(person.person.id, table.id, false)}>
+                      <Button
+                        size="sm"
+                        type="button"
+                        disabled={ghost.isPending}
+                        onClick={() => setGhost(person.person.id, table.id, false)}
+                      >
                         Bring back
                       </Button>
                     </td>
@@ -116,19 +144,31 @@ export function People() {
         </section>
       ) : null}
     </main>
-  );
+  )
 }
 
-function PersonRow({ row, busy, makeGhost }: { row: PersonAtYourTables; busy: boolean; makeGhost: (tableId: string) => void }) {
-  const dms = row.botDms ? DMS[row.dms] : { label: "Turned off", tone: "neutral" as const };
-  const seats = row.tables.filter((table) => !table.ghost);
-  const playing = seats.filter((table) => table.role === "player");
+function PersonRow({
+  row,
+  busy,
+  makeGhost
+}: {
+  row: PersonAtYourTables
+  busy: boolean
+  makeGhost: (tableId: string) => void
+}) {
+  const dms = row.botDms ? DMS[row.dms] : { label: 'Turned off', tone: 'neutral' as const }
+  const seats = row.tables.filter(table => !table.ghost)
+  const playing = seats.filter(table => table.role === 'player')
   return (
     <tr>
       <td>
-        <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+        <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
           <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
-            {row.person.avatarUrl ? <img src={row.person.avatarUrl} alt="" /> : initials(row.person.name)}
+            {row.person.avatarUrl ? (
+              <img src={row.person.avatarUrl} alt="" />
+            ) : (
+              initials(row.person.name)
+            )}
           </span>
           <strong>{row.person.name}</strong>
         </span>
@@ -136,22 +176,30 @@ function PersonRow({ row, busy, makeGhost }: { row: PersonAtYourTables; busy: bo
       <td>
         {seats.map((table, i) => (
           <span key={table.id}>
-            {i ? ", " : ""}
+            {i ? ', ' : ''}
             <Link to="/tables/$id" params={{ id: table.id }}>
               {table.name}
             </Link>
-            {table.role === "gm" ? " (GM)" : ""}
+            {table.role === 'gm' ? ' (GM)' : ''}
           </span>
         ))}
       </td>
-      <td className="num">{row.played ? `${row.attended} of ${row.played}` : <span className="muted">Nothing played yet</span>}</td>
+      <td className="num">
+        {row.played ? (
+          `${row.attended} of ${row.played}`
+        ) : (
+          <span className="muted">Nothing played yet</span>
+        )}
+      </td>
       <td className="muted">
-        {row.lastOut ? `${onDay(row.lastOut.startsAt)}${row.lastOut.note ? `, “${row.lastOut.note}”` : ""}` : "Never"}
+        {row.lastOut
+          ? `${onDay(row.lastOut.startsAt)}${row.lastOut.note ? `, “${row.lastOut.note}”` : ''}`
+          : 'Never'}
       </td>
       <td>
         <Status tone={dms.tone}>{dms.label}</Status>
       </td>
-      <td className="muted">{row.characters.length ? row.characters.join(", ") : "–"}</td>
+      <td className="muted">{row.characters.length ? row.characters.join(', ') : '–'}</td>
       <td>
         {playing.length ? (
           <select
@@ -159,10 +207,10 @@ function PersonRow({ row, busy, makeGhost }: { row: PersonAtYourTables; busy: bo
             aria-label={`Make ${row.person.name} a ghost`}
             value=""
             disabled={busy}
-            onChange={(e) => (e.target.value ? makeGhost(e.target.value) : undefined)}
+            onChange={e => (e.target.value ? makeGhost(e.target.value) : undefined)}
           >
             <option value="">Ghost at…</option>
-            {playing.map((table) => (
+            {playing.map(table => (
               <option key={table.id} value={table.id}>
                 {table.name}
               </option>
@@ -171,5 +219,5 @@ function PersonRow({ row, busy, makeGhost }: { row: PersonAtYourTables; busy: bo
         ) : null}
       </td>
     </tr>
-  );
+  )
 }

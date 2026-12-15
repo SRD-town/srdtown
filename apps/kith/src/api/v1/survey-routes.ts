@@ -1,7 +1,7 @@
-import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { eq } from "drizzle-orm";
-import { db, schema } from "../../db/index.ts";
-import { avatarUrl, personFrom } from "../../hub/people.ts";
+import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { eq } from 'drizzle-orm'
+import { db, schema } from '../../db/index.ts'
+import { avatarUrl, personFrom } from '../../hub/people.ts'
 import {
   InvalidSurvey,
   SurveyClosed,
@@ -12,11 +12,11 @@ import {
   closeSurvey,
   createSurvey,
   surveyForPlayer,
-  surveysOf,
-} from "../../surveys/index.ts";
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
-import { Person, orNull } from "./schemas.ts";
-import { campaignToRun } from "./table-routes.ts";
+  surveysOf
+} from '../../surveys/index.ts'
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { Person, orNull } from './schemas.ts'
+import { campaignToRun } from './table-routes.ts'
 
 /**
  * Private surveys (`src/surveys/`): whoever runs a table sends and reads them,
@@ -28,10 +28,10 @@ const SurveyQuestion = z
   .object({
     id: z.string(),
     prompt: z.string(),
-    kind: z.enum(["text", "choice"]),
-    choices: z.array(z.string()).optional(),
+    kind: z.enum(['text', 'choice']),
+    choices: z.array(z.string()).optional()
   })
-  .openapi("SurveyQuestion");
+  .openapi('SurveyQuestion')
 
 const SurveyBase = {
   id: z.string(),
@@ -39,32 +39,44 @@ const SurveyBase = {
   title: z.string(),
   questions: z.array(SurveyQuestion),
   createdAt: z.number().int(),
-  closedAt: orNull(z.number().int()).openapi({ description: "When it closed to answers; null while open." }),
-};
+  closedAt: orNull(z.number().int()).openapi({
+    description: 'When it closed to answers; null while open.'
+  })
+}
 
 const SurveyResult = z
   .object({
     ...SurveyBase,
-    answers: z.array(z.object({ person: Person, answers: z.record(z.string(), z.string()), at: z.number().int() })),
-    answered: z.number().int().openapi({ description: "How many of the table's players now have answered." }),
+    answers: z.array(
+      z.object({ person: Person, answers: z.record(z.string(), z.string()), at: z.number().int() })
+    ),
+    answered: z
+      .number()
+      .int()
+      .openapi({ description: "How many of the table's players now have answered." })
   })
-  .openapi("SurveyResult");
+  .openapi('SurveyResult')
 
 const TableSurveys = z
   .object({
     surveys: z.array(SurveyResult),
-    players: z.number().int().openapi({ description: "How many players the table has now: who each open survey asks." }),
+    players: z
+      .number()
+      .int()
+      .openapi({ description: 'How many players the table has now: who each open survey asks.' })
   })
-  .openapi("TableSurveys");
+  .openapi('TableSurveys')
 
 const MySurvey = z
   .object({
     ...SurveyBase,
     table: z.string(),
-    answers: orNull(z.record(z.string(), z.string())).openapi({ description: "Your answers, by question id; null before you answer." }),
-    answeredAt: orNull(z.number().int()),
+    answers: orNull(z.record(z.string(), z.string())).openapi({
+      description: 'Your answers, by question id; null before you answer.'
+    }),
+    answeredAt: orNull(z.number().int())
   })
-  .openapi("MySurvey");
+  .openapi('MySurvey')
 
 const NewSurvey = z
   .object({
@@ -74,160 +86,187 @@ const NewSurvey = z
         z
           .object({
             prompt: z.string().trim().min(1).max(500),
-            kind: z.enum(["text", "choice"]),
-            choices: z.array(z.string().trim().min(1).max(100)).max(MAX_CHOICES).optional(),
+            kind: z.enum(['text', 'choice']),
+            choices: z.array(z.string().trim().min(1).max(100)).max(MAX_CHOICES).optional()
           })
-          .strict(),
+          .strict()
       )
       .min(1)
-      .max(MAX_QUESTIONS),
+      .max(MAX_QUESTIONS)
   })
-  .strict();
+  .strict()
 
 const listRoute = createRoute({
-  method: "get",
-  path: "/campaigns/{id}/surveys",
+  method: 'get',
+  path: '/campaigns/{id}/surveys',
   summary: "A table's surveys and every answer, for whoever runs it",
   request: { params: Id },
-  responses: { 200: json(TableSurveys, "Its surveys"), 401: refusal("Not signed in"), 404: refusal("Not a table you run") },
-});
+  responses: {
+    200: json(TableSurveys, 'Its surveys'),
+    401: refusal('Not signed in'),
+    404: refusal('Not a table you run')
+  }
+})
 
 const sendRoute = createRoute({
-  method: "post",
-  path: "/campaigns/{id}/surveys",
+  method: 'post',
+  path: '/campaigns/{id}/surveys',
   middleware: [writeGuard] as const,
   summary: "Send a survey to a table's players: to each one's Inbox, and by DM",
   request: { params: Id, ...body(NewSurvey) },
   responses: {
-    201: json(TableSurveys, "Sent; its surveys now"),
-    400: refusal("No title, no question, or a choice question without two choices"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a table you run"),
-    415: refusal("Not JSON"),
-  },
-});
+    201: json(TableSurveys, 'Sent; its surveys now'),
+    400: refusal('No title, no question, or a choice question without two choices'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a table you run'),
+    415: refusal('Not JSON')
+  }
+})
 
 const closeRoute = createRoute({
-  method: "post",
-  path: "/surveys/{id}/close",
+  method: 'post',
+  path: '/surveys/{id}/close',
   middleware: [writeGuard] as const,
-  summary: "Close a survey to answers. What was answered stays",
+  summary: 'Close a survey to answers. What was answered stays',
   request: { params: Id },
   responses: {
     200: json(TableSurveys, "Its table's surveys now"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
-    404: refusal("Not a survey of a table you run"),
-  },
-});
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a survey of a table you run')
+  }
+})
 
 const mineRoute = createRoute({
-  method: "get",
-  path: "/surveys/{id}",
+  method: 'get',
+  path: '/surveys/{id}',
   summary: "A survey you're asked, with your own answers",
   request: { params: Id },
-  responses: { 200: json(MySurvey, "The survey"), 401: refusal("Not signed in"), 404: refusal("Not a survey you're asked") },
-});
+  responses: {
+    200: json(MySurvey, 'The survey'),
+    401: refusal('Not signed in'),
+    404: refusal("Not a survey you're asked")
+  }
+})
 
 const answerRoute = createRoute({
-  method: "put",
-  path: "/surveys/{id}/answers",
+  method: 'put',
+  path: '/surveys/{id}/answers',
   middleware: [writeGuard] as const,
-  summary: "Answer a survey you're asked, replacing what you answered before. Only its table's GMs read it",
+  summary:
+    "Answer a survey you're asked, replacing what you answered before. Only its table's GMs read it",
   request: {
     params: Id,
-    ...body(z.object({ answers: z.record(z.string().max(10), z.string().max(MAX_ANSWER)) }).strict()),
+    ...body(
+      z.object({ answers: z.record(z.string().max(10), z.string().max(MAX_ANSWER)) }).strict()
+    )
   },
   responses: {
-    200: json(MySurvey, "Your answers now"),
-    400: refusal("Not one of its questions or choices, or nothing answered"),
-    401: refusal("Not signed in"),
-    403: refusal("Not sent from Kith"),
+    200: json(MySurvey, 'Your answers now'),
+    400: refusal('Not one of its questions or choices, or nothing answered'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
     404: refusal("Not a survey you're asked"),
     409: refusal("It's closed"),
-    415: refusal("Not JSON"),
-  },
-});
+    415: refusal('Not JSON')
+  }
+})
 
-const NOT_YOURS = "Kith has no table here that you run.";
-const NOT_ASKED = "Kith has no survey here for you.";
+const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_ASKED = 'Kith has no survey here for you.'
 
-async function tableSurveys(env: V1Env["Bindings"], campaignId: string) {
-  const { surveys, players } = await surveysOf(env, campaignId);
-  const now = new Set(players);
+async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
+  const { surveys, players } = await surveysOf(env, campaignId)
+  const now = new Set(players)
   return TableSurveys.parse({
     players: players.length,
     surveys: surveys.map(({ survey, answers }) => ({
       ...survey,
-      answered: answers.filter((a) => now.has(a.answer.userId)).length,
-      answers: answers.map((a) => ({
-        person: a.user ? personFrom(a.user) : { id: a.answer.userId, name: "Someone", avatarUrl: avatarUrl(a.answer.userId, null) },
+      answered: answers.filter(a => now.has(a.answer.userId)).length,
+      answers: answers.map(a => ({
+        person: a.user
+          ? personFrom(a.user)
+          : { id: a.answer.userId, name: 'Someone', avatarUrl: avatarUrl(a.answer.userId, null) },
         answers: a.answer.answers,
-        at: a.answer.updatedAt,
-      })),
-    })),
-  });
+        at: a.answer.updatedAt
+      }))
+    }))
+  })
 }
 
-async function mySurvey(env: V1Env["Bindings"], surveyId: string, userId: string) {
-  const found = await surveyForPlayer(env, surveyId, userId);
-  if (!found) return undefined;
-  const table = await db(env).select({ name: schema.campaigns.name }).from(schema.campaigns).where(eq(schema.campaigns.id, found.survey.campaignId)).get();
-  return MySurvey.parse({ ...found.survey, table: table?.name ?? "A table", answers: found.answers, answeredAt: found.answeredAt });
+async function mySurvey(env: V1Env['Bindings'], surveyId: string, userId: string) {
+  const found = await surveyForPlayer(env, surveyId, userId)
+  if (!found) return undefined
+  const table = await db(env)
+    .select({ name: schema.campaigns.name })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, found.survey.campaignId))
+    .get()
+  return MySurvey.parse({
+    ...found.survey,
+    table: table?.name ?? 'A table',
+    answers: found.answers,
+    answeredAt: found.answeredAt
+  })
 }
 
 export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
-  v1.openapi(listRoute, async (c) => {
-    const userId = c.get("userId");
-    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const campaign = await campaignToRun(c.env, c.req.valid("param").id, userId);
-    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
-    return c.json(await tableSurveys(c.env, campaign.id), 200);
-  });
+  v1.openapi(listRoute, async c => {
+    const userId = c.get('userId')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    return c.json(await tableSurveys(c.env, campaign.id), 200)
+  })
 
-  v1.openapi(sendRoute, async (c) => {
-    const actor = c.get("userId")!;
-    const campaign = await campaignToRun(c.env, c.req.valid("param").id, actor);
-    if (!campaign) return refuse(c, "not_found", NOT_YOURS);
+  v1.openapi(sendRoute, async c => {
+    const actor = c.get('userId')!
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, actor)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await createSurvey(c.env, campaign, c.req.valid("json"), actor);
+      await createSurvey(c.env, campaign, c.req.valid('json'), actor)
     } catch (error) {
-      if (error instanceof InvalidSurvey) return refuse(c, "invalid", error.message);
-      throw error;
+      if (error instanceof InvalidSurvey) return refuse(c, 'invalid', error.message)
+      throw error
     }
-    return c.json(await tableSurveys(c.env, campaign.id), 201);
-  });
+    return c.json(await tableSurveys(c.env, campaign.id), 201)
+  })
 
-  v1.openapi(closeRoute, async (c) => {
-    const actor = c.get("userId")!;
-    const survey = await db(c.env).select().from(schema.surveys).where(eq(schema.surveys.id, c.req.valid("param").id)).get();
-    const campaign = survey ? await campaignToRun(c.env, survey.campaignId, actor) : undefined;
-    if (!survey || !campaign) return refuse(c, "not_found", "Kith has no survey here of a table you run.");
-    await closeSurvey(c.env, survey.id, actor);
-    return c.json(await tableSurveys(c.env, campaign.id), 200);
-  });
+  v1.openapi(closeRoute, async c => {
+    const actor = c.get('userId')!
+    const survey = await db(c.env)
+      .select()
+      .from(schema.surveys)
+      .where(eq(schema.surveys.id, c.req.valid('param').id))
+      .get()
+    const campaign = survey ? await campaignToRun(c.env, survey.campaignId, actor) : undefined
+    if (!survey || !campaign)
+      return refuse(c, 'not_found', 'Kith has no survey here of a table you run.')
+    await closeSurvey(c.env, survey.id, actor)
+    return c.json(await tableSurveys(c.env, campaign.id), 200)
+  })
 
-  v1.openapi(mineRoute, async (c) => {
-    const userId = c.get("userId");
-    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
-    const mine = await mySurvey(c.env, c.req.valid("param").id, userId);
-    return mine ? c.json(mine, 200) : refuse(c, "not_found", NOT_ASKED);
-  });
+  v1.openapi(mineRoute, async c => {
+    const userId = c.get('userId')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    const mine = await mySurvey(c.env, c.req.valid('param').id, userId)
+    return mine ? c.json(mine, 200) : refuse(c, 'not_found', NOT_ASKED)
+  })
 
-  v1.openapi(answerRoute, async (c) => {
-    const userId = c.get("userId")!;
-    const found = await surveyForPlayer(c.env, c.req.valid("param").id, userId);
-    if (!found) return refuse(c, "not_found", NOT_ASKED);
-    if (found.survey.closedAt !== null) return refuse(c, "conflict", "That survey is closed.");
+  v1.openapi(answerRoute, async c => {
+    const userId = c.get('userId')!
+    const found = await surveyForPlayer(c.env, c.req.valid('param').id, userId)
+    if (!found) return refuse(c, 'not_found', NOT_ASKED)
+    if (found.survey.closedAt !== null) return refuse(c, 'conflict', 'That survey is closed.')
     try {
-      await answerSurvey(c.env, found.survey, userId, c.req.valid("json").answers);
+      await answerSurvey(c.env, found.survey, userId, c.req.valid('json').answers)
     } catch (error) {
-      if (error instanceof SurveyClosed) return refuse(c, "conflict", error.message);
-      if (error instanceof InvalidSurvey) return refuse(c, "invalid", error.message);
-      throw error;
+      if (error instanceof SurveyClosed) return refuse(c, 'conflict', error.message)
+      if (error instanceof InvalidSurvey) return refuse(c, 'invalid', error.message)
+      throw error
     }
-    const mine = await mySurvey(c.env, found.survey.id, userId);
-    return mine ? c.json(mine, 200) : refuse(c, "not_found", NOT_ASKED);
-  });
+    const mine = await mySurvey(c.env, found.survey.id, userId)
+    return mine ? c.json(mine, 200) : refuse(c, 'not_found', NOT_ASKED)
+  })
 }

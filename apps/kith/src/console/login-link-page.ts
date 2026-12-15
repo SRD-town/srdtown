@@ -12,31 +12,31 @@
  */
 /** "Something broken?" on every error page the Worker draws (Jrvs, 2026-12-09). */
 export const GET_JARVIS =
-  '<p class="muted">Something broken? Text <a href="sms:+17814757398">781-475-7398</a> to get Jarvis.</p>';
+  '<p class="muted">Something broken? Text <a href="sms:+17814757398">781-475-7398</a> to get Jarvis.</p>'
 
 /** A plain page for something that went wrong on the way in, with who to text. */
 export function errorPage(title: string, words: string): string {
   return shell(`<h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(words)} <a href="/">Back to the front page</a></p>
-${GET_JARVIS}`);
+${GET_JARVIS}`)
 }
 
 export function loginLinkPage(
-  link: { token: string; name: string; next?: string | undefined } | undefined,
+  link: { token: string; name: string; next?: string | undefined } | undefined
 ): string {
   const body = link
     ? `<h1>Sign in to Kith</h1>
 <p>You're signing in as <strong>${escapeHtml(link.name)}</strong>, from your Discord.</p>
 <form method="post" action="/console/login/discord">
   <input type="hidden" name="t" value="${escapeHtml(link.token)}">
-  ${link.next ? `<input type="hidden" name="next" value="${escapeHtml(link.next)}">` : ""}
+  ${link.next ? `<input type="hidden" name="next" value="${escapeHtml(link.next)}">` : ''}
   <button type="submit">Sign in</button>
 </form>
 <p class="muted">Not you? Close this page.</p>`
     : `<h1>That sign-in link has run out</h1>
 <p>Type <strong>/console</strong> in the Kith Discord server for a fresh one, or <a href="/">sign in from the front page</a>.</p>
-${GET_JARVIS}`;
-  return shell(body);
+${GET_JARVIS}`
+  return shell(body)
 }
 
 function shell(body: string): string {
@@ -60,9 +60,9 @@ function shell(body: string): string {
 </style>
 </head>
 <body><main>${body}</main></body>
-</html>`;
+</html>`
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  return s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)
 }

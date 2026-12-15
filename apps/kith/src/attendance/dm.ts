@@ -1,10 +1,10 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { requireGuildId } from "../db/settings.ts";
-import { throughGovernor } from "../discord/governor.ts";
-import { isClosedDm, openDm, postMessage } from "../discord/rest.ts";
-import type { MessagePayload } from "./render.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { requireGuildId } from '../db/settings.ts'
+import { throughGovernor } from '../discord/governor.ts'
+import { isClosedDm, openDm, postMessage } from '../discord/rest.ts'
+import type { MessagePayload } from './render.ts'
 
 /**
  * A DM first, and the channel as the fallback.
@@ -20,50 +20,50 @@ import type { MessagePayload } from "./render.ts";
  * changed. The cost of being wrong is that they get a mention instead of a DM,
  * which is the fallback anyway.
  */
-export type DmOutcome = "sent" | "closed" | "already-closed";
+export type DmOutcome = 'sent' | 'closed' | 'already-closed'
 
 export async function tryDm(
   env: Env,
   userId: string,
   payload: MessagePayload,
   /** Whose server's governor the DM queues behind: the circle it is about. */
-  circleId: string,
+  circleId: string
 ): Promise<DmOutcome> {
   const user = await db(env)
     .select({ dmState: schema.users.dmState })
     .from(schema.users)
     .where(eq(schema.users.discordId, userId))
-    .get();
+    .get()
 
   // Asked and answered. No call, no slot spent.
-  if (user?.dmState === "closed") return "already-closed";
+  if (user?.dmState === 'closed') return 'already-closed'
 
-  const guildId = await requireGuildId(env, circleId);
+  const guildId = await requireGuildId(env, circleId)
 
   try {
     await throughGovernor(env, guildId, async () => {
-      const channel = await openDm(env, userId);
-      return postMessage(env, channel.id, payload);
-    });
+      const channel = await openDm(env, userId)
+      return postMessage(env, channel.id, payload)
+    })
   } catch (error) {
-    if (!isClosedDm(error)) throw error;
-    await rememberDmState(env, userId, "closed");
-    return "closed";
+    if (!isClosedDm(error)) throw error
+    await rememberDmState(env, userId, 'closed')
+    return 'closed'
   }
 
   // A DM that went through is worth recording too: it turns the next reminder's
   // first attempt from a guess into a known-good one.
-  if (user?.dmState !== "open") await rememberDmState(env, userId, "open");
-  return "sent";
+  if (user?.dmState !== 'open') await rememberDmState(env, userId, 'open')
+  return 'sent'
 }
 
 export async function rememberDmState(
   env: Env,
   userId: string,
-  dmState: "open" | "closed",
+  dmState: 'open' | 'closed'
 ): Promise<void> {
   await db(env)
     .update(schema.users)
     .set({ dmState, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.users.discordId, userId));
+    .where(eq(schema.users.discordId, userId))
 }

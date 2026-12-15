@@ -1,10 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { rearm, type ArmedJob } from "../jobs/arm.ts";
-import { attendanceRows } from "./rows.ts";
-import { quorumOf, type RuleKind } from "./quorum.ts";
-import type { ProjectionTarget } from "../projection/target.ts";
+import { and, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { rearm, type ArmedJob } from '../jobs/arm.ts'
+import { attendanceRows } from './rows.ts'
+import { quorumOf, type RuleKind } from './quorum.ts'
+import type { ProjectionTarget } from '../projection/target.ts'
 
 /**
  * When the session ends, write down what happened — by assuming it was what
@@ -20,7 +20,7 @@ import type { ProjectionTarget } from "../projection/target.ts";
  * somebody *did* turn up is invisible when it is wrong, and an assumption they
  * did not is a toggle the organiser can see and flip.
  */
-export const ASSUME_JOB = "attendance.assume";
+export const ASSUME_JOB = 'attendance.assume'
 
 /**
  * The row, described. `transition` puts it in the same batch as the state write
@@ -31,19 +31,19 @@ export function assumeJob(sessionId: string, endsAt: number): ArmedJob {
     id: `${ASSUME_JOB}:${sessionId}`,
     kind: ASSUME_JOB,
     payload: { sessionId },
-    runAt: endsAt,
-  };
+    runAt: endsAt
+  }
 }
 
 export async function armAssume(env: Env, sessionId: string, endsAt: number): Promise<void> {
-  await rearm(db(env), [assumeJob(sessionId, endsAt)]);
+  await rearm(db(env), [assumeJob(sessionId, endsAt)])
 }
 
 /** What was assumed, so the correction post can render it without asking again. */
 export interface Assumed {
-  userId: string;
-  name: string;
-  attended: boolean;
+  userId: string
+  name: string
+  attended: boolean
 }
 
 /**
@@ -89,21 +89,18 @@ export interface Assumed {
  * and somebody entering its roster. Worth knowing; not worth a column.
  */
 export function attendedFrom(
-  intent: "in" | "out" | "maybe" | null,
-  rule: RuleKind = "quorum",
+  intent: 'in' | 'out' | 'maybe' | null,
+  rule: RuleKind = 'quorum'
 ): boolean {
-  return rule === "unanimous" ? intent !== "out" : intent === "in";
+  return rule === 'unanimous' ? intent !== 'out' : intent === 'in'
 }
 
-export async function assumeAttendance(
-  env: Env,
-  target: ProjectionTarget,
-): Promise<Assumed[]> {
-  const { session } = target;
+export async function assumeAttendance(env: Env, target: ProjectionTarget): Promise<Assumed[]> {
+  const { session } = target
 
   // A session that was called off did not happen. There is nothing to assume and
   // nothing to correct.
-  if (session.state === "CANCELLED") return [];
+  if (session.state === 'CANCELLED') return []
 
   /**
    * Already played, so the register has been written and must not be rewritten —
@@ -116,13 +113,13 @@ export async function assumeAttendance(
    * could never correct — assumed for everybody, with no post to flip anyone on.
    * The claim in `postNoticeOnce` is what makes the post once.
    */
-  if (session.state === "PLAYED") return registerRows(env, session.id);
+  if (session.state === 'PLAYED') return registerRows(env, session.id)
 
-  const rows = await attendanceRows(env, session.id);
+  const rows = await attendanceRows(env, session.id)
   // Which rule the evening ran under, asked of the one function that decides it.
   // The register is a statement about what the rule meant, so it cannot be written
   // without knowing which one was in force.
-  const { rule, met } = quorumOf(target, rows);
+  const { rule, met } = quorumOf(target, rows)
 
   /**
    * An evening the rule said could not run is assumed not to have run.
@@ -139,9 +136,9 @@ export async function assumeAttendance(
    * correction post is a few taps and the truth; if it did not play, this is
    * already right.
    */
-  const couldNotRun = rule === "unanimous" && !met;
+  const couldNotRun = rule === 'unanimous' && !met
 
-  const assumed: Assumed[] = rows.map((row) => ({
+  const assumed: Assumed[] = rows.map(row => ({
     userId: row.userId,
     name: row.name,
     /**
@@ -154,41 +151,41 @@ export async function assumeAttendance(
      * marked a passer-by as having played, and a player dropped from the roster
      * before the session too.
      */
-    attended: couldNotRun ? false : attendedFrom(row.intent, row.onRoster ? rule : "quorum"),
-  }));
+    attended: couldNotRun ? false : attendedFrom(row.intent, row.onRoster ? rule : 'quorum')
+  }))
 
-  const d = db(env);
-  const writes = assumed.map((row) =>
+  const d = db(env)
+  const writes = assumed.map(row =>
     d
       .insert(schema.attendance)
       .values({
         sessionId: session.id,
         userId: row.userId,
         attended: row.attended ? 1 : 0,
-        attendedSource: "auto",
+        attendedSource: 'auto'
       })
       .onConflictDoUpdate({
         target: [schema.attendance.sessionId, schema.attendance.userId],
         // Only where nobody has already said otherwise. An organiser who
         // corrected the register before the job ran — or after a re-run — must
         // not have their answer replaced by an assumption.
-        set: { attended: row.attended ? 1 : 0, attendedSource: "auto" },
+        set: { attended: row.attended ? 1 : 0, attendedSource: 'auto' },
         setWhere: sql`${schema.attendance.attendedSource} IS NULL
-          OR ${schema.attendance.attendedSource} = 'auto'`,
-      }),
-  );
+          OR ${schema.attendance.attendedSource} = 'auto'`
+      })
+  )
 
   const played = d
     .update(schema.sessions)
-    .set({ state: "PLAYED", updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.sessions.id, session.id));
+    .set({ state: 'PLAYED', updatedAt: sql`(unixepoch())` })
+    .where(eq(schema.sessions.id, session.id))
 
   // One batch: a session marked PLAYED with half a register written is worse than
   // one not marked at all, because the second gets retried and the first does
   // not. `played` leads so the tuple is non-empty whatever the roster holds.
-  await d.batch([played, ...writes]);
+  await d.batch([played, ...writes])
 
-  return assumed;
+  return assumed
 }
 
 /** What the register says now, for the correction post above this. */
@@ -201,22 +198,22 @@ export function registerOf(env: Env, sessionId: string) {
       intent: schema.attendance.intent,
       tablesPlayed: schema.attendance.tablesPlayed,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.attendance)
     .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
     .where(and(eq(schema.attendance.sessionId, sessionId)))
-    .all();
+    .all()
 }
 
 /** The register as the correction post shows it. */
 export async function registerRows(env: Env, sessionId: string) {
-  const rows = await registerOf(env, sessionId);
-  return rows.map((row) => ({
+  const rows = await registerOf(env, sessionId)
+  return rows.map(row => ({
     userId: row.userId,
     name: row.globalName ?? row.username ?? `<@${row.userId}>`,
     attended: row.attended === 1,
-    corrected: row.attendedSource === "gm",
-    tablesPlayed: row.tablesPlayed,
-  }));
+    corrected: row.attendedSource === 'gm',
+    tablesPlayed: row.tablesPlayed
+  }))
 }

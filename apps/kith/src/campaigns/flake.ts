@@ -1,7 +1,7 @@
-import { and, desc, eq, gte } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { notGhost } from "./ghosts.ts";
+import { and, desc, eq, gte } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { notGhost } from './ghosts.ts'
 
 /**
  * What somebody's attendance has actually looked like.
@@ -21,30 +21,26 @@ import { notGhost } from "./ghosts.ts";
  * roster, where a person can weigh it.
  */
 export interface Flake {
-  userId: string;
+  userId: string
   /**
    * Played sessions of this campaign, since they joined, that the register was
    * actually written for. A session Kith holds no answer about is not one they
    * failed to come to.
    */
-  played: number;
+  played: number
   /** How many of those they were marked as attending. */
-  attended: number;
+  attended: number
   /**
    * The current run of "said in, did not show", most recent first. Zero for
    * somebody whose last session was fine, however many they missed before it.
    */
-  noShowStreak: number;
+  noShowStreak: number
 }
 
 /** Below this, the answer is "not enough yet" rather than a proportion. */
-export const ENOUGH = 4;
+export const ENOUGH = 4
 
-export async function flakeFor(
-  env: Env,
-  campaignId: string,
-  userId: string,
-): Promise<Flake> {
+export async function flakeFor(env: Env, campaignId: string, userId: string): Promise<Flake> {
   // Somebody who joined at session ten is not "came to 2 of 12". The sessions
   // played before they were on the roster are not theirs to have missed, so the
   // window starts when they joined.
@@ -54,40 +50,37 @@ export async function flakeFor(
     .where(
       and(
         eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.userId, userId),
-      ),
+        eq(schema.campaignMembers.userId, userId)
+      )
     )
-    .get();
+    .get()
 
   // Played sessions in that window, newest first, with this person's row.
   const rows = await db(env)
     .select({
       startsAt: schema.sessions.startsAt,
       intent: schema.attendance.intent,
-      attended: schema.attendance.attended,
+      attended: schema.attendance.attended
     })
     .from(schema.sessions)
     .leftJoin(
       schema.attendance,
-      and(
-        eq(schema.attendance.sessionId, schema.sessions.id),
-        eq(schema.attendance.userId, userId),
-      ),
+      and(eq(schema.attendance.sessionId, schema.sessions.id), eq(schema.attendance.userId, userId))
     )
     .where(
       and(
         eq(schema.sessions.campaignId, campaignId),
-        eq(schema.sessions.state, "PLAYED"),
-        ...(member ? [gte(schema.sessions.startsAt, member.joinedAt)] : []),
-      ),
+        eq(schema.sessions.state, 'PLAYED'),
+        ...(member ? [gte(schema.sessions.startsAt, member.joinedAt)] : [])
+      )
     )
     .orderBy(desc(schema.sessions.startsAt))
-    .all();
+    .all()
 
-  let played = 0;
-  let attended = 0;
-  let noShowStreak = 0;
-  let streakOpen = true;
+  let played = 0
+  let attended = 0
+  let noShowStreak = 0
+  let streakOpen = true
 
   for (const row of rows) {
     // A session with no register row for this person is one Kith knows nothing
@@ -100,38 +93,35 @@ export async function flakeFor(
       // And it closes the streak rather than being skipped over: joining two
       // no-shows across a session nobody recorded would claim a run that the
       // register cannot support.
-      streakOpen = false;
-      continue;
+      streakOpen = false
+      continue
     }
 
-    played++;
-    const came = row.attended === 1;
-    if (came) attended++;
+    played++
+    const came = row.attended === 1
+    if (came) attended++
 
     // The streak is only the current run: the first session they did turn up to,
     // or simply did not claim they would, ends it. "Missed three, then came, then
     // missed one" is a streak of one, and saying three would be a lie about now.
     if (streakOpen) {
-      if (row.intent === "in" && !came) noShowStreak++;
-      else streakOpen = false;
+      if (row.intent === 'in' && !came) noShowStreak++
+      else streakOpen = false
     }
   }
 
-  return { userId, played, attended, noShowStreak };
+  return { userId, played, attended, noShowStreak }
 }
 
 /** Everybody on the roster, in one pass per person. */
-export async function flakeForRoster(
-  env: Env,
-  campaignId: string,
-): Promise<Flake[]> {
+export async function flakeForRoster(env: Env, campaignId: string): Promise<Flake[]> {
   const members = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
     .where(and(eq(schema.campaignMembers.campaignId, campaignId), notGhost))
-    .all();
+    .all()
 
-  return Promise.all(members.map((member) => flakeFor(env, campaignId, member.userId)));
+  return Promise.all(members.map(member => flakeFor(env, campaignId, member.userId)))
 }
 
 /**
@@ -142,18 +132,18 @@ export async function flakeForRoster(
  * shrug it should be.
  */
 export function flakeLine(flake: Flake): string | undefined {
-  if (flake.played < ENOUGH) return undefined;
+  if (flake.played < ENOUGH) return undefined
 
-  const parts = [`came to ${flake.attended} of ${flake.played}`];
+  const parts = [`came to ${flake.attended} of ${flake.played}`]
   if (flake.noShowStreak >= 2) {
-    parts.push(`said in and missed the last ${flake.noShowStreak}`);
+    parts.push(`said in and missed the last ${flake.noShowStreak}`)
   }
-  return parts.join("; ");
+  return parts.join('; ')
 }
 
 /** For the console, which shows the numbers rather than a sentence. */
 export function attendanceRate(flake: Flake): number | null {
-  return flake.played === 0 ? null : flake.attended / flake.played;
+  return flake.played === 0 ? null : flake.attended / flake.played
 }
 
 /** Whether this campaign has played anything yet — to explain an empty answer. */
@@ -161,12 +151,7 @@ export function hasHistory(env: Env, campaignId: string): Promise<boolean> {
   return db(env)
     .select({ id: schema.sessions.id })
     .from(schema.sessions)
-    .where(
-      and(
-        eq(schema.sessions.campaignId, campaignId),
-        eq(schema.sessions.state, "PLAYED"),
-      ),
-    )
+    .where(and(eq(schema.sessions.campaignId, campaignId), eq(schema.sessions.state, 'PLAYED')))
     .get()
-    .then((row) => row !== undefined);
+    .then(row => row !== undefined)
 }

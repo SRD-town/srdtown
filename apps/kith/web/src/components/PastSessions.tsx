@@ -1,20 +1,20 @@
-import { useState } from "react";
-import { useNameSession, type PastSession } from "../api.ts";
-import { onDay } from "../format.ts";
-import { Button } from "@kithtown/ui/react/button";
-import { SubmitButton } from "./SubmitButton.tsx";
+import { useState } from 'react'
+import { useNameSession, type PastSession } from '../api.ts'
+import { onDay } from '../format.ts'
+import { Button } from '@kithtown/ui/react/button'
+import { SubmitButton } from './SubmitButton.tsx'
 
 /** How many evenings show before "Show all". */
-const FIRST = 8;
+const FIRST = 8
 
 /**
  * A campaign's past sessions, newest first, each with its episode name when it
  * has one. The GM or an organiser can name one, or rename it, after the fact.
  */
 export function PastSessions({ past, canName }: { past: PastSession[]; canName: boolean }) {
-  const [all, setAll] = useState(false);
-  if (past.length === 0) return null;
-  const shown = all ? past : past.slice(0, FIRST);
+  const [all, setAll] = useState(false)
+  if (past.length === 0) return null
+  const shown = all ? past : past.slice(0, FIRST)
   return (
     <section className="panel" id="past">
       <h2 className="panel-head label">
@@ -22,25 +22,25 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
         <span className="num">{past.length}</span>
       </h2>
       <ol className="past-sessions">
-        {shown.map((session) => (
+        {shown.map(session => (
           <PastRow key={session.sessionId} session={session} canName={canName} />
         ))}
       </ol>
       {past.length > FIRST ? (
         <div className="panel-body">
           <Button onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : `Show all ${past.length}`}
+            {all ? 'Show fewer' : `Show all ${past.length}`}
           </Button>
         </div>
       ) : null}
     </section>
-  );
+  )
 }
 
 function PastRow({ session, canName }: { session: PastSession; canName: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(session.title ?? "");
-  const name = useNameSession();
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(session.title ?? '')
+  const name = useNameSession()
 
   if (editing) {
     return (
@@ -48,9 +48,12 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
         <span className="num muted past-date">{onDay(session.startsAt)}</span>
         <form
           className="row past-edit"
-          onSubmit={(e) => {
-            e.preventDefault();
-            name.mutate({ sessionId: session.sessionId, title: draft }, { onSuccess: () => setEditing(false) });
+          onSubmit={e => {
+            e.preventDefault()
+            name.mutate(
+              { sessionId: session.sessionId, title: draft },
+              { onSuccess: () => setEditing(false) }
+            )
           }}
         >
           <div className="field">
@@ -59,8 +62,9 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
               id={`title-${session.sessionId}`}
               value={draft}
               maxLength={200}
+              // biome-ignore lint/a11y/noAutofocus: the field appears because the person asked to rename the session
               autoFocus
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={e => setDraft(e.target.value)}
             />
           </div>
           <div className="row" style={{ gap: 8 }}>
@@ -69,8 +73,8 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
             </SubmitButton>
             <Button
               onClick={() => {
-                setDraft(session.title ?? "");
-                setEditing(false);
+                setDraft(session.title ?? '')
+                setEditing(false)
               }}
             >
               Cancel
@@ -79,25 +83,27 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
           {name.isError ? <p className="notice error">{name.error.message}</p> : null}
         </form>
       </li>
-    );
+    )
   }
 
   return (
     <li className="past-session">
       <span className="num muted past-date">{onDay(session.startsAt)}</span>
-      <span className="past-title">{session.title ?? <span className="muted">No name yet</span>}</span>
+      <span className="past-title">
+        {session.title ?? <span className="muted">No name yet</span>}
+      </span>
       {canName ? (
         <Button
           className="past-name"
           onClick={() => {
-            name.reset();
-            setDraft(session.title ?? "");
-            setEditing(true);
+            name.reset()
+            setDraft(session.title ?? '')
+            setEditing(true)
           }}
         >
-          {session.title ? "Rename" : "Name it"}
+          {session.title ? 'Rename' : 'Name it'}
         </Button>
       ) : null}
     </li>
-  );
+  )
 }

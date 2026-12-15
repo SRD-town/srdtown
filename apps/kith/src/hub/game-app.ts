@@ -1,9 +1,9 @@
-import type { Env } from "../env.ts";
-import { MEDIA_KEY } from "../cms/client.ts";
-import { catalogWords } from "../cms/content.ts";
-import { catalog } from "./catalog.ts";
-import { listingFor } from "./listings.ts";
-import type { Viewer } from "./visibility.ts";
+import type { Env } from '../env.ts'
+import { MEDIA_KEY } from '../cms/client.ts'
+import { catalogWords } from '../cms/content.ts'
+import { catalog } from './catalog.ts'
+import { listingFor } from './listings.ts'
+import type { Viewer } from './visibility.ts'
 
 /**
  * Each game's home base installs as an app of its own.
@@ -27,50 +27,54 @@ import type { Viewer } from "./visibility.ts";
  * cannot see it, and the answer is the same 404 as a game that is not there.
  */
 export interface GameApp {
-  slug: string;
-  name: string;
-  description: string | null;
+  slug: string
+  name: string
+  description: string | null
   /**
    * The media key of the game's hero image, which its icon is cut from. Null
    * when it has none, or when it is an outside URL Kith cannot crop, and the
    * app wears Kith's own icon.
    */
-  iconKey: string | null;
+  iconKey: string | null
 }
 
 /** Ember Table's page colour (web/src/styles.css `--page`), which the splash also wears. */
-export const APP_BACKGROUND = "#211d1b";
+export const APP_BACKGROUND = '#211d1b'
 
-export const ICON_SIZES = [180, 192, 512] as const;
-export type IconSize = (typeof ICON_SIZES)[number];
+export const ICON_SIZES = [180, 192, 512] as const
+export type IconSize = (typeof ICON_SIZES)[number]
 
 export function scopeOf(slug: string): string {
-  return `/games/${encodeURIComponent(slug)}`;
+  return `/games/${encodeURIComponent(slug)}`
 }
 
 /** The same two kinds of game that have a home base (src/hub/home-base.ts), and only as the viewer may see them. */
-export async function gameApp(env: Env, slug: string, viewer: Viewer): Promise<GameApp | undefined> {
-  const campaign = await listingFor(env, "campaign", slug, viewer);
+export async function gameApp(
+  env: Env,
+  slug: string,
+  viewer: Viewer
+): Promise<GameApp | undefined> {
+  const campaign = await listingFor(env, 'campaign', slug, viewer)
   if (campaign) {
     return {
       slug,
       name: campaign.name,
       description: campaign.tagline,
-      iconKey: mediaKeyOf(campaign.heroUrl),
-    };
+      iconKey: mediaKeyOf(campaign.heroUrl)
+    }
   }
-  const game = (await catalog(env, viewer)).find((g) => g.id === slug && g.category === "board");
+  const game = (await catalog(env, viewer)).find(g => g.id === slug && g.category === 'board')
   if (game) {
-    const hero = (await catalogWords(env, slug))?.heroUrl;
-    return { slug, name: game.name, description: game.summary, iconKey: mediaKeyOf(hero) };
+    const hero = (await catalogWords(env, slug))?.heroUrl
+    return { slug, name: game.name, description: game.summary, iconKey: mediaKeyOf(hero) }
   }
-  return undefined;
+  return undefined
 }
 
 /** `/media/<key>` back to its key; anything else (an outside URL) has none. */
 export function mediaKeyOf(url: string | null | undefined): string | null {
-  const key = url?.startsWith("/media/") ? url.slice("/media/".length) : null;
-  return key && MEDIA_KEY.test(key) ? key : null;
+  const key = url?.startsWith('/media/') ? url.slice('/media/'.length) : null
+  return key && MEDIA_KEY.test(key) ? key : null
 }
 
 /**
@@ -80,8 +84,8 @@ export function mediaKeyOf(url: string | null | undefined): string | null {
  * because a label is cut at a dozen or so characters and every game would
  * otherwise read "Kith.town: …". iOS has one name for both, and takes this one.
  */
-export function installName(app: Pick<GameApp, "name">): string {
-  return `Kith.town: ${app.name}`;
+export function installName(app: Pick<GameApp, 'name'>): string {
+  return `Kith.town: ${app.name}`
 }
 
 /**
@@ -90,7 +94,11 @@ export function installName(app: Pick<GameApp, "name">): string {
  * it are cached for a year under `/media/<key>/icon/<size>`.
  */
 export function iconUrl(app: GameApp, size: IconSize): string {
-  return app.iconKey ? `/media/${app.iconKey}/app-icon/${size}` : size === 180 ? "/apple-touch-icon.png" : `/icon-${size}.png`;
+  return app.iconKey
+    ? `/media/${app.iconKey}/app-icon/${size}`
+    : size === 180
+      ? '/apple-touch-icon.png'
+      : `/icon-${size}.png`
 }
 
 /**
@@ -98,7 +106,7 @@ export function iconUrl(app: GameApp, size: IconSize): string {
  * on kith.alxjrvs.com, on the domain Kith moves to, and on workers.dev.
  */
 export function manifestFor(app: GameApp) {
-  const scope = scopeOf(app.slug);
+  const scope = scopeOf(app.slug)
   return {
     id: scope,
     name: installName(app),
@@ -106,12 +114,12 @@ export function manifestFor(app: GameApp) {
     ...(app.description ? { description: app.description } : {}),
     start_url: scope,
     scope,
-    display: "standalone",
+    display: 'standalone',
     background_color: APP_BACKGROUND,
     theme_color: APP_BACKGROUND,
     icons: [
-      { src: iconUrl(app, 192), sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: iconUrl(app, 512), sizes: "512x512", type: "image/png", purpose: "any" },
-    ],
-  };
+      { src: iconUrl(app, 192), sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: iconUrl(app, 512), sizes: '512x512', type: 'image/png', purpose: 'any' }
+    ]
+  }
 }

@@ -1,9 +1,9 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useInbox, useMe } from "../api.ts";
-import { initials } from "../format.ts";
-import { signInHref } from "../signin.ts";
-import { Button } from "@kithtown/ui/react/button";
-import { InboxCount } from "./Dashboard.tsx";
+import { Link, useRouterState } from '@tanstack/react-router'
+import { useInbox, useMe } from '../api.ts'
+import { initials } from '../format.ts'
+import { signInHref } from '../signin.ts'
+import { Button } from '@kithtown/ui/react/button'
+import { InboxCount } from './Dashboard.tsx'
 
 /**
  * The one site header. Every signed-in page wears this same header, with the
@@ -15,35 +15,40 @@ import { InboxCount } from "./Dashboard.tsx";
  * behind it. Same words, same sizes, only the background goes.
  */
 export function Header({ over = false }: { over?: boolean }) {
-  const me = useMe().data;
+  const me = useMe().data
   // One link for the dashboard, so the header keeps its five and fits a phone.
   // On a dashboard page it names that page; elsewhere it goes to the inbox,
   // with its count, when something waits there, and to the agenda when nothing does.
-  const inbox = useInbox(me?.signedIn === true);
-  const waiting = inbox.data?.items.length ?? 0;
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  const page = path === "/inbox" || path === "/agenda" ? path : waiting > 0 || inbox.isLoading ? "/inbox" : "/agenda";
-  const inDashboard = page === path;
+  const inbox = useInbox(me?.signedIn === true)
+  const waiting = inbox.data?.items.length ?? 0
+  const path = useRouterState({ select: state => state.location.pathname })
+  const page =
+    path === '/inbox' || path === '/agenda'
+      ? path
+      : waiting > 0 || inbox.isLoading
+        ? '/inbox'
+        : '/agenda'
+  const inDashboard = page === path
   return (
-    <header className={over ? "site-header over" : "site-header"}>
-      <Link to="/" className={over ? "wordmark words-card" : "wordmark"}>
+    <header className={over ? 'site-header over' : 'site-header'}>
+      <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'}>
         <img src="/mark.svg" alt="" width="22" height="22" />
         Kith.town
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {me?.signedIn ? (
         <nav aria-label="Main" className="site-nav">
-          <Link to="/games" activeProps={{ "aria-current": "page" }}>
+          <Link to="/games" activeProps={{ 'aria-current': 'page' }}>
             Games
           </Link>
-          <Link to={page} {...(inDashboard ? { "aria-current": "page" as const } : {})}>
-            {page === "/inbox" ? "Inbox" : "Agenda"}
+          <Link to={page} {...(inDashboard ? { 'aria-current': 'page' as const } : {})}>
+            {page === '/inbox' ? 'Inbox' : 'Agenda'}
             <InboxCount waiting={waiting} />
           </Link>
-          <Link to="/coc" activeProps={{ "aria-current": "page" }}>
+          <Link to="/coc" activeProps={{ 'aria-current': 'page' }}>
             Rules
           </Link>
-          <Link to="/slideshow" activeProps={{ "aria-current": "page" }}>
+          <Link to="/slideshow" activeProps={{ 'aria-current': 'page' }}>
             Slideshow
           </Link>
         </nav>
@@ -61,5 +66,5 @@ export function Header({ over = false }: { over?: boolean }) {
         </Button>
       ) : null}
     </header>
-  );
+  )
 }

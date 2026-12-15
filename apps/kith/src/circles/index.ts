@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID } from "../db/schema.ts";
+import { eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 
 /**
  * Circles: one Discord server's space each (`schema.circles`).
@@ -10,12 +10,12 @@ import { FIRST_CIRCLE_ID } from "../db/schema.ts";
  * everything is the first one, made by migration 0027 from the settings that
  * already described the group Kith was built for.
  */
-export type Circle = typeof schema.circles.$inferSelect;
+export type Circle = typeof schema.circles.$inferSelect
 
-export { FIRST_CIRCLE_ID } from "../db/schema.ts";
+export { FIRST_CIRCLE_ID } from '../db/schema.ts'
 
 export function circleById(env: Env, id: string): Promise<Circle | undefined> {
-  return db(env).select().from(schema.circles).where(eq(schema.circles.id, id)).get();
+  return db(env).select().from(schema.circles).where(eq(schema.circles.id, id)).get()
 }
 
 /**
@@ -24,7 +24,7 @@ export function circleById(env: Env, id: string): Promise<Circle | undefined> {
  * Kith has no circle for answers undefined, never the first circle.
  */
 export function circleOfGuild(env: Env, guildId: string): Promise<Circle | undefined> {
-  return db(env).select().from(schema.circles).where(eq(schema.circles.guildId, guildId)).get();
+  return db(env).select().from(schema.circles).where(eq(schema.circles.guildId, guildId)).get()
 }
 
 /**
@@ -36,29 +36,29 @@ export async function circleForPoll(
   env: Env,
   campaignId: string | undefined,
   gameId: string | undefined,
-  targetSessionId?: string,
+  targetSessionId?: string
 ): Promise<string> {
   if (campaignId) {
     const row = await db(env)
       .select({ circleId: schema.campaigns.circleId })
       .from(schema.campaigns)
       .where(eq(schema.campaigns.id, campaignId))
-      .get();
-    if (row?.circleId) return row.circleId;
+      .get()
+    if (row?.circleId) return row.circleId
   }
   if (targetSessionId) {
-    const circle = await sessionCircleOrNone(env, targetSessionId);
-    if (circle) return circle;
+    const circle = await sessionCircleOrNone(env, targetSessionId)
+    if (circle) return circle
   }
   if (gameId) {
     const row = await db(env)
       .select({ circleId: schema.games.circleId })
       .from(schema.games)
       .where(eq(schema.games.id, gameId))
-      .get();
-    if (row?.circleId) return row.circleId;
+      .get()
+    if (row?.circleId) return row.circleId
   }
-  return FIRST_CIRCLE_ID;
+  return FIRST_CIRCLE_ID
 }
 
 /**
@@ -67,7 +67,7 @@ export async function circleForPoll(
  * it reads as the first circle's, a fallback.
  */
 export function circleOf(row: { circleId: string | null }): string {
-  return row.circleId ?? FIRST_CIRCLE_ID;
+  return row.circleId ?? FIRST_CIRCLE_ID
 }
 
 /** The circle a campaign belongs to, by id. A campaign that is gone is the first circle's. */
@@ -76,8 +76,8 @@ export async function circleOfCampaign(env: Env, campaignId: string): Promise<st
     .select({ circleId: schema.campaigns.circleId })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  return row ? circleOf(row) : FIRST_CIRCLE_ID;
+    .get()
+  return row ? circleOf(row) : FIRST_CIRCLE_ID
 }
 
 /**
@@ -88,11 +88,11 @@ export async function circleOfCampaign(env: Env, campaignId: string): Promise<st
  * address, a viewer gets a zone of their own, and p9/6 gives each door request
  * its game's circle.
  */
-export const HOME_CIRCLE: string = FIRST_CIRCLE_ID;
+export const HOME_CIRCLE: string = FIRST_CIRCLE_ID
 
 /** The circle a session belongs to, through its campaign or its game day. */
 export async function circleOfSession(env: Env, sessionId: string): Promise<string> {
-  return (await sessionCircleOrNone(env, sessionId)) ?? FIRST_CIRCLE_ID;
+  return (await sessionCircleOrNone(env, sessionId)) ?? FIRST_CIRCLE_ID
 }
 
 async function sessionCircleOrNone(env: Env, sessionId: string): Promise<string | undefined> {
@@ -102,8 +102,8 @@ async function sessionCircleOrNone(env: Env, sessionId: string): Promise<string 
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .leftJoin(schema.gameDays, eq(schema.sessions.gameDayId, schema.gameDays.id))
     .where(eq(schema.sessions.id, sessionId))
-    .get();
-  return row?.campaign ?? row?.day ?? undefined;
+    .get()
+  return row?.campaign ?? row?.day ?? undefined
 }
 
 /** The campaign a session belongs to, or null for a game day's or a gone one. */
@@ -112,6 +112,6 @@ export async function campaignOfSession(env: Env, sessionId: string): Promise<st
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
-  return row?.campaignId ?? null;
+    .get()
+  return row?.campaignId ?? null
 }
