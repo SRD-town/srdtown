@@ -28,6 +28,15 @@ const kith = kithGateway(env.KITH, discordId) // leave the id out for what anybo
 const agenda = await kith.agenda()
 ```
 
+A game whose GM runs it on Kith is a **managed table**. The site keeps the Kith campaign's id beside its own game (`kithCampaignId` reads it from a pasted kith.town link, so the GM can paste the table's address) and shows it with `<st-managed-panel>` and `<st-managed-by>` from `@srdtown/ui`. `managedTable` reads what the panel needs and answers `null` when Kith has no such table or can't be reached, so the game plays on without Kith:
+
+```ts
+import { kithGateway, managedTable } from '@srdtown/kith'
+
+const table = await managedTable(kithGateway(env.KITH, discordId), game.kithCampaignId)
+// table?.name, table?.url, table?.next (its next session, with your answer), table?.runs (may link or unlink)
+```
+
 Kith lets in only the sites it names, and through the gateway it shows what a player sees and takes their own answers (a session, a poll, a sign-up); running a table stays on kith.town. Anybody else's program uses a token, made on [their Profile](https://kith.town/profile), at `api.kith.town/v1`, with every read its person may make and the same answers:
 
 ```ts

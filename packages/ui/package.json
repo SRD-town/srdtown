@@ -115,6 +115,18 @@
         "default": "./dist/inbox-item.js"
       }
     },
+    "./managed-by": {
+      "import": {
+        "types": "./dist/managed-by.d.ts",
+        "default": "./dist/managed-by.js"
+      }
+    },
+    "./managed-panel": {
+      "import": {
+        "types": "./dist/managed-panel.d.ts",
+        "default": "./dist/managed-panel.js"
+      }
+    },
     "./install-prompt": {
       "import": {
         "types": "./dist/install-prompt.d.ts",
@@ -281,6 +293,18 @@
       "import": {
         "types": "./dist/react/inbox-item.d.ts",
         "default": "./dist/react/inbox-item.js"
+      }
+    },
+    "./react/managed-by": {
+      "import": {
+        "types": "./dist/react/managed-by.d.ts",
+        "default": "./dist/react/managed-by.js"
+      }
+    },
+    "./react/managed-panel": {
+      "import": {
+        "types": "./dist/react/managed-panel.d.ts",
+        "default": "./dist/react/managed-panel.js"
       }
     },
     "./react/install-prompt": {
@@ -619,6 +643,18 @@
         "default": "./dist/vue/inbox-item.js"
       }
     },
+    "./vue/managed-by": {
+      "import": {
+        "types": "./dist/vue/managed-by.d.ts",
+        "default": "./dist/vue/managed-by.js"
+      }
+    },
+    "./vue/managed-panel": {
+      "import": {
+        "types": "./dist/vue/managed-panel.d.ts",
+        "default": "./dist/vue/managed-panel.js"
+      }
+    },
     "./vue/install-prompt": {
       "import": {
         "types": "./dist/vue/install-prompt.d.ts",
@@ -772,6 +808,8 @@
     "./astro/box": "./astro/Box.astro",
     "./astro/data-table": "./astro/DataTable.astro",
     "./astro/inbox-item": "./astro/InboxItem.astro",
+    "./astro/managed-by": "./astro/ManagedBy.astro",
+    "./astro/managed-panel": "./astro/ManagedPanel.astro",
     "./astro/month": "./astro/Month.astro",
     "./astro/stack": "./astro/Stack.astro",
     "./astro/cluster": "./astro/Cluster.astro",
