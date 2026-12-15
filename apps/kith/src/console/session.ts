@@ -189,7 +189,7 @@ export async function endSession(
   if (KIT_TOKEN.test(raw)) return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
   // An old signed cookie has no row to close: it is retired now, until it
   // would have run out anyway, so it is never swapped again.
-  await retire(env, raw, Math.floor(now.getTime() / 1000))
+  await retire(env, raw, now, Math.floor(now.getTime() / 1000))
 }
 
 /**
@@ -243,21 +243,22 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     .where(eq(schema.retiredSessionCookies.hash, hash))
     .get()
   if (swapped) return undefined
-  // Retired first, once the browser holds its kit session, after a minute for
-  // the requests already on their way with it: so signing out of the kit
-  // session leaves no old copy that gets back in. Per cookie, so the person's
-  // other browsers swap theirs on their own next visit.
-  await retire(env, raw, Math.floor(now.getTime() / 1000) + SWAP_GRACE_SECONDS)
   const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
-  return token ? kitSessionCookie(token) : undefined
+  if (!token) return undefined
+  // Retired once the session stands (a swap that fails leaves the old cookie
+  // to try again), after a minute for the requests already on their way with
+  // it: so signing out of the kit session leaves no old copy that gets back
+  // in. Per cookie, so the person's other browsers swap theirs on their own.
+  await retire(env, raw, now, Math.floor(now.getTime() / 1000) + SWAP_GRACE_SECONDS)
+  return kitSessionCookie(token)
 }
 
 /** How long an old cookie still reads after its swap, for the requests already on their way. */
 const SWAP_GRACE_SECONDS = 60
 
 /** An old signed cookie retired from `from` (unix seconds) until it would have run out. */
-async function retire(env: Env, raw: string, from: number): Promise<void> {
-  const claim = await readSessionClaim(env, raw, new Date(from * 1000))
+async function retire(env: Env, raw: string, now: Date, from: number): Promise<void> {
+  const claim = await readSessionClaim(env, raw, now)
   if (!claim) return
   await db(env)
     .insert(schema.retiredSessionCookies)

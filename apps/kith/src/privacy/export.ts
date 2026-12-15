@@ -136,10 +136,11 @@ export async function exportUserData(
       ? {
           name: signIn[0].name,
           avatarUrl: signIn[0].avatarUrl,
-          createdAt: signIn[0].createdAt,
-          updatedAt: signIn[0].updatedAt,
+          // Unix seconds, as everywhere else here (the kit keeps milliseconds).
+          createdAt: Math.floor(signIn[0].createdAt / 1000),
+          updatedAt: Math.floor(signIn[0].updatedAt / 1000),
           sessionsExpireAt: signIn.flatMap(row =>
-            row.sessionExpiresAt === null ? [] : [row.sessionExpiresAt]
+            row.sessionExpiresAt === null ? [] : [Math.floor(row.sessionExpiresAt / 1000)]
           )
         }
       : null

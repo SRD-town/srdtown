@@ -38,7 +38,7 @@ export interface SharesTable {
   accounts?: string | undefined
 }
 
-const IDENT = /^[a-z_][a-z0-9_]*$/
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 function names(table: SharesTable): { table: string; item: string; accounts: string } {
   const names = {
