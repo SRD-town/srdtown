@@ -1,19 +1,33 @@
 import { describe, expect, test } from 'bun:test'
-import { JRVS_WORKS, ROLLS_BY_RANDSUM, familyCredit } from '../src/index'
+import { ROLLS_BY_RANDSUM, botFooter, familyCredit, sourceField } from '../src/index'
 
-describe('familyCredit', () => {
-  test('credits RANDSUM and JRVS.works on a card that rolls', () => {
-    expect(familyCredit()).toBe(
-      'Rolls by [RANDSUM](https://randsum.dev) · [JRVS.works](https://jrvs.works)'
+describe('botFooter', () => {
+  test('names the site that summoned the bot, then Rolls by Randsum', () => {
+    expect(botFooter('salvageunion.io')).toBe(
+      '[salvageunion.io](https://salvageunion.io) || Rolls by [Randsum](https://randsum.dev)'
     )
   })
 
-  test('credits JRVS.works alone on a card that rolls nothing', () => {
-    expect(familyCredit({ dice: false })).toBe(JRVS_WORKS)
+  test('takes the site URL too, showing only its domain', () => {
+    expect(botFooter('https://duality.town/')).toBe(
+      '[duality.town](https://duality.town) || Rolls by [Randsum](https://randsum.dev)'
+    )
   })
 
-  test('links each name to its site', () => {
-    expect(ROLLS_BY_RANDSUM).toContain('(https://randsum.dev)')
-    expect(JRVS_WORKS).toContain('(https://jrvs.works)')
+  test('reads as the plain footer once Discord draws the links', () => {
+    const plain = botFooter('salvageunion.io').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    expect(plain).toBe('salvageunion.io || Rolls by Randsum')
+  })
+})
+
+describe('sourceField', () => {
+  test('labels the citation as its own field', () => {
+    expect(sourceField('Core Book p.12')).toBe('**Source** Core Book p.12')
+  })
+})
+
+describe('familyCredit (deprecated)', () => {
+  test('still credits Randsum on a card that rolls', () => {
+    expect(familyCredit()).toContain(ROLLS_BY_RANDSUM)
   })
 })

@@ -10,7 +10,7 @@ export type {
 } from './command-list'
 export { commandList, renderCommandListModule } from './command-list'
 export type { CreditOptions } from './credit'
-export { JRVS_WORKS, ROLLS_BY_RANDSUM, familyCredit } from './credit'
+export { JRVS_WORKS, ROLLS_BY_RANDSUM, botFooter, familyCredit, sourceField } from './credit'
 export type {
   DeployAuth,
   DeployCommandsOptions,
