@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { DataTable } from "@kithtown/ui/react/data-table";
 import { Status } from "@kithtown/ui/react/status";
-import { usePeople, type PersonAtYourTables } from "../api.ts";
+import { Button } from "@kithtown/ui/react/button";
+import { useGhostEdit, usePeople, type PersonAtYourTables } from "../api.ts";
 import { initials, onDay } from "../format.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 
@@ -15,15 +16,22 @@ const DMS: Record<PersonAtYourTables["dms"], { label: string; tone: "success" | 
 /**
  * The dashboard's People: everybody at the tables you run, with how often they
  * came, when they last couldn't, whether the bot reaches them, and who they
- * play. Information for whoever runs the table, never a consequence.
+ * play. Information for whoever runs the table, never a consequence. A seat
+ * can be made a ghost here (an old player still holding the role); ghosts are
+ * listed under Ghosts, where they can be brought back.
  */
 export function People() {
   const people = usePeople();
+  const ghost = useGhostEdit();
   const [find, setFind] = useState("");
   const query = find.trim().toLowerCase();
-  const rows = (people.data ?? []).filter(
+  const found = (people.data ?? []).filter(
     (p) => !query || p.person.name.toLowerCase().includes(query) || p.characters.some((c) => c.toLowerCase().includes(query)),
   );
+  // Somebody who is a ghost everywhere you run is only under Ghosts.
+  const rows = found.filter((p) => p.tables.some((t) => !t.ghost));
+  const ghostSeats = found.flatMap((p) => p.tables.filter((t) => t.ghost).map((table) => ({ person: p, table })));
+  const setGhost = (userId: string, tableId: string, on: boolean) => ghost.mutate({ userId, tableId, ghost: on });
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -40,6 +48,11 @@ export function People() {
           <GetJarvis />
         </div>
       ) : null}
+      {ghost.isError ? (
+        <div className="notice error" role="alert">
+          <p>{ghost.error.message}</p>
+        </div>
+      ) : null}
       {people.isSuccess && people.data.length === 0 ? <p className="empty">Nobody sits at a table you run yet.</p> : null}
       {people.data?.length ? (
         <DataTable>
@@ -52,23 +65,64 @@ export function People() {
                 <th>Last out</th>
                 <th>DMs</th>
                 <th>Characters</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <PersonRow key={row.person.id} row={row} />
+                <PersonRow key={row.person.id} row={row} busy={ghost.isPending} makeGhost={(tableId) => setGhost(row.person.id, tableId, true)} />
               ))}
             </tbody>
           </table>
         </DataTable>
       ) : null}
-      {people.data?.length && rows.length === 0 ? <p className="muted">Nobody here by that name.</p> : null}
+      {people.data?.length && found.length === 0 ? <p className="muted">Nobody here by that name.</p> : null}
+      {ghostSeats.length ? (
+        <section className="stack" style={{ gap: 12 }}>
+          <h2>Ghosts</h2>
+          <DataTable>
+            <table>
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Table</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {ghostSeats.map(({ person, table }) => (
+                  <tr key={`${person.person.id}:${table.id}`}>
+                    <td>
+                      <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                        <strong>{person.person.name}</strong>
+                        {person.bot ? <Status tone="neutral">Bot</Status> : null}
+                      </span>
+                    </td>
+                    <td>
+                      <Link to="/tables/$id" params={{ id: table.id }}>
+                        {table.name}
+                      </Link>
+                    </td>
+                    <td>
+                      <Button size="sm" type="button" disabled={ghost.isPending} onClick={() => setGhost(person.person.id, table.id, false)}>
+                        Bring back
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTable>
+        </section>
+      ) : null}
     </main>
   );
 }
 
-function PersonRow({ row }: { row: PersonAtYourTables }) {
+function PersonRow({ row, busy, makeGhost }: { row: PersonAtYourTables; busy: boolean; makeGhost: (tableId: string) => void }) {
   const dms = row.botDms ? DMS[row.dms] : { label: "Turned off", tone: "neutral" as const };
+  const seats = row.tables.filter((table) => !table.ghost);
+  const playing = seats.filter((table) => table.role === "player");
   return (
     <tr>
       <td>
@@ -80,7 +134,7 @@ function PersonRow({ row }: { row: PersonAtYourTables }) {
         </span>
       </td>
       <td>
-        {row.tables.map((table, i) => (
+        {seats.map((table, i) => (
           <span key={table.id}>
             {i ? ", " : ""}
             <Link to="/tables/$id" params={{ id: table.id }}>
@@ -98,6 +152,24 @@ function PersonRow({ row }: { row: PersonAtYourTables }) {
         <Status tone={dms.tone}>{dms.label}</Status>
       </td>
       <td className="muted">{row.characters.length ? row.characters.join(", ") : "–"}</td>
+      <td>
+        {playing.length ? (
+          <select
+            className="ghost-pick"
+            aria-label={`Make ${row.person.name} a ghost`}
+            value=""
+            disabled={busy}
+            onChange={(e) => (e.target.value ? makeGhost(e.target.value) : undefined)}
+          >
+            <option value="">Ghost at…</option>
+            {playing.map((table) => (
+              <option key={table.id} value={table.id}>
+                {table.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </td>
     </tr>
   );
 }

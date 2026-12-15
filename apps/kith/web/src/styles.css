@@ -251,7 +251,7 @@ st-segmented::part(option) { font-size: 13px; }
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px; }
 .field > label { font-size: 12px; color: var(--muted); }
-.field input, .field select, .field textarea, .roster-list input, .roster-list select,
+.field input, .field select, .field textarea, .roster-list input, .roster-list select, .ghost-pick,
 .form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-strong);
   border-radius: var(--radius); background: var(--deep);
@@ -704,7 +704,7 @@ a.month-session:hover { color: #fff; background: var(--border); }
 /* A roster row wraps its boxes under the name on a phone. */
 .roster-list li { flex-wrap: wrap; padding: 6px 0; }
 .roster-list input { width: 12em; color: inherit; font: inherit; }
-.roster-list select { color: inherit; font: inherit; }
+.roster-list select, .ghost-pick { color: inherit; font: inherit; }
 /* A checkbox and its words, on one line, as tall as a touch target. */
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .panel fieldset { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
