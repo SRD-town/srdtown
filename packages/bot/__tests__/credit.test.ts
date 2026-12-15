@@ -33,3 +33,38 @@ describe('familyCredit (deprecated)', () => {
     expect(familyCredit()).toContain(ROLLS_BY_RANDSUM)
   })
 })
+
+describe('@kithtown/bot/credit', () => {
+  test('imports nothing, so web code and workerd can load it without Discord', async () => {
+    const source = await Bun.file(new URL('../src/credit.ts', import.meta.url)).text()
+    expect(source).not.toMatch(/^\s*import\s/m)
+    expect(source).not.toMatch(/\bfrom\s+['"]/)
+  })
+
+  test('is published as its own entry', async () => {
+    const pkg = await Bun.file(new URL('../package.json', import.meta.url)).json()
+    expect(pkg.exports['./credit'].import.default).toBe('./dist/credit.js')
+  })
+
+  test('the built entry and every chunk it loads stay clear of Discord', async () => {
+    const dist = new URL('../dist/', import.meta.url)
+    const seen = new Set<string>()
+    const visit = async (file: string): Promise<void> => {
+      if (seen.has(file)) return
+      seen.add(file)
+      const code = await Bun.file(new URL(file, dist)).text()
+      expect(code).not.toContain('@randsum/discord')
+      for (const [, next] of code.matchAll(/from\s+"(\.[^"]+)"/g)) {
+        if (next) await visit(new URL(next, new URL(file, dist)).href.slice(dist.href.length))
+      }
+    }
+    await visit('credit.js')
+    expect(seen.size).toBeGreaterThan(0)
+  })
+
+  test('serves the footer', async () => {
+    const credit = await import('../src/credit')
+    expect(credit.botFooter('salvageunion.io')).toContain('Rolls by [Randsum]')
+    expect(credit.sourceField('Core p.1')).toBe('**Source** Core p.1')
+  })
+})

@@ -69,6 +69,12 @@
         "default": "./dist/bot/index.js"
       }
     },
+    "./bot/credit": {
+      "import": {
+        "types": "./dist/bot/credit/index.d.ts",
+        "default": "./dist/bot/credit/index.js"
+      }
+    },
     "./client": {
       "import": {
         "types": "./dist/client/index.d.ts",

@@ -24,6 +24,12 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       }
+    },
+    "./credit": {
+      "import": {
+        "types": "./dist/credit.d.ts",
+        "default": "./dist/credit.js"
+      }
     }
   },
   "dependencies": {
