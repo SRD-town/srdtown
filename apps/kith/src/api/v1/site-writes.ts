@@ -85,7 +85,7 @@ const stopRoute = createRoute({
   method: "post",
   path: "/homes/{slug}/stop",
   middleware: [writeGuard] as const,
-  summary: "The stop sign: an alert naming you in the game's Discord, and an email to the organiser",
+  summary: "The stop sign: an alert in the game's Discord that never names you, and word to the organiser that it was you",
   request: { params: Slug },
   responses: {
     200: json(

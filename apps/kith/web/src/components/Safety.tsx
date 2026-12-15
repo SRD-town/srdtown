@@ -51,8 +51,8 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
           <div className="stack">
             <h2 id="stop-title">Press the stop sign?</h2>
             <p>
-              Kith posts an alert in {game}'s Discord channel saying you pressed it, and lets the organiser know. You
-              don't have to say why.
+              Kith posts an alert in {game}'s Discord channel without your name, and lets the organiser know it was
+              you. You don't have to say why.
             </p>
             {stop.error ? <p className="notice error">{stop.error.message}</p> : null}
             <div className="row">

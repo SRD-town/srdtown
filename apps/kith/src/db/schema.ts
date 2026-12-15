@@ -1230,7 +1230,7 @@ export const stopSigns = sqliteTable(
     id: text("id").primaryKey(),
     gameKind: text("game_kind", { enum: GAME_KINDS }).notNull(),
     gameId: text("game_id").notNull(),
-    /** Who pressed it. A stop sign is never anonymous: the alert names them. */
+    /** Who pressed it. Only whoever runs the game is told (email, DM, inbox); the table's alert never names them. */
     userId: text("user_id")
       .notNull()
       .references(() => users.discordId, { onDelete: "cascade" }),

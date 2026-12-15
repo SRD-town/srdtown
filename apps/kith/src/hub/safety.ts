@@ -186,7 +186,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
         unconfirmed = true;
       } else {
         try {
-          const message = await throughGovernor(env, guildId, () => postMessage(env, channelId, alertPayload(who, game.name)));
+          const message = await throughGovernor(env, guildId, () => postMessage(env, channelId, alertPayload(game.name)));
           await d.update(schema.stopSigns).set({ discordMessageId: message.id }).where(eq(schema.stopSigns.id, id));
           posted = true;
         } catch (error) {
@@ -231,7 +231,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
               `${who}${handle} pressed the stop sign for ${game.name} at ${at}.`,
               "",
               posted
-                ? "Kith posted an alert naming them in the game's Discord channel."
+                ? "Kith posted the alert in the game's Discord channel, without their name."
                 : unconfirmed
                   ? "Kith tried to post the alert in Discord but couldn't confirm it went up. Check the channel."
                   : "Kith couldn't post the alert in Discord yet. It will keep trying for half an hour.",
@@ -288,10 +288,14 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   return { id, posted, unconfirmed, emailed, postGaveUp: gaveUpPost, emailGaveUp: gaveUpEmail };
 }
 
-/** The alert itself: who, which game, and nothing about why. */
-export function alertPayload(who: string, game: string) {
+/**
+ * The alert itself: which game, and nothing about who or why. The table never
+ * learns who pressed it (Jrvs, 2026-12-15); only whoever runs the game does, in
+ * the email, the DM and their inbox.
+ */
+export function alertPayload(game: string) {
   return {
-    content: `🛑 **Stop sign.** ${escapeMarkdown(who)} pressed the stop sign for ${escapeMarkdown(game)}. Let's pause the game and check in with each other.`,
+    content: `🛑 **Stop sign.** Someone at ${escapeMarkdown(game)} pressed the stop sign. Let's pause the game and check in with each other. Nobody needs to say why.`,
     allowed_mentions: { parse: [], roles: [] },
   };
 }
