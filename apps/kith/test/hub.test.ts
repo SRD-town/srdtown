@@ -668,6 +668,31 @@ describe('naming past sessions', () => {
     expect(outside.home.past).toEqual([])
   })
 
+  it("carries each session's recaps for those at the table, and none for anyone else", async () => {
+    await playedHollowmere()
+    await db(env)
+      .insert(schema.sessionLogs)
+      .values([
+        { sessionId: 'last', author: '1003', body: 'The bridge held.', createdAt: earlier + 7200 },
+        { sessionId: 'last', author: '1001', body: 'Barely.', createdAt: earlier + 7200 }
+      ])
+    type WithRecaps = {
+      home: { past: { sessionId: string; recaps: { author: { id: string }; body: string }[] }[] }
+    }
+    const member = (await (
+      await call('GET', '/api/v1/homes/hollowmere', await as('1001'))
+    ).json()) as WithRecaps
+    expect(member.home.past[0]?.recaps.map(r => [r.author.id, r.body])).toEqual([
+      ['1003', 'The bridge held.'],
+      ['1001', 'Barely.']
+    ])
+    expect(member.home.past[1]?.recaps).toEqual([])
+    const stranger = (await (
+      await call('GET', '/api/v1/homes/hollowmere', await as('1002'))
+    ).json()) as WithRecaps
+    for (const session of stranger.home.past) expect(session.recaps).toEqual([])
+  })
+
   it('lets the GM name, rename and clear one, audited', async () => {
     await playedHollowmere()
     const gm = await as('1003')

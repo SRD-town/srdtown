@@ -793,13 +793,41 @@
               "string",
               "null"
             ]
+          },
+          "recaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recap"
+            },
+            "description": "What was written about it, oldest first; empty unless you sit at the table or run its circle."
           }
         },
         "required": [
           "sessionId",
           "number",
           "startsAt",
-          "title"
+          "title",
+          "recaps"
+        ]
+      },
+      "Recap": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "body": {
+            "type": "string"
+          },
+          "writtenAt": {
+            "type": "integer",
+            "description": "Unix seconds."
+          }
+        },
+        "required": [
+          "author",
+          "body",
+          "writtenAt"
         ]
       },
       "Session": {

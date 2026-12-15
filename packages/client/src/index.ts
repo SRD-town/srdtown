@@ -17,6 +17,7 @@ export type Visibility = Schemas['Visibility']
 export type Seat = Schemas['Seat']
 export type CampaignSessions = Schemas['CampaignSessions']
 export type PastSession = Schemas['PastSession']
+export type Recap = Schemas['Recap']
 export type Session = Schemas['Session']
 export type Poll = Schemas['Poll']
 export type PollDate = Schemas['PollDate']
@@ -210,5 +211,11 @@ function refusal(status: number, parsed: unknown): KithError {
   )
 }
 
-export type { ManagedTable } from './managed'
-export { kithCampaignId, kithCampaignUrl, managedTable } from './managed'
+export type { KithChannel, ManagedTable } from './managed'
+export {
+  kithCampaignId,
+  kithCampaignUrl,
+  kithChannel,
+  MANAGED_RECENT,
+  managedTable
+} from './managed'

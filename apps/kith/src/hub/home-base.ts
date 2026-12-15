@@ -75,6 +75,15 @@ export interface PastSession {
   startsAt: number
   /** The episode's name, given afterwards. */
   title: string | null
+  /** What was written about it, oldest first; only for those at the table or running its circle. */
+  recaps: Recap[]
+}
+
+/** One recap of a session: who wrote it and their words. */
+export interface Recap {
+  author: Person
+  body: string
+  writtenAt: number
 }
 
 /** Enough for years of a fortnightly game, without letting one page grow forever. */
@@ -179,7 +188,9 @@ async function campaignHome(
       viewer.userId
     ),
     upcoming: agenda.rows.filter(row => row.campaignId === listing.id),
-    past: viewer.userId ? await pastSessions(env, listing.id, now) : [],
+    past: viewer.userId
+      ? await pastSessions(env, listing.id, now, member || runsCircle(viewer, listing.circle.id))
+      : [],
     canName: await mayName(env, listing.id, viewer),
     calendarUrl: await calendarUrlFor(env, viewer, origin, listing.id),
     links: await linksFor(env, 'campaign', listing.id, viewer, member, listing.circle.id),
@@ -192,9 +203,15 @@ async function campaignHome(
  * left in JEOPARDY (`wasPlayed` in src/sessions/title.ts), newest first. A session the clock
  * has not yet marked PLAYED still counts once it has begun: the evening happened, and its GM may want to name it that night.
  */
-async function pastSessions(env: Env, campaignId: string, now: Date): Promise<PastSession[]> {
+async function pastSessions(
+  env: Env,
+  campaignId: string,
+  now: Date,
+  withRecaps: boolean
+): Promise<PastSession[]> {
   const nowUnix = Math.floor(now.getTime() / 1000)
-  return db(env)
+  const d = db(env)
+  const played = await d
     .select({
       sessionId: schema.sessions.id,
       number: schema.sessions.number,
@@ -212,6 +229,31 @@ async function pastSessions(env: Env, campaignId: string, now: Date): Promise<Pa
     .orderBy(desc(schema.sessions.startsAt))
     .limit(PAST_LIMIT)
     .all()
+  const logs =
+    withRecaps && played.length > 0
+      ? await d
+          .select({ log: schema.sessionLogs, user: schema.users })
+          .from(schema.sessionLogs)
+          .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.discordId))
+          .where(
+            inArray(
+              schema.sessionLogs.sessionId,
+              played.map(session => session.sessionId)
+            )
+          )
+          .orderBy(asc(schema.sessionLogs.createdAt), asc(schema.sessionLogs.id))
+          .all()
+      : []
+  return played.map(session => ({
+    ...session,
+    recaps: logs
+      .filter(row => row.log.sessionId === session.sessionId)
+      .map(row => ({
+        author: personFrom(row.user),
+        body: row.log.body,
+        writtenAt: row.log.createdAt
+      }))
+  }))
 }
 
 async function campaignRoster(
