@@ -722,6 +722,12 @@ a.month-session:hover { color: #fff; background: var(--border); }
 .front-words h1 { font-size: clamp(36px, 6vw, 58px); line-height: 1.02; letter-spacing: -0.03em; font-weight: 800; }
 .front-words p { font-size: 18px; max-width: 520px; color: var(--muted); }
 .front-mark { flex: 0 1 340px; width: 340px; max-width: 60vw; margin: 0 auto; }
+/* The town under the front door: in the flow, the near row in the footer's colour so the footer is its street. */
+.skyline { display: block; width: 100%; height: clamp(88px, 9vw, 130px); margin-top: auto; pointer-events: none; }
+.skyline-far { fill: color-mix(in srgb, var(--panel) 50%, transparent); }
+.skyline-near { fill: var(--panel); }
+.skyline .window { fill: color-mix(in srgb, var(--panel) 75%, var(--page)); }
+.skyline .window.lit { fill: var(--accent); }
 
 /* Primary buttons are white on a deeper orange (4.6:1, Jrvs 2026-12-12); #ff8a4c stays for accents. */
 st-button[variant="primary"] { --st-brand: #c25418; --st-on-brand: #fff; }

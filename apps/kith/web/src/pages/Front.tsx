@@ -4,6 +4,7 @@ import { Button } from "@kithtown/ui/react/button";
 import { SITE_COPY } from "../../../src/site-copy.ts";
 import { signInHref } from "../signin.ts";
 import { Header } from "../components/Header.tsx";
+import { Skyline } from "../components/Skyline.tsx";
 import { clearFarewell, farewell } from "../farewell.ts";
 
 /** The first circle's slug, as drizzle/0027_circles.sql made it (its id, `FIRST_CIRCLE_ID`, too): Kith's own tables. */
@@ -38,6 +39,7 @@ export function Front() {
         </div>
         <img className="front-mark" src="/mark.svg" alt="" aria-hidden="true" />
       </main>
+      <Skyline />
     </>
   );
 }
