@@ -276,6 +276,7 @@ describe('writes', () => {
     expect(gatewayAllows('PUT', '/polls/p/response')).toBe(true)
     expect(gatewayAllows('PUT', '/campaigns/c/signup')).toBe(true)
     expect(gatewayAllows('POST', '/homes/h/stop')).toBe(true)
+    expect(gatewayAllows('PUT', '/homes/h/character')).toBe(true)
     expect(gatewayAllows('POST', '/views')).toBe(false)
     expect(gatewayAllows('POST', '/campaigns/c/interest')).toBe(false)
     expect(gatewayAllows('PUT', '/sessions/s/rsvp/extra')).toBe(false)

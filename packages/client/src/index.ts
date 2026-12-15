@@ -94,6 +94,15 @@ export interface KithClient {
    * is asked. A second press within two minutes is the same press.
    */
   stop(slug: string): Promise<Answer<'/homes/{slug}/stop', 'post'>>
+  /**
+   * Your own character on a campaign (by its id) whose roster you play on: its
+   * name, and a sheet link and a line about it if you like. Kith shows it beside
+   * you on the roster; `forbidden` when you aren't a player there.
+   */
+  character(
+    slug: string,
+    body: Body<'/homes/{slug}/character', 'put'>
+  ): Promise<Answer<'/homes/{slug}/character', 'put'>>
 }
 
 const DEFAULT_BASE = 'https://kith.town/api/v1'
@@ -190,7 +199,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
     answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
     directory: () => call('GET', '/directory/campaigns'),
-    stop: slug => call('POST', `/homes/${id(slug)}/stop`)
+    stop: slug => call('POST', `/homes/${id(slug)}/stop`),
+    character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body)
   }
 }
 
