@@ -1,5 +1,11 @@
 # @srdtown/bot
 
+## 2.3.0
+
+### Minor Changes
+
+- [#189](https://github.com/kith-town/kith-town/pull/189) [`464eda4`](https://github.com/kith-town/kith-town/commit/464eda43a99d132ffd083cd99904c3f1fd57a9f5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Moves to `@randsum/discord` 0.3.0: `verifyDiscordRequest` now refuses a signed request whose timestamp is more than five minutes from now (a replay), and the kit re-exports `TIMESTAMP_WINDOW_SECONDS`, `SIGNATURE_HEADER` and `TIMESTAMP_HEADER`. Sites can drop their own copies of `verify.ts`.
+
 ## 2.2.0
 
 No changes in this release.
