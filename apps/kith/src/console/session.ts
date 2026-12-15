@@ -291,6 +291,41 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
   // their way with it (a second swap keeps the first's time). Per cookie, so
   // the person's other browsers swap theirs on their own.
   await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, id)
+  const hash = await sha256Hex(raw)
+  try {
+    const cookie = await openSwapped(env, userId, token, id, hash, accountId, at)
+    if (cookie) return cookie
+  } catch (error) {
+    await unretire(env, hash, id)
+    throw error
+  }
+  await unretire(env, hash, id)
+  return undefined
+}
+
+/**
+ * A swap that opened nothing leaves the old cookie as it was, to try again on
+ * the next visit, unless a sign-out marked it or another swap's session stands.
+ */
+async function unretire(env: Env, hash: string, id: string): Promise<void> {
+  await sqlOf(env).run(
+    `delete from retired_session_cookies where hash = ? and signed_out = 0
+     and not exists (select 1 from ${SIGN_IN_TABLES.sessions} where id = ?)`,
+    hash,
+    id
+  )
+}
+
+async function openSwapped(
+  env: Env,
+  userId: string,
+  token: string,
+  id: string,
+  hash: string,
+  accountId: string,
+  at: number
+): Promise<string | undefined> {
+  const { sessions } = SIGN_IN_TABLES
   // The same session for every swap of this cookie (a repeat in the grace
   // minute included), and never once a sign-out has marked the cookie: it
   // deleted this very session. Checked in the insert itself, so no sign-out
@@ -303,7 +338,7 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     id,
     accountId,
     at + SESSION_MS,
-    await sha256Hex(raw)
+    hash
   )
   // stillHeld first, always: it forgets an account made for someone whose data
   // was deleted meanwhile, whether or not the session went in.
