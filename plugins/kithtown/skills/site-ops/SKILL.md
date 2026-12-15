@@ -18,13 +18,13 @@ skill, and it wins wherever it differs from what follows.
 
 ## Secrets never touch argv or stdout
 
-- Secrets live in 1Password, vault **JrvsWorks**, as
-  `op://JrvsWorks/<product>-<item>` (`kith-*`, `susrd-*`, `duality-*`,
+- Secrets live in 1Password, vault **Kith**, as
+  `op://Kith/<product>-<item>` (`kith-*`, `susrd-*`, `duality-*`,
   `vellum-*`). CI reads them from the `srd-town-ci` 1Password Environment.
   Never put one in the repo, a PR, an issue or a log.
 - **Pipe a secret in on stdin; never pass it as an argument**: a failing
   command can echo its whole command line.
-  `op read op://JrvsWorks/<item>/<field> | bunx wrangler secret put NAME`
+  `op read op://Kith/<item>/<field> | bunx wrangler secret put NAME`
 - **Check presence by name, never by value**: `bunx wrangler secret list`
   prints names only.
 

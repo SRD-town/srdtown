@@ -1,7 +1,7 @@
 {
   "name": "kithtown",
   "displayName": "Kith.town",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Shared subagents, skills and hooks for JRVS.works repos: rules lookup, gate fixing, design review, opening and stacking PRs, site operations, and session install, generated-file and typecheck hooks",
   "author": {
     "name": "JRVS.works",
