@@ -111,7 +111,7 @@ function KnowledgePage({
             {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
           </span>
         </div>
-        {/* A page that came from EmDash is edited in the dashboard's Table Page tab, once it lands. */}
+        {/* A page that came from EmDash is edited in the dashboard's Page tab, once it lands. */}
         {canEdit && !inCms ? <Button onClick={() => setEditing(true)}>Edit</Button> : null}
       </div>
       <article className="panel">

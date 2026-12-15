@@ -522,7 +522,7 @@ const wordLink = z.string().nullable()
 
 /**
  * A table's own words, as its page shows them: written by whoever runs it, in
- * the dashboard's Table Page tab. Never the site's own copy.
+ * the dashboard's Page tab. Never the site's own copy.
  */
 export const GameWords = z
   .object({
@@ -562,7 +562,7 @@ export const CircleOrganisers = z
 
 const CampaignStateEnum = z.enum(['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED'])
 
-/** A table's plan, for its Campaign tab: where it is in its life, how it runs, what is coming. */
+/** A table's plan, for its Sessions and Settings tabs: where it is in its life, how it runs, what is coming. */
 export const CampaignPlan = z
   .object({
     id: z.string(),

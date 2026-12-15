@@ -6,7 +6,7 @@ import { MEDIA_KEY, resetCmsCache } from './client.ts'
 import { GAME_SLUG, toGame, type CmsGame } from './content.ts'
 
 /**
- * A table's own words, as the dashboard's Table Page tab edits them: what its
+ * A table's own words, as the dashboard's Page tab edits them: what its
  * page says about it (docs/CMS.md). They are the table's people's to write:
  * whoever may act on the campaign (`canAct`), never site copy, which is code
  * (src/site-copy.ts).

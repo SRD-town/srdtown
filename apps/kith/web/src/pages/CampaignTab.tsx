@@ -40,9 +40,9 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
 }
 
 /**
- * A table's Campaign tab: where it is in its life and the buttons that move
- * it, what is coming up, and how it runs. Its GMs and whoever runs its circle
+ * A table's Settings tab: how it runs. Its GMs and whoever runs its circle
  * may change it; its Discord channels, role and test flag only the latter.
+ * Where it is in its life and what is coming up are on its Sessions tab.
  */
 export function CampaignTab() {
   const { id } = useParams({ from: '/shell/dashboard/tables/$id/campaign' })
@@ -57,8 +57,6 @@ export function CampaignTab() {
       ) : null}
       {plan.data ? (
         <>
-          <Lifecycle plan={plan.data} />
-          <ComingUp plan={plan.data} />
           {/* Keyed by the table, so moving to another one starts its form afresh. */}
           <SettingsForm key={id} plan={plan.data} />
         </>
@@ -67,7 +65,7 @@ export function CampaignTab() {
   )
 }
 
-function Lifecycle({ plan }: { plan: CampaignPlan }) {
+export function Lifecycle({ plan }: { plan: CampaignPlan }) {
   const transition = useCampaignTransition(plan.id)
   const [asking, setAsking] = useState<CampaignState | null>(null)
   const [said, setSaid] = useState<string | null>(null)
@@ -136,16 +134,16 @@ function Lifecycle({ plan }: { plan: CampaignPlan }) {
   )
 }
 
-function ComingUp({ plan }: { plan: CampaignPlan }) {
+export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Coming up</span>
+        <span>{skip ? 'After that' : 'Coming up'}</span>
       </div>
       <div className="panel-body">
-        {plan.upcoming.length ? (
+        {plan.upcoming.length > skip ? (
           <ul className="plan-list">
-            {plan.upcoming.map(s => (
+            {plan.upcoming.slice(skip).map(s => (
               <li key={s.sessionId}>
                 <Link
                   to="/tables/$id/sessions/$sessionId"
@@ -161,7 +159,9 @@ function ComingUp({ plan }: { plan: CampaignPlan }) {
             ))}
           </ul>
         ) : (
-          <p className="muted">{plan.upcomingNote ?? 'Nothing is coming up.'}</p>
+          <p className="muted">
+            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing is coming up.')}
+          </p>
         )}
       </div>
     </section>

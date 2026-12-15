@@ -612,7 +612,7 @@ function EditPageLink({ id, maybe }: { id: string; maybe: boolean }) {
   return runs ? (
     <p className="muted" style={{ fontSize: 13 }}>
       You run this table.{' '}
-      <Link to="/tables/$id" params={{ id }}>
+      <Link to="/tables/$id/page" params={{ id }}>
         Change what its page says
       </Link>
     </p>

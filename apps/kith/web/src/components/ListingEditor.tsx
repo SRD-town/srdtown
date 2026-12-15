@@ -4,7 +4,7 @@ import { SubmitButton } from './SubmitButton.tsx'
 
 /**
  * What organisers see at the foot of a game's page. A campaign's words are kept
- * in the words table (docs/CMS.md) and written in the dashboard's Table Page
+ * in the words table (docs/CMS.md) and written in the dashboard's Page
  * tab, so this sets only who may see it.
  */
 export function ListingEditor({ listing }: { listing: Listing }) {

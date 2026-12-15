@@ -660,7 +660,7 @@ export const useMyTables = (enabled = true) =>
     staleTime: 5 * 60_000
   })
 
-/** A table's own words, as its page shows them; the Table Page tab writes them. */
+/** A table's own words, as its page shows them; the Page tab writes them. */
 export interface GameWords {
   tagline: string | null
   system: string | null
@@ -785,7 +785,7 @@ export function useOrganiserEdit(id: string) {
 
 export type CampaignState = 'FORMING' | 'RUNNING' | 'HIATUS' | 'CONCLUDED'
 
-/** A table's plan, for its Campaign tab. Mirrors `CampaignPlan` in src/api/v1/schemas.ts. */
+/** A table's plan, for its Sessions and Settings tabs. Mirrors `CampaignPlan` in src/api/v1/schemas.ts. */
 export interface CampaignPlan {
   id: string
   circleId: string
@@ -830,7 +830,7 @@ export interface CampaignPlan {
   upcomingNote: string | null
 }
 
-/** What the Campaign tab may change. Discord ids and `staging` only for whoever runs its circle. */
+/** What the Settings tab may change. Discord ids and `staging` only for whoever runs its circle. */
 export type CampaignEdit = Partial<
   Pick<
     CampaignPlan,
@@ -1315,10 +1315,11 @@ export interface SessionPlan {
   openPollIds: string[]
 }
 
-export const useSessionPlan = (id: string) =>
+export const useSessionPlan = (id: string | undefined) =>
   useQuery({
     queryKey: ['session-plan', id],
-    queryFn: () => api<SessionPlan>(`/api/v1/sessions/${encodeURIComponent(id)}/plan`),
+    queryFn: () => api<SessionPlan>(`/api/v1/sessions/${encodeURIComponent(id ?? '')}/plan`),
+    enabled: Boolean(id),
     retry: false
   })
 

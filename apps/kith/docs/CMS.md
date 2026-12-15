@@ -39,7 +39,7 @@ the old `sections` rows are still in D1, and nothing reads them.
 
 **A table's words are written in the dashboard.** A new campaign gets its D1
 row when it is created, and no `words` entry: its page shows D1's name and
-its own pages until somebody saves its Table Page tab.
+its own pages until somebody saves its Page tab.
 
 **A character belongs to a game and a player.** `game` is the game's slug and
 `player` is the player's Discord username or user id. A player can write
@@ -60,7 +60,7 @@ in D1 by hand shows within that.
 ## Editing
 
 A table's page (its tagline, the game it plays, its pitch, image, crest and
-sound) is edited in the dashboard's Table Page tab, `/tables/<id>`, by whoever
+sound) is edited in the dashboard's Page tab, `/tables/<id>/page`, by whoever
 may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
 writes the `games` entry whose slug is the campaign's id
 (`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable

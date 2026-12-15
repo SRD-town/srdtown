@@ -16,19 +16,14 @@ import { InboxCount } from './Dashboard.tsx'
  */
 export function Header({ over = false }: { over?: boolean }) {
   const me = useMe().data
-  // One link for the dashboard, so the header keeps its five and fits a phone.
-  // On a dashboard page it names that page; elsewhere it goes to the inbox,
-  // with its count, when something waits there, and to the agenda when nothing does.
+  // The header goes between Kith's parts; the dashboard's own side list goes
+  // around the dashboard. So the header has one Dashboard link, current on
+  // every dashboard page, with the inbox count beside it.
   const inbox = useInbox(me?.signedIn === true)
   const waiting = inbox.data?.items.length ?? 0
-  const path = useRouterState({ select: state => state.location.pathname })
-  const page =
-    path === '/inbox' || path === '/agenda'
-      ? path
-      : waiting > 0 || inbox.isLoading
-        ? '/inbox'
-        : '/agenda'
-  const inDashboard = page === path
+  const inDashboard = useRouterState({
+    select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
+  })
   return (
     <header className={over ? 'site-header over' : 'site-header'}>
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'}>
@@ -41,8 +36,8 @@ export function Header({ over = false }: { over?: boolean }) {
           <Link to="/games" activeProps={{ 'aria-current': 'page' }}>
             Games
           </Link>
-          <Link to={page} {...(inDashboard ? { 'aria-current': 'page' as const } : {})}>
-            {page === '/inbox' ? 'Inbox' : 'Agenda'}
+          <Link to="/inbox" {...(inDashboard ? { 'aria-current': 'page' as const } : {})}>
+            Dashboard
             <InboxCount waiting={waiting} />
           </Link>
           <Link to="/coc" activeProps={{ 'aria-current': 'page' }}>

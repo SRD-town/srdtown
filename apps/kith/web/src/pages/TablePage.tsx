@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { uploadMedia, useGameWords, useGameWordsEdit, useMyTables, type GameWords } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
@@ -8,12 +8,12 @@ import { Markdown } from '../markdown.tsx'
 
 /**
  * One table you run, in the dashboard. Its tabs are what you can change about
- * it; the first is its Table Page: what its page says (tagline, pitch, the game
+ * it; its Page tab is what its page says (tagline, pitch, the game
  * it plays, its art and sound). These are the table's own words, never the
  * site's: whoever runs it writes them here.
  */
 export function TablePage() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id' })
+  const { id } = useParams({ from: '/shell/dashboard/tables/$id/page' })
   const words = useGameWords(id)
 
   return (
@@ -33,6 +33,15 @@ export function TablePage() {
 /** A table's head and its tabs, around whichever tab is open. */
 export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
   const table = (useMyTables().data ?? []).find(t => t.id === id)
+  // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
+  const onSessions = useRouterState({
+    select: state =>
+      state.matches.some(
+        m =>
+          m.routeId === '/shell/dashboard/tables/$id' ||
+          m.routeId === '/shell/dashboard/tables/$id/sessions/$sessionId'
+      )
+  })
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -47,16 +56,13 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
         </Link>
       </div>
       <nav aria-label="Table" className="table-tabs">
+        {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
         <Link
           to="/tables/$id"
           params={{ id }}
-          activeOptions={{ exact: true }}
-          activeProps={{ 'aria-current': 'page' }}
+          {...(onSessions ? { 'aria-current': 'page' as const } : {})}
         >
-          Table page
-        </Link>
-        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Campaign
+          Sessions
         </Link>
         <Link to="/tables/$id/roster" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Roster
@@ -64,11 +70,17 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
         <Link to="/tables/$id/record" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Record
         </Link>
+        <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          Surveys
+        </Link>
         <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Reminders
         </Link>
-        <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Surveys
+        <Link to="/tables/$id/page" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          Page
+        </Link>
+        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          Settings
         </Link>
       </nav>
       {children}
