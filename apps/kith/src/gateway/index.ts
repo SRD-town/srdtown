@@ -2,6 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { Hono } from "hono";
 import type { Env } from "../env.ts";
 import { v1Routes } from "../api/v1/routes.ts";
+import { otherDoorRefusal } from "../api/doors.ts";
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -55,19 +56,6 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/directory\/campaigns$/,
 ];
 
-/**
- * The writes a site may make for its person: their own answers, nothing that
- * runs a table. Anything else that is not a read answers 403.
- */
-const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
-  ["PUT", /^\/sessions\/[^/]+\/rsvp$/],
-  ["PUT", /^\/polls\/[^/]+\/response$/],
-  ["PUT", /^\/campaigns\/[^/]+\/signup$/],
-  ["PUT", /^\/homes\/[^/]+\/character$/],
-  ["POST", /^\/homes\/[^/]+\/stop$/],
-  ["POST", /^\/homes\/[^/]+\/suggestions$/],
-];
-
 const SNOWFLAKE = /^\d{17,20}$/;
 
 type Code = "invalid" | "forbidden" | "not_found";
@@ -80,10 +68,20 @@ export function siteOf(props: unknown): string | undefined {
   return typeof site === "string" && GATEWAY_SITES.has(site) ? site : undefined;
 }
 
-/** May a gateway caller make this request at all, before `/v1` reads it. */
+/**
+ * May a gateway caller make this request at all, before `/v1` reads it: what
+ * any other door takes, and of the reads only what a player sees.
+ */
 export function gatewayAllows(method: string, path: string): boolean {
-  if (method === "GET" || method === "HEAD") return PLAYER_READS.some((pattern) => pattern.test(path));
-  return PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path));
+  return gatewayRefusal(method, path) === undefined;
+}
+
+/** Why the gateway won't carry this request, or nothing when it will. */
+function gatewayRefusal(method: string, path: string): string | undefined {
+  if ((method === "GET" || method === "HEAD") && !PLAYER_READS.some((pattern) => pattern.test(path))) {
+    return "Through the gateway, Kith shows what a player sees. Whoever runs a table reads the rest on kith.town.";
+  }
+  return otherDoorRefusal(method, path);
 }
 
 /** One request through the gateway, for the site its binding names. */
@@ -94,9 +92,8 @@ export async function gatewayFetch(request: Request, env: Env, ctx: ExecutionCon
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/v1/")) return refuse("not_found", "No such route.");
   const path = url.pathname.slice("/v1".length);
-  if (!gatewayAllows(request.method, path)) {
-    return refuse("forbidden", "Through the gateway, Kith shows what a player sees and takes their own answers only. Run a table on kith.town.");
-  }
+  const refused = gatewayRefusal(request.method, path);
+  if (refused) return refuse("forbidden", refused);
 
   const viewer = request.headers.get(VIEWER_HEADER) ?? undefined;
   if (viewer !== undefined && !SNOWFLAKE.test(viewer)) return refuse("invalid", `${VIEWER_HEADER} is a Discord id.`);

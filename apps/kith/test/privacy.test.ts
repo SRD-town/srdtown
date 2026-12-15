@@ -227,8 +227,12 @@ describe("delete-my-data", () => {
       "INSERT INTO interest_claims (id, target_type, target_id, username, confirmed_by) VALUES ('c1', 'campaign_forming', 'age-of-umbra', 'ada', '1001')",
     ).run();
 
+    // An API token they made (only its hash is held).
+    await env.DB.prepare("INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('k1', '1001', 'script', 'h1')").run();
+
     const receipt = await deleteUserData(env, "1001");
     expect(Object.keys(receipt.removed).sort()).toEqual([
+      "api_tokens",
       "attendance",
       "campaign_members",
       "discord_tokens",
@@ -251,11 +255,13 @@ describe("delete-my-data", () => {
       funnel_events: 1,
       stop_signs: 1,
       suggestions: 1,
+      api_tokens: 1,
     });
     const anonymous = await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions").first<{ n: number }>();
     expect(anonymous?.n).toBe(1);
 
     for (const table of [
+      "api_tokens",
       "attendance",
       "campaign_members",
       "signups",
@@ -369,8 +375,9 @@ describe("delete my data, from the console", () => {
 
     // The counts come from `src/privacy/delete.ts`, which is where every phase
     // that adds a user-keyed table adds its own delete and its own count. Phase
-    // 6 added none; phase 7 adds `session_logs`.
+    // 6 added none; phase 7 adds `session_logs`; phase 13 `api_tokens`.
     expect(Object.keys(body.receipt.removed).sort()).toEqual([
+      "api_tokens",
       "attendance",
       "campaign_members",
       "discord_tokens",

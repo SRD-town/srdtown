@@ -22,6 +22,7 @@ import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
 import { circleRoutes } from "./circle-routes.ts";
+import { tokenRoutes } from "./token-routes.ts";
 import { tableRoutes } from "./table-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
@@ -329,13 +330,17 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   sessionRoutes(v1);
   tableWritesRoutes(v1);
   circleRoutes(v1);
+  tokenRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);
 
   v1.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Kith API", version: "1", description: "Your games on Kith: people, time and words." },
-    servers: [{ url: "https://kith.town/api/v1", description: "kith.town, signed in with its cookie" }],
+    servers: [
+      { url: "https://kith.town/api/v1", description: "kith.town, signed in with its cookie" },
+      { url: "https://api.kith.town/v1", description: "api.kith.town, with a token made on your Profile (Authorization: Bearer kith_…)" },
+    ],
   });
 
   // Anything else under /v1 is a JSON 404, never the site's page.

@@ -691,3 +691,18 @@ export const SessionPlan = z
     openPollIds: z.array(z.string()).openapi({ description: "The date polls open on it now." }),
   })
   .openapi("SessionPlan");
+
+export const ApiToken = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.number().int().openapi({ description: "Unix seconds." }),
+    lastUsedAt: z.number().int().nullable().openapi({ description: "Unix seconds, to the hour; null if never used." }),
+  })
+  .openapi("ApiToken");
+
+export const ApiTokens = z.object({ tokens: z.array(ApiToken) }).openapi("ApiTokens");
+
+export const MadeToken = ApiToken.extend({
+  token: z.string().openapi({ description: "The token itself, shown this once. Kith keeps only its hash." }),
+}).openapi("MadeToken");
