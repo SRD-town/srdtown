@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 2.5.0
+
+### Minor Changes
+
+- [#196](https://github.com/kith-town/kith-town/pull/196) [`6e1abe9`](https://github.com/kith-town/kith-town/commit/6e1abe9eb8ede24f9dcf375a45f9e21192e5af8d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign-in can keep its accounts and sessions in tables of the site's naming (`AuthConfig.tables`, a last `tables` argument on each store call, `seedAccountsIn` for tests, and `SharesTable.accounts`), for a database that already has a `sessions` or `accounts` of its own. `SIGN_IN_SQL` and `TEST_SIGN_IN_SQL` still name the default tables: a site that renames them writes its own migration.
+
 ## 2.4.0
 
 No changes in this release.
