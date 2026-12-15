@@ -51,6 +51,19 @@ import Head from '@kithtown/astro/Head.astro'
 </head>
 ```
 
+`componentEmbed={json}` on `<Head>` (or `componentEmbedScript(json)`) adds the card Discord draws when the page's link is pasted, built with `kithtown/bot/components`.
+
+## Service worker
+
+`@kithtown/astro/sw` is a site's offline worker. `serviceWorkerSource({ site, config, strategyFor })` is the text of `/sw.js`: serve it from a pre-rendered route with a new `config.version` each build. Pages come from the network first; offline (or after `pageTimeout` on a stalled connection) the page as last seen, then an app's one page (`apps`), then `offline`. Hashed `/_astro/` files come from the cache first, data from the cache with a fresh copy fetched behind it. Install fetches `shell` and every hashed file its pages name; every cache is named for `prefix`, and only those are touched. The site's `strategyFor` says which of those a request gets (`bypass` leaves it to the browser: sign-in, an account's API, writes); it must be self-contained, as it is written into the worker as source. A page can post `{ type: 'warm', page, urls }` to keep the page that registered the worker.
+
+```ts
+// src/pages/sw.js.ts
+import { serviceWorkerSource } from 'kithtown/astro/sw'
+export const GET = () =>
+  new Response(serviceWorkerSource({ site: 'Lantern Hollow', config: { prefix: 'lh', version: BUILD, shell: ['/', '/offline/'], offline: '/offline/', apps: [], maxPages: 400, maxAssets: 250, maxData: 150, pageTimeout: 4000, installTimeout: 15000 }, strategyFor }), { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } })
+```
+
 The checks are exported on their own too (`refusals`, `deadLinks`, `uuidLinks`, `homeProblems`, `headProblems`, `readBuild`, `redirectsFile`, `sitemapFilter`, `redirectProblems`), for a site that runs them from its own gates.
 
 MIT. Part of [Kith.town](https://dev.kith.town).

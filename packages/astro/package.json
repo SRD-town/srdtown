@@ -32,6 +32,12 @@
         "default": "./dist/head.js"
       }
     },
+    "./sw": {
+      "import": {
+        "types": "./dist/sw.d.ts",
+        "default": "./dist/sw.js"
+      }
+    },
     "./headers": {
       "import": {
         "types": "./dist/headers.d.ts",
