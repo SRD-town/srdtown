@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e4bb7113-f82c-46a6-b000-067703d9d09b",
+  "id": "9e00bd90-c0ab-4435-aca7-1c9f78f87008",
   "prevId": "ee9586d7-0dbf-4efe-80ac-73a99e735453",
   "tables": {
     "api_tokens": {
@@ -2370,6 +2370,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "signed_out": {
+          "name": "signed_out",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {

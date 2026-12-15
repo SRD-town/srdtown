@@ -932,7 +932,9 @@ export const retiredSessionCookies = sqliteTable(
     retiredAt: integer('retired_at').notNull(),
     expiresAt: integer('expires_at').notNull(),
     /** The kit session it was swapped for (derived from the cookie), so signing out of that retires it too. */
-    sessionId: text('session_id')
+    sessionId: text('session_id'),
+    /** Retired by a sign-out (not a swap's grace): no swap may open its session again. */
+    signedOut: integer('signed_out', { mode: 'boolean' }).notNull().default(false)
   },
   t => [index('retired_session_cookies_by_session').on(t.sessionId)]
 )

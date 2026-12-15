@@ -97,14 +97,17 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
   if (!claim) return undefined
   // Signed out with it: a copy, or a request still on its way, is no way back in.
   const retired = await db(env)
-    .select({ retiredAt: schema.retiredSessionCookies.retiredAt })
+    .select({
+      retiredAt: schema.retiredSessionCookies.retiredAt,
+      signedOut: schema.retiredSessionCookies.signedOut
+    })
     .from(schema.retiredSessionCookies)
     .where(eq(schema.retiredSessionCookies.hash, await sha256Hex(raw)))
     .get()
   if (retired) {
     // In its grace minute only while the session it was swapped for stands:
     // signing out of that ends the old cookie too.
-    if (Math.floor(now.getTime() / 1000) >= retired.retiredAt) return undefined
+    if (retired.signedOut || Math.floor(now.getTime() / 1000) >= retired.retiredAt) return undefined
     const live = await sqlOf(env).first<{ id: string }>(
       `select id from ${SIGN_IN_TABLES.sessions} where id = ? and expires_at > ?`,
       await swappedId(env, raw),
@@ -210,7 +213,7 @@ export async function endSession(
     // so neither it nor a swap still on its way brings the session back.
     await db(env)
       .update(schema.retiredSessionCookies)
-      .set({ retiredAt: sql`min(retired_at, ${nowSec})` })
+      .set({ retiredAt: sql`min(retired_at, ${nowSec})`, signedOut: true })
       .where(eq(schema.retiredSessionCookies.sessionId, await sha256Hex(raw)))
     return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
   }
@@ -218,7 +221,7 @@ export async function endSession(
   // so it is never swapped again; and the session it was swapped for, if it
   // was, ends with it.
   const id = await swappedId(env, raw)
-  await retire(env, raw, now, nowSec, id)
+  await retire(env, raw, now, nowSec, id, true)
   await sqlOf(env).run(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`, id)
 }
 
@@ -297,20 +300,22 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     accountId,
     at
   )
-  // Never once a sign-out has retired the cookie (its time has come, by the
-  // database's clock at the insert, where a swap's grace is still ahead): it
-  // deleted this very session, and must not see it back.
+  // Never once a sign-out has retired the cookie (a swap's own retirement
+  // only starts its grace): it deleted this very session, and must not see it
+  // back. Checked in the insert itself, so no sign-out slips in between.
   await sqlOf(env).run(
     `insert into ${sessions} (id, account_id, expires_at)
      select ?, ?, ? where not exists (
-       select 1 from retired_session_cookies where hash = ? and retired_at <= unixepoch()
+       select 1 from retired_session_cookies where hash = ? and signed_out = 1
      ) on conflict (id) do nothing`,
     id,
     accountId,
     at + SESSION_MS,
     hash
   )
-  if (!(await stands()) || !(await stillHeld(env, userId, token))) return undefined
+  // stillHeld first, always: it forgets an account made for someone whose data
+  // was deleted meanwhile, whether or not the session went in.
+  if (!(await stillHeld(env, userId, token)) || !(await stands())) return undefined
   // Retired once the session stands (a swap that fails leaves the old cookie
   // to try again), after a minute for the requests already on their way with
   // it: so signing out of the kit session leaves no old copy that gets back
@@ -328,7 +333,8 @@ async function retire(
   raw: string,
   now: Date,
   from: number,
-  sessionId: string
+  sessionId: string,
+  signedOut = false
 ): Promise<void> {
   const claim = await readSessionClaim(env, raw, now)
   if (!claim) return
@@ -338,11 +344,15 @@ async function retire(
       hash: await sha256Hex(raw),
       retiredAt: from,
       expiresAt: claim.expiresAt,
-      sessionId
+      sessionId,
+      signedOut
     })
     .onConflictDoUpdate({
       target: schema.retiredSessionCookies.hash,
-      set: { retiredAt: sql`min(retired_at, excluded.retired_at)` }
+      set: {
+        retiredAt: sql`min(retired_at, excluded.retired_at)`,
+        signedOut: sql`max(signed_out, excluded.signed_out)`
+      }
     })
 }
 
