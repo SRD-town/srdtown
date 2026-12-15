@@ -61,8 +61,10 @@ rules that are easy to violate by accident.
   Nothing else may decide it a second way.
 - **Admin goes by DM; players read the channel.** Anything only whoever runs a game acts
   on (the can't-make-it call, letting somebody in, the register and recap, a stop sign
-  or suggestion for them) is DMed to that person: the campaign's GM, or the admin in Settings (`src/discord/admin-dm.ts`). The bot DMs nobody else. Closed
-  DMs fall back to the approvals channel or the thread, never in front of the table.
+  or suggestion for them) is DMed to that person: the campaign's GM, or the admin in Settings (`src/discord/admin-dm.ts`). The bot DMs a player
+  only with something that is theirs alone: a survey their GM sent them (`src/surveys/`, private,
+  read only by whoever runs the table, never in a channel or on a public page). Closed
+  DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table.
 - **Never write to the user's Social calendar.** Kith writes only to the Kith calendar.
 - **Test games never reach prod.** A campaign or game marked `staging` posts only to the
   Staging channels, stays off Google and server-wide events, and is organisers-only on the

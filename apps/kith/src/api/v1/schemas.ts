@@ -181,6 +181,12 @@ export const InboxItem = z
     }),
     z.object({ kind: z.literal("recap"), ...inboxBase, session: InboxSession }),
     z.object({
+      kind: z.literal("survey"),
+      ...inboxBase,
+      surveyId: z.string(),
+      title: z.string(),
+    }).openapi({ description: "A survey of a table you play at, waiting on your answers. Only its GMs read them." }),
+    z.object({
       kind: z.literal("stop-sign"),
       ...inboxBase,
       game: z.string(),

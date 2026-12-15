@@ -468,6 +468,7 @@ export type InboxItem =
   | (InboxBase & { kind: "on-hold"; session: InboxSession; out: string[]; saidIn: number; roster: number })
   | (InboxBase & { kind: "door"; person: Person; tables: string[] })
   | (InboxBase & { kind: "recap"; session: InboxSession })
+  | (InboxBase & { kind: "survey"; surveyId: string; title: string })
   | (InboxBase & {
       kind: "stop-sign";
       game: string;
@@ -1075,6 +1076,79 @@ export function useSessionAct(id: string, campaignId: string | null) {
         void client.invalidateQueries({ queryKey: ["campaign-plan", campaignId] });
         void client.invalidateQueries({ queryKey: ["campaign-record", campaignId] });
       }
+    },
+  });
+}
+
+/** One question of a survey. Mirrors `SurveyQuestion` in src/api/v1/survey-routes.ts. */
+export interface SurveyQuestion {
+  id: string;
+  prompt: string;
+  kind: "text" | "choice";
+  choices?: string[];
+}
+
+interface SurveyBase {
+  id: string;
+  campaignId: string;
+  title: string;
+  questions: SurveyQuestion[];
+  createdAt: number;
+  closedAt: number | null;
+}
+
+/** A table's surveys with every answer. Mirrors `TableSurveys`. */
+export interface TableSurveys {
+  players: number;
+  surveys: (SurveyBase & { answered: number; answers: { person: Person; answers: Record<string, string>; at: number }[] })[];
+}
+
+/** A survey you're asked, with your answers. Mirrors `MySurvey`. */
+export interface MySurvey extends SurveyBase {
+  table: string;
+  answers: Record<string, string> | null;
+  answeredAt: number | null;
+}
+
+export interface NewSurvey {
+  title: string;
+  questions: { prompt: string; kind: "text" | "choice"; choices?: string[] }[];
+}
+
+export const useTableSurveys = (id: string) =>
+  useQuery({
+    queryKey: ["table-surveys", id],
+    queryFn: () => api<TableSurveys>(`/api/v1/campaigns/${encodeURIComponent(id)}/surveys`),
+    retry: false,
+  });
+
+export function useSendSurvey(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (survey: NewSurvey) => api<TableSurveys>(`/api/v1/campaigns/${encodeURIComponent(id)}/surveys`, { method: "POST", body: survey }),
+    onSuccess: (surveys) => client.setQueryData(["table-surveys", id], surveys),
+  });
+}
+
+export function useCloseSurvey(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (surveyId: string) => api<TableSurveys>(`/api/v1/surveys/${encodeURIComponent(surveyId)}/close`, { method: "POST", body: {} }),
+    onSuccess: (surveys) => client.setQueryData(["table-surveys", id], surveys),
+  });
+}
+
+export const useMySurvey = (id: string) =>
+  useQuery({ queryKey: ["survey", id], queryFn: () => api<MySurvey>(`/api/v1/surveys/${encodeURIComponent(id)}`), retry: false });
+
+export function useAnswerSurvey(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answers: Record<string, string>) =>
+      api<MySurvey>(`/api/v1/surveys/${encodeURIComponent(id)}/answers`, { method: "PUT", body: { answers } }),
+    onSuccess: (survey) => {
+      client.setQueryData(["survey", id], survey);
+      void client.invalidateQueries({ queryKey: ["inbox"] });
     },
   });
 }

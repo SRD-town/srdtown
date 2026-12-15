@@ -12,6 +12,8 @@ import { Profile } from "./pages/Profile.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { useMe } from "./api.ts";
 import { Table } from "./pages/Table.tsx";
+import { SurveysTab } from "./pages/SurveysTab.tsx";
+import { SurveyPage } from "./pages/SurveyPage.tsx";
 import { GameKnowledgePage, TableKnowledgePage } from "./pages/KnowledgePage.tsx";
 import { Broken, NotFound } from "./pages/NotFound.tsx";
 import { Rules } from "./pages/Rules.tsx";
@@ -127,6 +129,9 @@ const tablePage = createRoute({ getParentRoute: () => dashboard, path: "/tables/
 const campaignTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/campaign", component: CampaignTab });
 const rosterTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/roster", component: RosterTab });
 const recordTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/record", component: RecordTab });
+const surveysTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/surveys", component: SurveysTab });
+/** A survey your GM sent you, from the Inbox or the DM. */
+const survey = createRoute({ getParentRoute: () => dashboard, path: "/surveys/$id", component: SurveyPage });
 const sessionTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/sessions/$sessionId", component: SessionTab });
 /** The circles you run, and each one's organisers. */
 const circles = createRoute({ getParentRoute: () => dashboard, path: "/circles", component: Circles });
@@ -162,7 +167,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, rosterTab, recordTab, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, rosterTab, recordTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

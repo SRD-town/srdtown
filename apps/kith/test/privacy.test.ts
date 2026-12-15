@@ -231,6 +231,11 @@ describe("delete-my-data", () => {
     await env.DB.prepare("INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('k1', '1001', 'script', 'h1')").run();
     // A server Kith saw them act in.
     await env.DB.prepare("INSERT INTO circle_visits (user_id, circle_id, seen_at) VALUES ('1001', 'kith', 1)").run();
+    // Their answers to a survey.
+    await env.DB.prepare(
+      "INSERT INTO surveys (id, circle_id, campaign_id, title, questions, created_by) VALUES ('sv1', 'kith', 'age-of-umbra', 'Zero', '[]', '1009')",
+    ).run();
+    await env.DB.prepare("INSERT INTO survey_answers (survey_id, user_id, answers) VALUES ('sv1', '1001', '{}')").run();
 
     const receipt = await deleteUserData(env, "1001");
     expect(Object.keys(receipt.removed).sort()).toEqual([
@@ -245,6 +250,7 @@ describe("delete-my-data", () => {
       "signups",
       "stop_signs",
       "suggestions",
+      "survey_answers",
       "users",
     ]);
     expect(receipt.removed).toEqual({
@@ -260,6 +266,7 @@ describe("delete-my-data", () => {
       suggestions: 1,
       api_tokens: 1,
       circle_visits: 1,
+      survey_answers: 1,
     });
     const anonymous = await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions").first<{ n: number }>();
     expect(anonymous?.n).toBe(1);
@@ -267,6 +274,7 @@ describe("delete-my-data", () => {
     for (const table of [
       "api_tokens",
       "circle_visits",
+      "survey_answers",
       "attendance",
       "campaign_members",
       "signups",
@@ -393,6 +401,7 @@ describe("delete my data, from the console", () => {
       "signups",
       "stop_signs",
       "suggestions",
+      "survey_answers",
       "users",
     ]);
     expect(body.said).toContain("users (1)");

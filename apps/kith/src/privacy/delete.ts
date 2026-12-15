@@ -93,6 +93,12 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.apiTokens.userId, discordId))
     .returning({ id: schema.apiTokens.id });
 
+  // Their answers to their GMs' surveys.
+  const surveyAnswers = await d
+    .delete(schema.surveyAnswers)
+    .where(eq(schema.surveyAnswers.userId, discordId))
+    .returning({ surveyId: schema.surveyAnswers.surveyId });
+
   // The servers Kith has seen them act in.
   const visits = await d
     .delete(schema.circleVisits)
@@ -122,6 +128,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       discord_tokens: tokens.length,
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
+      survey_answers: surveyAnswers.length,
     },
     deletedAt: new Date().toISOString(),
   };

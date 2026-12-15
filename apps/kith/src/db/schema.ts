@@ -1296,3 +1296,54 @@ export const circleVisits = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.circleId] })],
 );
+
+/** One question of a survey: answered in words, or by picking one of its choices. */
+export interface SurveyQuestion {
+  id: string;
+  prompt: string;
+  kind: "text" | "choice";
+  /** A choice question's options, in order. */
+  choices?: string[];
+}
+
+/**
+ * A GM's private survey of a table's players (phase 11, Jrvs 2026-12-12): a
+ * session zero doc. Sent to each player's Inbox and DM'd, answered privately,
+ * read only by whoever runs the table. Never on the game's public page.
+ */
+export const surveys = sqliteTable(
+  "surveys",
+  {
+    id: text("id").primaryKey(),
+    circleId: text("circle_id")
+      .notNull()
+      .references(() => circles.id),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    questions: text("questions", { mode: "json" }).$type<SurveyQuestion[]>().notNull(),
+    /** Who sent it: a Discord id, kept when they leave. */
+    createdBy: text("created_by").notNull(),
+    createdAt: integer("created_at").notNull().default(now),
+    /** Unix seconds: closed to answers. Null while open. */
+    closedAt: integer("closed_at"),
+  },
+  (t) => [index("surveys_campaign").on(t.campaignId)],
+);
+
+/** One player's answers to a survey, by question id. Theirs and its GMs' only. */
+export const surveyAnswers = sqliteTable(
+  "survey_answers",
+  {
+    surveyId: text("survey_id")
+      .notNull()
+      .references(() => surveys.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.discordId, { onDelete: "cascade" }),
+    answers: text("answers", { mode: "json" }).$type<Record<string, string>>().notNull(),
+    updatedAt: integer("updated_at").notNull().default(now),
+  },
+  (t) => [primaryKey({ columns: [t.surveyId, t.userId] })],
+);

@@ -26,6 +26,7 @@ import { tokenRoutes } from "./token-routes.ts";
 import { tableRoutes } from "./table-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
+import { surveyRoutes } from "./survey-routes.ts";
 import { recordRoutes } from "./record-routes.ts";
 import { circleGamesRoutes } from "./circle-games-routes.ts";
 import { circleAdminRoutes } from "./circle-admin-routes.ts";
@@ -316,6 +317,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   campaignRoutes(v1);
   rosterRoutes(v1);
   recordRoutes(v1);
+  surveyRoutes(v1);
   circleGamesRoutes(v1);
   circleAdminRoutes(v1);
   sessionRoutes(v1);
