@@ -1,12 +1,14 @@
 ---
-// Every dev.kith.town page: the Sage theme, its fonts, an st-page shell, and the
+// Every dev.kith.town page: the Lantern Dev theme (Kith's own, after hours), its fonts, an st-page shell, and the
 // st-footer with its three stamps (Kith.town and JrvsWorks always; Rolls by
 // RANDSUM first, because Kith.town rolls with RANDSUM).
-import '@fontsource/familjen-grotesk/400.css'
-import '@fontsource/familjen-grotesk/700.css'
+import '@fontsource/hanken-grotesk/400.css'
+import '@fontsource/hanken-grotesk/600.css'
+import '@fontsource/schibsted-grotesk/700.css'
+import '@fontsource/schibsted-grotesk/800.css'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/600.css'
-import '@kithtown/ui/themes/sage.css'
+import '../styles/lantern-dev.css'
 import '../styles/site.css'
 import Footer from '@kithtown/ui/astro/footer'
 import Page from '@kithtown/ui/astro/page'
@@ -49,7 +51,7 @@ const nav = [
     <a class="skip" href="#main">Skip to content</a>
     <Page>
       <header slot="header" class="masthead" data-st-mode={night ? 'dark' : undefined}>
-        <a class="wordmark" href="/" aria-label="Kith.town home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="var(--st-brand)" fill-rule="evenodd"/></svg>Kith.town</a>
+        <a class="wordmark" href="/" aria-label="Kith.town home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="var(--st-brand)" fill-rule="evenodd"/></svg>Kith.town<span class="dev-tag">dev</span></a>
         <nav aria-label="Site">
           <ul class="nav">
             {nav.map(item => (

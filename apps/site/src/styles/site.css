@@ -1,6 +1,6 @@
 /*
- * dev.kith.town's own layout. Colour, type and shape come from the Sage theme's
- * --st-* roles (@kithtown/ui/themes/sage.css); nothing here names a colour.
+ * dev.kith.town's own layout. Colour, type and shape come from the Lantern Dev
+ * theme's --st-* roles (./lantern-dev.css); nothing here names a colour.
  */
 @layer base, themes, site;
 
@@ -98,6 +98,18 @@
     text-decoration: none;
   }
 
+  /* "dev": the one word that tells this Kith.town from kith.town. */
+  .wordmark .dev-tag {
+    padding: 0.1em 0.45em;
+    border: 1px solid var(--st-accent);
+    border-radius: var(--st-radius);
+    color: var(--st-accent);
+    font-family: var(--st-font-mono);
+    font-size: 0.6em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
   .wordmark .mark {
     inline-size: 1.4em;
     block-size: 1.4em;
@@ -126,7 +138,7 @@
     text-decoration-thickness: 2px;
   }
 
-  /* The hero: a night band (Sage night, data-st-mode="dark") from the top of
+  /* The hero: a night band (Lantern Dev, data-st-mode="dark") from the top of
      the screen, masthead included, down to a town of book-houses that rises
      out of the page's ground. It fills the first screen on a wide one. */
   .masthead {
@@ -174,11 +186,11 @@
       0 100vh,
       0 0,
       0 0;
-    /* The texture layer keeps Sage's 18px dot grid. */
+    /* The texture layer keeps the theme's draughting grid. */
     background-size:
       100% calc(100% - 100vh),
       100% calc(100% - 100vh),
-      18px 18px,
+      24px 24px,
       auto;
     background-repeat: no-repeat, no-repeat, repeat, no-repeat;
   }
