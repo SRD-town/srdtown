@@ -800,6 +800,10 @@ export interface RosterMember {
   person: Person;
   role: "gm" | "player";
   characterName: string | null;
+  /** Holds the seat but no longer plays: left out of everything that reaches the table. */
+  ghost: boolean;
+  /** Discord says this account is a bot. */
+  bot: boolean;
 }
 
 export const useRosterMembers = (id: string) =>
@@ -813,7 +817,7 @@ export const useRosterMembers = (id: string) =>
 export function useRosterEdit(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, remove, ...edit }: { userId: string; remove?: boolean; role?: "gm" | "player"; characterName?: string | null }) =>
+    mutationFn: ({ userId, remove, ...edit }: { userId: string; remove?: boolean; role?: "gm" | "player"; characterName?: string | null; ghost?: boolean }) =>
       api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, {
         method: remove ? "DELETE" : "PUT",
         body: remove ? {} : edit,
@@ -824,6 +828,25 @@ export function useRosterEdit(id: string) {
       void client.invalidateQueries({ queryKey: ["my-tables"] });
       void client.invalidateQueries({ queryKey: ["table", "campaign", id] });
       void client.invalidateQueries({ queryKey: ["agenda"] });
+      void client.invalidateQueries({ queryKey: ["people"] });
+    },
+  });
+}
+
+/** Make somebody a ghost at one of your tables, or bring them back, from People. */
+export function useGhostEdit() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tableId, userId, ghost }: { tableId: string; userId: string; ghost: boolean }) =>
+      api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(tableId)}/members/${encodeURIComponent(userId)}`, {
+        method: "PUT",
+        body: { ghost },
+      }),
+    onSuccess: (data, { tableId }) => {
+      client.setQueryData(["roster-members", tableId], data);
+      void client.invalidateQueries({ queryKey: ["people"] });
+      void client.invalidateQueries({ queryKey: ["campaign-plan", tableId] });
+      void client.invalidateQueries({ queryKey: ["table", "campaign", tableId] });
     },
   });
 }
@@ -1176,12 +1199,13 @@ export function useAnswerSurvey(id: string) {
 /** Everybody at the tables you run (`/me/people`). Mirrors `PersonAtYourTables` in src/api/v1/people-routes.ts. */
 export interface PersonAtYourTables {
   person: Person;
-  tables: { id: string; name: string; role: "gm" | "player" }[];
+  tables: { id: string; name: string; role: "gm" | "player"; ghost: boolean }[];
   played: number;
   attended: number;
   lastOut: { sessionId: string; tableId: string; startsAt: number; note: string | null } | null;
   dms: "open" | "closed" | "unknown";
   botDms: boolean;
+  bot: boolean;
   characters: string[];
 }
 
