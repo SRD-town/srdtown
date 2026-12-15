@@ -9,7 +9,7 @@ import {
   waitingFor
 } from '../src/auth'
 import { SIGN_IN_SQL, TEST_SIGN_IN_SQL } from '../src/d1'
-import { seedAccounts, testDatabase } from '../src/d1/testing'
+import { seedAccounts, seedAccountsIn, testDatabase } from '../src/d1/testing'
 
 const ORIGIN = 'https://site.example'
 let discordUser: Record<string, unknown>
@@ -573,4 +573,46 @@ test('discordAvatar: the CDN image, an animated one, or Discord’s default', ()
   expect(discordAvatar({ id: '1', username: 'a', discriminator: '7' })).toBe(
     'https://cdn.discordapp.com/embed/avatars/2.png'
   )
+})
+
+describe('tables', () => {
+  test('a site that names its own tables signs in, reads and signs out through them', async () => {
+    const sql = testDatabase({
+      sql: [
+        SIGN_IN_SQL.replaceAll('accounts', 'sign_in_accounts').replaceAll(
+          'sessions',
+          'sign_in_sessions'
+        )
+      ]
+    })
+    // A table of the default name that is not sign-in's, as Kith's game sessions are.
+    sql.sqlite.exec('create table sessions (id text primary key, title text)')
+    const c = config({
+      sql,
+      tables: { accounts: 'sign_in_accounts', sessions: 'sign_in_sessions' }
+    })
+    const cookie = await signedIn(c)
+    expect(await createAuth(c).identityOf(get('/', cookie))).toMatchObject({
+      discordId: '80351110224678912'
+    })
+    expect(sql.sqlite.query('select count(*) as n from sign_in_sessions').get()).toEqual({ n: 1 })
+    expect(sql.sqlite.query('select count(*) as n from sessions').get()).toEqual({ n: 0 })
+    await answer(post(AUTH_PATHS.signOut, cookie), c)
+    expect(sql.sqlite.query('select count(*) as n from sign_in_sessions').get()).toEqual({ n: 0 })
+    seedAccountsIn(
+      sql,
+      { accounts: 'sign_in_accounts', sessions: 'sign_in_sessions' },
+      {
+        accountId: 'a2',
+        discordId: '2'
+      }
+    )
+    expect(sql.sqlite.query('select count(*) as n from sign_in_accounts').get()).toEqual({ n: 2 })
+  })
+
+  test('a table name that is not a plain identifier is refused', () => {
+    expect(() =>
+      createAuth(config({ tables: { accounts: 'accounts; drop table x', sessions: 'sessions' } }))
+    ).toThrow('Not a table name')
+  })
 })

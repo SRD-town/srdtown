@@ -1,3 +1,4 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { SITE_COPY } from '../src/site-copy.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -36,7 +37,7 @@ function hubEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(hubEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(hubEnv(), userId)}`
 }
 
 function call(method: string, path: string, cookie?: string, body?: unknown) {
@@ -57,14 +58,6 @@ async function person(id: string, name: string) {
   await db(env)
     .insert(schema.users)
     .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: id,
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
 }
 
 beforeEach(async () => {
@@ -86,7 +79,8 @@ beforeEach(async () => {
     'campaigns',
     'games',
     'audit_log',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'

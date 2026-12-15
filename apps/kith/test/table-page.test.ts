@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { listingFor } from '../src/hub/listings.ts'
@@ -31,7 +32,7 @@ function testEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
 }
 
 function call(
@@ -66,7 +67,8 @@ beforeEach(async () => {
     'audit_log',
     'campaign_members',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'circle_organisers'
   ]) {
@@ -84,14 +86,6 @@ beforeEach(async () => {
     await db(env)
       .insert(schema.users)
       .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
-    await db(env)
-      .insert(schema.discordTokens)
-      .values({
-        userId: id,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
-      })
   }
   await db(env).insert(schema.circleOrganisers).values({ circleId: 'second', userId: 'org-2' })
   await db(env)

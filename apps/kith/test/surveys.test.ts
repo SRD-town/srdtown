@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -34,7 +35,7 @@ function testEnv() {
 }
 
 const as = async (userId: string) =>
-  `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`
+  `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
 
 async function call(method: string, path: string, who?: string, body?: unknown) {
   const cookie = who ? await as(who) : undefined
@@ -100,7 +101,8 @@ beforeEach(async () => {
     'audit_log',
     'campaign_members',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
@@ -115,16 +117,6 @@ beforeEach(async () => {
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Bea', 'Sam'][i]!,
         feedToken: `t${i}`
-      }))
-    )
-  await db(env)
-    .insert(schema.discordTokens)
-    .values(
-      [GM, ADA, BEA, STRANGER].map(userId => ({
-        userId,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
       }))
     )
   await db(env).insert(schema.campaigns).values({

@@ -34,14 +34,22 @@ export interface SharesTable {
   table?: string | undefined
   /** The column naming the item. Default `item_id`; Duality Town's is `character_id`. */
   itemColumn?: string | undefined
+  /** The sign-in's accounts table it references, where the site names its own (`AuthConfig.tables`). Default `accounts`. */
+  accounts?: string | undefined
 }
 
-const IDENT = /^[a-z_][a-z0-9_]*$/
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-function names(table: SharesTable): { table: string; item: string } {
-  const names = { table: table.table ?? 'shares', item: table.itemColumn ?? 'item_id' }
-  if (!IDENT.test(names.table) || !IDENT.test(names.item))
-    throw new TypeError(`Share table "${names.table}.${names.item}" is not a plain SQL name`)
+function names(table: SharesTable): { table: string; item: string; accounts: string } {
+  const names = {
+    table: table.table ?? 'shares',
+    item: table.itemColumn ?? 'item_id',
+    accounts: table.accounts ?? 'accounts'
+  }
+  if (!IDENT.test(names.table) || !IDENT.test(names.item) || !IDENT.test(names.accounts))
+    throw new TypeError(
+      `Share table "${names.table}.${names.item}" (on ${names.accounts}) is not a plain SQL name`
+    )
   return names
 }
 
@@ -50,7 +58,7 @@ export function sharesSql(table: SharesTable = {}): string {
   const n = names(table)
   return `create table if not exists ${n.table} (
   token text primary key,
-  account_id text not null references accounts(account_id) on delete cascade,
+  account_id text not null references ${n.accounts}(account_id) on delete cascade,
   ${n.item} text not null,
   created_at integer not null,
   unique (account_id, ${n.item})

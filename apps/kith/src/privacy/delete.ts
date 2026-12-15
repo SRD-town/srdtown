@@ -86,13 +86,17 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.funnelEvents.userId, discordId))
     .returning({ id: schema.funnelEvents.id })
 
-  // The most sensitive thing Kith holds about anybody, and the one whose
-  // deletion has an effect outside Kith: the pair stops working immediately and
-  // the console stops recognising them.
+  // The Discord token pair Kith kept before the kit's sign-in (retired, and
+  // dropped in a later release): the most sensitive row it ever held.
   const tokens = await d
     .delete(schema.discordTokens)
     .where(eq(schema.discordTokens.userId, discordId))
     .returning({ userId: schema.discordTokens.userId })
+
+  // Their sign-in: every browser they are signed in on is signed out, and the
+  // account goes (the kit's tables, src/console/session.ts). Again after the
+  // row below, for a sign-in that raced this one.
+  const signIn = await forgetSignIn(env, discordId)
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
@@ -116,6 +120,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .delete(schema.users)
     .where(eq(schema.users.discordId, discordId))
     .returning({ discordId: schema.users.discordId })
+  const raced = await forgetSignIn(env, discordId)
 
   // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
   // the person is forgotten while the fact that a campaign was concluded is not
@@ -133,12 +138,37 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       interest_claims: claims.length,
       funnel_events: funnel.length,
       discord_tokens: tokens.length,
+      sign_in_accounts: signIn.accounts + raced.accounts,
+      sign_in_sessions: signIn.sessions + raced.sessions,
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
       survey_answers: surveyAnswers.length
     },
     deletedAt: new Date().toISOString()
   }
+}
+
+/** The person's sign-in account and its sessions deleted: how many of each. */
+async function forgetSignIn(
+  env: Env,
+  discordId: string
+): Promise<{ accounts: number; sessions: number }> {
+  const d = db(env)
+  const account = await d
+    .select({ accountId: schema.signInAccounts.accountId })
+    .from(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.discordId, discordId))
+    .get()
+  if (!account) return { accounts: 0, sessions: 0 }
+  const sessions = await d
+    .delete(schema.signInSessions)
+    .where(eq(schema.signInSessions.accountId, account.accountId))
+    .returning({ id: schema.signInSessions.id })
+  const accounts = await d
+    .delete(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.accountId, account.accountId))
+    .returning({ accountId: schema.signInAccounts.accountId })
+  return { accounts: accounts.length, sessions: sessions.length }
 }
 
 export function describeReceipt(receipt: DeletionReceipt): string {

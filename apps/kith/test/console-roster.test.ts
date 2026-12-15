@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
@@ -38,7 +39,7 @@ async function send(method: string, path: string, body?: unknown) {
     new Request(`https://kith.test/api/v1${path}`, {
       method,
       headers: {
-        cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', new Date())}`,
+        cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', new Date())}`,
         'content-type': 'application/json'
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
@@ -74,7 +75,8 @@ beforeEach(async () => {
     'sessions',
     'campaigns',
     'games',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'
@@ -85,19 +87,6 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-  // Against the real clock rather than `NOW`. `sessionFrom` compares this to the
-  // clock it is actually running on, so an expiry anchored to a frozen date is a
-  // day of life measured from a day already gone. Every test through here then
-  // takes the refresh path into a fake fetch that has no token reply, and the
-  // file turns red on a change to nothing.
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: '1001',
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
   await db(env)
     .insert(schema.campaigns)
     .values({ id: CAMPAIGN, name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })

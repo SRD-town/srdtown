@@ -35,7 +35,7 @@ import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
-import type { Account } from './store'
+import type { Account, SignInTables } from './store'
 import {
   accountIdOf,
   closeSession,
@@ -45,6 +45,8 @@ import {
   SESSION_MS,
   saveAccount,
   saveTestAccount,
+  SIGN_IN_TABLES,
+  signInTables,
   testAccountIdOf,
   testSecret
 } from './store'
@@ -101,6 +103,8 @@ export interface SessionAnswer {
 export interface AuthConfig {
   /** The site's D1 database, as {@link Sql}. */
   sql: Sql
+  /** The tables accounts and sessions live in, where the database has its own of those names. Default `SIGN_IN_TABLES`. */
+  tables?: SignInTables | undefined
   /** The Discord application's OAuth client. Unset, sign-in answers 503. */
   discord?: { clientId: string; clientSecret: string } | undefined
   /** Prefix of the cookies: `su` gives `su_session` and `su_oauth`. */
@@ -225,6 +229,7 @@ export function createAuth(config: AuthConfig): Auth {
     activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
     testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined)
   }
+  const tables = signInTables(config.tables ?? SIGN_IN_TABLES)
   const frontDoor = config.frontDoor ?? '/'
   const sessionCookie = `${config.cookiePrefix}_session`
   const oauthCookie = `${config.cookiePrefix}_oauth`
@@ -363,7 +368,7 @@ export function createAuth(config: AuthConfig): Auth {
   ): Promise<string> {
     const at = now()
     const username = config.claimWaiting ? user.username : undefined
-    const known = await accountIdOf(config.sql, user.id, username)
+    const known = await accountIdOf(config.sql, user.id, username, tables)
     const save = (accountId: string) =>
       saveAccount(
         config.sql,
@@ -375,14 +380,15 @@ export function createAuth(config: AuthConfig): Auth {
           email: user.email || null
         },
         at,
-        keepEmail
+        keepEmail,
+        tables
       )
     let accountId = known ?? crypto.randomUUID()
     try {
       await save(accountId)
     } catch (error) {
       // A first sign-in racing another (two tabs): the other made the account.
-      const made = known === null ? await accountIdOf(config.sql, user.id) : null
+      const made = known === null ? await accountIdOf(config.sql, user.id, undefined, tables) : null
       if (made === null) throw error
       accountId = made
       await save(accountId)
@@ -392,11 +398,11 @@ export function createAuth(config: AuthConfig): Auth {
 
   /** A new session for the account; then the one the request's cookie named is closed. */
   async function openFresh(request: Request, accountId: string, at: number): Promise<string> {
-    const token = await openSession(config.sql, accountId, at)
+    const token = await openSession(config.sql, accountId, at, tables)
     const earlier = readCookie(request, sessionCookie)
     // The new session stands even if the earlier one cannot be closed now; it expires.
     if (earlier)
-      await closeSession(config.sql, earlier).catch(err =>
+      await closeSession(config.sql, earlier, tables).catch(err =>
         reportError(err, { step: 'close-earlier-session' })
       )
     return token
@@ -443,7 +449,7 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, sessionCookie)
     const signedOut = () => json(null, 401, raw ? [sessionSet(request, url, '', 0)] : [])
     if (!raw) return signedOut()
-    const found = await readSession(config.sql, raw, now())
+    const found = await readSession(config.sql, raw, now(), true, tables)
     if (found === null) return signedOut()
     const answer: SessionAnswer = {
       account: found.account.accountId,
@@ -466,14 +472,14 @@ export function createAuth(config: AuthConfig): Auth {
 
   async function signOut(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
-    if (raw) await closeSession(config.sql, raw)
+    if (raw) await closeSession(config.sql, raw, tables)
     return closed(request, url)
   }
 
   /** Everything the account holds, then its sign-in and every session, so no cookie outlives it. */
   async function deleteAccount(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
-    const found = raw ? await readSession(config.sql, raw, now()) : null
+    const found = raw ? await readSession(config.sql, raw, now(), true, tables) : null
     if (found === null)
       return json(
         { errorMessage: 'Not signed in' },
@@ -482,7 +488,7 @@ export function createAuth(config: AuthConfig): Auth {
       )
     const refused = (await config.removeAccount?.(await identityFor(found.account))) ?? null
     if (refused !== null) return refused
-    await forgetAccount(config.sql, found.account.accountId)
+    await forgetAccount(config.sql, found.account.accountId, tables)
     return closed(request, url)
   }
 
@@ -559,21 +565,21 @@ export function createAuth(config: AuthConfig): Auth {
     if (typeof email !== 'string' || typeof password !== 'string' || email === '')
       return new Response('email and password', { status: 400 })
     const secret = await passwordHash(password, email)
-    const existing = await testSecret(config.sql, email)
+    const existing = await testSecret(config.sql, email, tables)
     const matches = typeof existing === 'string' && sameText(existing, secret)
     if (flow === 'signIn' ? !matches : existing !== undefined)
       return new Response(flow === 'signIn' ? 'Invalid credentials' : 'Account exists', {
         status: flow === 'signIn' ? 401 : 409
       })
     const at = now()
-    const accountId = (await testAccountIdOf(config.sql, email)) ?? crypto.randomUUID()
+    const accountId = (await testAccountIdOf(config.sql, email, tables)) ?? crypto.randomUUID()
     try {
-      await saveTestAccount(config.sql, { accountId, email, secret }, at)
+      await saveTestAccount(config.sql, { accountId, email, secret }, at, tables)
     } catch (error) {
       // Two sign-ups for one email at once: the other made it.
       const made =
         flow !== 'signIn' &&
-        (await testSecret(config.sql, email).catch(() => undefined)) !== undefined
+        (await testSecret(config.sql, email, tables).catch(() => undefined)) !== undefined
       if (made) return new Response('Account exists', { status: 409 })
       throw error
     }
@@ -621,7 +627,7 @@ export function createAuth(config: AuthConfig): Auth {
       const raw = readCookie(request, sessionCookie)
       if (!raw) return null
       // Never renews: only the session route sets the cookie again.
-      const found = await readSession(config.sql, raw, now(), false)
+      const found = await readSession(config.sql, raw, now(), false, tables)
       return found === null ? null : await identityFor(found.account)
     }
   }

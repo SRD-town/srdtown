@@ -4,6 +4,7 @@ import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
+import { blankDiscordTokens, pruneRetiredCookies } from '../console/session.ts'
 
 /**
  * The clock. One cron expression, every minute, and the four logical schedules
@@ -35,6 +36,19 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         break
 
       case 'horizon':
+        // Kith keeps no Discord token: any pair the Worker before the kit's
+        // sign-in wrote while that release went out is blanked within the hour.
+        // First, each on its own, so nothing after it can skip it.
+        try {
+          await blankDiscordTokens(env)
+        } catch (error) {
+          console.error('sign-in: could not blank old Discord tokens', error)
+        }
+        try {
+          await pruneRetiredCookies(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('sign-in: could not prune retired cookies', error)
+        }
         // Every RUNNING campaign with a cadence, out to the horizon. It inserts
         // and never updates, and the ids are derived, so running it twice in an
         // hour is free and running it after an outage catches up by itself.

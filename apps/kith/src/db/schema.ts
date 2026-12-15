@@ -903,14 +903,11 @@ export const auditLog = sqliteTable(
 )
 
 /**
- * The Discord OAuth pair for one person, replaced whole on every refresh.
- *
- * Discord rotates refresh tokens — a refresh returns a *new* one and retires the
- * old — so there is no "add a token" here, only "replace the pair". Keeping the
- * old refresh token is how somebody ends up permanently logged out a week later.
- *
- * It is user-keyed, so `src/privacy/delete.ts` deletes it and counts it: this is
- * the most sensitive thing Kith holds about anybody.
+ * Retired: the Discord token pair Kith kept before it moved onto the kit's
+ * sign-in. Nothing writes it now, and migration 0042 blanked the tokens. A
+ * cookie from before that move still needs its row to be swapped for a kit
+ * session (`src/console/session.ts`), so the table is dropped only once every
+ * such cookie has run out: 60 days after this release.
  */
 export const discordTokens = sqliteTable('discord_tokens', {
   userId: text('user_id')
@@ -918,10 +915,61 @@ export const discordTokens = sqliteTable('discord_tokens', {
     .references(() => users.discordId, { onDelete: 'cascade' }),
   accessToken: text('access_token').notNull(),
   refreshToken: text('refresh_token').notNull(),
-  /** Unix seconds. Discord's access tokens last about a week. */
   expiresAt: integer('expires_at').notNull(),
   updatedAt: integer('updated_at').notNull().default(now)
 })
+
+/**
+ * Old signed session cookies (before the kit's sign-in) that were swapped for
+ * a kit session or signed out with: only the SHA-256, refused from
+ * `retired_at` until the cookie would have run out (both unix seconds), when
+ * the clock sweeps the row. Dropped with `discord_tokens`.
+ */
+export const retiredSessionCookies = sqliteTable(
+  'retired_session_cookies',
+  {
+    hash: text('hash').primaryKey(),
+    retiredAt: integer('retired_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    /** The kit session it was swapped for (derived from the cookie), so signing out of that retires it too. */
+    sessionId: text('session_id'),
+    /** Retired by a sign-out (not a swap's grace): no swap may open its session again. */
+    signedOut: integer('signed_out', { mode: 'boolean' }).notNull().default(false)
+  },
+  t => [index('retired_session_cookies_by_session').on(t.sessionId)]
+)
+
+/**
+ * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own
+ * names: `sessions` are game sessions here. An account is found by its Discord
+ * id, which is what Kith keys everything else by; a session row holds only the
+ * SHA-256 of the cookie's token, so a read of the database signs nobody in.
+ * Kith keeps no Discord token: the code's access token is used once, to ask
+ * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
+ * No test sign-in columns (`test_email`, `secret`): Kith never turns on the
+ * kit's test sign-in, so those store calls must never name these tables.
+ */
+export const signInAccounts = sqliteTable('sign_in_accounts', {
+  accountId: text('account_id').primaryKey(),
+  discordId: text('discord_id').unique(),
+  name: text('name'),
+  avatarUrl: text('avatar_url'),
+  email: text('email'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const signInSessions = sqliteTable(
+  'sign_in_sessions',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => signInAccounts.accountId, { onDelete: 'cascade' }),
+    expiresAt: integer('expires_at').notNull()
+  },
+  t => [index('sign_in_sessions_by_account').on(t.accountId)]
+)
 
 /**
  * A day that is being organised, as opposed to a session of a campaign.

@@ -40,7 +40,8 @@ beforeEach(async () => {
       return Response.json({ id: '1001', username: 'ada', global_name: 'Ada' })
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
-  await env.DB.prepare('DELETE FROM discord_tokens').run()
+  await env.DB.prepare('DELETE FROM sign_in_sessions').run()
+  await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
 })
 

@@ -1,11 +1,12 @@
 import type { Env } from '../env.ts'
 
 /**
- * The console session, carried in a signed cookie rather than a table.
+ * Kith's cookies, and the signing key's other uses (sign-in links, connect state).
  *
- * There is nothing in it but a Discord id and an expiry, because there is
- * nothing else it may be trusted for: roles are read with the bot token on every
- * request that needs them, so a stale cookie cannot carry a stale permission.
+ * The session cookie now holds a kit session's token (`src/console/session.ts`).
+ * Before that it was signed here: a Discord id and an expiry. Such a cookie
+ * still reads (`readSessionClaim`) until its first request swaps it for a kit
+ * session; nothing writes one any more but the tests that check that swap.
  *
  * `HttpOnly` so script cannot read it, `Secure` so it never crosses plaintext,
  * `SameSite=Lax` so a form on another origin cannot act as the user while still
@@ -17,15 +18,8 @@ export const STATE_COOKIE = 'kith_oauth_state'
 /** Where to land after the callback: the page "Sign in" was pressed on. */
 export const NEXT_COOKIE = 'kith_next'
 
-/**
- * Sixty days, renewed as it is used (see `renewing`). Signing in is the part of
- * Kith people find hardest, so somebody who keeps coming back should almost
- * never have to do it twice. The cookie still carries nothing a role is read
- * from: roles come from the bot token on every request.
- */
+/** How long an old signed session cookie lasted: sixty days from when it was written. */
 export const SESSION_SECONDS = 60 * 24 * 60 * 60
-/** A session this old (a week) is re-issued for another full term on its next use. */
-const RENEW_AFTER_SECONDS = 7 * 24 * 60 * 60
 /** How long a sign-in link from Discord (`/console`) stays good. */
 export const LOGIN_LINK_SECONDS = 10 * 60
 /** Long enough to log in, short enough that a leaked link is not a key. */
@@ -42,7 +36,7 @@ const STATE_SECONDS = 10 * 60
  * "this is a session" a thing the signature attests to rather than a thing the
  * reader assumes.
  */
-export type Purpose = 'session' | 'login' | 'connect'
+export type Purpose = 'session' | 'login' | 'connect' | 'swap'
 
 /**
  * How a session was begun. `oauth` is Discord's authorize page, and lives only
@@ -64,6 +58,7 @@ export interface SessionClaim {
   issuedAt: number
 }
 
+/** An old signed session cookie. Only the tests write one now, to check the swap. */
 export async function issueSession(
   env: Env,
   userId: string,
@@ -73,19 +68,6 @@ export async function issueSession(
   const expiresAt = Math.floor(now.getTime() / 1000) + SESSION_SECONDS
   const payload = via === 'oauth' ? `${userId}.${expiresAt}` : `${userId}.${expiresAt}.${via}`
   return `${payload}.${await sign(env, 'session', payload)}`
-}
-
-/**
- * A fresh cookie for a session worth renewing, or undefined. Somebody who uses
- * Kith at least every couple of months stays signed in indefinitely.
- */
-export async function renewing(
-  env: Env,
-  claim: SessionClaim,
-  now: Date
-): Promise<string | undefined> {
-  if (Math.floor(now.getTime() / 1000) - claim.issuedAt < RENEW_AFTER_SECONDS) return undefined
-  return issueSession(env, claim.userId, now, claim.via)
 }
 
 /**
@@ -119,21 +101,6 @@ export async function readLoginToken(
   return userId
 }
 
-/**
- * The id in a cookie that is both unexpired and genuinely ours, or undefined.
- *
- * Undefined is the only failure mode on purpose: a tampered cookie, an expired
- * one and a missing one are all "not logged in", and distinguishing them in the
- * response tells an attacker which half of the guess was right.
- */
-export async function readSession(
-  env: Env,
-  cookie: string | undefined,
-  now: Date
-): Promise<string | undefined> {
-  return (await readSessionClaim(env, cookie, now))?.userId
-}
-
 /** The whole of what a session cookie says, if it is ours and unexpired. */
 export async function readSessionClaim(
   env: Env,
@@ -160,10 +127,6 @@ export async function readSessionClaim(
     expiresAt: Number(expiresAt),
     issuedAt: Number(expiresAt) - SESSION_SECONDS
   }
-}
-
-export function sessionCookie(value: string): string {
-  return attributes(`${SESSION_COOKIE}=${value}`, SESSION_SECONDS)
 }
 
 export function stateCookie(value: string): string {

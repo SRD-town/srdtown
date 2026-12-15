@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm'
+import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
@@ -6,7 +6,7 @@ import { db, schema } from '../db/index.ts'
  * Everything Kith holds about one person, as they would read it back
  * (Account, "Download my data"): every row keyed to them (the ones
  * `deleteUserData` removes, those its cascade takes, and the circles they
- * organise), less the credentials. Their feed token, their Discord sign-in tokens and their
+ * organise), less the credentials. Their feed token, their sign-in sessions and their
  * API tokens' hashes stay out: a copy of the file is a copy of the data, and
  * must never be a way into their account.
  *
@@ -48,7 +48,8 @@ export async function exportUserData(
     circleVisits,
     serverRequests,
     pollResponses,
-    circlesYouOrganise
+    circlesYouOrganise,
+    signIn
   ] = await Promise.all([
     d
       .select()
@@ -91,6 +92,26 @@ export async function exportUserData(
       .select()
       .from(schema.circleOrganisers)
       .where(eq(schema.circleOrganisers.userId, discordId))
+      .all(),
+    // Their sign-in account, and when each browser's session runs out; never a
+    // session's id, which is the hash a cookie is checked against.
+    d
+      .select({
+        name: schema.signInAccounts.name,
+        avatarUrl: schema.signInAccounts.avatarUrl,
+        createdAt: schema.signInAccounts.createdAt,
+        updatedAt: schema.signInAccounts.updatedAt,
+        sessionExpiresAt: schema.signInSessions.expiresAt
+      })
+      .from(schema.signInAccounts)
+      .leftJoin(
+        schema.signInSessions,
+        and(
+          eq(schema.signInSessions.accountId, schema.signInAccounts.accountId),
+          gt(schema.signInSessions.expiresAt, now.getTime())
+        )
+      )
+      .where(eq(schema.signInAccounts.discordId, discordId))
       .all()
   ])
 
@@ -110,6 +131,18 @@ export async function exportUserData(
     circleVisits,
     serverRequests,
     pollResponses,
-    circlesYouOrganise
+    circlesYouOrganise,
+    signIn: signIn[0]
+      ? {
+          name: signIn[0].name,
+          avatarUrl: signIn[0].avatarUrl,
+          // Unix seconds, as everywhere else here (the kit keeps milliseconds).
+          createdAt: Math.floor(signIn[0].createdAt / 1000),
+          updatedAt: Math.floor(signIn[0].updatedAt / 1000),
+          sessionsExpireAt: signIn.flatMap(row =>
+            row.sessionExpiresAt === null ? [] : [Math.floor(row.sessionExpiresAt / 1000)]
+          )
+        }
+      : null
   }
 }

@@ -61,26 +61,20 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
-  for (const table of ['audit_log', 'discord_tokens', 'users', 'settings', 'circle_settings']) {
+  for (const table of [
+    'audit_log',
+    'sign_in_sessions',
+    'sign_in_accounts',
+    'users',
+    'settings',
+    'circle_settings'
+  ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await person('1001', 'alx')
-  // Against the real clock rather than `NOW`. `sessionFrom` compares this to the
-  // clock it is actually running on, so an expiry anchored to a frozen date is a
-  // day of life measured from a day already gone. Every test through here then
-  // takes the refresh path into a fake fetch that has no token reply, and the
-  // file turns red on a change to nothing.
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: '1001',
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
 })
 
 afterEach(() => {

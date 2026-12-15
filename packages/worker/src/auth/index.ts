@@ -1,7 +1,7 @@
 export type { Auth, AuthConfig, AuthPaths, DiscordUser, Identity, SessionAnswer } from './auth'
 export { activityOrigin, AUTH_PATHS, createAuth, discordAvatar } from './auth'
 export { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
-export type { Account, Session, SignIn } from './store'
+export type { Account, Session, SignIn, SignInTables } from './store'
 export {
   accountIdOf,
   closeSession,
@@ -9,7 +9,9 @@ export {
   openSession,
   readSession,
   SESSION_MS,
+  SIGN_IN_TABLES,
   saveAccount,
+  signInTables,
   saveTestAccount,
   testAccountIdOf,
   testSecret,

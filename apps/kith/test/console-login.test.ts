@@ -9,11 +9,25 @@ import {
   issueSession,
   readCookie,
   readLoginToken,
-  readSession,
   readSessionClaim
 } from '../src/console/cookies.ts'
 import { sessionFrom } from '../src/console/session.ts'
-import { SCOPE, storedTokens } from '../src/console/oauth.ts'
+import { SCOPE } from '../src/console/oauth.ts'
+import { deleteUserData } from '../src/privacy/delete.ts'
+import type { Env } from '../src/env.ts'
+
+/** The id an old signed session cookie names, if it is ours and unexpired. */
+const readSession = async (e: Env, cookie: string | undefined, now: Date) =>
+  (await readSessionClaim(e, cookie, now))?.userId
+
+/** The sign-in rows the kit keeps for this Discord id. */
+const signIns = (discordId: string) =>
+  env.DB.prepare(
+    'SELECT count(*) AS n FROM sign_in_sessions JOIN sign_in_accounts USING (account_id) WHERE discord_id = ?'
+  )
+    .bind(discordId)
+    .first<{ n: number }>()
+    .then(row => row?.n)
 
 /**
  * Discord is the only identity system, and this is the file where that could
@@ -73,7 +87,10 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
+  await env.DB.prepare('DELETE FROM retired_session_cookies').run()
   await env.DB.prepare('DELETE FROM discord_tokens').run()
+  await env.DB.prepare('DELETE FROM sign_in_sessions').run()
+  await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
 })
 
@@ -170,7 +187,7 @@ describe('the callback', () => {
     expect(tokenRequests).toEqual([])
   })
 
-  it('exchanges the code, stores the pair, and sets a session', async () => {
+  it('exchanges the code, keeps no Discord token, and sets a session', async () => {
     const response = await get('/console/callback?code=c1&state=s1', `${STATE_COOKIE}=s1`)
 
     expect(response.status).toBe(302)
@@ -186,10 +203,12 @@ describe('the callback', () => {
     // verifier is undocumented.
     expect(tokenRequests[0]?.body).not.toHaveProperty('code_verifier')
 
-    expect(await storedTokens(env, '1001')).toMatchObject({
-      accessToken: 'at-1',
-      refreshToken: 'rt-1'
-    })
+    // A kit session, and no Discord token kept to act as them later.
+    expect(await signIns('1001')).toBe(1)
+    const tokens = await env.DB.prepare('SELECT count(*) AS n FROM discord_tokens').first<{
+      n: number
+    }>()
+    expect(tokens?.n).toBe(0)
     // The names are a cache, refreshed by every sighting.
     expect(await db(env).select().from(schema.users).get()).toMatchObject({
       discordId: '1001',
@@ -209,7 +228,7 @@ describe('the callback', () => {
     const response = await get('/console/callback?code=c1&state=s1', `${STATE_COOKIE}=s1`)
 
     expect(response.status).toBe(502)
-    expect(await storedTokens(env, '1001')).toBeUndefined()
+    expect(await signIns('1001')).toBe(0)
   })
 })
 
@@ -307,18 +326,29 @@ describe('signing in from Discord', () => {
     expect(response.headers.get('location')).toBe('/')
 
     const cookie = response.headers.get('set-cookie')!.split(';')[0]!
-    const claim = await readSessionClaim(e, readCookie(cookie, SESSION_COOKIE), new Date())
-    expect(claim).toMatchObject({ userId: '1001', via: 'discord' })
+    expect(readCookie(cookie, SESSION_COOKIE)).toMatch(/^[0-9a-f]{64}$/)
     expect(await sessionFrom(e, cookie, new Date())).toEqual({ userId: '1001' })
 
     // Deleting your data signs you out everywhere, link or not, and a row made
     // again later by a click in Discord does not bring an older session back.
-    await env.DB.prepare('DELETE FROM users').run()
+    await deleteUserData(e, '1001')
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
     await env.DB.prepare(
       "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-2', unixepoch() + 5)"
     ).run()
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
+  })
+
+  it('signs nobody in from a link still good after Delete my data', async () => {
+    await env.DB.prepare(
+      "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-1001', unixepoch() - 60)"
+    ).run()
+    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
+    await deleteUserData(consoleEnv(), '1001')
+    const response = await postLink(token)
+    expect(response.status).toBe(400)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(await signIns('1001')).toBe(0)
   })
 
   it('refuses a press posted from another site', async () => {
@@ -336,7 +366,7 @@ describe('signing in from Discord', () => {
     expect(response.headers.get('set-cookie')).toBeNull()
   })
 
-  it('an oauth session still needs its token pair', async () => {
+  it('an old cookie stands only while Kith still holds the person it names', async () => {
     const e = consoleEnv()
     const cookie = `${SESSION_COOKIE}=${await issueSession(e, '1001', new Date())}`
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
@@ -350,7 +380,7 @@ describe('staying signed in', () => {
     ).run()
   })
 
-  it('renews a session over a week old on its next use, even on an asset page', async () => {
+  it('swaps an old cookie for a kit session on its next use, even on an asset page', async () => {
     const e = consoleEnv()
     const old = await issueSession(e, '1001', new Date(Date.now() - 8 * 86_400_000), 'discord')
     const assets = {
@@ -365,11 +395,11 @@ describe('staying signed in', () => {
     )
     expect(response.status).toBe(302)
     const set = response.headers.get('set-cookie') ?? ''
-    expect(set).toContain(`${SESSION_COOKIE}=`)
     const fresh = readCookie(set.split(';')[0], SESSION_COOKIE)
-    const claim = await readSessionClaim(e, fresh, new Date())
-    expect(claim).toMatchObject({ userId: '1001', via: 'discord' })
-    expect(claim!.expiresAt).toBeGreaterThan(Date.now() / 1000 + 59 * 86_400)
+    expect(fresh).toMatch(/^[0-9a-f]{64}$/)
+    expect(await sessionFrom(e, `${SESSION_COOKIE}=${fresh}`, new Date())).toEqual({
+      userId: '1001'
+    })
   })
 
   it('never revives a session that no longer stands', async () => {
@@ -382,16 +412,17 @@ describe('staying signed in', () => {
     )
     const response = await get('/healthz', `${SESSION_COOKIE}=${old}`)
     expect(response.headers.get('set-cookie')).toBeNull()
+    expect(await signIns('1001')).toBe(0)
   })
 
-  it('leaves a recent session alone', async () => {
-    const recent = await issueSession(consoleEnv(), '1001', new Date())
-    const response = await get('/healthz', `${SESSION_COOKIE}=${recent}`)
-    expect(response.headers.get('set-cookie')).toBeNull()
-  })
-
-  it('never renews over a sign-out', async () => {
+  it('never renews or swaps over a sign-out', async () => {
+    await env.DB.prepare(
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', '', '', 4102444800)"
+    ).run()
     const old = await issueSession(consoleEnv(), '1001', new Date(Date.now() - 8 * 86_400_000))
+    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toEqual({
+      userId: '1001'
+    })
     const response = await app.fetch(
       new Request('https://kith.test/console/logout', {
         method: 'POST',
@@ -403,5 +434,11 @@ describe('staying signed in', () => {
     const set = response.headers.get('set-cookie') ?? ''
     expect(set).toContain('Max-Age=0')
     expect(set.match(new RegExp(`${SESSION_COOKIE}=`, 'g'))).toHaveLength(1)
+    expect(await signIns('1001')).toBe(0)
+    // Signed out with: a request still on its way with it swaps nothing.
+    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toBeUndefined()
+    const after = await get('/healthz', `${SESSION_COOKIE}=${old}`)
+    expect(after.headers.get('set-cookie')).toBeNull()
+    expect(await signIns('1001')).toBe(0)
   })
 })
