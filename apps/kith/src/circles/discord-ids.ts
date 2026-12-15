@@ -1,8 +1,8 @@
-import { and, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID } from "../db/schema.ts";
-import { SETTING_KEYS } from "../db/settings.ts";
+import { and, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+import { SETTING_KEYS } from '../db/settings.ts'
 
 /** The circle settings that hold a Discord channel or role id. */
 export const DISCORD_ID_KEYS: ReadonlySet<string> = new Set([
@@ -10,8 +10,8 @@ export const DISCORD_ID_KEYS: ReadonlySet<string> = new Set([
   SETTING_KEYS.stagingChannelId,
   SETTING_KEYS.approvalsChannelId,
   SETTING_KEYS.inviteChannelId,
-  SETTING_KEYS.organiserRoleId,
-]);
+  SETTING_KEYS.organiserRoleId
+])
 
 /**
  * The first of `ids` that another circle already uses: as its server, as one
@@ -26,12 +26,12 @@ export const DISCORD_ID_KEYS: ReadonlySet<string> = new Set([
 export async function claimedElsewhere(
   env: Env,
   circleId: string,
-  ids: readonly (string | null | undefined)[],
+  ids: readonly (string | null | undefined)[]
 ): Promise<string | undefined> {
-  const wanted = [...new Set(ids.filter((id): id is string => typeof id === "string" && id !== ""))];
-  if (wanted.length === 0) return undefined;
-  const d = db(env);
-  const circle = sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`;
+  const wanted = [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))]
+  if (wanted.length === 0) return undefined
+  const d = db(env)
+  const circle = sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`
   const [servers, settings, tables] = await Promise.all([
     d
       .select({ id: schema.circles.guildId })
@@ -41,31 +41,45 @@ export async function claimedElsewhere(
     d
       .select({ key: schema.circleSettings.key, value: schema.circleSettings.value })
       .from(schema.circleSettings)
-      .where(and(ne(schema.circleSettings.circleId, circleId), inArray(schema.circleSettings.key, [...DISCORD_ID_KEYS])))
+      .where(
+        and(
+          ne(schema.circleSettings.circleId, circleId),
+          inArray(schema.circleSettings.key, [...DISCORD_ID_KEYS])
+        )
+      )
       .all(),
     d
       .select({
         channel: schema.campaigns.discordChannelId,
         role: schema.campaigns.discordRoleId,
-        voice: schema.campaigns.discordVoiceChannelId,
+        voice: schema.campaigns.discordVoiceChannelId
       })
       .from(schema.campaigns)
       .where(
         and(
           sql`${circle} <> ${circleId}`,
           or(
-            and(isNotNull(schema.campaigns.discordChannelId), inArray(schema.campaigns.discordChannelId, wanted)),
-            and(isNotNull(schema.campaigns.discordRoleId), inArray(schema.campaigns.discordRoleId, wanted)),
-            and(isNotNull(schema.campaigns.discordVoiceChannelId), inArray(schema.campaigns.discordVoiceChannelId, wanted)),
-          ),
-        ),
+            and(
+              isNotNull(schema.campaigns.discordChannelId),
+              inArray(schema.campaigns.discordChannelId, wanted)
+            ),
+            and(
+              isNotNull(schema.campaigns.discordRoleId),
+              inArray(schema.campaigns.discordRoleId, wanted)
+            ),
+            and(
+              isNotNull(schema.campaigns.discordVoiceChannelId),
+              inArray(schema.campaigns.discordVoiceChannelId, wanted)
+            )
+          )
+        )
       )
-      .all(),
-  ]);
+      .all()
+  ])
   const taken = new Set<string>([
-    ...servers.map((r) => r.id).filter((id): id is string => !!id),
-    ...settings.map((r) => String(r.value)),
-    ...tables.flatMap((r) => [r.channel, r.role, r.voice]).filter((id): id is string => !!id),
-  ]);
-  return wanted.find((id) => taken.has(id));
+    ...servers.map(r => r.id).filter((id): id is string => !!id),
+    ...settings.map(r => String(r.value)),
+    ...tables.flatMap(r => [r.channel, r.role, r.voice]).filter((id): id is string => !!id)
+  ])
+  return wanted.find(id => taken.has(id))
 }

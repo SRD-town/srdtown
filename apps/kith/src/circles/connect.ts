@@ -1,10 +1,10 @@
-import { and, count, eq, isNull } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { mintId } from "../db/ids.ts";
-import { slugify } from "../db/seed-sql.ts";
-import { SETTING_KEYS, setSetting } from "../db/settings.ts";
-import { sign, verify } from "../console/cookies.ts";
+import { and, count, eq, isNull } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { mintId } from '../db/ids.ts'
+import { slugify } from '../db/seed-sql.ts'
+import { SETTING_KEYS, setSetting } from '../db/settings.ts'
+import { sign, verify } from '../console/cookies.ts'
 
 /**
  * Open sign-up (phase 14): anybody signed in starts a circle, then connects
@@ -19,7 +19,7 @@ import { sign, verify } from "../console/cookies.ts";
  */
 
 /** A person may own this many circles. Past it, ask: it is a guard, not a plan. */
-export const MAX_OWNED_CIRCLES = 5;
+export const MAX_OWNED_CIRCLES = 5
 
 /** What the bot needs, and nothing more: see each bit below. */
 export const BOT_PERMISSIONS = [
@@ -33,133 +33,172 @@ export const BOT_PERMISSIONS = [
   1n << 33n, // MANAGE_EVENTS: its sessions' server events
   1n << 35n, // CREATE_PUBLIC_THREADS: a session's thread
   1n << 38n, // SEND_MESSAGES_IN_THREADS
-  1n << 44n, // CREATE_EVENTS
-].reduce((all, bit) => all | bit, 0n);
+  1n << 44n // CREATE_EVENTS
+].reduce((all, bit) => all | bit, 0n)
 
-const DISCORD_AUTHORIZE = "https://discord.com/oauth2/authorize";
-const DISCORD_TOKEN = "https://discord.com/api/v10/oauth2/token";
-const STATE_SECONDS = 10 * 60;
+const DISCORD_AUTHORIZE = 'https://discord.com/oauth2/authorize'
+const DISCORD_TOKEN = 'https://discord.com/api/v10/oauth2/token'
+const STATE_SECONDS = 10 * 60
 
-export type MadeCircle = { ok: true; id: string } | { ok: false; reason: "too-many" | "unknown" };
+export type MadeCircle = { ok: true; id: string } | { ok: false; reason: 'too-many' | 'unknown' }
 
 /** A new circle, owned by whoever made it, with no server yet. */
 export async function makeCircle(env: Env, ownerUserId: string, name: string): Promise<MadeCircle> {
-  const d = db(env);
+  const d = db(env)
   // Somebody Kith has no record of (a cookie that outlived its account) owns nothing.
-  const user = await d.select({ id: schema.users.discordId }).from(schema.users).where(eq(schema.users.discordId, ownerUserId)).get();
-  if (!user) return { ok: false, reason: "unknown" };
-  const owned = await d.select({ n: count() }).from(schema.circles).where(eq(schema.circles.ownerUserId, ownerUserId)).get();
-  if ((owned?.n ?? 0) >= MAX_OWNED_CIRCLES) return { ok: false, reason: "too-many" };
-  const id = mintId();
-  const base = slugify(name) || "circle";
-  const taken = await d.select({ slug: schema.circles.slug }).from(schema.circles).where(eq(schema.circles.slug, base)).get();
-  const make = (slug: string) => [
-    d.insert(schema.circles).values({ id, name, slug, ownerUserId }),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: ownerUserId,
-      action: "circle.create",
-      targetType: "circle",
-      targetId: id,
-      detail: { name },
-    }),
-  ] as const;
+  const user = await d
+    .select({ id: schema.users.discordId })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, ownerUserId))
+    .get()
+  if (!user) return { ok: false, reason: 'unknown' }
+  const owned = await d
+    .select({ n: count() })
+    .from(schema.circles)
+    .where(eq(schema.circles.ownerUserId, ownerUserId))
+    .get()
+  if ((owned?.n ?? 0) >= MAX_OWNED_CIRCLES) return { ok: false, reason: 'too-many' }
+  const id = mintId()
+  const base = slugify(name) || 'circle'
+  const taken = await d
+    .select({ slug: schema.circles.slug })
+    .from(schema.circles)
+    .where(eq(schema.circles.slug, base))
+    .get()
+  const make = (slug: string) =>
+    [
+      d.insert(schema.circles).values({ id, name, slug, ownerUserId }),
+      d.insert(schema.auditLog).values({
+        id: crypto.randomUUID(),
+        actorUserId: ownerUserId,
+        action: 'circle.create',
+        targetType: 'circle',
+        targetId: id,
+        detail: { name }
+      })
+    ] as const
   try {
-    await d.batch(make(taken ? `${base}-${id.slice(0, 6)}` : base));
+    await d.batch(make(taken ? `${base}-${id.slice(0, 6)}` : base))
   } catch (error) {
     // Somebody took the same name a moment ago: the slug is unique, so this one gets the id's mark.
-    if (taken || !String(error).includes("UNIQUE")) throw error;
-    await d.batch(make(`${base}-${id.slice(0, 6)}`));
+    if (taken || !String(error).includes('UNIQUE')) throw error
+    await d.batch(make(`${base}-${id.slice(0, 6)}`))
   }
-  return { ok: true, id };
+  return { ok: true, id }
 }
 
 /** Where to send somebody to add the bot to a server, for this circle. */
 export function connectUrl(env: Env, origin: string, state: string): string {
-  const url = new URL(DISCORD_AUTHORIZE);
-  url.searchParams.set("client_id", env.DISCORD_APPLICATION_ID);
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("redirect_uri", connectRedirect(origin));
-  url.searchParams.set("scope", "bot applications.commands");
-  url.searchParams.set("permissions", BOT_PERMISSIONS.toString());
-  url.searchParams.set("integration_type", "0");
-  url.searchParams.set("state", state);
-  return url.toString();
+  const url = new URL(DISCORD_AUTHORIZE)
+  url.searchParams.set('client_id', env.DISCORD_APPLICATION_ID)
+  url.searchParams.set('response_type', 'code')
+  url.searchParams.set('redirect_uri', connectRedirect(origin))
+  url.searchParams.set('scope', 'bot applications.commands')
+  url.searchParams.set('permissions', BOT_PERMISSIONS.toString())
+  url.searchParams.set('integration_type', '0')
+  url.searchParams.set('state', state)
+  return url.toString()
 }
 
-export const connectRedirect = (origin: string): string => `${origin}/console/connect/callback`;
+export const connectRedirect = (origin: string): string => `${origin}/console/connect/callback`
 
 /** A ten-minute state naming the circle and who asked, so the callback is theirs alone. */
-export async function issueConnectState(env: Env, circleId: string, userId: string, now: Date): Promise<string> {
-  const payload = `${circleId}.${userId}.${Math.floor(now.getTime() / 1000) + STATE_SECONDS}`;
-  return `${payload}.${await sign(env, "connect", payload)}`;
+export async function issueConnectState(
+  env: Env,
+  circleId: string,
+  userId: string,
+  now: Date
+): Promise<string> {
+  const payload = `${circleId}.${userId}.${Math.floor(now.getTime() / 1000) + STATE_SECONDS}`
+  return `${payload}.${await sign(env, 'connect', payload)}`
 }
 
 export async function readConnectState(
   env: Env,
   state: string | undefined,
-  now: Date,
+  now: Date
 ): Promise<{ circleId: string; userId: string } | undefined> {
-  const parts = (state ?? "").split(".");
-  if (parts.length !== 4) return undefined;
-  const [circleId, userId, expiresAt, signature] = parts as [string, string, string, string];
-  if (!/^[0-9a-v]+$/.test(circleId) || !/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined;
-  if (!(await verify(env, "connect", `${circleId}.${userId}.${expiresAt}`, signature))) return undefined;
-  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined;
-  return { circleId, userId };
+  const parts = (state ?? '').split('.')
+  if (parts.length !== 4) return undefined
+  const [circleId, userId, expiresAt, signature] = parts as [string, string, string, string]
+  if (!/^[0-9a-v]+$/.test(circleId) || !/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt))
+    return undefined
+  if (!(await verify(env, 'connect', `${circleId}.${userId}.${expiresAt}`, signature)))
+    return undefined
+  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
+  return { circleId, userId }
 }
 
 /** The server a bot authorization added Kith to, learned by exchanging its code. */
-export async function serverOfCode(env: Env, origin: string, code: string): Promise<{ id: string; name: string } | undefined> {
+export async function serverOfCode(
+  env: Env,
+  origin: string,
+  code: string
+): Promise<{ id: string; name: string } | undefined> {
   const response = await fetch(DISCORD_TOKEN, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      grant_type: "authorization_code",
+      grant_type: 'authorization_code',
       code,
       redirect_uri: connectRedirect(origin),
       client_id: env.DISCORD_APPLICATION_ID,
-      client_secret: env.DISCORD_CLIENT_SECRET,
-    }),
-  });
-  if (!response.ok) return undefined;
-  const body = (await response.json()) as { guild?: { id?: unknown; name?: unknown } };
-  const id = body.guild?.id;
-  return typeof id === "string" && /^\d+$/.test(id) ? { id, name: typeof body.guild?.name === "string" ? body.guild.name : "" } : undefined;
+      client_secret: env.DISCORD_CLIENT_SECRET
+    })
+  })
+  if (!response.ok) return undefined
+  const body = (await response.json()) as { guild?: { id?: unknown; name?: unknown } }
+  const id = body.guild?.id
+  return typeof id === 'string' && /^\d+$/.test(id)
+    ? { id, name: typeof body.guild?.name === 'string' ? body.guild.name : '' }
+    : undefined
 }
 
-export type Connected = "connected" | "taken" | "already";
+export type Connected = 'connected' | 'taken' | 'already'
 
 /**
  * Put a server on a circle that has none. A server is one circle's (Phase 9),
  * so one that already has a circle is refused, and a circle keeps the server
  * it was first given.
  */
-export async function connectServer(env: Env, circleId: string, guildId: string, actor: string): Promise<Connected> {
-  const d = db(env);
-  const owner = await d.select({ id: schema.circles.id }).from(schema.circles).where(eq(schema.circles.guildId, guildId)).get();
-  if (owner) return owner.id === circleId ? "connected" : "taken";
+export async function connectServer(
+  env: Env,
+  circleId: string,
+  guildId: string,
+  actor: string
+): Promise<Connected> {
+  const d = db(env)
+  const owner = await d
+    .select({ id: schema.circles.id })
+    .from(schema.circles)
+    .where(eq(schema.circles.guildId, guildId))
+    .get()
+  if (owner) return owner.id === circleId ? 'connected' : 'taken'
   const bare = await d
     .select({ id: schema.circles.id })
     .from(schema.circles)
     .where(and(eq(schema.circles.id, circleId), isNull(schema.circles.guildId)))
-    .get();
-  if (!bare) return "already";
+    .get()
+  if (!bare) return 'already'
   try {
-    await setSetting(env, SETTING_KEYS.guildId, guildId, circleId);
+    await setSetting(env, SETTING_KEYS.guildId, guildId, circleId)
   } catch (error) {
     // Another circle was given this server a moment ago: circles.guild_id is unique.
-    const now = await d.select({ id: schema.circles.id }).from(schema.circles).where(eq(schema.circles.guildId, guildId)).get();
-    if (now && now.id !== circleId) return "taken";
-    throw error;
+    const now = await d
+      .select({ id: schema.circles.id })
+      .from(schema.circles)
+      .where(eq(schema.circles.guildId, guildId))
+      .get()
+    if (now && now.id !== circleId) return 'taken'
+    throw error
   }
   await d.insert(schema.auditLog).values({
     id: crypto.randomUUID(),
     actorUserId: actor,
-    action: "circle.connect",
-    targetType: "circle",
+    action: 'circle.connect',
+    targetType: 'circle',
     targetId: circleId,
-    detail: { guildId },
-  });
-  return "connected";
+    detail: { guildId }
+  })
+  return 'connected'
 }

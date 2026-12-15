@@ -1,11 +1,11 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { rearm, type ArmedJob } from "../jobs/arm.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
-import { attendanceRows } from "./rows.ts";
-import { quorumOf } from "./quorum.ts";
-import type { ProjectionTarget } from "../projection/target.ts";
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { rearm, type ArmedJob } from '../jobs/arm.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { attendanceRows } from './rows.ts'
+import { quorumOf } from './quorum.ts'
+import type { ProjectionTarget } from '../projection/target.ts'
 
 /**
  * Does it still run.
@@ -17,7 +17,7 @@ import type { ProjectionTarget } from "../projection/target.ts";
  *
  * This is the state half. The notice is the PR above.
  */
-export const JEOPARDY_JOB = "jeopardy.check";
+export const JEOPARDY_JOB = 'jeopardy.check'
 
 /**
  * One standing job per session, re-armed rather than duplicated. Phase 4 moves a
@@ -34,37 +34,37 @@ export async function jeopardyJob(
   env: Env,
   sessionId: string,
   startsAt: number,
-  circleId: string,
+  circleId: string
 ): Promise<ArmedJob> {
   const leadHours = await settingOr(
     env,
     SETTING_KEYS.jeopardyLeadHours,
-    SETTING_DEFAULTS["jeopardy.lead_hours"],
-    circleId,
-  );
+    SETTING_DEFAULTS['jeopardy.lead_hours'],
+    circleId
+  )
   return {
     id: `${JEOPARDY_JOB}:${sessionId}`,
     kind: JEOPARDY_JOB,
     payload: { sessionId },
-    runAt: startsAt - leadHours * 3600,
-  };
+    runAt: startsAt - leadHours * 3600
+  }
 }
 
 export async function armJeopardyCheck(
   env: Env,
   sessionId: string,
   startsAt: number,
-  circleId: string,
+  circleId: string
 ): Promise<void> {
   // A moved session is a moved check: pending again, at the new time, with the
   // old failure forgotten.
-  await rearm(db(env), [await jeopardyJob(env, sessionId, startsAt, circleId)]);
+  await rearm(db(env), [await jeopardyJob(env, sessionId, startsAt, circleId)])
 }
 
-export type JeopardyOutcome = "confirmed" | "in-jeopardy" | "no-quorum-set" | "not-waiting";
+export type JeopardyOutcome = 'confirmed' | 'in-jeopardy' | 'no-quorum-set' | 'not-waiting'
 
 /** The states a session can still be found short — or objected to — in. */
-const WATCHED = new Set(["SCHEDULED", "JEOPARDY", "CONFIRMED"]);
+const WATCHED = new Set(['SCHEDULED', 'JEOPARDY', 'CONFIRMED'])
 
 /**
  * The label the day-out notice is claimed under — **the date, not the session**.
@@ -77,7 +77,7 @@ const WATCHED = new Set(["SCHEDULED", "JEOPARDY", "CONFIRMED"]);
  * exactly this reason.
  */
 export function jeopardyLabel(startsAt: number): string {
-  return `jeopardy:${startsAt}`;
+  return `jeopardy:${startsAt}`
 }
 
 /**
@@ -92,11 +92,8 @@ export function jeopardyLabel(startsAt: number): string {
  * the verdict itself to say which — an outcome per rule would be a second place
  * that has to know what the rules are.
  */
-export async function checkJeopardy(
-  env: Env,
-  target: ProjectionTarget,
-): Promise<JeopardyOutcome> {
-  const { session } = target;
+export async function checkJeopardy(env: Env, target: ProjectionTarget): Promise<JeopardyOutcome> {
+  const { session } = target
 
   /**
    * Cancelled, played, locked: none of these is a session waiting to find out
@@ -120,9 +117,9 @@ export async function checkJeopardy(
    * over a post already reading "Can't run as it stands". Catching exactly that
    * is why the clock runs this rule at all.
    */
-  if (!WATCHED.has(session.state)) return "not-waiting";
+  if (!WATCHED.has(session.state)) return 'not-waiting'
 
-  const quorum = quorumOf(target, await attendanceRows(env, session.id));
+  const quorum = quorumOf(target, await attendanceRows(env, session.id))
 
   /**
    * A campaign that never said what quorum is has not asked this question, and
@@ -135,11 +132,11 @@ export async function checkJeopardy(
    * a rostered campaign answer `no-quorum-set` to a session somebody had already
    * vetoed.
    */
-  if (quorum.rule === "quorum" && quorum.required === null) return "no-quorum-set";
+  if (quorum.rule === 'quorum' && quorum.required === null) return 'no-quorum-set'
   // #28's rule, now that CONFIRMED reaches the verdict: under a count, confirmed
   // is confirmed however few are in.
-  if (quorum.rule === "quorum" && session.state === "CONFIRMED") return "confirmed";
-  if (quorum.met) return "confirmed";
+  if (quorum.rule === 'quorum' && session.state === 'CONFIRMED') return 'confirmed'
+  if (quorum.met) return 'confirmed'
 
   /**
    * Guarded on the state this read saw.
@@ -155,7 +152,7 @@ export async function checkJeopardy(
    */
   await db(env)
     .update(schema.sessions)
-    .set({ state: "JEOPARDY", updatedAt: sql`(unixepoch())` })
+    .set({ state: 'JEOPARDY', updatedAt: sql`(unixepoch())` })
     .where(
       and(
         eq(schema.sessions.id, session.id),
@@ -175,12 +172,12 @@ export async function checkJeopardy(
          */
         inArray(
           schema.sessions.state,
-          quorum.rule === "unanimous"
-            ? ["SCHEDULED", "JEOPARDY", "CONFIRMED"]
-            : ["SCHEDULED", "JEOPARDY"],
-        ),
-      ),
-    );
+          quorum.rule === 'unanimous'
+            ? ['SCHEDULED', 'JEOPARDY', 'CONFIRMED']
+            : ['SCHEDULED', 'JEOPARDY']
+        )
+      )
+    )
 
-  return "in-jeopardy";
+  return 'in-jeopardy'
 }

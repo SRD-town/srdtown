@@ -1,21 +1,15 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
 import {
   googleFingerprint,
   locationOf,
   sessionTitle,
-  type ProjectionTarget,
-} from "../projection/target.ts";
-import {
-  find,
-  record,
-  retract,
-  standing,
-  type PublicationRef,
-} from "../projection/publications.ts";
-import { serviceAccountToken, type AccessToken } from "./auth.ts";
-import { eventIdFor } from "./event-id.ts";
+  type ProjectionTarget
+} from '../projection/target.ts'
+import { find, record, retract, standing, type PublicationRef } from '../projection/publications.ts'
+import { serviceAccountToken, type AccessToken } from './auth.ts'
+import { eventIdFor } from './event-id.ts'
 
 /**
  * The Google projection. Writes go to **Kith calendar and nowhere else** —
@@ -27,78 +21,78 @@ import { eventIdFor } from "./event-id.ts";
  * the session id — so a redelivered queue message lands on the same event and
  * there is no lookup to get wrong.
  */
-const API = "https://www.googleapis.com/calendar/v3";
+const API = 'https://www.googleapis.com/calendar/v3'
 
 /**
  * A service-account token has no refresh token behind it: there is nothing to
  * expire or re-consent, so the isolate can hold one for its lifetime and mint
  * another when it lapses.
  */
-let cached: AccessToken | undefined;
+let cached: AccessToken | undefined
 
 export async function accessToken(env: Env): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  if (cached && cached.expiresAt > now + 60) return cached.accessToken;
+  const now = Math.floor(Date.now() / 1000)
+  if (cached && cached.expiresAt > now + 60) return cached.accessToken
 
   cached = await serviceAccountToken({
     clientEmail: env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-    privateKey: env.GOOGLE_SERVICE_ACCOUNT_KEY,
-  });
-  return cached.accessToken;
+    privateKey: env.GOOGLE_SERVICE_ACCOUNT_KEY
+  })
+  return cached.accessToken
 }
 
 /** For tests, and for the day the service account's key is rotated. */
 export function clearTokenCache(): void {
-  cached = undefined;
+  cached = undefined
 }
 
 export class GoogleError extends Error {
-  readonly status: number;
+  readonly status: number
 
   constructor(status: number, message: string) {
-    super(message);
-    this.name = "GoogleError";
-    this.status = status;
+    super(message)
+    this.name = 'GoogleError'
+    this.status = status
   }
 }
 
 export async function projectGoogleEvent(
   env: Env,
   target: ProjectionTarget,
-  kind: "gcal.upsert" | "gcal.delete",
+  kind: 'gcal.upsert' | 'gcal.delete'
 ): Promise<void> {
-  const eventId = await eventIdFor(target.session.id);
+  const eventId = await eventIdFor(target.session.id)
   try {
-    if (kind === "gcal.delete") return await unproject(env, target, eventId);
-    return await upsert(env, target, eventId);
+    if (kind === 'gcal.delete') return await unproject(env, target, eventId)
+    return await upsert(env, target, eventId)
   } catch (error) {
     // The row is the record of what went wrong, next to the id it went wrong
     // on. The throw still stands, so the queue retries and the DLQ catches it —
     // and recording must never replace it, or the DLQ ends up naming D1 for a
     // failure that happened at Google.
     try {
-      await recordFailure(env, target.session.id, eventId, String(error));
+      await recordFailure(env, target.session.id, eventId, String(error))
     } catch (recordingFailed) {
-      console.error("could not record the projection failure", recordingFailed);
+      console.error('could not record the projection failure', recordingFailed)
     }
-    throw error;
+    throw error
   }
 }
 
 /** This session's entry in the ledger of what Kith has put into the world. */
 function refFor(sessionId: string): PublicationRef {
-  return { surface: "google", kind: "event", targetId: sessionId };
+  return { surface: 'google', kind: 'event', targetId: sessionId }
 }
 
 async function upsert(env: Env, target: ProjectionTarget, eventId: string): Promise<void> {
-  const { session } = target;
-  const fingerprint = await googleFingerprint(target);
+  const { session } = target
+  const fingerprint = await googleFingerprint(target)
 
   const link = await db(env)
     .select()
     .from(schema.calendarLinks)
     .where(eq(schema.calendarLinks.sessionId, session.id))
-    .get();
+    .get()
 
   // Unchanged since the last successful write: skip. Google's `updated` moves
   // on every write, and phase 7's return path has to tell Kith's own echo from
@@ -111,27 +105,27 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
   // nothing standing and leave the event on the calendar forever. Which is #73,
   // unfixed, for the only sessions that have it.
   if (link?.fingerprint === fingerprint) {
-    await ensureRecorded(env, session.id, eventId);
-    return;
+    await ensureRecorded(env, session.id, eventId)
+    return
   }
 
-  const body = eventBody(target, eventId, fingerprint);
+  const body = eventBody(target, eventId, fingerprint)
 
   try {
-    await googleFetch(env, `/calendars/${calendarId(env)}/events`, { method: "POST", body });
+    await googleFetch(env, `/calendars/${calendarId(env)}/events`, { method: 'POST', body })
   } catch (error) {
     // 409: the id is taken, which means it is taken by this same session's
     // event — the id is derived from the session id and nothing else.
-    if (!(error instanceof GoogleError && error.status === 409)) throw error;
+    if (!(error instanceof GoogleError && error.status === 409)) throw error
     await googleFetch(env, `/calendars/${calendarId(env)}/events/${eventId}`, {
-      method: "PUT",
-      body,
-    });
+      method: 'PUT',
+      body
+    })
   }
 
   // `calendar_links` cascades off `sessions`; the ledger does not. Both are
   // written, and only one of them still exists after the session row goes.
-  await record(env, refFor(session.id), eventId);
+  await record(env, refFor(session.id), eventId)
 
   await db(env)
     .insert(schema.calendarLinks)
@@ -140,27 +134,28 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
       gcalEventId: eventId,
       fingerprint,
       syncedAt: sql`(unixepoch())`,
-      lastError: null,
+      lastError: null
     })
     .onConflictDoUpdate({
       target: schema.calendarLinks.sessionId,
-      set: { gcalEventId: eventId, fingerprint, syncedAt: sql`(unixepoch())`, lastError: null },
-    });
+      set: { gcalEventId: eventId, fingerprint, syncedAt: sql`(unixepoch())`, lastError: null }
+    })
 }
 
 async function unproject(env: Env, target: ProjectionTarget, eventId: string): Promise<void> {
   try {
-    await googleFetch(env, `/calendars/${calendarId(env)}/events/${eventId}`, { method: "DELETE" });
+    await googleFetch(env, `/calendars/${calendarId(env)}/events/${eventId}`, { method: 'DELETE' })
   } catch (error) {
     // 404/410: already gone, which is the outcome asked for.
-    if (!(error instanceof GoogleError && (error.status === 404 || error.status === 410))) throw error;
+    if (!(error instanceof GoogleError && (error.status === 404 || error.status === 410)))
+      throw error
   }
 
-  await retract(env, refFor(target.session.id));
+  await retract(env, refFor(target.session.id))
 
   await db(env)
     .delete(schema.calendarLinks)
-    .where(eq(schema.calendarLinks.sessionId, target.session.id));
+    .where(eq(schema.calendarLinks.sessionId, target.session.id))
 }
 
 /**
@@ -171,9 +166,9 @@ async function unproject(env: Env, target: ProjectionTarget, eventId: string): P
 export function eventBody(
   target: ProjectionTarget,
   eventId: string,
-  fingerprint: string,
+  fingerprint: string
 ): Record<string, unknown> {
-  const { session } = target;
+  const { session } = target
   // The same helper the fingerprint and the Discord body read. Reading
   // `session.location` here instead left every game day's Google event with no
   // place on it — the venue lives on `game_days.venue`, and a day's session is
@@ -183,55 +178,55 @@ export function eventBody(
   // `updated` for a field the surface never showed. That is precisely the thing
   // `locationOf`'s own docstring says phase 7's return path must not have to
   // explain.
-  const location = locationOf(target);
+  const location = locationOf(target)
   return {
     id: eventId,
     summary: sessionTitle(target),
     ...(location ? { location } : {}),
-    start: { dateTime: isoOf(session.startsAt), timeZone: "UTC" },
-    end: { dateTime: isoOf(session.endsAt), timeZone: "UTC" },
+    start: { dateTime: isoOf(session.startsAt), timeZone: 'UTC' },
+    end: { dateTime: isoOf(session.endsAt), timeZone: 'UTC' },
     extendedProperties: {
       // Events written before the rename carry `orreySessionId` and
       // `orreyFingerprint` (Orrey is the product's old name) until Kith next
       // rewrites them; `sessionIdOf` reads both names.
-      private: { kithSessionId: session.id, kithFingerprint: fingerprint },
-    },
-  };
+      private: { kithSessionId: session.id, kithFingerprint: fingerprint }
+    }
+  }
 }
 
 async function recordFailure(
   env: Env,
   sessionId: string,
   eventId: string,
-  message: string,
+  message: string
 ): Promise<void> {
   await db(env)
     .insert(schema.calendarLinks)
     .values({ sessionId, gcalEventId: eventId, lastError: message })
-    .onConflictDoUpdate({ target: schema.calendarLinks.sessionId, set: { lastError: message } });
+    .onConflictDoUpdate({ target: schema.calendarLinks.sessionId, set: { lastError: message } })
 }
 
 async function googleFetch(
   env: Env,
   path: string,
-  init: { method: string; body?: unknown },
+  init: { method: string; body?: unknown }
 ): Promise<unknown> {
   const response = await fetch(`${API}${path}`, {
     method: init.method,
     headers: {
       authorization: `Bearer ${await accessToken(env)}`,
-      "content-type": "application/json",
+      'content-type': 'application/json'
     },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  });
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
+  })
 
   if (!response.ok) {
     throw new GoogleError(
       response.status,
-      `${init.method} ${path} -> ${response.status} ${await response.text()}`.trim(),
-    );
+      `${init.method} ${path} -> ${response.status} ${await response.text()}`.trim()
+    )
   }
-  return response.status === 204 ? undefined : await response.json();
+  return response.status === 204 ? undefined : await response.json()
 }
 
 /**
@@ -242,17 +237,17 @@ async function googleFetch(
  * therefore one place that could ever get it wrong.
  */
 export function watchCalendarId(env: Env): string {
-  return calendarId(env);
+  return calendarId(env)
 }
 
 /** The one calendar Kith writes to. Never a calendar id from anywhere else. */
 function calendarId(env: Env): string {
-  if (!env.GOOGLE_CALENDAR_ID) throw new Error("GOOGLE_CALENDAR_ID is not set");
-  return encodeURIComponent(env.GOOGLE_CALENDAR_ID);
+  if (!env.GOOGLE_CALENDAR_ID) throw new Error('GOOGLE_CALENDAR_ID is not set')
+  return encodeURIComponent(env.GOOGLE_CALENDAR_ID)
 }
 
 function isoOf(unixSeconds: number): string {
-  return new Date(unixSeconds * 1000).toISOString();
+  return new Date(unixSeconds * 1000).toISOString()
 }
 
 /**
@@ -263,18 +258,18 @@ function isoOf(unixSeconds: number): string {
  */
 export async function unprojectOrphanedEvent(env: Env, sessionId: string): Promise<void> {
   for (const row of await standing(env, sessionId)) {
-    if (row.surface !== "google" || !row.remoteId) continue;
+    if (row.surface !== 'google' || !row.remoteId) continue
 
     try {
       await googleFetch(env, `/calendars/${calendarId(env)}/events/${row.remoteId}`, {
-        method: "DELETE",
-      });
+        method: 'DELETE'
+      })
     } catch (error) {
       if (!(error instanceof GoogleError && (error.status === 404 || error.status === 410))) {
-        throw error;
+        throw error
       }
     }
-    await retract(env, { surface: "google", kind: "event", targetId: sessionId });
+    await retract(env, { surface: 'google', kind: 'event', targetId: sessionId })
   }
 }
 
@@ -285,10 +280,10 @@ export async function unprojectOrphanedEvent(env: Env, sessionId: string): Promi
  * a write.
  */
 async function ensureRecorded(env: Env, sessionId: string, eventId: string): Promise<void> {
-  const ref = refFor(sessionId);
-  const known = await find(env, ref);
-  if (known?.state === "published" && known.remoteId === eventId) return;
+  const ref = refFor(sessionId)
+  const known = await find(env, ref)
+  if (known?.state === 'published' && known.remoteId === eventId) return
   // A retraction is a decision, not a gap. Do not undo one by backfilling.
-  if (known?.state === "retracted") return;
-  await record(env, ref, eventId);
+  if (known?.state === 'retracted') return
+  await record(env, ref, eventId)
 }

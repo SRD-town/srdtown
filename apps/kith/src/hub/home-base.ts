@@ -1,15 +1,15 @@
-import { and, asc, desc, eq, inArray, lte, notInArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { circleOf } from "../circles/index.ts";
-import { agendaFor, type HubAgendaRow } from "./agenda.ts";
-import { linksFor, pagesFor, type PageSummary, type TableLink } from "./knowledge.ts";
-import { listingFor, type Listing } from "./listings.ts";
-import { isMemberOf, isPlayingIn } from "./membership.ts";
-import { personFrom, type Person } from "./people.ts";
-import { canAct, runsCircle, type Viewer } from "./visibility.ts";
-import { charactersFor, type CmsCharacter } from "../cms/content.ts";
-import { HOME_CIRCLE, circleOfCampaign } from "../circles/index.ts";
+import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { circleOf } from '../circles/index.ts'
+import { agendaFor, type HubAgendaRow } from './agenda.ts'
+import { linksFor, pagesFor, type PageSummary, type TableLink } from './knowledge.ts'
+import { listingFor, type Listing } from './listings.ts'
+import { isMemberOf, isPlayingIn } from './membership.ts'
+import { personFrom, type Person } from './people.ts'
+import { canAct, runsCircle, type Viewer } from './visibility.ts'
+import { charactersFor, type CmsCharacter } from '../cms/content.ts'
+import { HOME_CIRCLE, circleOfCampaign } from '../circles/index.ts'
 
 /**
  * Every game's home base, at `/games/<slug>`.
@@ -22,7 +22,7 @@ import { HOME_CIRCLE, circleOfCampaign } from "../circles/index.ts";
  */
 
 /** How far ahead a home base looks for sessions. */
-const HORIZON_DAYS = 120;
+const HORIZON_DAYS = 120
 
 /** One seat at a table: a person (when the viewer may see who) and who they play. */
 export interface Seat {
@@ -31,84 +31,84 @@ export interface Seat {
    * characters, not the people. A campaign's GM is always shown, as the listing's
    * lead already is.
    */
-  person: Person | null;
-  character: string | null;
+  person: Person | null
+  character: string | null
   /** The character's sheet: the player's own link, or the words table's. */
-  sheetUrl: string | null;
+  sheetUrl: string | null
   /** A few words about the character, as the player wrote them. */
-  description: string | null;
+  description: string | null
   /** This seat is the viewer's own, and its character theirs to write. */
-  mine: boolean;
-  role: "gm" | "player";
+  mine: boolean
+  role: 'gm' | 'player'
   /** `in` is on the table; `waitlisted` is queued behind capacity. */
-  state: "in" | "waitlisted";
+  state: 'in' | 'waitlisted'
 }
 
 export interface CampaignHome {
-  kind: "campaign";
-  slug: string;
-  listing: Listing;
-  member: boolean;
-  canEdit: boolean;
+  kind: 'campaign'
+  slug: string
+  listing: Listing
+  member: boolean
+  canEdit: boolean
   /** The roster once it runs; the signups while it forms. GMs first. */
-  roster: Seat[];
-  upcoming: HubAgendaRow[];
+  roster: Seat[]
+  upcoming: HubAgendaRow[]
   /**
    * The sessions already played, newest first, each with its episode name if
    * it has one. Empty signed out: the public page says nothing about when.
    * Signed in, it goes wherever the upcoming sessions already go.
    */
-  past: PastSession[];
+  past: PastSession[]
   /** The viewer may name past sessions: the table's GM, or an organiser. */
-  canName: boolean;
+  canName: boolean
   /** The viewer's own subscribable feed of this game; null signed out, or when the feed would refuse them. */
-  calendarUrl: string | null;
-  links: TableLink[];
-  pages: PageSummary[];
+  calendarUrl: string | null
+  links: TableLink[]
+  pages: PageSummary[]
 }
 
 /** One evening already played, as the game page lists it. */
 export interface PastSession {
-  sessionId: string;
+  sessionId: string
   /** Session number within the campaign, when it has one. Display only. */
-  number: number | null;
-  startsAt: number;
+  number: number | null
+  startsAt: number
   /** The episode's name, given afterwards. */
-  title: string | null;
+  title: string | null
 }
 
 /** Enough for years of a fortnightly game, without letting one page grow forever. */
-const PAST_LIMIT = 200;
+const PAST_LIMIT = 200
 
-export type HomeBase = CampaignHome;
+export type HomeBase = CampaignHome
 
 /** A card on the `/games` hub. */
 export interface GameSummary {
-  kind: "campaign";
-  slug: string;
-  name: string;
+  kind: 'campaign'
+  slug: string
+  name: string
   /** The campaign's state. */
-  state: string;
+  state: string
   /** "Daggerheart". */
-  label: string | null;
-  tagline: string | null;
+  label: string | null
+  tagline: string | null
   /** The longer description, in Markdown: what the slideshow shows under the tagline. */
-  pitch: string | null;
-  imageUrl: string | null;
+  pitch: string | null
+  imageUrl: string | null
   /** A campaign's logo, worn on its card over the image. */
-  logoUrl: string | null;
-  lead: Person | null;
+  logoUrl: string | null
+  lead: Person | null
   /** The game's theme: a link or uploaded file, played only when someone asks. */
-  soundUrl: string | null;
+  soundUrl: string | null
   /** How many players the roster holds. */
-  players: number;
-  capacity: number | null;
+  players: number
+  capacity: number | null
   /** Unix seconds of the next session, if one is on the calendar. */
-  next: number | null;
+  next: number | null
   /** The viewer is on it: roster or signup. */
-  mine: boolean;
+  mine: boolean
   /** Takes signups right now: a FORMING campaign. */
-  open: boolean;
+  open: boolean
 }
 
 export async function homeBase(
@@ -116,10 +116,10 @@ export async function homeBase(
   slug: string,
   viewer: Viewer,
   origin: string,
-  now = new Date(),
+  now = new Date()
 ): Promise<HomeBase | undefined> {
-  const campaign = await listingFor(env, "campaign", slug, viewer);
-  return campaign ? campaignHome(env, campaign, viewer, origin, now) : undefined;
+  const campaign = await listingFor(env, 'campaign', slug, viewer)
+  return campaign ? campaignHome(env, campaign, viewer, origin, now) : undefined
 }
 
 /**
@@ -127,16 +127,21 @@ export async function homeBase(
  * only to the players in it (`isPlayingIn`). Everyone else, organisers
  * included, gets no link.
  */
-async function calendarUrlFor(env: Env, viewer: Viewer, origin: string, id: string): Promise<string | null> {
-  if (!viewer.userId) return null;
-  if (!(await isPlayingIn(env, "campaign", id, viewer.userId))) return null;
+async function calendarUrlFor(
+  env: Env,
+  viewer: Viewer,
+  origin: string,
+  id: string
+): Promise<string | null> {
+  if (!viewer.userId) return null
+  if (!(await isPlayingIn(env, 'campaign', id, viewer.userId))) return null
   const holder = await db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
     .where(eq(schema.users.discordId, viewer.userId))
-    .get();
-  if (!holder) return null;
-  return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/campaign/${encodeURIComponent(id)}.ics`;
+    .get()
+  if (!holder) return null
+  return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/campaign/${encodeURIComponent(id)}.ics`
 }
 
 /**
@@ -146,29 +151,40 @@ async function calendarUrlFor(env: Env, viewer: Viewer, origin: string, id: stri
  * the role on `HOME_CIRCLE`'s campaigns.
  */
 async function mayName(env: Env, campaignId: string, viewer: Viewer): Promise<boolean> {
-  if (!viewer.userId) return false;
-  const circleId = await circleOfCampaign(env, campaignId);
-  if (runsCircle(viewer, circleId)) return true;
-  return canAct(env, viewer.userId, { circleId, campaignId, memberRoles: [] });
+  if (!viewer.userId) return false
+  const circleId = await circleOfCampaign(env, campaignId)
+  if (runsCircle(viewer, circleId)) return true
+  return canAct(env, viewer.userId, { circleId, campaignId, memberRoles: [] })
 }
 
-async function campaignHome(env: Env, listing: Listing, viewer: Viewer, origin: string, now: Date): Promise<CampaignHome> {
-  const member = await isMemberOf(env, "campaign", listing.id, viewer.userId);
-  const agenda = await agendaFor(env, viewer, "public", now, HORIZON_DAYS);
+async function campaignHome(
+  env: Env,
+  listing: Listing,
+  viewer: Viewer,
+  origin: string,
+  now: Date
+): Promise<CampaignHome> {
+  const member = await isMemberOf(env, 'campaign', listing.id, viewer.userId)
+  const agenda = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS)
   return {
-    kind: "campaign",
+    kind: 'campaign',
     slug: listing.id,
     listing,
     member,
     canEdit: runsCircle(viewer, listing.circle.id),
-    roster: await campaignRoster(env, listing, runsCircle(viewer, listing.circle.id) || member, viewer.userId),
-    upcoming: agenda.rows.filter((row) => row.campaignId === listing.id),
+    roster: await campaignRoster(
+      env,
+      listing,
+      runsCircle(viewer, listing.circle.id) || member,
+      viewer.userId
+    ),
+    upcoming: agenda.rows.filter(row => row.campaignId === listing.id),
     past: viewer.userId ? await pastSessions(env, listing.id, now) : [],
     canName: await mayName(env, listing.id, viewer),
     calendarUrl: await calendarUrlFor(env, viewer, origin, listing.id),
-    links: await linksFor(env, "campaign", listing.id, viewer, member, listing.circle.id),
-    pages: await pagesFor(env, "campaign", listing.id, viewer, member, listing.circle.id),
-  };
+    links: await linksFor(env, 'campaign', listing.id, viewer, member, listing.circle.id),
+    pages: await pagesFor(env, 'campaign', listing.id, viewer, member, listing.circle.id)
+  }
 }
 
 /**
@@ -177,120 +193,134 @@ async function campaignHome(env: Env, listing: Listing, viewer: Viewer, origin: 
  * has not yet marked PLAYED still counts once it has begun: the evening happened, and its GM may want to name it that night.
  */
 async function pastSessions(env: Env, campaignId: string, now: Date): Promise<PastSession[]> {
-  const nowUnix = Math.floor(now.getTime() / 1000);
+  const nowUnix = Math.floor(now.getTime() / 1000)
   return db(env)
     .select({
       sessionId: schema.sessions.id,
       number: schema.sessions.number,
       startsAt: schema.sessions.startsAt,
-      title: schema.sessions.title,
+      title: schema.sessions.title
     })
     .from(schema.sessions)
     .where(
       and(
         eq(schema.sessions.campaignId, campaignId),
-        notInArray(schema.sessions.state, ["CANCELLED", "JEOPARDY"]),
-        lte(schema.sessions.startsAt, nowUnix),
-      ),
+        notInArray(schema.sessions.state, ['CANCELLED', 'JEOPARDY']),
+        lte(schema.sessions.startsAt, nowUnix)
+      )
     )
     .orderBy(desc(schema.sessions.startsAt))
     .limit(PAST_LIMIT)
-    .all();
+    .all()
 }
 
 async function campaignRoster(
   env: Env,
   listing: Listing,
   showPeople: boolean,
-  viewerId: string | undefined,
+  viewerId: string | undefined
 ): Promise<Seat[]> {
-  const d = db(env);
+  const d = db(env)
   const members = await d
     .select({ member: schema.campaignMembers, user: schema.users })
     .from(schema.campaignMembers)
     .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
     .where(eq(schema.campaignMembers.campaignId, listing.id))
     .orderBy(asc(schema.campaignMembers.joinedAt))
-    .all();
+    .all()
   // A character is kept in the words table, per game and player (docs/CMS.md),
   // or by the player themselves on this page. Theirs wins once they've
   // written it; until then the CMS's wins over the name given at signup.
-  const characters = await charactersFor(env, listing.id);
-  const characterOf = (user: { discordId: string; username: string | null }, fallback: string | null) => {
+  const characters = await charactersFor(env, listing.id)
+  const characterOf = (
+    user: { discordId: string; username: string | null },
+    fallback: string | null
+  ) => {
     const c: CmsCharacter | undefined =
-      characters.get(user.discordId) ?? (user.username ? characters.get(user.username.toLowerCase()) : undefined);
-    return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null };
-  };
+      characters.get(user.discordId) ??
+      (user.username ? characters.get(user.username.toLowerCase()) : undefined)
+    return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null }
+  }
   // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
-  const seats: Seat[] = members.filter(({ member }) => member.ghost === 0).map(({ member, user }) => ({
-    person: showPeople || member.role === "gm" ? personFrom(user) : null,
-    ...(member.characterSetAt !== null
-      ? {
-          character: member.characterName,
-          sheetUrl: member.characterSheetUrl,
-          description: member.characterDescription,
-        }
-      : characterOf(user, member.characterName)),
-    mine: viewerId !== undefined && member.userId === viewerId && member.role === "player",
-    role: member.role,
-    state: "in",
-  }));
+  const seats: Seat[] = members
+    .filter(({ member }) => member.ghost === 0)
+    .map(({ member, user }) => ({
+      person: showPeople || member.role === 'gm' ? personFrom(user) : null,
+      ...(member.characterSetAt !== null
+        ? {
+            character: member.characterName,
+            sheetUrl: member.characterSheetUrl,
+            description: member.characterDescription
+          }
+        : characterOf(user, member.characterName)),
+      mine: viewerId !== undefined && member.userId === viewerId && member.role === 'player',
+      role: member.role,
+      state: 'in'
+    }))
 
   // While it forms, the people who have said they want in are the table so far.
-  if (listing.state === "FORMING") {
-    const onRoster = new Set(members.map((m) => m.member.userId));
+  if (listing.state === 'FORMING') {
+    const onRoster = new Set(members.map(m => m.member.userId))
     const claims = await d
       .select({ signup: schema.signups, user: schema.users })
       .from(schema.signups)
       .innerJoin(schema.users, eq(schema.signups.userId, schema.users.discordId))
       .where(
         and(
-          eq(schema.signups.targetType, "campaign_forming"),
+          eq(schema.signups.targetType, 'campaign_forming'),
           eq(schema.signups.targetId, listing.id),
-          inArray(schema.signups.state, ["in", "waitlisted"]),
-        ),
+          inArray(schema.signups.state, ['in', 'waitlisted'])
+        )
       )
       .orderBy(asc(schema.signups.createdAt))
-      .all();
+      .all()
     for (const { signup, user } of claims) {
-      if (onRoster.has(signup.userId)) continue;
+      if (onRoster.has(signup.userId)) continue
       seats.push({
         person: showPeople ? personFrom(user) : null,
         ...characterOf(user, signup.characterName),
         mine: false,
-        role: "player",
-        state: signup.state as Seat["state"],
-      });
+        role: 'player',
+        state: signup.state as Seat['state']
+      })
     }
   }
 
   // GMs first, then the table, then anyone queued.
-  const rank = (s: Seat) => (s.role === "gm" ? 0 : s.state === "in" ? 1 : 2);
-  return seats.sort((a, b) => rank(a) - rank(b));
+  const rank = (s: Seat) => (s.role === 'gm' ? 0 : s.state === 'in' ? 1 : 2)
+  return seats.sort((a, b) => rank(a) - rank(b))
 }
 
 /**
  * The hub: every campaign the viewer may see. Concluded campaigns come last so
  * their pages are still one click away.
  */
-export async function gamesFor(env: Env, viewer: Viewer, now = new Date(), circleId?: string): Promise<GameSummary[]> {
-  const d = db(env);
-  const agenda = await agendaFor(env, viewer, "public", now, HORIZON_DAYS);
-  const nextFor = (campaignId: string) => agenda.rows.find((r) => r.campaignId === campaignId)?.startsAt ?? null;
+export async function gamesFor(
+  env: Env,
+  viewer: Viewer,
+  now = new Date(),
+  circleId?: string
+): Promise<GameSummary[]> {
+  const d = db(env)
+  const agenda = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS)
+  const nextFor = (campaignId: string) =>
+    agenda.rows.find(r => r.campaignId === campaignId)?.startsAt ?? null
 
-  const out: GameSummary[] = [];
+  const out: GameSummary[] = []
   const campaignIds = await d
     .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId })
     .from(schema.campaigns)
     .orderBy(asc(schema.campaigns.name))
-    .all();
+    .all()
   // One circle's games, for its public page; every circle's otherwise.
-  for (const { id } of campaignIds.filter((row) => circleId === undefined || circleOf(row) === circleId)) {
-    const listing = await listingFor(env, "campaign", id, viewer);
-    if (!listing) continue;
-    const mine = listing.mine !== null || (await isMemberOf(env, "campaign", id, viewer.userId));
+  for (const { id } of campaignIds.filter(
+    row => circleId === undefined || circleOf(row) === circleId
+  )) {
+    const listing = await listingFor(env, 'campaign', id, viewer)
+    if (!listing) continue
+    const mine = listing.mine !== null || (await isMemberOf(env, 'campaign', id, viewer.userId))
     out.push({
-      kind: "campaign",
+      kind: 'campaign',
       slug: id,
       name: listing.name,
       state: listing.state,
@@ -305,10 +335,10 @@ export async function gamesFor(env: Env, viewer: Viewer, now = new Date(), circl
       capacity: listing.capacity,
       next: nextFor(id),
       mine,
-      open: listing.open,
-    });
+      open: listing.open
+    })
   }
 
-  const rank = (g: GameSummary) => (g.state === "CONCLUDED" ? 1 : 0);
-  return out.sort((a, b) => rank(a) - rank(b));
+  const rank = (g: GameSummary) => (g.state === 'CONCLUDED' ? 1 : 0)
+  return out.sort((a, b) => rank(a) - rank(b))
 }

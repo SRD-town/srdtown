@@ -1,14 +1,14 @@
-import { Link, useParams } from "@tanstack/react-router";
-import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from "../api.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { onDay, span, stamp } from "../format.ts";
-import { TableFrame } from "./TablePage.tsx";
+import { Link, useParams } from '@tanstack/react-router'
+import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from '../api.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { onDay, span, stamp } from '../format.ts'
+import { TableFrame } from './TablePage.tsx'
 
-const WAITING: Record<CampaignRecord["polls"][number]["waitingOn"], string> = {
-  responses: "Waiting for answers",
+const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
+  responses: 'Waiting for answers',
   gm: "Enough have answered, but the GM hasn't marked those dates",
-  organiser: "Ready: settle it from its post in Discord",
-};
+  organiser: 'Ready: settle it from its post in Discord'
+}
 
 /**
  * A table's Record tab: what it has played and who came, each member's
@@ -16,10 +16,10 @@ const WAITING: Record<CampaignRecord["polls"][number]["waitingOn"], string> = {
  * polls with the switch that lets them settle on their own.
  */
 export function RecordTab() {
-  const { id } = useParams({ from: "/shell/dashboard/tables/$id/record" });
-  const record = useCampaignRecord(id);
-  const edit = useCampaignEdit(id);
-  const data = record.data;
+  const { id } = useParams({ from: '/shell/dashboard/tables/$id/record' })
+  const record = useCampaignRecord(id)
+  const edit = useCampaignEdit(id)
+  const data = record.data
   return (
     <TableFrame id={id}>
       {record.isError ? (
@@ -40,26 +40,28 @@ export function RecordTab() {
                   type="checkbox"
                   checked={data.autoResolvePolls}
                   disabled={edit.isPending}
-                  onChange={(e) => edit.mutate({ autoResolvePolls: e.target.checked })}
-                />{" "}
+                  onChange={e => edit.mutate({ autoResolvePolls: e.target.checked })}
+                />{' '}
                 Settle them on their own, on a date the GM has marked
               </label>
               {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
               {data.polls.length === 0 ? <p className="muted">No date poll is open.</p> : null}
-              {data.polls.map((poll) => (
+              {data.polls.map(poll => (
                 <div key={poll.pollId} className="stack" style={{ gap: 6 }}>
                   <p>
                     <strong>{WAITING[poll.waitingOn]}</strong>
-                    {poll.closesAt ? <span className="muted"> · closes {stamp(poll.closesAt)}</span> : null}
+                    {poll.closesAt ? (
+                      <span className="muted"> · closes {stamp(poll.closesAt)}</span>
+                    ) : null}
                     {poll.postUrl ? (
                       <>
-                        {" · "}
+                        {' · '}
                         <a href={poll.postUrl}>Its post</a>
                       </>
                     ) : null}
                   </p>
                   <ul className="plan-list">
-                    {poll.dates.map((date) => (
+                    {poll.dates.map(date => (
                       <li key={date.startsAt}>
                         <span>
                           {stamp(date.startsAt)}
@@ -67,7 +69,11 @@ export function RecordTab() {
                         </span>
                         <span className="muted num">
                           {date.yes} of {poll.rosterSize} can
-                          {date.gmAvailable === true ? " · GM can" : date.gmAvailable === false ? " · GM hasn't said" : ""}
+                          {date.gmAvailable === true
+                            ? ' · GM can'
+                            : date.gmAvailable === false
+                              ? " · GM hasn't said"
+                              : ''}
                         </span>
                       </li>
                     ))}
@@ -83,13 +89,15 @@ export function RecordTab() {
             <div className="panel-body">
               {data.members.length ? (
                 <ul className="plan-list">
-                  {data.members.map((m) => (
+                  {data.members.map(m => (
                     <li key={m.userId}>
                       <strong>{m.name}</strong>
                       <span className="muted num">
                         Came to {m.attended} of {m.played}
-                        {m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ""}
-                        {m.noShowStreak > 1 ? ` · said in and didn't come the last ${m.noShowStreak}` : ""}
+                        {m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ''}
+                        {m.noShowStreak > 1
+                          ? ` · said in and didn't come the last ${m.noShowStreak}`
+                          : ''}
                       </span>
                     </li>
                   ))}
@@ -106,20 +114,23 @@ export function RecordTab() {
             <div className="panel-body">
               {data.sessions.length ? (
                 <ul className="plan-list">
-                  {data.sessions.map((s) => (
+                  {data.sessions.map(s => (
                     <li key={s.sessionId}>
-                      <Link to="/tables/$id/sessions/$sessionId" params={{ id, sessionId: s.sessionId }}>
-                        <strong>{s.number !== null ? `Session ${s.number}` : "A session"}</strong>
+                      <Link
+                        to="/tables/$id/sessions/$sessionId"
+                        params={{ id, sessionId: s.sessionId }}
+                      >
+                        <strong>{s.number !== null ? `Session ${s.number}` : 'A session'}</strong>
                       </Link>
                       <span className="muted num">
-                        {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ""}
-                        {s.unrecorded ? `, ${s.unrecorded} not written down` : ""}
+                        {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ''}
+                        {s.unrecorded ? `, ${s.unrecorded} not written down` : ''}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted">{data.note ?? "Nothing played yet."}</p>
+                <p className="muted">{data.note ?? 'Nothing played yet.'}</p>
               )}
               <p className="muted">{scheduleLine(data.schedule)}</p>
             </div>
@@ -127,18 +138,18 @@ export function RecordTab() {
         </>
       ) : null}
     </TableFrame>
-  );
+  )
 }
 
 /** How its sessions have moved and confirmed, each number beside what it counts. */
-function scheduleLine(schedule: CampaignRecord["schedule"]): string {
-  const most = schedule.mostRescheduled;
+function scheduleLine(schedule: CampaignRecord['schedule']): string {
+  const most = schedule.mostRescheduled
   const moved = most
-    ? `Moved most: ${most.number === null ? "one session" : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? "time" : "times"}.`
-    : "Nothing has been moved.";
+    ? `Moved most: ${most.number === null ? 'one session' : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
+    : 'Nothing has been moved.'
   const lead =
     schedule.averageLeadSeconds === null
-      ? "No session has confirmed yet."
-      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they're made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? "session" : "sessions"}.`;
-  return `${moved} ${lead}`;
+      ? 'No session has confirmed yet.'
+      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they're made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? 'session' : 'sessions'}.`
+  return `${moved} ${lead}`
 }

@@ -12,13 +12,13 @@
  * the id. The point is collision resistance across the handful of polls a guild
  * opens in a year, and sixty random bits is far past that.
  */
-const ALPHABET = "0123456789abcdefghijklmnopqrstuv";
+const ALPHABET = '0123456789abcdefghijklmnopqrstuv'
 
-export const ID_LENGTH = 12;
+export const ID_LENGTH = 12
 
 export function mintId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
-  let out = "";
-  for (const byte of bytes) out += ALPHABET[byte & 31];
-  return out;
+  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
+  let out = ''
+  for (const byte of bytes) out += ALPHABET[byte & 31]
+  return out
 }

@@ -6,7 +6,7 @@ For every coding agent. Instructions only: history is in git.
 
 A Bun workspace that publishes the Kith.town kit as `@kithtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `kithtown` (`packages/kithtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter kithtown exports`.
 
-It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published, keeps vitest and its own style, and Biome skips it for now. Packages never import an app.
+It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published and keeps vitest; Biome covers it like the rest. Packages never import an app.
 
 ## Never
 

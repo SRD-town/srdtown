@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID } from "../db/schema.ts";
+import { and, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 
 /**
  * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, and nothing else.
@@ -20,34 +20,34 @@ import { FIRST_CIRCLE_ID } from "../db/schema.ts";
  *   back is a new campaign with its own numbering, which is the honest thing for
  *   `first_session_number` to describe.
  */
-export type CampaignState = (typeof schema.campaigns.$inferSelect)["state"];
+export type CampaignState = (typeof schema.campaigns.$inferSelect)['state']
 
 const EDGES: Record<CampaignState, readonly CampaignState[]> = {
-  FORMING: ["RUNNING"],
-  RUNNING: ["HIATUS", "CONCLUDED"],
-  HIATUS: ["RUNNING", "CONCLUDED"],
-  CONCLUDED: [],
-};
+  FORMING: ['RUNNING'],
+  RUNNING: ['HIATUS', 'CONCLUDED'],
+  HIATUS: ['RUNNING', 'CONCLUDED'],
+  CONCLUDED: []
+}
 
 export class IllegalTransition extends Error {
-  readonly from: CampaignState;
-  readonly to: CampaignState;
+  readonly from: CampaignState
+  readonly to: CampaignState
 
   constructor(campaignId: string, from: CampaignState, to: CampaignState) {
-    super(`campaign ${campaignId} cannot go ${from} → ${to}`);
-    this.name = "IllegalTransition";
-    this.from = from;
-    this.to = to;
+    super(`campaign ${campaignId} cannot go ${from} → ${to}`)
+    this.name = 'IllegalTransition'
+    this.from = from
+    this.to = to
   }
 }
 
 export interface TransitionResult {
-  from: CampaignState;
-  to: CampaignState;
+  from: CampaignState
+  to: CampaignState
   /** False when the campaign was already there: nothing written, nothing logged. */
-  changed: boolean;
+  changed: boolean
   /** Signups turned into roster members by this transition. */
-  membersAdded: number;
+  membersAdded: number
 }
 
 /**
@@ -59,66 +59,66 @@ export async function transition(
   env: Env,
   campaignId: string,
   to: CampaignState,
-  actor: string | null = null,
+  actor: string | null = null
 ): Promise<TransitionResult> {
-  const d = db(env);
+  const d = db(env)
   const campaign = await d
     .select()
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
+    .get()
 
-  if (!campaign) throw new Error(`no campaign ${campaignId}`);
-  const from = campaign.state;
+  if (!campaign) throw new Error(`no campaign ${campaignId}`)
+  const from = campaign.state
 
   // Already there. A double-click is not an error, and it is not history either:
   // an audit row saying RUNNING → RUNNING is noise in the one log that has to
   // stay readable.
-  if (from === to) return { from, to, changed: false, membersAdded: 0 };
+  if (from === to) return { from, to, changed: false, membersAdded: 0 }
 
-  if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to);
+  if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to)
 
   // Read outside the batch, write inside it. The conversion is expressible as an
   // INSERT … SELECT, but not through this query builder, and the thing that has
   // to be atomic is the write: a roster half-converted by a crash is worse than
   // one read a moment before it was written.
-  const joining = to === "RUNNING" && from === "FORMING" ? await accepted(env, campaignId) : [];
+  const joining = to === 'RUNNING' && from === 'FORMING' ? await accepted(env, campaignId) : []
 
   const moved = d
     .update(schema.campaigns)
     .set({ state: to, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.campaigns.id, campaignId));
+    .where(eq(schema.campaigns.id, campaignId))
 
   const logged = d.insert(schema.auditLog).values({
     id: crypto.randomUUID(),
     actorUserId: actor,
-    action: "campaign.transition",
-    targetType: "campaign",
+    action: 'campaign.transition',
+    targetType: 'campaign',
     targetId: campaignId,
-    detail: { before: from, after: to, membersAdded: joining.length },
-  });
+    detail: { before: from, after: to, membersAdded: joining.length }
+  })
 
   if (joining.length === 0) {
-    await d.batch([moved, logged]);
+    await d.batch([moved, logged])
   } else {
     const enrolled = d
       .insert(schema.campaignMembers)
       .values(
-        joining.map((signup) => ({
+        joining.map(signup => ({
           campaignId,
           userId: signup.userId,
-          role: "player" as const,
-          characterName: signup.characterName,
-        })),
+          role: 'player' as const,
+          characterName: signup.characterName
+        }))
       )
       // Somebody already on the roster stays as they are — including a GM put
       // there by hand before the campaign started.
-      .onConflictDoNothing();
+      .onConflictDoNothing()
 
-    await d.batch([moved, enrolled, logged]);
+    await d.batch([moved, enrolled, logged])
   }
 
-  return { from, to, changed: true, membersAdded: joining.length };
+  return { from, to, changed: true, membersAdded: joining.length }
 }
 
 /**
@@ -130,14 +130,14 @@ function accepted(env: Env, campaignId: string) {
   return db(env)
     .select({
       userId: schema.signups.userId,
-      characterName: schema.signups.characterName,
+      characterName: schema.signups.characterName
     })
     .from(schema.signups)
     .where(
       and(
-        eq(schema.signups.targetType, "campaign_forming"),
+        eq(schema.signups.targetType, 'campaign_forming'),
         eq(schema.signups.targetId, campaignId),
-        eq(schema.signups.state, "in"),
+        eq(schema.signups.state, 'in'),
         // Somebody still waiting to be let into the server (or turned away)
         // holds a place, not a seat on the roster: a roster member who can't
         // see Discord would count as "in" every week under the unanimous rule.
@@ -145,13 +145,13 @@ function accepted(env: Env, campaignId: string) {
         sql`NOT EXISTS (SELECT 1 FROM ${schema.serverRequests}
           WHERE ${schema.serverRequests.userId} = ${schema.signups.userId}
             AND ${schema.serverRequests.circleId} = (SELECT coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaignId})
-            AND ${schema.serverRequests.state} IN ('pending', 'declined'))`,
-      ),
+            AND ${schema.serverRequests.state} IN ('pending', 'declined'))`
+      )
     )
-    .all();
+    .all()
 }
 
 /** Whether a campaign is still taking signups. Only FORMING ever is. */
 export function isForming(campaign: { state: CampaignState }): boolean {
-  return campaign.state === "FORMING";
+  return campaign.state === 'FORMING'
 }

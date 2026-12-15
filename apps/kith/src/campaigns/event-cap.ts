@@ -1,7 +1,11 @@
-import { and, asc, eq, gte, isNotNull, ne } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { enqueueProjection, enqueueUnprojection, type ProjectionSurface } from "../projection/outbox.ts";
+import { and, asc, eq, gte, isNotNull, ne } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import {
+  enqueueProjection,
+  enqueueUnprojection,
+  type ProjectionSurface
+} from '../projection/outbox.ts'
 
 /**
  * Discord's horizon is two upcoming events per campaign. D1 and Google run as
@@ -18,7 +22,7 @@ import { enqueueProjection, enqueueUnprojection, type ProjectionSurface } from "
  * keep the calendar short. Somebody subscribing to the Kith calendar wants to
  * see October.
  */
-export const DISCORD_EVENT_HORIZON = 2;
+export const DISCORD_EVENT_HORIZON = 2
 
 /**
  * Which surfaces this session should be published to. Google always; Discord
@@ -29,18 +33,18 @@ export const DISCORD_EVENT_HORIZON = 2;
 export async function surfacesFor(
   env: Env,
   sessionId: string,
-  now: Date,
+  now: Date
 ): Promise<ProjectionSurface[]> {
   const session = await db(env)
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
+    .get()
 
-  if (!session?.campaignId) return ["discord", "google"];
+  if (!session?.campaignId) return ['discord', 'google']
 
-  const nearest = await upcoming(env, session.campaignId, now, DISCORD_EVENT_HORIZON);
-  return nearest.some((row) => row.id === sessionId) ? ["discord", "google"] : ["google"];
+  const nearest = await upcoming(env, session.campaignId, now, DISCORD_EVENT_HORIZON)
+  return nearest.some(row => row.id === sessionId) ? ['discord', 'google'] : ['google']
 }
 
 /**
@@ -54,11 +58,11 @@ export async function surfacesFor(
  * to write what is already written.
  */
 export async function enforceEventCap(env: Env, campaignId: string, now: Date): Promise<void> {
-  const nearest = await upcoming(env, campaignId, now, DISCORD_EVENT_HORIZON);
-  const inside = new Set(nearest.map((row) => row.id));
+  const nearest = await upcoming(env, campaignId, now, DISCORD_EVENT_HORIZON)
+  const inside = new Set(nearest.map(row => row.id))
 
   for (const row of nearest) {
-    if (!row.discordEventId) await enqueueProjection(env, row.id, ["discord"]);
+    if (!row.discordEventId) await enqueueProjection(env, row.id, ['discord'])
   }
 
   // Anything still holding an event that is no longer one of the next two. Past
@@ -71,13 +75,13 @@ export async function enforceEventCap(env: Env, campaignId: string, now: Date): 
       and(
         eq(schema.sessions.campaignId, campaignId),
         gte(schema.sessions.startsAt, Math.floor(now.getTime() / 1000)),
-        isNotNull(schema.sessions.discordEventId),
-      ),
+        isNotNull(schema.sessions.discordEventId)
+      )
     )
-    .all();
+    .all()
 
   for (const row of overflow) {
-    if (!inside.has(row.id)) await enqueueUnprojection(env, row.id, ["discord"]);
+    if (!inside.has(row.id)) await enqueueUnprojection(env, row.id, ['discord'])
   }
 }
 
@@ -90,10 +94,10 @@ function upcoming(env: Env, campaignId: string, now: Date, limit: number) {
         eq(schema.sessions.campaignId, campaignId),
         gte(schema.sessions.startsAt, Math.floor(now.getTime() / 1000)),
         // A cancelled session is not one of the next two: it is not happening.
-        ne(schema.sessions.state, "CANCELLED"),
-      ),
+        ne(schema.sessions.state, 'CANCELLED')
+      )
     )
     .orderBy(asc(schema.sessions.startsAt))
     .limit(limit)
-    .all();
+    .all()
 }

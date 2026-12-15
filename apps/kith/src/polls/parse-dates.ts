@@ -1,4 +1,4 @@
-import { instantOf } from "../campaigns/recurrence.ts";
+import { instantOf } from '../campaigns/recurrence.ts'
 
 /**
  * One date per line.
@@ -21,60 +21,60 @@ import { instantOf } from "../campaigns/recurrence.ts";
  * them, and answering "3 of your 4 dates were fine" while silently dropping the
  * fourth is how a poll ends up missing the date everybody wanted.
  */
-export const MAX_DATES = 10;
+export const MAX_DATES = 10
 
 export interface ParsedDate {
-  startsAt: number;
-  endsAt: number;
+  startsAt: number
+  endsAt: number
   /** The line it came from, so a confirmation can quote what was understood. */
-  source: string;
+  source: string
 }
 
 export type ParseResult =
   | { ok: true; dates: ParsedDate[] }
-  | { ok: false; unreadable: string[]; tooMany?: number };
+  | { ok: false; unreadable: string[]; tooMany?: number }
 
 export function parseDates({
   text,
   timeZone,
   durationSeconds,
-  now,
+  now
 }: {
-  text: string;
-  timeZone: string;
+  text: string
+  timeZone: string
   /** Copied from whatever the poll is about — a session keeps its own length. */
-  durationSeconds: number;
+  durationSeconds: number
   /** What a line with no year means. */
-  now: Date;
+  now: Date
 }): ParseResult {
   // Blank lines are how people space a list out. They are not an answer and not
   // an error.
   const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.length > 0)
 
   if (lines.length > MAX_DATES) {
-    return { ok: false, unreadable: [], tooMany: lines.length };
+    return { ok: false, unreadable: [], tooMany: lines.length }
   }
 
-  const dates: ParsedDate[] = [];
-  const unreadable: string[] = [];
+  const dates: ParsedDate[] = []
+  const unreadable: string[] = []
 
   for (const line of lines) {
-    const wall = readLine(line, now, timeZone);
+    const wall = readLine(line, now, timeZone)
     if (!wall) {
-      unreadable.push(line);
-      continue;
+      unreadable.push(line)
+      continue
     }
-    const startsAt = instantOf(wall, timeZone);
-    dates.push({ startsAt, endsAt: startsAt + durationSeconds, source: line });
+    const startsAt = instantOf(wall, timeZone)
+    dates.push({ startsAt, endsAt: startsAt + durationSeconds, source: line })
   }
 
   // All or nothing. Nine good dates and one typo should not cost somebody the
   // nine — they get the typo back and resubmit the lot.
-  if (unreadable.length > 0) return { ok: false, unreadable };
-  return { ok: true, dates };
+  if (unreadable.length > 0) return { ok: false, unreadable }
+  return { ok: true, dates }
 }
 
 /**
@@ -94,85 +94,80 @@ export function parseDates({
  * months in the past.
  */
 function readLine(line: string, now: Date, timeZone: string) {
-  const time = readTime(line);
-  if (!time) return undefined;
+  const time = readTime(line)
+  if (!time) return undefined
 
-  const rest = line.slice(0, time.index).trim();
-  const date = readDate(rest, now, timeZone);
-  if (!date) return undefined;
+  const rest = line.slice(0, time.index).trim()
+  const date = readDate(rest, now, timeZone)
+  if (!date) return undefined
 
-  return { ...date, hour: time.hour, minute: time.minute, second: 0 };
+  return { ...date, hour: time.hour, minute: time.minute, second: 0 }
 }
 
 /** `19:00`, `7pm`, `7.30pm` — always at the end of the line. */
 function readTime(line: string) {
-  const match = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*$/i.exec(line);
-  if (!match) return undefined;
+  const match = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*$/i.exec(line)
+  if (!match) return undefined
 
-  let hour = Number(match[1]);
-  const minute = Number(match[2] ?? 0);
-  const meridiem = match[3]?.toLowerCase();
+  let hour = Number(match[1])
+  const minute = Number(match[2] ?? 0)
+  const meridiem = match[3]?.toLowerCase()
 
-  if (minute > 59) return undefined;
+  if (minute > 59) return undefined
   if (meridiem) {
-    if (hour < 1 || hour > 12) return undefined;
-    if (meridiem === "pm" && hour !== 12) hour += 12;
-    if (meridiem === "am" && hour === 12) hour = 0;
+    if (hour < 1 || hour > 12) return undefined
+    if (meridiem === 'pm' && hour !== 12) hour += 12
+    if (meridiem === 'am' && hour === 12) hour = 0
   } else if (hour > 23) {
-    return undefined;
+    return undefined
   } else if (!match[2]) {
     // A bare number with no colon and no am/pm is not a time anybody meant to
     // write. "1 Oct 7" could be seven in the morning or a typo, and guessing is
     // how a poll lands twelve hours out.
-    return undefined;
+    return undefined
   }
 
-  return { hour, minute, index: match.index };
+  return { hour, minute, index: match.index }
 }
 
-const MONTHS = [
-  "jan", "feb", "mar", "apr", "may", "jun",
-  "jul", "aug", "sep", "oct", "nov", "dec",
-];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 function readDate(text: string, now: Date, timeZone: string) {
   // An ISO date says everything, including the year.
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
   if (iso) {
-    return realDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    return realDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   }
 
   // `1 Oct`, `Oct 1`, `Thu 3 Dec`, optionally with a year. A leading weekday is
   // read and thrown away: it is how people write dates, and checking it against
   // the date would mean refusing a line over a detail Kith can compute.
-  const stripped = text.replace(/^[a-z]{3,9}[,.]?\s+/i, (match) =>
-    MONTHS.includes(match.trim().slice(0, 3).toLowerCase()) ? match : "",
-  );
+  const stripped = text.replace(/^[a-z]{3,9}[,.]?\s+/i, match =>
+    MONTHS.includes(match.trim().slice(0, 3).toLowerCase()) ? match : ''
+  )
 
-  const dayFirst = /^(\d{1,2})\s+([a-z]{3,9})\.?(?:\s+(\d{4}))?$/i.exec(stripped);
-  const monthFirst = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:\s+(\d{4}))?$/i.exec(stripped);
+  const dayFirst = /^(\d{1,2})\s+([a-z]{3,9})\.?(?:\s+(\d{4}))?$/i.exec(stripped)
+  const monthFirst = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:\s+(\d{4}))?$/i.exec(stripped)
 
   const parts = dayFirst
-    ? { day: Number(dayFirst[1]), month: dayFirst[2] ?? "", year: dayFirst[3] }
+    ? { day: Number(dayFirst[1]), month: dayFirst[2] ?? '', year: dayFirst[3] }
     : monthFirst
-      ? { day: Number(monthFirst[2]), month: monthFirst[1] ?? "", year: monthFirst[3] }
-      : undefined;
-  if (!parts) return undefined;
+      ? { day: Number(monthFirst[2]), month: monthFirst[1] ?? '', year: monthFirst[3] }
+      : undefined
+  if (!parts) return undefined
 
-  const month = MONTHS.indexOf(parts.month.slice(0, 3).toLowerCase()) + 1;
-  if (month === 0) return undefined;
-  if (parts.day < 1 || parts.day > 31) return undefined;
+  const month = MONTHS.indexOf(parts.month.slice(0, 3).toLowerCase()) + 1
+  if (month === 0) return undefined
+  if (parts.day < 1 || parts.day > 31) return undefined
 
-  if (parts.year) return realDate(Number(parts.year), month, parts.day);
+  if (parts.year) return realDate(Number(parts.year), month, parts.day)
 
   // No year: the next time this date comes round, read in the guild's zone
   // rather than the server's.
-  const here = wallYearAndMonth(now, timeZone);
+  const here = wallYearAndMonth(now, timeZone)
   const year =
-    month < here.month || (month === here.month && parts.day < here.day)
-      ? here.year + 1
-      : here.year;
-  return realDate(year, month, parts.day);
+    month < here.month || (month === here.month && parts.day < here.day) ? here.year + 1 : here.year
+  return realDate(year, month, parts.day)
 }
 
 /**
@@ -191,19 +186,19 @@ function readDate(text: string, now: Date, timeZone: string) {
  * which already hands the line back verbatim.
  */
 function realDate(year: number, month: number, day: number) {
-  const when = new Date(Date.UTC(year, month - 1, day));
+  const when = new Date(Date.UTC(year, month - 1, day))
   const same =
-    when.getUTCFullYear() === year && when.getUTCMonth() + 1 === month && when.getUTCDate() === day;
-  return same ? { year, month, day } : undefined;
+    when.getUTCFullYear() === year && when.getUTCMonth() + 1 === month && when.getUTCDate() === day
+  return same ? { year, month, day } : undefined
 }
 
 function wallYearAndMonth(now: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
-  return { year: read("year"), month: read("month"), day: read("day") };
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(now)
+  const read = (type: string) => Number(parts.find(part => part.type === type)?.value ?? '0')
+  return { year: read('year'), month: read('month'), day: read('day') }
 }

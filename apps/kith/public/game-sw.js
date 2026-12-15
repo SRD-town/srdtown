@@ -16,114 +16,140 @@
  *
  * Only GETs on this origin are touched. Nothing is ever written offline.
  */
-const VERSION = 2;
-const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
-const CACHE = `kith-game:${SCOPE}:v${VERSION}`;
+const VERSION = 2
+const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, '')
+const CACHE = `kith-game:${SCOPE}:v${VERSION}`
 
 /** Exactly this game: the scope is a string prefix, so `/games/root` would also match `/games/root-two`. */
-const inGame = (path) => path === SCOPE || path.startsWith(`${SCOPE}/`);
+const inGame = path => path === SCOPE || path.startsWith(`${SCOPE}/`)
 /** The site's views (src/api/v1/site.ts): the only API answers kept for offline. */
-const SITE_VIEWS = ["/api/v1/session", "/api/v1/listings", "/api/v1/tables/", "/api/v1/games", "/api/v1/copy", "/api/v1/homes", "/api/v1/agenda"];
-const siteView = (path) => SITE_VIEWS.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`));
-const immutable = (path) => path.startsWith("/assets/") || path.startsWith("/media/");
+const SITE_VIEWS = [
+  '/api/v1/session',
+  '/api/v1/listings',
+  '/api/v1/tables/',
+  '/api/v1/games',
+  '/api/v1/copy',
+  '/api/v1/homes',
+  '/api/v1/agenda'
+]
+const siteView = path =>
+  SITE_VIEWS.some(p => path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`))
+const immutable = path => path.startsWith('/assets/') || path.startsWith('/media/')
 
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  self.skipWaiting()
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.add(new Request(SCOPE, { credentials: "include" })))
-      .catch(() => undefined),
-  );
-});
+      .then(cache => cache.add(new Request(SCOPE, { credentials: 'include' })))
+      .catch(() => undefined)
+  )
+})
 
-self.addEventListener("activate", (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
     (async () => {
-      const mine = `kith-game:${SCOPE}:`;
+      const mine = `kith-game:${SCOPE}:`
       for (const name of await caches.keys()) {
-        if (name.startsWith(mine) && name !== CACHE) await caches.delete(name);
+        if (name.startsWith(mine) && name !== CACHE) await caches.delete(name)
       }
-      await self.clients.claim();
-    })(),
-  );
-});
+      await self.clients.claim()
+    })()
+  )
+})
 
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+self.addEventListener('fetch', event => {
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
 
-  if (request.mode === "navigate") {
-    if (inGame(url.pathname)) event.respondWith(page(request));
-    return;
+  if (request.mode === 'navigate') {
+    if (inGame(url.pathname)) event.respondWith(page(request))
+    return
   }
-  if (immutable(url.pathname)) return event.respondWith(cacheFirst(request));
-  if (siteView(url.pathname)) return event.respondWith(networkFirst(request, url));
-});
+  if (immutable(url.pathname)) return event.respondWith(cacheFirst(request))
+  if (siteView(url.pathname)) return event.respondWith(networkFirst(request, url))
+})
 
 async function page(request) {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE)
   try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
+    const response = await fetch(request)
+    if (response.ok) await cache.put(request, response.clone())
+    return response
   } catch {
-    return (await cache.match(request, { ignoreSearch: true })) ?? (await cache.match(SCOPE)) ?? offline();
+    return (
+      (await cache.match(request, { ignoreSearch: true })) ??
+      (await cache.match(SCOPE)) ??
+      offline()
+    )
   }
 }
 
 async function cacheFirst(request) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
-  if (hit) return hit;
-  const response = await fetch(request);
+  const cache = await caches.open(CACHE)
+  const hit = await cache.match(request)
+  if (hit) return hit
+  const response = await fetch(request)
   // Only what the server says never changes: a game icon's stand-in is briefly
   // cached so the real cut replaces it, and must not be kept here for good.
-  if (response.ok && (request.url.includes("/assets/") || /immutable/.test(response.headers.get("cache-control") ?? ""))) {
-    await cache.put(request, response.clone());
+  if (
+    response.ok &&
+    (request.url.includes('/assets/') ||
+      /immutable/.test(response.headers.get('cache-control') ?? ''))
+  ) {
+    await cache.put(request, response.clone())
   }
-  return response;
+  return response
 }
 
 async function networkFirst(request, url) {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE)
   try {
-    const response = await fetch(request);
+    const response = await fetch(request)
     if (response.ok) {
       // Signed out, or somebody else signed in, since the last answer: nothing seen as them may be shown offline afterwards.
-      if (url.pathname === "/api/v1/session" && (await whoIs(await cache.match(request))) !== (await whoIs(response.clone()))) {
-        await forgetApi(cache);
+      if (
+        url.pathname === '/api/v1/session' &&
+        (await whoIs(await cache.match(request))) !== (await whoIs(response.clone()))
+      ) {
+        await forgetApi(cache)
       }
-      await cache.put(request, response.clone());
+      await cache.put(request, response.clone())
     }
-    return response;
+    return response
   } catch {
-    return (await cache.match(request)) ?? Response.json({ error: "You're offline, and Kith has no copy of this yet." }, { status: 503 });
+    return (
+      (await cache.match(request)) ??
+      Response.json({ error: "You're offline, and Kith has no copy of this yet." }, { status: 503 })
+    )
   }
 }
 
 /** Who a `/session` answer says is signed in, or null. */
 async function whoIs(response) {
-  if (!response) return null;
+  if (!response) return null
   try {
-    const body = await response.json();
-    return body.signedIn === true ? (body.user?.id ?? null) : null;
+    const body = await response.json()
+    return body.signedIn === true ? (body.user?.id ?? null) : null
   } catch {
-    return null;
+    return null
   }
 }
 
 async function forgetApi(cache) {
   for (const key of await cache.keys()) {
-    if (new URL(key.url).pathname.startsWith("/api/v1/")) await cache.delete(key);
+    if (new URL(key.url).pathname.startsWith('/api/v1/')) await cache.delete(key)
   }
 }
 
 function offline() {
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#211d1b;color:#f4eee8;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:16px;text-align:center}a{color:#ffb38a}</style></head>
-<body><main><h1>You're offline</h1><p>This game will be here when you're back online.</p><p><a href="${SCOPE}">Try again</a></p></main></body></html>`;
-  return new Response(body, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+<body><main><h1>You're offline</h1><p>This game will be here when you're back online.</p><p><a href="${SCOPE}">Try again</a></p></main></body></html>`
+  return new Response(body, {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+  })
 }

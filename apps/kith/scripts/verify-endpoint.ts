@@ -10,50 +10,59 @@
  * application's public key. That half is covered by the tests in workerd
  * (test/interactions.test.ts) and by Discord's own validation on save.
  */
-export {};
+export {}
 
-const base = process.argv[2]?.replace(/\/$/, "");
+const base = process.argv[2]?.replace(/\/$/, '')
 if (!base) {
-  console.error("Usage: verify-endpoint.ts <worker-origin>");
-  process.exit(1);
+  console.error('Usage: verify-endpoint.ts <worker-origin>')
+  process.exit(1)
 }
 
-let failed = false;
-const check = (label: string, ok: boolean, detail = "") => {
-  console.log(`${ok ? "ok  " : "FAIL"} ${label}${detail ? `  (${detail})` : ""}`);
-  if (!ok) failed = true;
-};
+let failed = false
+const check = (label: string, ok: boolean, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${detail ? `  (${detail})` : ''}`)
+  if (!ok) failed = true
+}
 
-const health = await fetch(`${base}/healthz`);
-const healthBody = (await health.json().catch(() => ({}))) as { ok?: boolean; environment?: string };
-check("GET /healthz is 200", health.status === 200, `environment=${healthBody.environment}`);
+const health = await fetch(`${base}/healthz`)
+const healthBody = (await health.json().catch(() => ({}))) as { ok?: boolean; environment?: string }
+check('GET /healthz is 200', health.status === 200, `environment=${healthBody.environment}`)
 
-const body = JSON.stringify({ type: 1 });
-const timestamp = String(Math.floor(Date.now() / 1000));
+const body = JSON.stringify({ type: 1 })
+const timestamp = String(Math.floor(Date.now() / 1000))
 
 const unsigned = await fetch(`${base}/interactions`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body,
-});
-check("POST /interactions without signature headers is 401", unsigned.status === 401, `${unsigned.status}`);
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body
+})
+check(
+  'POST /interactions without signature headers is 401',
+  unsigned.status === 401,
+  `${unsigned.status}`
+)
 
 const badSig = await fetch(`${base}/interactions`, {
-  method: "POST",
+  method: 'POST',
   headers: {
-    "content-type": "application/json",
-    "x-signature-ed25519": "00".repeat(64),
-    "x-signature-timestamp": timestamp,
+    'content-type': 'application/json',
+    'x-signature-ed25519': '00'.repeat(64),
+    'x-signature-timestamp': timestamp
   },
-  body,
-});
-check("POST /interactions with a bad signature is 401", badSig.status === 401, `${badSig.status}`);
+  body
+})
+check('POST /interactions with a bad signature is 401', badSig.status === 401, `${badSig.status}`)
 
-const privacy = await fetch(`${base}/privacy`);
-check("GET /privacy serves the policy", privacy.status === 200 && /knows about you/.test(await privacy.text()));
+const privacy = await fetch(`${base}/privacy`)
+check(
+  'GET /privacy serves the policy',
+  privacy.status === 200 && /knows about you/.test(await privacy.text())
+)
 
 if (failed) {
-  console.error("\nNot ready. Do not save the Interactions Endpoint URL yet.");
-  process.exit(1);
+  console.error('\nNot ready. Do not save the Interactions Endpoint URL yet.')
+  process.exit(1)
 }
-console.log("\nReady for Discord's validation. PING/PONG is Discord's half — save the URL to run it.");
+console.log(
+  "\nReady for Discord's validation. PING/PONG is Discord's half — save the URL to run it."
+)

@@ -1,7 +1,7 @@
-import { escapeMarkdown } from "../discord/markdown.ts";
-import { encodeCustomId } from "../discord/custom-id.ts";
-import { ButtonStyle, ComponentType } from "../discord/types.ts";
-import type { MessagePayload } from "../attendance/render.ts";
+import { escapeMarkdown } from '../discord/markdown.ts'
+import { encodeCustomId } from '../discord/custom-id.ts'
+import { ButtonStyle, ComponentType } from '../discord/types.ts'
+import type { MessagePayload } from '../attendance/render.ts'
 
 /**
  * The poll post, as a pure function of rows.
@@ -21,55 +21,55 @@ import type { MessagePayload } from "../attendance/render.ts";
  * `min_values: 0` is load-bearing: an empty selection is a real answer, "none of
  * these work", and a select that cannot be emptied cannot say it.
  */
-export const MAX_DATES = 10;
+export const MAX_DATES = 10
 
 export interface PollDateRow {
-  id: string;
-  startsAt: number;
-  endsAt: number;
+  id: string
+  startsAt: number
+  endsAt: number
   /** How many people have said this one works. */
-  yes: number;
-  outcome: "open" | "won" | "lost" | "withdrawn";
+  yes: number
+  outcome: 'open' | 'won' | 'lost' | 'withdrawn'
 }
 
 export interface PollView {
   poll: {
-    id: string;
-    title: string | null;
-    status: "open" | "closed";
-    closesAt: number | null;
-  };
-  dates: PollDateRow[];
+    id: string
+    title: string | null
+    status: 'open' | 'closed'
+    closesAt: number | null
+  }
+  dates: PollDateRow[]
   /** How many could answer, so "4 yes" can be read against something. */
-  rosterSize: number | null;
+  rosterSize: number | null
   /** What this person has already chosen, so the select comes back prefilled. */
-  chosen?: string[];
-  asOf: Date;
+  chosen?: string[]
+  asOf: Date
 }
 
 export function renderPollPost(view: PollView): MessagePayload {
-  const { poll, dates, asOf } = view;
+  const { poll, dates, asOf } = view
 
-  const lines = [`**Which days work?**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ""}`];
+  const lines = [`**Which days work?**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`]
 
-  if (poll.status === "closed") {
-    lines.push("-# Closed. The dates below are what it decided.");
+  if (poll.status === 'closed') {
+    lines.push('-# Closed. The dates below are what it decided.')
   } else if (poll.closesAt) {
-    lines.push(`-# Answers close <t:${poll.closesAt}:R>.`);
+    lines.push(`-# Answers close <t:${poll.closesAt}:R>.`)
   }
 
-  lines.push("");
-  for (const date of dates) lines.push(tally(date, view.rosterSize));
-  lines.push("", `-# As of <t:${unix(asOf)}:t>. Your answer replaces your last one.`);
+  lines.push('')
+  for (const date of dates) lines.push(tally(date, view.rosterSize))
+  lines.push('', `-# As of <t:${unix(asOf)}:t>. Your answer replaces your last one.`)
 
   return {
-    content: lines.join("\n"),
-    components: poll.status === "closed" ? [] : components(view),
+    content: lines.join('\n'),
+    components: poll.status === 'closed' ? [] : components(view),
     // A poll post names nobody. It goes to a channel people are already in, and
     // one that pings the roster every time somebody re-renders it is one people
     // mute.
-    allowed_mentions: { parse: [], roles: [] },
-  };
+    allowed_mentions: { parse: [], roles: [] }
+  }
 }
 
 /**
@@ -79,18 +79,18 @@ export function renderPollPost(view: PollView): MessagePayload {
  * whole post wrong.
  */
 function tally(date: PollDateRow, rosterSize: number | null): string {
-  const of = rosterSize === null ? "" : ` of ${rosterSize}`;
-  const mark = date.outcome === "won" ? "**✓** " : date.outcome === "lost" ? "-# " : "";
-  return `${mark}<t:${date.startsAt}:F> — ${date.yes}${of}`;
+  const of = rosterSize === null ? '' : ` of ${rosterSize}`
+  const mark = date.outcome === 'won' ? '**✓** ' : date.outcome === 'lost' ? '-# ' : ''
+  return `${mark}<t:${date.startsAt}:F> — ${date.yes}${of}`
 }
 
 function components(view: PollView): Record<string, unknown>[] {
-  const { poll, dates } = view;
+  const { poll, dates } = view
 
   const select = {
     type: ComponentType.STRING_SELECT,
-    custom_id: encodeCustomId({ action: "poll", arg: "select", target: poll.id }),
-    placeholder: "Which of these work for you?",
+    custom_id: encodeCustomId({ action: 'poll', arg: 'select', target: poll.id }),
+    placeholder: 'Which of these work for you?',
     // Zero is an answer. See MAX_DATES above.
     min_values: 0,
     max_values: Math.max(1, Math.min(dates.length, MAX_DATES)),
@@ -110,26 +110,26 @@ function components(view: PollView): Record<string, unknown>[] {
      * `renderOverride`'s `default` stays as it is — that one renders staged
      * poll-level state, which is the same for every viewer.
      */
-    options: dates.slice(0, MAX_DATES).map((date) => ({
+    options: dates.slice(0, MAX_DATES).map(date => ({
       label: label(date),
-      value: date.id,
-    })),
-  };
+      value: date.id
+    }))
+  }
 
   return [
     { type: ComponentType.ACTION_ROW, components: [select] },
     {
       type: ComponentType.ACTION_ROW,
       components: [
-        button("Refresh", encodeCustomId({ action: "poll", arg: "refresh", target: poll.id })),
+        button('Refresh', encodeCustomId({ action: 'poll', arg: 'refresh', target: poll.id })),
         button(
-          "Canonise",
-          encodeCustomId({ action: "poll", arg: "canon", target: poll.id }),
-          ButtonStyle.PRIMARY,
-        ),
-      ],
-    },
-  ];
+          'Canonise',
+          encodeCustomId({ action: 'poll', arg: 'canon', target: poll.id }),
+          ButtonStyle.PRIMARY
+        )
+      ]
+    }
+  ]
 }
 
 /**
@@ -139,27 +139,27 @@ function components(view: PollView): Record<string, unknown>[] {
  * the body carries the reader's own zone.
  */
 function label(date: PollDateRow): string {
-  const when = new Date(date.startsAt * 1000).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-  return `${when} UTC`.slice(0, 100);
+  const when = new Date(date.startsAt * 1000).toLocaleString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC'
+  })
+  return `${when} UTC`.slice(0, 100)
 }
 
 function button(
   label: string,
   customId: string,
-  style: number = ButtonStyle.SECONDARY,
+  style: number = ButtonStyle.SECONDARY
 ): Record<string, unknown> {
-  return { type: ComponentType.BUTTON, style, label, custom_id: customId };
+  return { type: ComponentType.BUTTON, style, label, custom_id: customId }
 }
 
 function unix(at: Date): number {
-  return Math.floor(at.getTime() / 1000);
+  return Math.floor(at.getTime() / 1000)
 }
 
 /**
@@ -176,45 +176,45 @@ function unix(at: Date): number {
  * correctly as "you decide".
  */
 export function renderOverride(view: PollView, proposed: string[]): MessagePayload {
-  const { poll, dates } = view;
+  const { poll, dates } = view
 
   const select = {
     type: ComponentType.STRING_SELECT,
-    custom_id: encodeCustomId({ action: "poll", arg: "pick", target: poll.id }),
-    placeholder: "Which dates won?",
+    custom_id: encodeCustomId({ action: 'poll', arg: 'pick', target: poll.id }),
+    placeholder: 'Which dates won?',
     min_values: 0,
     max_values: Math.max(1, Math.min(dates.length, MAX_DATES)),
-    options: dates.slice(0, MAX_DATES).map((date) => ({
+    options: dates.slice(0, MAX_DATES).map(date => ({
       label: label(date),
       value: date.id,
-      default: proposed.includes(date.id),
-    })),
-  };
+      default: proposed.includes(date.id)
+    }))
+  }
 
   return {
     content: [
-      `**Closing the poll.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ""}`,
+      `**Closing the poll.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
       proposed.length
         ? "Kith's rule picked the dates below. Change them if it got it wrong, then Apply."
-        : "The rule picked nothing. Choose the dates that won, then Apply.",
-      "",
-      ...dates.map((date) => tally(date, view.rosterSize)),
-    ].join("\n"),
+        : 'The rule picked nothing. Choose the dates that won, then Apply.',
+      '',
+      ...dates.map(date => tally(date, view.rosterSize))
+    ].join('\n'),
     components: [
       { type: ComponentType.ACTION_ROW, components: [select] },
       {
         type: ComponentType.ACTION_ROW,
         components: [
           button(
-            "Apply",
-            encodeCustomId({ action: "poll", arg: "apply", target: poll.id }),
-            ButtonStyle.SUCCESS,
-          ),
-        ],
-      },
+            'Apply',
+            encodeCustomId({ action: 'poll', arg: 'apply', target: poll.id }),
+            ButtonStyle.SUCCESS
+          )
+        ]
+      }
     ],
-    allowed_mentions: { parse: [], roles: [] },
-  };
+    allowed_mentions: { parse: [], roles: [] }
+  }
 }
 
 /**
@@ -226,19 +226,19 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
  * post itself cannot be disarmed and cannot say so.
  */
 export function pollClosedNotice(view: PollView): MessagePayload {
-  const { poll, dates } = view;
-  const best = Math.max(0, ...dates.map((date) => date.yes));
+  const { poll, dates } = view
+  const best = Math.max(0, ...dates.map(date => date.yes))
 
   return {
     content: [
-      `**Answers are in.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ""}`,
-      ...dates.map((date) => tally(date, view.rosterSize)),
-      "",
+      `**Answers are in.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
+      ...dates.map(date => tally(date, view.rosterSize)),
+      '',
       best > 0
-        ? "Canonise on the poll above to settle it."
-        : "Nobody could make any of these. Canonise on the poll above to close it, or leave it open.",
-    ].join("\n"),
+        ? 'Canonise on the poll above to settle it.'
+        : 'Nobody could make any of these. Canonise on the poll above to close it, or leave it open.'
+    ].join('\n'),
     components: [],
-    allowed_mentions: { parse: [], roles: [] },
-  };
+    allowed_mentions: { parse: [], roles: [] }
+  }
 }

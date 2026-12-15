@@ -1,149 +1,305 @@
-import { env } from "cloudflare:test";
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Env } from "../src/env.ts";
-import { db, schema } from "../src/db/index.ts";
-import { createApp } from "../src/http/app.ts";
-import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
-import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
-import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { resetSettings } from "./reset-settings.ts";
+import { env } from 'cloudflare:test'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { db, schema } from '../src/db/index.ts'
+import { createApp } from '../src/http/app.ts'
+import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { resetSettings } from './reset-settings.ts'
 
 /**
  * A table's Campaign tab: its plan, its settings and its lifecycle, for its
  * GMs and whoever runs its circle, and nobody else. Its Discord wiring and its
  * test flag are the circle's alone.
  */
-const app = createApp();
-const realFetch = globalThis.fetch;
+const app = createApp()
+const realFetch = globalThis.fetch
 
 function testEnv() {
-  return { ...env, CONSOLE_SESSION_SECRET: "a-secret", DISCORD_APPLICATION_ID: "app-1", DISCORD_CLIENT_SECRET: "shh", DISCORD_BOT_TOKEN: "bot-token" } as Env;
+  return {
+    ...env,
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  } as Env
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`;
+  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`
 }
 
-function call(method: string, path: string, cookie?: string, body?: unknown, headers: Record<string, string> = {}) {
+function call(
+  method: string,
+  path: string,
+  cookie?: string,
+  body?: unknown,
+  headers: Record<string, string> = {}
+) {
   return app.fetch(
     new Request(`https://kith.test/api/v1${path}`, {
       method,
-      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}), ...headers },
-      body: body === undefined ? null : JSON.stringify(body),
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {}),
+        ...headers
+      },
+      body: body === undefined ? null : JSON.stringify(body)
     }),
-    testEnv(),
-  );
+    testEnv()
+  )
 }
 
-type Plan = { id: string; state: string; nextStates: string[]; runsCircle: boolean; quorum: number | null; gameId: string | null; games: { id: string }[]; discordChannelId: string | null; roster: unknown[] };
+type Plan = {
+  id: string
+  state: string
+  nextStates: string[]
+  runsCircle: boolean
+  quorum: number | null
+  gameId: string | null
+  games: { id: string }[]
+  discordChannelId: string | null
+  roster: unknown[]
+}
 
 beforeEach(async () => {
-  forgetOrganisers();
-  globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch;
-  for (const table of ["audit_log", "signups", "campaign_members", "campaigns", "games", "discord_tokens", "users", "circle_organisers"]) {
-    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  forgetOrganisers()
+  globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
+  for (const table of [
+    'audit_log',
+    'signups',
+    'campaign_members',
+    'campaigns',
+    'games',
+    'discord_tokens',
+    'users',
+    'circle_organisers'
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await resetSettings();
-  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-1' WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
-  await db(env).insert(schema.circles).values({ id: "second", name: "Second", slug: "second" }).onConflictDoNothing();
-  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-2', guild_id = NULL WHERE id = 'second'").run();
-  for (const id of ["owner-1", "owner-2", "gm-1", "p-1"]) {
-    await db(env).insert(schema.users).values({ discordId: id, username: `u${id}`, feedToken: `t${id}` });
+  await resetSettings()
+  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-1' WHERE id = ?")
+    .bind(FIRST_CIRCLE_ID)
+    .run()
+  await db(env)
+    .insert(schema.circles)
+    .values({ id: 'second', name: 'Second', slug: 'second' })
+    .onConflictDoNothing()
+  await env.DB.prepare(
+    "UPDATE circles SET owner_user_id = 'owner-2', guild_id = NULL WHERE id = 'second'"
+  ).run()
+  for (const id of ['owner-1', 'owner-2', 'gm-1', 'p-1']) {
+    await db(env)
+      .insert(schema.users)
+      .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
     await db(env)
       .insert(schema.discordTokens)
-      .values({ userId: id, accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 });
+      .values({
+        userId: id,
+        accessToken: 'at',
+        refreshToken: 'rt',
+        expiresAt: Math.floor(Date.now() / 1000) + 86_400
+      })
   }
-  await db(env).insert(schema.games).values([
-    { id: "mothership", name: "Mothership", circleId: FIRST_CIRCLE_ID },
-    { id: "theirs", name: "Theirs", circleId: "second" },
-  ]);
-  await db(env).insert(schema.campaigns).values([
-    { id: "hollowmere", name: "Hollowmere", kind: "run", circleId: FIRST_CIRCLE_ID, state: "FORMING" },
-    { id: "elsewhere", name: "Elsewhere", kind: "run", circleId: "second", state: "RUNNING" },
-  ]);
-  await db(env).insert(schema.campaignMembers).values([
-    { campaignId: "hollowmere", userId: "gm-1", role: "gm" },
-    { campaignId: "hollowmere", userId: "p-1", role: "player" },
-  ]);
-});
+  await db(env)
+    .insert(schema.games)
+    .values([
+      { id: 'mothership', name: 'Mothership', circleId: FIRST_CIRCLE_ID },
+      { id: 'theirs', name: 'Theirs', circleId: 'second' }
+    ])
+  await db(env)
+    .insert(schema.campaigns)
+    .values([
+      {
+        id: 'hollowmere',
+        name: 'Hollowmere',
+        kind: 'run',
+        circleId: FIRST_CIRCLE_ID,
+        state: 'FORMING'
+      },
+      { id: 'elsewhere', name: 'Elsewhere', kind: 'run', circleId: 'second', state: 'RUNNING' }
+    ])
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: 'hollowmere', userId: 'gm-1', role: 'gm' },
+      { campaignId: 'hollowmere', userId: 'p-1', role: 'player' }
+    ])
+})
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+  globalThis.fetch = realFetch
+})
 
 describe("a table's Campaign tab", () => {
-  it("shows its plan to its GM and to whoever runs its circle, and says which may wire it", async () => {
-    const gm = (await (await call("GET", "/campaigns/hollowmere/plan", await as("gm-1"))).json()) as Plan;
-    expect(gm).toMatchObject({ id: "hollowmere", state: "FORMING", nextStates: ["RUNNING"], runsCircle: false });
-    expect(gm.games.map((g) => g.id)).toEqual(["mothership"]);
-    const owner = (await (await call("GET", "/campaigns/hollowmere/plan", await as("owner-1"))).json()) as Plan;
-    expect(owner.runsCircle).toBe(true);
-  });
+  it('shows its plan to its GM and to whoever runs its circle, and says which may wire it', async () => {
+    const gm = (await (
+      await call('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
+    ).json()) as Plan
+    expect(gm).toMatchObject({
+      id: 'hollowmere',
+      state: 'FORMING',
+      nextStates: ['RUNNING'],
+      runsCircle: false
+    })
+    expect(gm.games.map(g => g.id)).toEqual(['mothership'])
+    const owner = (await (
+      await call('GET', '/campaigns/hollowmere/plan', await as('owner-1'))
+    ).json()) as Plan
+    expect(owner.runsCircle).toBe(true)
+  })
 
   it("is nobody else's: a player, another circle's owner, a stranger, nobody signed in", async () => {
-    for (const who of ["p-1", "owner-2"]) {
-      expect((await call("GET", "/campaigns/hollowmere/plan", await as(who))).status).toBe(404);
-      expect((await call("PATCH", "/campaigns/hollowmere", await as(who), { quorum: 3 })).status).toBe(404);
-      expect((await call("POST", "/campaigns/hollowmere/transition", await as(who), { to: "RUNNING" })).status).toBe(404);
+    for (const who of ['p-1', 'owner-2']) {
+      expect((await call('GET', '/campaigns/hollowmere/plan', await as(who))).status).toBe(404)
+      expect(
+        (await call('PATCH', '/campaigns/hollowmere', await as(who), { quorum: 3 })).status
+      ).toBe(404)
+      expect(
+        (await call('POST', '/campaigns/hollowmere/transition', await as(who), { to: 'RUNNING' }))
+          .status
+      ).toBe(404)
     }
-    expect((await call("GET", "/campaigns/hollowmere/plan")).status).toBe(401);
-  });
+    expect((await call('GET', '/campaigns/hollowmere/plan')).status).toBe(401)
+  })
 
-  it("lets its GM change how it runs, in the audit log under their name", async () => {
-    const res = await call("PATCH", "/campaigns/hollowmere", await as("gm-1"), { quorum: 3, gameId: "mothership" });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as Plan)).toMatchObject({ quorum: 3, gameId: "mothership" });
-    const audit = await db(env).select().from(schema.auditLog).where(eq(schema.auditLog.action, "campaign.update")).all();
-    expect(audit.map((a) => a.actorUserId)).toEqual(["gm-1"]);
-  });
+  it('lets its GM change how it runs, in the audit log under their name', async () => {
+    const res = await call('PATCH', '/campaigns/hollowmere', await as('gm-1'), {
+      quorum: 3,
+      gameId: 'mothership'
+    })
+    expect(res.status).toBe(200)
+    expect((await res.json()) as Plan).toMatchObject({ quorum: 3, gameId: 'mothership' })
+    const audit = await db(env)
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, 'campaign.update'))
+      .all()
+    expect(audit.map(a => a.actorUserId)).toEqual(['gm-1'])
+  })
 
-  it("keeps its Discord channels, role and test flag for whoever runs its circle", async () => {
-    for (const edit of [{ discordChannelId: "123456789012345678" }, { discordRoleId: "123456789012345678" }, { staging: true }]) {
-      expect((await call("PATCH", "/campaigns/hollowmere", await as("gm-1"), edit)).status).toBe(403);
+  it('keeps its Discord channels, role and test flag for whoever runs its circle', async () => {
+    for (const edit of [
+      { discordChannelId: '123456789012345678' },
+      { discordRoleId: '123456789012345678' },
+      { staging: true }
+    ]) {
+      expect((await call('PATCH', '/campaigns/hollowmere', await as('gm-1'), edit)).status).toBe(
+        403
+      )
     }
-    const res = await call("PATCH", "/campaigns/hollowmere", await as("owner-1"), { discordChannelId: "123456789012345678" });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as Plan).discordChannelId).toBe("123456789012345678");
-  });
+    const res = await call('PATCH', '/campaigns/hollowmere', await as('owner-1'), {
+      discordChannelId: '123456789012345678'
+    })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as Plan).discordChannelId).toBe('123456789012345678')
+  })
 
   it("refuses another circle's game, a field it doesn't keep, and a half-set cadence", async () => {
-    const cookie = await as("owner-1");
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { gameId: "theirs" })).status).toBe(400);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { state: "RUNNING" })).status).toBe(400);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { intervalWeeks: 2 })).status).toBe(400);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { discordChannelId: "#general" })).status).toBe(400);
-  });
+    const cookie = await as('owner-1')
+    expect(
+      (await call('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'theirs' })).status
+    ).toBe(400)
+    expect(
+      (await call('PATCH', '/campaigns/hollowmere', cookie, { state: 'RUNNING' })).status
+    ).toBe(400)
+    expect(
+      (await call('PATCH', '/campaigns/hollowmere', cookie, { intervalWeeks: 2 })).status
+    ).toBe(400)
+    expect(
+      (await call('PATCH', '/campaigns/hollowmere', cookie, { discordChannelId: '#general' }))
+        .status
+    ).toBe(400)
+  })
 
-  it("keeps test games at test tables, either way round", async () => {
-    const cookie = await as("owner-1");
-    await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run();
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { gameId: "mothership" })).status).toBe(400);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { gameId: "mothership", staging: true })).status).toBe(200);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { staging: false })).status).toBe(400);
-  });
+  it('keeps test games at test tables, either way round', async () => {
+    const cookie = await as('owner-1')
+    await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
+    expect(
+      (await call('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'mothership' })).status
+    ).toBe(400)
+    expect(
+      (
+        await call('PATCH', '/campaigns/hollowmere', cookie, {
+          gameId: 'mothership',
+          staging: true
+        })
+      ).status
+    ).toBe(200)
+    expect((await call('PATCH', '/campaigns/hollowmere', cookie, { staging: false })).status).toBe(
+      400
+    )
+  })
 
   it("won't point a table at another circle's channel, but lets it keep its own", async () => {
-    const cookie = await as("owner-1");
-    await env.DB.prepare("UPDATE campaigns SET discord_channel_id = '999999999999999999' WHERE circle_id = 'second'").run();
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { discordChannelId: "999999999999999999" })).status).toBe(400);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { discordChannelId: "123456789012345678" })).status).toBe(200);
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { discordChannelId: "123456789012345678", quorum: 2 })).status).toBe(200);
-  });
+    const cookie = await as('owner-1')
+    await env.DB.prepare(
+      "UPDATE campaigns SET discord_channel_id = '999999999999999999' WHERE circle_id = 'second'"
+    ).run()
+    expect(
+      (
+        await call('PATCH', '/campaigns/hollowmere', cookie, {
+          discordChannelId: '999999999999999999'
+        })
+      ).status
+    ).toBe(400)
+    expect(
+      (
+        await call('PATCH', '/campaigns/hollowmere', cookie, {
+          discordChannelId: '123456789012345678'
+        })
+      ).status
+    ).toBe(200)
+    expect(
+      (
+        await call('PATCH', '/campaigns/hollowmere', cookie, {
+          discordChannelId: '123456789012345678',
+          quorum: 2
+        })
+      ).status
+    ).toBe(200)
+  })
 
   it("starts a forming table, moving its signups onto the roster, and refuses a move it can't make", async () => {
-    await db(env).insert(schema.signups).values({ targetType: "campaign_forming", targetId: "hollowmere", userId: "owner-2", state: "in" }).onConflictDoNothing();
-    const cookie = await as("gm-1");
-    expect((await call("POST", "/campaigns/hollowmere/transition", cookie, { to: "CONCLUDED" })).status).toBe(409);
-    const res = await call("POST", "/campaigns/hollowmere/transition", cookie, { to: "RUNNING" });
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { changed: boolean; plan: Plan };
-    expect(body).toMatchObject({ changed: true, plan: { state: "RUNNING", nextStates: ["HIATUS", "CONCLUDED"] } });
-    expect((await call("POST", "/campaigns/hollowmere/transition", cookie, { to: "RUNNING" })).status).toBe(200);
-  });
+    await db(env)
+      .insert(schema.signups)
+      .values({
+        targetType: 'campaign_forming',
+        targetId: 'hollowmere',
+        userId: 'owner-2',
+        state: 'in'
+      })
+      .onConflictDoNothing()
+    const cookie = await as('gm-1')
+    expect(
+      (await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'CONCLUDED' })).status
+    ).toBe(409)
+    const res = await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { changed: boolean; plan: Plan }
+    expect(body).toMatchObject({
+      changed: true,
+      plan: { state: 'RUNNING', nextStates: ['HIATUS', 'CONCLUDED'] }
+    })
+    expect(
+      (await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })).status
+    ).toBe(200)
+  })
 
-  it("is a write only from Kith itself", async () => {
-    const cookie = await as("owner-1");
-    expect((await call("PATCH", "/campaigns/hollowmere", cookie, { quorum: 2 }, { origin: "https://evil.test" })).status).toBe(403);
-  });
-});
+  it('is a write only from Kith itself', async () => {
+    const cookie = await as('owner-1')
+    expect(
+      (
+        await call(
+          'PATCH',
+          '/campaigns/hollowmere',
+          cookie,
+          { quorum: 2 },
+          { origin: 'https://evil.test' }
+        )
+      ).status
+    ).toBe(403)
+  })
+})

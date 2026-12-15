@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Button, type ButtonVariant } from "@kithtown/ui/react/button";
+import type { ReactNode } from 'react'
+import { Button, type ButtonVariant } from '@kithtown/ui/react/button'
 
 /**
  * A form's submit button: the kit's button, plus a hidden native one in front
@@ -10,15 +10,21 @@ import { Button, type ButtonVariant } from "@kithtown/ui/react/button";
 export function SubmitButton({
   variant,
   disabled = false,
-  children,
+  children
 }: {
-  variant?: ButtonVariant;
-  disabled?: boolean;
-  children: ReactNode;
+  variant?: ButtonVariant
+  disabled?: boolean
+  children: ReactNode
 }) {
   return (
     <>
-      <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" disabled={disabled} />
+      <button
+        type="submit"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        disabled={disabled}
+      />
       {variant ? (
         <Button variant={variant} type="submit" disabled={disabled}>
           {children}
@@ -29,5 +35,5 @@ export function SubmitButton({
         </Button>
       )}
     </>
-  );
+  )
 }

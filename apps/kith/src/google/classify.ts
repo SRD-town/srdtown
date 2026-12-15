@@ -1,6 +1,6 @@
-import { fingerprint } from "../projection/fingerprint.ts";
-import { googleProjectedContent } from "../projection/target.ts";
-import type { CalendarEvent } from "./sync.ts";
+import { fingerprint } from '../projection/fingerprint.ts'
+import type { googleProjectedContent } from '../projection/target.ts'
+import type { CalendarEvent } from './sync.ts'
 
 /**
  * Whether Kith is looking at its own handwriting.
@@ -13,21 +13,21 @@ import type { CalendarEvent } from "./sync.ts";
  * Pure, and takes no clock and no database, so every verdict in this file is a
  * function of three values a test can write down.
  */
-export type Verdict = "echo" | "changed" | "deleted" | "foreign";
+export type Verdict = 'echo' | 'changed' | 'deleted' | 'foreign'
 
 export interface LinkRow {
-  sessionId: string;
-  gcalEventId: string;
-  fingerprint: string | null;
+  sessionId: string
+  gcalEventId: string
+  fingerprint: string | null
 }
 
 /** The three fields of a session this comparison needs, and no more. */
 export interface SessionShape {
-  id: string;
-  startsAt: number;
-  endsAt: number;
-  location: string | null;
-  state: string;
+  id: string
+  startsAt: number
+  endsAt: number
+  location: string | null
+  state: string
 }
 
 /**
@@ -45,23 +45,23 @@ export interface SessionShape {
  * it did not write.
  */
 export function sessionIdOf(event: CalendarEvent, links: LinkRow[]): string | undefined {
-  const props = event.extendedProperties?.private;
-  const declared = props?.kithSessionId ?? props?.orreySessionId;
-  if (declared) return declared;
-  return links.find((link) => link.gcalEventId === event.id)?.sessionId;
+  const props = event.extendedProperties?.private
+  const declared = props?.kithSessionId ?? props?.orreySessionId
+  if (declared) return declared
+  return links.find(link => link.gcalEventId === event.id)?.sessionId
 }
 
 export async function classifyEvent(
   event: CalendarEvent,
   link: LinkRow | undefined,
-  session: SessionShape | undefined,
+  session: SessionShape | undefined
 ): Promise<Verdict> {
   // Nothing of Kith's behind it. Somebody else's evening on a shared calendar.
-  if (!link || !session) return "foreign";
+  if (!link || !session) return 'foreign'
 
   // Google's word for gone. It says nothing about whether the session is off —
   // that is #48's rule, and the handler one PR up puts the event back.
-  if (event.status === "cancelled") return "deleted";
+  if (event.status === 'cancelled') return 'deleted'
 
   // The comparison is against a fingerprint recomputed from what the event now
   // shows — never against `extendedProperties.private.kithFingerprint`
@@ -72,8 +72,8 @@ export async function classifyEvent(
   // Kith's own write: the exact failure this phase exists to prevent, reached
   // by the more convenient route. It stays written because it is useful when
   // reading the calendar by hand, and it is never read here.
-  const recomputed = await fingerprint(shapeOf(event, session));
-  return recomputed === link.fingerprint ? "echo" : "changed";
+  const recomputed = await fingerprint(shapeOf(event, session))
+  return recomputed === link.fingerprint ? 'echo' : 'changed'
 }
 
 /**
@@ -97,15 +97,15 @@ export async function classifyEvent(
  */
 export function shapeOf(
   event: CalendarEvent,
-  session: SessionShape,
+  session: SessionShape
 ): ReturnType<typeof googleProjectedContent> {
   return {
-    title: event.summary ?? "",
+    title: event.summary ?? '',
     startsAt: secondsOf(event.start) ?? session.startsAt,
     endsAt: secondsOf(event.end) ?? session.endsAt,
     location: event.location ?? null,
-    state: session.state,
-  } as ReturnType<typeof googleProjectedContent>;
+    state: session.state
+  } as ReturnType<typeof googleProjectedContent>
 }
 
 /**
@@ -114,8 +114,8 @@ export function shapeOf(
  * into an all-day — which is a change, and is read as the day's start.
  */
 function secondsOf(when: { dateTime?: string; date?: string } | undefined): number | undefined {
-  const iso = when?.dateTime ?? (when?.date ? `${when.date}T00:00:00Z` : undefined);
-  if (!iso) return undefined;
-  const parsed = Date.parse(iso);
-  return Number.isNaN(parsed) ? undefined : Math.floor(parsed / 1000);
+  const iso = when?.dateTime ?? (when?.date ? `${when.date}T00:00:00Z` : undefined)
+  if (!iso) return undefined
+  const parsed = Date.parse(iso)
+  return Number.isNaN(parsed) ? undefined : Math.floor(parsed / 1000)
 }

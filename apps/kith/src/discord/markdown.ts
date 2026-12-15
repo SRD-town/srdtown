@@ -16,5 +16,5 @@
  * never rendered at the start of one, so `#` and `>` cannot open a block.
  */
 export function escapeMarkdown(text: string): string {
-  return text.replace(/([*_`~|\\])/g, "\\$1");
+  return text.replace(/([*_`~|\\])/g, '\\$1')
 }

@@ -1,11 +1,11 @@
-import { asc, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { SETTING_KEYS, getSetting } from "../db/settings.ts";
-import { attendanceRows } from "../attendance/rows.ts";
-import { quorumOf, type Quorum } from "../attendance/quorum.ts";
-import { loadProjectionTarget, sessionTitle, targetCircle } from "../projection/target.ts";
-import { logsForSession, type LogEntry } from "./logs.ts";
+import { asc, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { quorumOf, type Quorum } from '../attendance/quorum.ts'
+import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
+import { logsForSession, type LogEntry } from './logs.ts'
 
 /**
  * One session, as the console shows it.
@@ -21,18 +21,18 @@ import { logsForSession, type LogEntry } from "./logs.ts";
  * showing a projection as though it were the thing projected.
  */
 export interface RosterEntry {
-  userId: string;
-  name: string;
+  userId: string
+  name: string
   /** What they said. Null is "not heard from", which is never the same as out. */
-  intent: "in" | "out" | "maybe" | null;
+  intent: 'in' | 'out' | 'maybe' | null
   /**
    * Whether they came. Null until the register is written — which is most of the
    * time, because it is written when the session ends.
    */
-  attended: boolean | null;
+  attended: boolean | null
   /** Whether a person decided that, as opposed to Kith having assumed it. */
-  corrected: boolean;
-  note: string | null;
+  corrected: boolean
+  note: string | null
 }
 
 /**
@@ -40,21 +40,21 @@ export interface RosterEntry {
  * rather than behind a button: it is a thing to glance at, not a thing to ask
  * for.
  */
-export type SyncState = "not-projected" | "synced" | "failing";
+export type SyncState = 'not-projected' | 'synced' | 'failing'
 
 export interface SessionDetail {
-  sessionId: string;
-  title: string;
-  startsAt: number;
-  endsAt: number;
-  state: string;
-  location: string | null;
-  campaignId: string | null;
-  gameDayId: string | null;
-  quorum: Quorum;
-  roster: RosterEntry[];
+  sessionId: string
+  title: string
+  startsAt: number
+  endsAt: number
+  state: string
+  location: string | null
+  campaignId: string | null
+  gameDayId: string | null
+  quorum: Quorum
+  roster: RosterEntry[]
   /** A link to the thread, or nothing. Never a reason to call Discord. */
-  threadUrl: string | null;
+  threadUrl: string | null
   /**
    * A link to the scheduled event, or nothing.
    *
@@ -62,36 +62,36 @@ export interface SessionDetail {
    * rather than revived, so this going null is expected behaviour and not a
    * failure. Nothing here dresses it up as one.
    */
-  eventUrl: string | null;
+  eventUrl: string | null
   sync: {
-    state: SyncState;
-    syncedAt: number | null;
-    lastError: string | null;
-  };
+    state: SyncState
+    syncedAt: number | null
+    lastError: string | null
+  }
   /**
    * What was written down about the evening, oldest first — the same rows the
    * modal writes, read back. Empty is the ordinary state: most sessions have
    * not happened yet, and plenty that have were never written up.
    */
-  logs: LogEntry[];
+  logs: LogEntry[]
 }
 
 export async function sessionDetail(
   env: Env,
-  sessionId: string,
+  sessionId: string
 ): Promise<SessionDetail | undefined> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return undefined;
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return undefined
 
-  const { session } = target;
-  const rows = await attendanceRows(env, sessionId);
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target));
+  const { session } = target
+  const rows = await attendanceRows(env, sessionId)
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
 
   const link = await db(env)
     .select()
     .from(schema.calendarLinks)
     .where(eq(schema.calendarLinks.sessionId, sessionId))
-    .get();
+    .get()
 
   return {
     sessionId,
@@ -113,8 +113,8 @@ export async function sessionDetail(
         ? `https://discord.com/events/${guildId}/${session.discordEventId}`
         : null,
     sync: syncStateOf(link),
-    logs: await logsForSession(env, sessionId),
-  };
+    logs: await logsForSession(env, sessionId)
+  }
 }
 
 /**
@@ -127,36 +127,37 @@ export async function sessionDetail(
 export async function rosterFor(
   env: Env,
   sessionId: string,
-  rows?: Awaited<ReturnType<typeof attendanceRows>>,
+  rows?: Awaited<ReturnType<typeof attendanceRows>>
 ): Promise<RosterEntry[]> {
-  const said = rows ?? (await attendanceRows(env, sessionId));
+  const said = rows ?? (await attendanceRows(env, sessionId))
 
   const register = await db(env)
     .select({
       userId: schema.attendance.userId,
       attended: schema.attendance.attended,
-      attendedSource: schema.attendance.attendedSource,
+      attendedSource: schema.attendance.attendedSource
     })
     .from(schema.attendance)
     .where(eq(schema.attendance.sessionId, sessionId))
     .orderBy(asc(schema.attendance.userId))
-    .all();
+    .all()
 
-  const by = new Map(register.map((row) => [row.userId, row]));
+  const by = new Map(register.map(row => [row.userId, row]))
 
-  return said.map((row) => {
-    const mark = by.get(row.userId);
+  return said.map(row => {
+    const mark = by.get(row.userId)
     return {
       userId: row.userId,
       name: row.name,
       intent: row.intent,
       // Null, not false. "Did not come" and "nobody has written the register
       // yet" are different answers and the rail shows them differently.
-      attended: mark?.attended === null || mark?.attended === undefined ? null : mark.attended === 1,
-      corrected: mark?.attendedSource === "gm",
-      note: row.note,
-    };
-  });
+      attended:
+        mark?.attended === null || mark?.attended === undefined ? null : mark.attended === 1,
+      corrected: mark?.attendedSource === 'gm',
+      note: row.note
+    }
+  })
 }
 
 /**
@@ -167,11 +168,11 @@ export async function rosterFor(
  * `synced_at` is older than the attempt is failing. Everything else is synced.
  */
 export function syncStateOf(
-  link: { syncedAt: number | null; lastError: string | null } | undefined,
+  link: { syncedAt: number | null; lastError: string | null } | undefined
 ): { state: SyncState; syncedAt: number | null; lastError: string | null } {
-  if (!link) return { state: "not-projected", syncedAt: null, lastError: null };
+  if (!link) return { state: 'not-projected', syncedAt: null, lastError: null }
   if (link.lastError) {
-    return { state: "failing", syncedAt: link.syncedAt, lastError: link.lastError };
+    return { state: 'failing', syncedAt: link.syncedAt, lastError: link.lastError }
   }
-  return { state: "synced", syncedAt: link.syncedAt, lastError: null };
+  return { state: 'synced', syncedAt: link.syncedAt, lastError: null }
 }

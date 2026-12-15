@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import { Footer } from "@kithtown/ui/react/footer";
+import { Link } from '@tanstack/react-router'
+import { Footer } from '@kithtown/ui/react/footer'
 
 /**
  * The foot of every scrolling page: Kith's own links on the left and the
@@ -15,5 +15,5 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
       {/* The Worker serves the privacy page, so it is a plain link. */}
       <a href="/privacy">Privacy</a>
     </Footer>
-  );
+  )
 }

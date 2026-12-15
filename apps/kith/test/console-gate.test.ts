@@ -1,17 +1,17 @@
-import { resetSettings } from "./reset-settings.ts";
-import { env } from "cloudflare:test";
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { db, schema } from "../src/db/index.ts";
-import { SETTING_KEYS, setSetting, clearSetting } from "../src/db/settings.ts";
-import { createApp } from "../src/http/app.ts";
-import { issueSession, SESSION_COOKIE } from "../src/console/cookies.ts";
-import { sessionFrom } from "../src/console/session.ts";
-import { storedTokens } from "../src/console/oauth.ts";
-import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
+import { resetSettings } from './reset-settings.ts'
+import { env } from 'cloudflare:test'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db, schema } from '../src/db/index.ts'
+import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
+import { createApp } from '../src/http/app.ts'
+import { issueSession, SESSION_COOKIE } from '../src/console/cookies.ts'
+import { sessionFrom } from '../src/console/session.ts'
+import { storedTokens } from '../src/console/oauth.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 
-const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`;
+const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
 
 /**
  * Who may run a circle, read the way the dashboard reads it, and the rotating
@@ -20,25 +20,25 @@ const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`;
  * about what they may do. A circle's settings are only its runners', so they
  * stand in for every page that is.
  */
-const app = createApp();
-const realFetch = globalThis.fetch;
-const NOW = new Date("2026-09-14T12:00:00Z");
-const seconds = Math.floor(NOW.getTime() / 1000);
+const app = createApp()
+const realFetch = globalThis.fetch
+const NOW = new Date('2026-09-14T12:00:00Z')
+const seconds = Math.floor(NOW.getTime() / 1000)
 
-const ORGANISER_ROLE = "role-organiser";
+const ORGANISER_ROLE = 'role-organiser'
 
-let calls: { url: string; auth: string | null; body?: Record<string, string> }[] = [];
-let memberResponse: () => Response;
-let tokenResponse: () => Response;
+let calls: { url: string; auth: string | null; body?: Record<string, string> }[] = []
+let memberResponse: () => Response
+let tokenResponse: () => Response
 
 function consoleEnv() {
   return {
     ...env,
-    CONSOLE_SESSION_SECRET: "a-secret",
-    DISCORD_APPLICATION_ID: "app-1",
-    DISCORD_CLIENT_SECRET: "shh",
-    DISCORD_BOT_TOKEN: "bot-token",
-  };
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  }
 }
 
 /**
@@ -51,220 +51,226 @@ function consoleEnv() {
  * unexpired at any date those tests name.
  */
 async function cookieFor(userId: string): Promise<string> {
-  return `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`;
+  return `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`
 }
 
 function api(path: string, cookie?: string) {
   return app.fetch(
     new Request(`https://kith.test${path}`, cookie ? { headers: { cookie } } : {}),
-    consoleEnv(),
-  );
+    consoleEnv()
+  )
 }
 
 async function seedUser(id: string, expiresAt = seconds + 86_400) {
   await db(env)
     .insert(schema.users)
     .values({ discordId: id, username: `u-${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
   await db(env)
     .insert(schema.discordTokens)
-    .values({ userId: id, accessToken: "at-old", refreshToken: "rt-old", expiresAt })
-    .onConflictDoNothing();
+    .values({ userId: id, accessToken: 'at-old', refreshToken: 'rt-old', expiresAt })
+    .onConflictDoNothing()
 }
 
 beforeEach(async () => {
-  calls = [];
-  forgetOrganisers();
-  memberResponse = () => Response.json({ roles: [ORGANISER_ROLE], user: { id: "1001" } });
+  calls = []
+  forgetOrganisers()
+  memberResponse = () => Response.json({ roles: [ORGANISER_ROLE], user: { id: '1001' } })
   tokenResponse = () =>
-    Response.json({ access_token: "at-new", refresh_token: "rt-new", expires_in: 604_800 });
+    Response.json({ access_token: 'at-new', refresh_token: 'rt-new', expires_in: 604_800 })
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const headers = new Headers(init?.headers);
-    calls.push({ url, auth: headers.get("authorization") });
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const headers = new Headers(init?.headers)
+    calls.push({ url, auth: headers.get('authorization') })
 
-    if (url.includes("/oauth2/token")) {
+    if (url.includes('/oauth2/token')) {
       calls[calls.length - 1]!.body = Object.fromEntries(
-        new URLSearchParams(String(init?.body ?? "")),
-      );
-      return tokenResponse();
+        new URLSearchParams(String(init?.body ?? ''))
+      )
+      return tokenResponse()
     }
-    if (url.includes("/members/")) return memberResponse();
-    return new Response("unexpected", { status: 500 });
-  }) as typeof fetch;
+    if (url.includes('/members/')) return memberResponse()
+    return new Response('unexpected', { status: 500 })
+  }) as typeof fetch
 
-  await env.DB.prepare("DELETE FROM discord_tokens").run();
-  await env.DB.prepare("DELETE FROM users").run();
-  await resetSettings();
-  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID);
-});
+  await env.DB.prepare('DELETE FROM discord_tokens').run()
+  await env.DB.prepare('DELETE FROM users').run()
+  await resetSettings()
+  await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
+})
 
 afterEach(() => {
-  globalThis.fetch = realFetch;
-});
+  globalThis.fetch = realFetch
+})
 
-describe("who may run the circle", () => {
-  it("turns away somebody with no cookie at all, asking Discord nothing", async () => {
-    expect((await api(RUNNERS_ONLY)).status).toBe(401);
-    expect(calls).toEqual([]);
-  });
+describe('who may run the circle', () => {
+  it('turns away somebody with no cookie at all, asking Discord nothing', async () => {
+    expect((await api(RUNNERS_ONLY)).status).toBe(401)
+    expect(calls).toEqual([])
+  })
 
-  it("lets an organiser through, having asked Discord as the bot", async () => {
-    await seedUser("1001");
+  it('lets an organiser through, having asked Discord as the bot', async () => {
+    await seedUser('1001')
 
-    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(200);
+    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(200)
 
-    const member = calls.find((call) => call.url.includes("/members/"));
-    expect(member?.url).toContain("/guilds/g1/members/1001");
+    const member = calls.find(call => call.url.includes('/members/'))
+    expect(member?.url).toContain('/guilds/g1/members/1001')
     // The bot token, never the user's bearer. This is the invariant.
-    expect(member?.auth).toBe("Bot bot-token");
-    expect(calls.every((call) => call.auth !== "Bearer at-old")).toBe(true);
-  });
+    expect(member?.auth).toBe('Bot bot-token')
+    expect(calls.every(call => call.auth !== 'Bearer at-old')).toBe(true)
+  })
 
   it("answers somebody without the role as though the page weren't there", async () => {
-    await seedUser("1001");
-    memberResponse = () => Response.json({ roles: ["role-someone-else"] });
+    await seedUser('1001')
+    memberResponse = () => Response.json({ roles: ['role-someone-else'] })
 
-    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
-  });
+    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
+  })
 
-  it("treats somebody who has left the server as not an organiser", async () => {
-    await seedUser("1001");
-    memberResponse = () => Response.json({ message: "Unknown Member", code: 10007 }, { status: 404 });
+  it('treats somebody who has left the server as not an organiser', async () => {
+    await seedUser('1001')
+    memberResponse = () =>
+      Response.json({ message: 'Unknown Member', code: 10007 }, { status: 404 })
 
-    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
-  });
+    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
+  })
 
-  it("fails closed when the organiser role has not been seeded", async () => {
-    await seedUser("1001");
-    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID);
+  it('fails closed when the organiser role has not been seeded', async () => {
+    await seedUser('1001')
+    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID)
 
     // Nobody being an organiser is wrong in a way somebody notices at once.
     // Everybody being one is wrong in a way nobody notices until it matters.
-    expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(404);
-  });
+    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
+  })
 
   it("lets the circle's owner and a stored organiser through without the role, and asks Discord nothing", async () => {
-    await seedUser("1001");
-    await seedUser("1002");
-    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID);
-    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
-    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST_CIRCLE_ID, userId: "1002" });
+    await seedUser('1001')
+    await seedUser('1002')
+    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID)
+    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = ?")
+      .bind(FIRST_CIRCLE_ID)
+      .run()
+    await db(env)
+      .insert(schema.circleOrganisers)
+      .values({ circleId: FIRST_CIRCLE_ID, userId: '1002' })
 
     try {
-      expect((await api(RUNNERS_ONLY, await cookieFor("1001"))).status).toBe(200);
-      expect((await api(RUNNERS_ONLY, await cookieFor("1002"))).status).toBe(200);
-      expect(calls.some((call) => call.url.includes("/members/"))).toBe(false);
+      expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(200)
+      expect((await api(RUNNERS_ONLY, await cookieFor('1002'))).status).toBe(200)
+      expect(calls.some(call => call.url.includes('/members/'))).toBe(false)
     } finally {
-      await env.DB.prepare("UPDATE circles SET owner_user_id = NULL WHERE id = ?").bind(FIRST_CIRCLE_ID).run();
-      await env.DB.prepare("DELETE FROM circle_organisers").run();
+      await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
+        .bind(FIRST_CIRCLE_ID)
+        .run()
+      await env.DB.prepare('DELETE FROM circle_organisers').run()
     }
-  });
+  })
 
-  it("reads the role again on the next request", async () => {
-    await seedUser("1001");
-    const cookie = await cookieFor("1001");
+  it('reads the role again on the next request', async () => {
+    await seedUser('1001')
+    const cookie = await cookieFor('1001')
 
-    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(200);
-    memberResponse = () => Response.json({ roles: [] });
+    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(200)
+    memberResponse = () => Response.json({ roles: [] })
 
     // Nothing is cached and nothing is in the cookie, so losing the role in
     // Discord is a permission gone now rather than at the next login.
-    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(404);
-  });
-});
+    expect((await api(RUNNERS_ONLY, cookie)).status).toBe(404)
+  })
+})
 
-describe("the rotating pair", () => {
-  it("uses a token that is still good without asking Discord for another", async () => {
-    await seedUser("1001", seconds + 86_400);
+describe('the rotating pair', () => {
+  it('uses a token that is still good without asking Discord for another', async () => {
+    await seedUser('1001', seconds + 86_400)
 
-    const session = await sessionFrom(consoleEnv(), await cookieFor("1001"), NOW);
+    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
 
-    expect(session).toMatchObject({ userId: "1001", accessToken: "at-old" });
-    expect(calls.filter((call) => call.url.includes("/oauth2/token"))).toEqual([]);
-  });
+    expect(session).toMatchObject({ userId: '1001', accessToken: 'at-old' })
+    expect(calls.filter(call => call.url.includes('/oauth2/token'))).toEqual([])
+  })
 
-  it("refreshes one that is about to lapse, and keeps the new refresh token", async () => {
-    await seedUser("1001", seconds + 10);
+  it('refreshes one that is about to lapse, and keeps the new refresh token', async () => {
+    await seedUser('1001', seconds + 10)
 
-    const session = await sessionFrom(consoleEnv(), await cookieFor("1001"), NOW);
+    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
 
-    expect(session).toMatchObject({ accessToken: "at-new" });
-    const exchange = calls.find((call) => call.url.includes("/oauth2/token"));
+    expect(session).toMatchObject({ accessToken: 'at-new' })
+    const exchange = calls.find(call => call.url.includes('/oauth2/token'))
     expect(exchange?.body).toMatchObject({
-      grant_type: "refresh_token",
-      refresh_token: "rt-old",
-    });
+      grant_type: 'refresh_token',
+      refresh_token: 'rt-old'
+    })
 
     // Discord rotates refresh tokens. Keeping the old one is how somebody is
     // logged out for good a week later.
-    expect(await storedTokens(env, "1001")).toMatchObject({
-      accessToken: "at-new",
-      refreshToken: "rt-new",
-    });
-  });
+    expect(await storedTokens(env, '1001')).toMatchObject({
+      accessToken: 'at-new',
+      refreshToken: 'rt-new'
+    })
+  })
 
-  it("keeps the cached name through a refresh", async () => {
-    await seedUser("1001", seconds + 10);
+  it('keeps the cached name through a refresh', async () => {
+    await seedUser('1001', seconds + 10)
     await db(env)
       .update(schema.users)
-      .set({ globalName: "Ada" })
-      .where(eq(schema.users.discordId, "1001"));
+      .set({ globalName: 'Ada' })
+      .where(eq(schema.users.discordId, '1001'))
 
-    await sessionFrom(consoleEnv(), await cookieFor("1001"), NOW);
+    await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
 
     // A refresh knows an id and nothing else about the person; writing them
     // through would blank the cache every time a token was renewed.
-    expect(await db(env).select().from(schema.users).get()).toMatchObject({ globalName: "Ada" });
-  });
+    expect(await db(env).select().from(schema.users).get()).toMatchObject({ globalName: 'Ada' })
+  })
 
-  it("does not log anybody out for losing a race it was always going to lose", async () => {
-    await seedUser("1001", seconds + 10);
-    const e = consoleEnv();
-    const cookie = await cookieFor("1001");
+  it('does not log anybody out for losing a race it was always going to lose', async () => {
+    await seedUser('1001', seconds + 10)
+    const e = consoleEnv()
+    const cookie = await cookieFor('1001')
 
     // The console asks for three things at once, so three requests can reach the
     // refresh holding the same token. Discord rotates it, so the two that arrive
     // second are refused for a token that was good when they read it.
-    let first = true;
+    let first = true
     tokenResponse = () => {
       if (first) {
-        first = false;
+        first = false
         return Response.json({
-          access_token: "at-new",
-          refresh_token: "rt-new",
-          expires_in: 604_800,
-        });
+          access_token: 'at-new',
+          refresh_token: 'rt-new',
+          expires_in: 604_800
+        })
       }
-      return new Response("invalid_grant", { status: 400 });
-    };
+      return new Response('invalid_grant', { status: 400 })
+    }
 
     const [a, b, c] = await Promise.all([
       sessionFrom(e, cookie, NOW),
       sessionFrom(e, cookie, NOW),
-      sessionFrom(e, cookie, NOW),
-    ]);
+      sessionFrom(e, cookie, NOW)
+    ])
 
     // All three are signed in. Before this, two of them blanked the console to
     // "Not signed in" and one of them deleted the winner's fresh pair.
     for (const session of [a, b, c]) {
-      expect(session).toMatchObject({ userId: "1001", accessToken: "at-new" });
+      expect(session).toMatchObject({ userId: '1001', accessToken: 'at-new' })
     }
-    expect(await storedTokens(env, "1001")).toMatchObject({ refreshToken: "rt-new" });
-  });
+    expect(await storedTokens(env, '1001')).toMatchObject({ refreshToken: 'rt-new' })
+  })
 
-  it("logs somebody out when the refresh is refused", async () => {
-    await seedUser("1001", seconds + 10);
-    tokenResponse = () => new Response("no", { status: 400 });
+  it('logs somebody out when the refresh is refused', async () => {
+    await seedUser('1001', seconds + 10)
+    tokenResponse = () => new Response('no', { status: 400 })
 
-    const session = await sessionFrom(consoleEnv(), await cookieFor("1001"), NOW);
+    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
 
     // Not an error to retry into: a logged-out person. The pair is dropped so
     // the next request does not ask again with a token Discord has refused.
-    expect(session).toBeUndefined();
-    expect(await storedTokens(env, "1001")).toBeUndefined();
-  });
-});
-
+    expect(session).toBeUndefined()
+    expect(await storedTokens(env, '1001')).toBeUndefined()
+  })
+})

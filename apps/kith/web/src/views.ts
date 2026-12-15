@@ -3,7 +3,7 @@
  * (src/obs/views.ts). Sends only which page; Kith keeps a count per day and
  * nothing about who. Never in the way: failures are ignored.
  */
-type View = { page: "front" } | { page: "game"; id: string };
+type View = { page: 'front' } | { page: 'game'; id: string }
 
 /**
  * The pages a newcomer lands on. Not `/join/...`: a join link only forwards
@@ -11,29 +11,29 @@ type View = { page: "front" } | { page: "game"; id: string };
  */
 export function viewFor(pathname: string): View | undefined {
   try {
-    if (pathname === "/") return { page: "front" };
-    const game = /^\/games\/([^/]+)\/?$/.exec(pathname);
-    if (game) return { page: "game", id: decodeURIComponent(game[1]!) };
+    if (pathname === '/') return { page: 'front' }
+    const game = /^\/games\/([^/]+)\/?$/.exec(pathname)
+    if (game) return { page: 'game', id: decodeURIComponent(game[1]!) }
   } catch {
     // A mangled address isn't a page anybody can see.
   }
-  return undefined;
+  return undefined
 }
 
-let last: string | undefined;
+let last: string | undefined
 
 export function sendView(pathname: string): void {
-  const view = viewFor(pathname);
+  const view = viewFor(pathname)
   // The same page again (a search param changing, a re-render) isn't a new
   // visit; coming back to it from somewhere else is.
-  if (pathname === last) return;
-  last = pathname;
-  if (!view) return;
-  void fetch("/api/v1/views", {
-    method: "POST",
-    credentials: "same-origin",
+  if (pathname === last) return
+  last = pathname
+  if (!view) return
+  void fetch('/api/v1/views', {
+    method: 'POST',
+    credentials: 'same-origin',
     keepalive: true,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(view),
-  }).catch(() => {});
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(view)
+  }).catch(() => {})
 }
