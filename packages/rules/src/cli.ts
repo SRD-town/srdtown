@@ -152,6 +152,15 @@ export function runManifest(
       log(`✓ ${built.entries.length} files, ${built.tocs.size} contents pages`)
       return 0
     }
+    // Two books on one contents page or layer: writing would keep only one.
+    const clashes = manifestProblems(root, config, built).filter(problem =>
+      problem.endsWith(': rename one')
+    )
+    if (clashes.length > 0) {
+      for (const problem of clashes) error(`✗ ${problem}`)
+      return 1
+    }
+    for (const path of built.moved) log(`${path} moved: its old entry is gone`)
     writeManifest(root, config, built)
     log(`Wrote manifest.json (${built.entries.length} files) and ${built.tocs.size} contents pages`)
     return 0

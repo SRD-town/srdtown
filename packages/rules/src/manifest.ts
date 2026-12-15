@@ -147,13 +147,11 @@ function decode(text: string): string {
     text
       .replace(/<[^>]+>/g, '')
       // One pass, so a decoded `&` never starts another entity.
-      .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) =>
-        name.startsWith('#x') || name.startsWith('#X')
-          ? String.fromCodePoint(Number.parseInt(name.slice(2), 16))
-          : name.startsWith('#')
-            ? String.fromCodePoint(Number(name.slice(1)))
-            : (ENTITIES[name] ?? whole)
-      )
+      .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) => {
+        if (!name.startsWith('#')) return ENTITIES[name] ?? whole
+        const code = /^#x/i.test(name) ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1))
+        return code <= 0x10ffff ? String.fromCodePoint(code) : whole
+      })
       .replace(/\s+/g, ' ')
       .trim()
   )
@@ -263,6 +261,17 @@ export function readManifestConfig(root: string): ManifestConfig {
   const dirs = (config.areas ?? []).map(area => folder(area.dir))
   const shared = dirs.find((dir, at) => dirs.indexOf(dir) !== at)
   if (shared !== undefined) throw new Error(`${path}: two areas share the folder ${shared}`)
+  for (const area of config.areas ?? [])
+    if (
+      (area.requires !== undefined &&
+        (!Array.isArray(area.requires) ||
+          area.requires.some(layer => layer !== 'text' && layer !== 'raw'))) ||
+      (area.extensions !== undefined &&
+        (!Array.isArray(area.extensions) || area.extensions.some(ext => typeof ext !== 'string')))
+    )
+      throw new Error(
+        `${path}: area ${area.dir}'s "requires" lists text or raw, and "extensions" lists strings`
+      )
   return config as ManifestConfig
 }
 
@@ -270,14 +279,15 @@ export function readManifestConfig(root: string): ManifestConfig {
 function committed(root: string): Map<string, ManifestEntry> {
   const path = join(root, MANIFEST_FILE)
   if (!existsSync(path)) return new Map()
-  let files: unknown
+  let parsed: unknown
   try {
-    files = (JSON.parse(readFileSync(path, 'utf8')) as { files?: unknown }).files
+    parsed = JSON.parse(readFileSync(path, 'utf8'))
   } catch (caught) {
     throw new Error(
       `${MANIFEST_FILE} is not JSON (a merge conflict?): fix it by hand first, or its kept entries are lost. ${caught instanceof Error ? caught.message : ''}`
     )
   }
+  const files = (parsed as { files?: unknown } | null)?.files
   return new Map(
     (Array.isArray(files) ? (files as ManifestEntry[]) : [])
       .filter(entry => typeof entry?.path === 'string')
@@ -300,7 +310,7 @@ function sourcesOf(root: string, config: ManifestConfig): Map<string, Record<str
   if (!Array.isArray(files)) throw new Error(`${path} (the config's sources) has no "files" list`)
   return new Map(
     (files as { path?: unknown; [field: string]: unknown }[])
-      .filter(file => typeof file.path === 'string')
+      .filter(file => typeof file?.path === 'string')
       .map(({ path: at, ...fields }) => [posix.normalize(at as string), fields])
   )
 }
@@ -316,7 +326,14 @@ export interface BuiltManifest {
   readonly entries: ManifestEntry[]
   /** Each contents page's text, by path. */
   readonly tocs: Map<string, string>
+  /** Committed entries dropped because their binary is now on disk at another path. */
+  readonly moved: string[]
 }
+
+/** The fields a sources file may add: what it says about a file, never what the tool measures. */
+const MEASURED = new Set(['path', 'current', 'bytes', 'sha256', 'pages', 'text', 'raw', 'toc'])
+const described = (fields: Record<string, unknown> | undefined): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(fields ?? {}).filter(([name]) => !MEASURED.has(name)))
 
 /** Builds the manifest from what is on disk, keeping the committed entry of a binary that isn't. */
 export function buildManifest(
@@ -338,6 +355,7 @@ export function buildManifest(
   // A file on disk at a path the manifest didn't list is where a listed binary may have moved.
   const onDisk = new Set([...hashes].filter(([path]) => !before.has(path)).map(([, hash]) => hash))
   const removed = new Set((config.removed ?? []).map(path => posix.normalize(path)))
+  const moved: string[] = []
   for (const area of config.areas) {
     const pattern = extensionPattern(area)
     const dir = folder(area.dir)
@@ -352,7 +370,11 @@ export function buildManifest(
       const isPdf = /\.pdf$/i.test(file)
       const edition = editionPattern?.exec(name)?.[1]
       const kept = existsSync(abs) ? undefined : before.get(path)
-      if (!existsSync(abs) && (!kept || onDisk.has(kept.sha256) || removed.has(path))) continue
+      if (!existsSync(abs) && (!kept || removed.has(path))) continue
+      if (kept && onDisk.has(kept.sha256)) {
+        moved.push(path)
+        continue
+      }
       const entry: Record<string, unknown> = {
         path,
         kind: area.kind,
@@ -385,7 +407,7 @@ export function buildManifest(
           }
         }
       }
-      entries.push({ ...entry, ...sources.get(path) } as ManifestEntry)
+      entries.push({ ...entry, ...described(sources.get(path)) } as ManifestEntry)
     }
   }
   for (const [written, note] of Object.entries(config.transcripts ?? {})) {
@@ -400,10 +422,10 @@ export function buildManifest(
       bytes: statSync(abs).size,
       sha256: sha256(abs),
       text: path,
-      ...sources.get(path)
+      ...described(sources.get(path))
     })
   }
-  return { entries, tocs }
+  return { entries, tocs, moved }
 }
 
 /** `manifest.json`'s text. */
@@ -482,14 +504,15 @@ export function manifestProblems(
         )
     }
   }
-  for (const area of config.areas)
-    for (const dir of [area.text, area.raw])
-      if (dir)
-        for (const file of filesIn(root, dir, /\.txt$/))
-          if (!texts.has(repoPath(dir, file)))
-            out.push(
-              `${repoPath(dir, file)} has no PDF behind it (a transcript goes in ${MANIFEST_CONFIG}'s transcripts)`
-            )
+  const layerDirs = new Set(
+    config.areas.flatMap(area => [area.text, area.raw]).flatMap(dir => (dir ? [folder(dir)] : []))
+  )
+  for (const dir of layerDirs)
+    for (const file of filesIn(root, dir, /\.txt$/))
+      if (!texts.has(repoPath(dir, file)))
+        out.push(
+          `${repoPath(dir, file)} has no PDF behind it (a transcript goes in ${MANIFEST_CONFIG}'s transcripts)`
+        )
   return out
 }
 
