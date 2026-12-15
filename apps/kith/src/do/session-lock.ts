@@ -1,18 +1,18 @@
-import { DurableObject } from "cloudflare:workers";
-import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { SESSION_CONFIRMED, SESSION_VETOED } from "../db/audit.ts";
-import { rememberUser } from "../db/users.ts";
-import { attendanceRows } from "../attendance/rows.ts";
-import { crossesThreshold, quorumOf, vetoed } from "../attendance/quorum.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
-import { moveSession } from "../polls/move.ts";
-import { RESCHEDULE_JOB } from "../polls/reschedule.ts";
-import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from "../sessions/gm-call.ts";
-import { rearmStatement } from "../jobs/arm.ts";
-import type { AttendanceRow } from "../attendance/render.ts";
-import type { InteractionUser } from "../discord/types.ts";
+import { DurableObject } from 'cloudflare:workers'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SESSION_CONFIRMED, SESSION_VETOED } from '../db/audit.ts'
+import { rememberUser } from '../db/users.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
+import { moveSession } from '../polls/move.ts'
+import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
+import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
+import { rearmStatement } from '../jobs/arm.ts'
+import type { AttendanceRow } from '../attendance/render.ts'
+import type { InteractionUser } from '../discord/types.ts'
 
 /**
  * One per session. Six people clicking "In" at once must not each read the same
@@ -25,30 +25,30 @@ import type { InteractionUser } from "../discord/types.ts";
  * wrote, which is what the interaction response renders.
  */
 export class SessionLock extends DurableObject<Env> {
-  private chain: Promise<unknown> = Promise.resolve();
+  private chain: Promise<unknown> = Promise.resolve()
 
   private serialise<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(work);
-    this.chain = next.catch(() => undefined);
-    return next as Promise<T>;
+    const next = this.chain.then(work)
+    this.chain = next.catch(() => undefined)
+    return next as Promise<T>
   }
 
   /** What this person now says, and everything the post must show afterwards. */
   async setIntent({ sessionId, actor, intent }: AttendanceIntent): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
       // Identity is the Discord id; the names are a cache this refreshes.
-      await rememberUser(this.env, actor);
+      await rememberUser(this.env, actor)
 
       await db(this.env)
         .insert(schema.attendance)
         .values({ sessionId, userId: actor.id, intent, updatedAt: sql`(unixepoch())` })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
-          set: { intent, updatedAt: sql`(unixepoch())` },
-        });
+          set: { intent, updatedAt: sql`(unixepoch())` }
+        })
 
-      return this.settle(sessionId, actor.id);
-    });
+      return this.settle(sessionId, actor.id)
+    })
   }
 
   /**
@@ -66,19 +66,19 @@ export class SessionLock extends DurableObject<Env> {
    */
   async setNote({ sessionId, actor, note }: AttendanceNote): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
-      await rememberUser(this.env, actor);
-      const cleaned = normaliseNote(note);
+      await rememberUser(this.env, actor)
+      const cleaned = normaliseNote(note)
 
       await db(this.env)
         .insert(schema.attendance)
         .values({ sessionId, userId: actor.id, note: cleaned })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
-          set: { note: cleaned },
-        });
+          set: { note: cleaned }
+        })
 
-      return this.settle(sessionId);
-    });
+      return this.settle(sessionId)
+    })
   }
 
   /**
@@ -90,35 +90,32 @@ export class SessionLock extends DurableObject<Env> {
    */
   async toggleAttended({
     sessionId,
-    userId,
+    userId
   }: {
-    sessionId: string;
-    userId: string;
+    sessionId: string
+    userId: string
   }): Promise<void> {
     return this.serialise(async () => {
       const current = await db(this.env)
         .select({ attended: schema.attendance.attended })
         .from(schema.attendance)
         .where(
-          and(
-            eq(schema.attendance.sessionId, sessionId),
-            eq(schema.attendance.userId, userId),
-          ),
+          and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.userId, userId))
         )
-        .get();
+        .get()
 
-      const attended = current?.attended === 1 ? 0 : 1;
+      const attended = current?.attended === 1 ? 0 : 1
 
       await db(this.env)
         .insert(schema.attendance)
-        .values({ sessionId, userId, attended, attendedSource: "gm" })
+        .values({ sessionId, userId, attended, attendedSource: 'gm' })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
           // `gm` is the point: it is what stops a re-run of the assume job
           // putting Kith's guess back over somebody's answer.
-          set: { attended, attendedSource: "gm" },
-        });
-    });
+          set: { attended, attendedSource: 'gm' }
+        })
+    })
   }
 
   /**
@@ -126,7 +123,7 @@ export class SessionLock extends DurableObject<Env> {
    * clicks reads a settled state rather than a half-written one.
    */
   async readIntents(sessionId: string): Promise<AttendanceRow[]> {
-    return this.serialise(() => this.settle(sessionId));
+    return this.serialise(() => this.settle(sessionId))
   }
 
   /**
@@ -142,18 +139,18 @@ export class SessionLock extends DurableObject<Env> {
    * them.
    */
   async moveFromGoogle(move: {
-    sessionId: string;
-    startsAt: number;
-    endsAt: number;
-    location: string | null;
+    sessionId: string
+    startsAt: number
+    endsAt: number
+    location: string | null
   }): Promise<boolean> {
     return this.serialise(() =>
       moveSession(this.env, move.sessionId, {
         startsAt: move.startsAt,
         endsAt: move.endsAt,
-        location: move.location,
-      }),
-    );
+        location: move.location
+      })
+    )
   }
 
   /**
@@ -169,12 +166,12 @@ export class SessionLock extends DurableObject<Env> {
    * organiser's call, so the post says what happened and Kith decides nothing.
    */
   private async settle(sessionId: string, actorId?: string): Promise<AttendanceRow[]> {
-    const rows = await attendanceRows(this.env, sessionId);
+    const rows = await attendanceRows(this.env, sessionId)
 
-    const target = await loadProjectionTarget(this.env, sessionId);
-    if (!target) return rows;
+    const target = await loadProjectionTarget(this.env, sessionId)
+    if (!target) return rows
 
-    const quorum = quorumOf(target, rows);
+    const quorum = quorumOf(target, rows)
 
     /**
      * Somebody on the roster cannot make it, under a rule where that is the
@@ -190,16 +187,19 @@ export class SessionLock extends DurableObject<Env> {
      * has to spend them rewriting its own message; a poll is a D1 batch plus a
      * Discord post, which is exactly what this repo puts on the next drain.
      */
-    if (vetoed(quorum, target) && !(await this.rescheduleInFlight(sessionId, target.session.startsAt))) {
-      const d = db(this.env);
+    if (
+      vetoed(quorum, target) &&
+      !(await this.rescheduleInFlight(sessionId, target.session.startsAt))
+    ) {
+      const d = db(this.env)
       // The first of them, when several have said out. `openedBy` is one column,
       // the poll is one question, and all of them are asking it.
-      const by = quorum.vetoes[0] as string;
+      const by = quorum.vetoes[0] as string
 
       await d.batch([
         d
           .update(schema.sessions)
-          .set({ state: "JEOPARDY", updatedAt: sql`(unixepoch())` })
+          .set({ state: 'JEOPARDY', updatedAt: sql`(unixepoch())` })
           // Guarded on what this read saw, like the clock's write is: LOCKED,
           // CANCELLED and PLAYED cannot be reached from here — `takesIntent`
           // refuses the click first — but a cancel landing between the read and
@@ -207,8 +207,8 @@ export class SessionLock extends DurableObject<Env> {
           .where(
             and(
               eq(schema.sessions.id, sessionId),
-              sql`${schema.sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY')`,
-            ),
+              sql`${schema.sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY')`
+            )
           ),
 
         // Re-armed rather than added, which is what makes a veto of an
@@ -227,13 +227,13 @@ export class SessionLock extends DurableObject<Env> {
           id: crypto.randomUUID(),
           actorUserId: actorId ?? by,
           action: SESSION_VETOED,
-          targetType: "session",
+          targetType: 'session',
           targetId: sessionId,
-          detail: { before: target.session.state, after: "JEOPARDY", roster: quorum.roster },
-        }),
-      ]);
+          detail: { before: target.session.state, after: 'JEOPARDY', roster: quorum.roster }
+        })
+      ])
 
-      return rows;
+      return rows
     }
 
     /**
@@ -251,19 +251,19 @@ export class SessionLock extends DurableObject<Env> {
      * the console would have gone on calling a perfectly fine evening "moving".
      */
     if (
-      quorum.rule === "unanimous" &&
+      quorum.rule === 'unanimous' &&
       quorum.vetoes.length === 0 &&
-      target.session.state === "JEOPARDY" &&
+      target.session.state === 'JEOPARDY' &&
       !(await this.pollIsOpen(sessionId))
     ) {
-      const d = db(this.env);
+      const d = db(this.env)
       await d.batch([
         d
           .update(schema.sessions)
-          .set({ state: "SCHEDULED", updatedAt: sql`(unixepoch())` })
+          .set({ state: 'SCHEDULED', updatedAt: sql`(unixepoch())` })
           // Guarded, like every other state write out here in the drain's world: a
           // cancel landing between the read and this must not be undone by it.
-          .where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.state, "JEOPARDY"))),
+          .where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.state, 'JEOPARDY'))),
 
         // And the question it was about to ask is called off rather than left to
         // run and refuse itself. `openRescheduleFor` would decline it — it re-reads
@@ -271,27 +271,27 @@ export class SessionLock extends DurableObject<Env> {
         // that there was nothing to do is a job somebody has to read past.
         d
           .update(schema.jobs)
-          .set({ state: "cancelled", claimedUntil: null, lastError: null })
+          .set({ state: 'cancelled', claimedUntil: null, lastError: null })
           .where(
             and(
               eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`),
-              eq(schema.jobs.state, "pending"),
-            ),
-          ),
-      ]);
+              eq(schema.jobs.state, 'pending')
+            )
+          )
+      ])
       // And the GM's question with it: still waiting to go, it is called off;
       // already sent, it is forgotten so that a fresh `out` asks again.
-      await withdrawGmAsk(this.env, sessionId, target.session.startsAt);
+      await withdrawGmAsk(this.env, sessionId, target.session.startsAt)
 
-      return rows;
+      return rows
     }
 
     if (crossesThreshold(quorum, target)) {
-      const d = db(this.env);
+      const d = db(this.env)
       await d.batch([
         d
           .update(schema.sessions)
-          .set({ state: "CONFIRMED", updatedAt: sql`(unixepoch())` })
+          .set({ state: 'CONFIRMED', updatedAt: sql`(unixepoch())` })
           .where(eq(schema.sessions.id, sessionId)),
 
         // The notice is a job rather than a post made here, and that is a
@@ -307,10 +307,10 @@ export class SessionLock extends DurableObject<Env> {
           .insert(schema.jobs)
           .values({
             id: `session.confirmed-notice:${sessionId}`,
-            kind: "session.confirmed-notice",
+            kind: 'session.confirmed-notice',
             payload: { sessionId },
             idempotencyKey: `session.confirmed-notice:${sessionId}`,
-            runAt: sql`(unixepoch())`,
+            runAt: sql`(unixepoch())`
           })
           .onConflictDoNothing(),
 
@@ -326,14 +326,14 @@ export class SessionLock extends DurableObject<Env> {
           id: crypto.randomUUID(),
           actorUserId: null,
           action: SESSION_CONFIRMED,
-          targetType: "session",
+          targetType: 'session',
           targetId: sessionId,
-          detail: { required: quorum.required },
-        }),
-      ]);
+          detail: { required: quorum.required }
+        })
+      ])
     }
 
-    return rows;
+    return rows
   }
 
   /**
@@ -365,30 +365,27 @@ export class SessionLock extends DurableObject<Env> {
       .select({ id: schema.datePolls.id })
       .from(schema.datePolls)
       .where(
-        and(
-          eq(schema.datePolls.targetSessionId, sessionId),
-          eq(schema.datePolls.status, "open"),
-        ),
+        and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, 'open'))
       )
-      .get();
-    return open !== undefined;
+      .get()
+    return open !== undefined
   }
 
   private async rescheduleInFlight(sessionId: string, startsAt: number): Promise<boolean> {
-    if (await this.pollIsOpen(sessionId)) return true;
+    if (await this.pollIsOpen(sessionId)) return true
     // The GM has the question for this date already. Asking again on every
     // Refresh would be a DM per click.
-    if (await gmAsked(this.env, sessionId, startsAt)) return true;
+    if (await gmAsked(this.env, sessionId, startsAt)) return true
 
     const jobs = await db(this.env)
       .select({ state: schema.jobs.state })
       .from(schema.jobs)
       .where(
-        inArray(schema.jobs.id, [`${RESCHEDULE_JOB}:${sessionId}`, `${GM_ASK_JOB}:${sessionId}`]),
+        inArray(schema.jobs.id, [`${RESCHEDULE_JOB}:${sessionId}`, `${GM_ASK_JOB}:${sessionId}`])
       )
-      .all();
+      .all()
 
-    return jobs.some((job) => job.state === "pending" || job.state === "claimed");
+    return jobs.some(job => job.state === 'pending' || job.state === 'claimed')
   }
 
   /**
@@ -398,26 +395,26 @@ export class SessionLock extends DurableObject<Env> {
    */
   async click(target: string, actor: InteractionUser): Promise<SmokeTally> {
     return this.serialise(async () => {
-      await rememberUser(this.env, actor);
+      await rememberUser(this.env, actor)
 
-      const key = tallyKey(target);
-      const current = (await tally(this.env, key)) ?? { clicks: 0 };
+      const key = tallyKey(target)
+      const current = (await tally(this.env, key)) ?? { clicks: 0 }
       const next: SmokeTally = {
         clicks: current.clicks + 1,
         lastBy: actor.global_name ?? actor.username,
-        asOf: new Date().toISOString(),
-      };
+        asOf: new Date().toISOString()
+      }
 
       await db(this.env)
         .insert(schema.settings)
         .values({ key, value: next })
         .onConflictDoUpdate({
           target: schema.settings.key,
-          set: { value: next, updatedAt: sql`(unixepoch())` },
-        });
+          set: { value: next, updatedAt: sql`(unixepoch())` }
+        })
 
-      return next;
-    });
+      return next
+    })
   }
 }
 
@@ -428,38 +425,34 @@ export class SessionLock extends DurableObject<Env> {
  * without going back to look, and two clicks can never render the same tally.
  */
 export interface AttendanceIntent {
-  sessionId: string;
-  actor: InteractionUser;
-  intent: "in" | "out" | "maybe";
+  sessionId: string
+  actor: InteractionUser
+  intent: 'in' | 'out' | 'maybe'
 }
 
 export interface AttendanceNote {
-  sessionId: string;
-  actor: InteractionUser;
-  note: string;
+  sessionId: string
+  actor: InteractionUser
+  note: string
 }
 
 /** One line, no surprises, short enough to sit beside a name. */
 export function normaliseNote(note: string): string | null {
-  const cleaned = note.replace(/\s+/g, " ").trim().slice(0, 140);
-  return cleaned.length > 0 ? cleaned : null;
+  const cleaned = note.replace(/\s+/g, ' ').trim().slice(0, 140)
+  return cleaned.length > 0 ? cleaned : null
 }
 
 export interface SmokeTally {
-  clicks: number;
-  lastBy?: string;
-  asOf?: string;
+  clicks: number
+  lastBy?: string
+  asOf?: string
 }
 
 export function tallyKey(target: string): string {
-  return `smoke:${target}`;
+  return `smoke:${target}`
 }
 
 export async function tally(env: Env, key: string): Promise<SmokeTally | undefined> {
-  const row = await db(env)
-    .select()
-    .from(schema.settings)
-    .where(eq(schema.settings.key, key))
-    .get();
-  return row?.value as SmokeTally | undefined;
+  const row = await db(env).select().from(schema.settings).where(eq(schema.settings.key, key)).get()
+  return row?.value as SmokeTally | undefined
 }

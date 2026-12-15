@@ -1,9 +1,9 @@
-import type { Env } from "../env.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
-import { eventIdFor } from "../google/event-id.ts";
-import { sessionTitle, type ProjectionTarget } from "../projection/target.ts";
-import type { IcsEvent } from "./serialise.ts";
-import { HOME_CIRCLE } from "../circles/index.ts";
+import type { Env } from '../env.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { eventIdFor } from '../google/event-id.ts'
+import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
+import type { IcsEvent } from './serialise.ts'
+import { HOME_CIRCLE } from '../circles/index.ts'
 
 /**
  * One session as an ICS event, from the same session-plus-campaign shape the
@@ -19,8 +19,8 @@ import { HOME_CIRCLE } from "../circles/index.ts";
  * already hold these UIDs, and a new suffix would show every game twice.
  */
 export async function icsEventFor(target: ProjectionTarget): Promise<IcsEvent> {
-  const { session } = target;
-  const uid = `${await eventIdFor(session.id)}@orrey`;
+  const { session } = target
+  const uid = `${await eventIdFor(session.id)}@orrey`
 
   return {
     uid,
@@ -34,15 +34,20 @@ export async function icsEventFor(target: ProjectionTarget): Promise<IcsEvent> {
     // emitted rather than the event being dropped: dropping it leaves the event
     // in every subscriber's calendar for ever.
     status:
-      session.state === "CANCELLED"
-        ? "CANCELLED"
-        : session.state === "CONFIRMED" || session.state === "PLAYED"
-          ? "CONFIRMED"
-          : "TENTATIVE",
-  };
+      session.state === 'CANCELLED'
+        ? 'CANCELLED'
+        : session.state === 'CONFIRMED' || session.state === 'PLAYED'
+          ? 'CONFIRMED'
+          : 'TENTATIVE'
+  }
 }
 
 /** The zone the feed's `DTSTART`s are written in. */
 export function feedZone(env: Env): Promise<string> {
-  return settingOr<string>(env, SETTING_KEYS.timezone, SETTING_DEFAULTS[SETTING_KEYS.timezone], HOME_CIRCLE);
+  return settingOr<string>(
+    env,
+    SETTING_KEYS.timezone,
+    SETTING_DEFAULTS[SETTING_KEYS.timezone],
+    HOME_CIRCLE
+  )
 }

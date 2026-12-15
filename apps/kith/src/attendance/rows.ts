@@ -1,8 +1,8 @@
-import { asc, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { rosterOf } from "../campaigns/roster.ts";
-import type { AttendanceRow } from "./render.ts";
+import { asc, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { rosterOf } from '../campaigns/roster.ts'
+import type { AttendanceRow } from './render.ts'
 
 /**
  * Who has said what, in the order they said it — and, since phase 2, who has not
@@ -27,62 +27,59 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
       intent: schema.attendance.intent,
       note: schema.attendance.note,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.attendance)
     .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
     .where(eq(schema.attendance.sessionId, sessionId))
     .orderBy(asc(schema.attendance.updatedAt), asc(schema.attendance.userId))
-    .all();
+    .all()
 
   // Asked before the answers are shaped, because whether somebody is *on* the
   // roster is now part of the row rather than a second list appended to it: the
   // veto rule reads it, and an `out` from somebody who has left the table must
   // not hold an evening the table is still having.
-  const roster = await rosterFor(env, sessionId);
-  const assigned = new Set(roster.map((member) => member.userId));
+  const roster = await rosterFor(env, sessionId)
+  const assigned = new Set(roster.map(member => member.userId))
 
-  const answered: AttendanceRow[] = rows.map((row) => ({
+  const answered: AttendanceRow[] = rows.map(row => ({
     userId: row.userId,
     name: row.globalName ?? row.username ?? `<@${row.userId}>`,
     intent: row.intent,
     note: row.note,
-    onRoster: assigned.has(row.userId),
-  }));
+    onRoster: assigned.has(row.userId)
+  }))
 
   // Anyone already holding a row is already in the list, whatever they said —
   // including somebody who has since left the roster, because they answered and
   // that answer is still true of them.
-  const heard = new Set(answered.map((row) => row.userId));
+  const heard = new Set(answered.map(row => row.userId))
   const silent = roster
-    .filter((member) => !heard.has(member.userId))
-    .map((member) => ({
+    .filter(member => !heard.has(member.userId))
+    .map(member => ({
       userId: member.userId,
       name: member.name,
       intent: null,
       note: null,
       // By definition: this list *is* the roster.
-      onRoster: true,
-    }));
+      onRoster: true
+    }))
 
-  return [...answered, ...silent];
+  return [...answered, ...silent]
 }
 
 /**
  * Who this session is for: its campaign's roster, `campaign_members`, or the
  * claimants while it is still forming (`rosterOf`).
  */
-async function rosterFor(
-  env: Env,
-  sessionId: string,
-): Promise<{ userId: string; name: string }[]> {
+async function rosterFor(env: Env, sessionId: string): Promise<{ userId: string; name: string }[]> {
   const row = await db(env)
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
+    .get()
 
-  if (row?.campaignId) return rosterOf(env, row.campaignId);
+  if (row?.campaignId) return rosterOf(env, row.campaignId)
   // A session with no campaign has no roster to be silent.
-  return [];
+  return []
 }

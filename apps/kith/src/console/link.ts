@@ -12,5 +12,5 @@
  * own, asking for `identify` and nothing else.
  */
 export function loginLink(origin: string): string {
-  return `${origin}/console/login`;
+  return `${origin}/console/login`
 }

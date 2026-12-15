@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID, HOME_CIRCLE } from "../circles/index.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from "../db/settings.ts";
-import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
+import { and, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from '../db/settings.ts'
+import { DISCORD_ID_KEYS, claimedElsewhere } from '../circles/discord-ids.ts'
 
 /**
  * The settings page: the keys, and only the keys.
@@ -21,154 +21,159 @@ import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
  */
 export class InvalidSetting extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "InvalidSetting";
+    super(message)
+    this.name = 'InvalidSetting'
   }
 }
 
 /** `channel`, `role` and `person` are Discord ids, picked from the circle's server on the page. */
-export type SettingKind = "text" | "number" | "list" | "zone" | "channel" | "role" | "person";
+export type SettingKind = 'text' | 'number' | 'list' | 'zone' | 'channel' | 'role' | 'person'
 
 export interface SettingField {
-  key: string;
-  label: string;
-  kind: SettingKind;
+  key: string
+  label: string
+  kind: SettingKind
   /** What it is for, in the words the key's own comment uses. */
-  help: string;
+  help: string
   /**
    * What changing it costs, where it costs something. Stated on the page and not
    * only in a commit message: a number that quietly stops being true is worse
    * than one nobody touched.
    */
-  caveat?: string;
-  value: unknown;
+  caveat?: string
+  value: unknown
   /** The value used when nothing is written, so a blank field is not a mystery. */
-  fallback: unknown;
+  fallback: unknown
   /** For a number: the largest value that means anything. */
-  max?: number;
+  max?: number
   /**
    * False for `discord.guild_id`. Re-pointing the guild from a web form is not a
    * setting, it is a migration — `scripts/adopt-ids.ts` owns it, and every id in
    * the database belongs to the guild it names.
    */
-  writable: boolean;
+  writable: boolean
 }
 
-const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
+const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
   {
     key: SETTING_KEYS.guildId,
-    label: "Discord server",
-    kind: "text",
-    help: "The server this circle runs in.",
+    label: 'Discord server',
+    kind: 'text',
+    help: 'The server this circle runs in.',
     caveat: "It can't be changed here: moving a circle to another server is done by hand.",
-    writable: false,
+    writable: false
   },
   {
     key: SETTING_KEYS.schedulingChannelId,
-    label: "Scheduling channel",
-    kind: "channel",
+    label: 'Scheduling channel',
+    kind: 'channel',
     help: "Where Kith posts anything that isn't for one table's own channel.",
-    writable: true,
+    writable: true
   },
   {
     key: SETTING_KEYS.stagingChannelId,
-    label: "Test channel",
-    kind: "channel",
-    help: "Where a test table posts instead of the scheduling channel. Mark a table as a test on its Campaign tab.",
+    label: 'Test channel',
+    kind: 'channel',
+    help: 'Where a test table posts instead of the scheduling channel. Mark a table as a test on its Campaign tab.',
     caveat: "While it is blank, a test table's posts wait. They never go to the real channel.",
-    writable: true,
+    writable: true
   },
   {
     key: SETTING_KEYS.approvalsChannelId,
-    label: "Approvals channel",
-    kind: "channel",
-    help: "Where Kith asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.",
-    writable: true,
+    label: 'Approvals channel',
+    kind: 'channel',
+    help: 'Where Kith asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.',
+    writable: true
   },
   {
     key: SETTING_KEYS.adminUserId,
-    label: "Admin",
-    kind: "person",
-    help: "Who Kith DMs about anything with no GM to go to. Everything about a table goes to its GM.",
-    caveat: "Blank posts those in the approvals channel instead.",
-    writable: true,
+    label: 'Admin',
+    kind: 'person',
+    help: 'Who Kith DMs about anything with no GM to go to. Everything about a table goes to its GM.',
+    caveat: 'Blank posts those in the approvals channel instead.',
+    writable: true
   },
   {
     key: SETTING_KEYS.inviteChannelId,
-    label: "Invite channel",
-    kind: "channel",
+    label: 'Invite channel',
+    kind: 'channel',
     help: "The channel a new person's invite opens on. Blank uses the scheduling channel.",
-    caveat: "The bot needs the Create Invite permission here, or letting somebody in fails and says so.",
-    writable: true,
+    caveat:
+      'The bot needs the Create Invite permission here, or letting somebody in fails and says so.',
+    writable: true
   },
   {
     key: SETTING_KEYS.organiserRoleId,
-    label: "Organiser role",
-    kind: "role",
-    help: "Anyone with this role can run the circle, as its organisers can.",
-    caveat: "A change takes effect at once.",
-    writable: true,
+    label: 'Organiser role',
+    kind: 'role',
+    help: 'Anyone with this role can run the circle, as its organisers can.',
+    caveat: 'A change takes effect at once.',
+    writable: true
   },
   {
     key: SETTING_KEYS.timezone,
-    label: "Time zone",
-    kind: "zone",
-    help: "The time zone sessions repeat in, reminders go out in, and days are named in.",
-    caveat: "It can change which day a late session falls on, for everybody. It moves no session.",
-    writable: true,
+    label: 'Time zone',
+    kind: 'zone',
+    help: 'The time zone sessions repeat in, reminders go out in, and days are named in.',
+    caveat: 'It can change which day a late session falls on, for everybody. It moves no session.',
+    writable: true
   },
   {
     key: SETTING_KEYS.horizonSessions,
-    label: "Sessions ahead",
-    kind: "number",
-    help: "How many upcoming sessions each table keeps on its agenda and calendar.",
-    caveat: "Lowering it does not delete sessions already made; Kith adds no new ones until it catches up.",
-    writable: true,
+    label: 'Sessions ahead',
+    kind: 'number',
+    help: 'How many upcoming sessions each table keeps on its agenda and calendar.',
+    caveat:
+      'Lowering it does not delete sessions already made; Kith adds no new ones until it catches up.',
+    writable: true
   },
   {
     key: SETTING_KEYS.dayOfHour,
-    label: "Day-of reminder hour",
-    kind: "number",
+    label: 'Day-of reminder hour',
+    kind: 'number',
     help: "The hour (1 to 23, circle time) a table's reminder goes up in its channel on the day. A table can set its own on its Reminders tab.",
     max: 23,
-    caveat: "Reminders not yet sent move to the new hour.",
-    writable: true,
+    caveat: 'Reminders not yet sent move to the new hour.',
+    writable: true
   },
   {
     key: SETTING_KEYS.jeopardyLeadHours,
-    label: "Still on? check",
-    kind: "number",
-    help: "How many hours before a session Kith asks whether it still runs.",
-    writable: true,
+    label: 'Still on? check',
+    kind: 'number',
+    help: 'How many hours before a session Kith asks whether it still runs.',
+    writable: true
   },
   {
     key: SETTING_KEYS.reminderStepsHours,
-    label: "Reminders before a session",
-    kind: "list",
-    help: "How many hours before a session each reminder goes out, largest first.",
-    caveat: "Reminders already set keep their times.",
-    writable: true,
+    label: 'Reminders before a session',
+    kind: 'list',
+    help: 'How many hours before a session each reminder goes out, largest first.',
+    caveat: 'Reminders already set keep their times.',
+    writable: true
   },
   {
     key: SETTING_KEYS.pollWindowHours,
-    label: "Poll window",
-    kind: "number",
-    help: "How long a date poll takes answers for, in hours.",
-    writable: true,
-  },
-];
+    label: 'Poll window',
+    kind: 'number',
+    help: 'How long a date poll takes answers for, in hours.',
+    writable: true
+  }
+]
 
-const BY_KEY = new Map(FIELDS.map((field) => [field.key, field]));
+const BY_KEY = new Map(FIELDS.map(field => [field.key, field]))
 
 /** One circle's settings: the console's are `HOME_CIRCLE`'s, the dashboard's each circle's own. */
-export async function settingsView(env: Env, circleId: string = HOME_CIRCLE): Promise<SettingField[]> {
+export async function settingsView(
+  env: Env,
+  circleId: string = HOME_CIRCLE
+): Promise<SettingField[]> {
   return Promise.all(
-    FIELDS.map(async (field) => ({
+    FIELDS.map(async field => ({
       ...field,
       value: await getSetting(env, field.key, circleId),
-      fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null,
-    })),
-  );
+      fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null
+    }))
+  )
 }
 
 /**
@@ -182,81 +187,94 @@ export async function putSetting(
   key: string,
   value: unknown,
   actor: string,
-  circleId: string = HOME_CIRCLE,
+  circleId: string = HOME_CIRCLE
 ): Promise<void> {
-  const field = BY_KEY.get(key);
-  if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`);
+  const field = BY_KEY.get(key)
+  if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`)
   if (!field.writable) {
     throw new InvalidSetting(
-      `${field.label} can't be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`,
-    );
+      `${field.label} can't be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`
+    )
   }
 
-  const parsed = parse(field, value);
+  const parsed = parse(field, value)
   // A circle's channels and role are its own server's, never another circle's.
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
-    throw new InvalidSetting(`${field.label} is another circle's: pick one in this circle's own server`);
+    throw new InvalidSetting(
+      `${field.label} is another circle's: pick one in this circle's own server`
+    )
   }
   // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.
   const other =
-    key === SETTING_KEYS.stagingChannelId ? SETTING_KEYS.schedulingChannelId : key === SETTING_KEYS.schedulingChannelId ? SETTING_KEYS.stagingChannelId : undefined;
+    key === SETTING_KEYS.stagingChannelId
+      ? SETTING_KEYS.schedulingChannelId
+      : key === SETTING_KEYS.schedulingChannelId
+        ? SETTING_KEYS.stagingChannelId
+        : undefined
   if (other && (await getSetting(env, other, circleId)) === parsed) {
-    throw new InvalidSetting("The Staging channel and the scheduling channel must be different channels");
+    throw new InvalidSetting(
+      'The Staging channel and the scheduling channel must be different channels'
+    )
   }
-  const before = await getSetting(env, key, circleId);
+  const before = await getSetting(env, key, circleId)
 
-  const d = db(env);
+  const d = db(env)
   await d.batch([
     ...settingWrites(env, key, parsed, circleId),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "setting.update",
-      targetType: "setting",
+      action: 'setting.update',
+      targetType: 'setting',
       targetId: key,
       // The circle, because the key alone doesn't say whose (src/console/audit.ts).
-      detail: { before: before ?? null, after: parsed, circleId },
-    }),
-  ]);
+      detail: { before: before ?? null, after: parsed, circleId }
+    })
+  ])
 }
 
-function parse(field: Omit<SettingField, "value" | "fallback">, value: unknown): unknown {
+function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown): unknown {
   switch (field.kind) {
-    case "text":
-    case "channel":
-    case "role":
-    case "person": {
-      if (typeof value !== "string" || value.trim() === "") {
-        throw new InvalidSetting(`${field.label} needs a value`);
+    case 'text':
+    case 'channel':
+    case 'role':
+    case 'person': {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new InvalidSetting(`${field.label} needs a value`)
       }
-      return value.trim();
+      return value.trim()
     }
-    case "number": {
-      const n = typeof value === "number" ? value : Number(value);
+    case 'number': {
+      const n = typeof value === 'number' ? value : Number(value)
       if (!Number.isInteger(n) || n <= 0) {
-        throw new InvalidSetting(`${field.label} is a whole number of one or more`);
+        throw new InvalidSetting(`${field.label} is a whole number of one or more`)
       }
       if (field.max !== undefined && n > field.max) {
-        throw new InvalidSetting(`${field.label} is at most ${field.max}`);
+        throw new InvalidSetting(`${field.label} is at most ${field.max}`)
       }
-      return n;
+      return n
     }
-    case "zone": {
-      const zone = typeof value === "string" ? value.trim() : "";
+    case 'zone': {
+      const zone = typeof value === 'string' ? value.trim() : ''
       // Asked of `Intl` rather than matched against a list. A list goes stale the
       // next time a country moves its clocks, and a zone the runtime does not
       // know is a zone every rendering in the repo would throw on.
       try {
-        new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+        new Intl.DateTimeFormat('en-GB', { timeZone: zone })
       } catch {
-        throw new InvalidSetting(`${zone || "that"} is not a timezone this runtime knows`);
+        throw new InvalidSetting(`${zone || 'that'} is not a timezone this runtime knows`)
       }
-      return zone;
+      return zone
     }
-    case "list": {
-      const steps = Array.isArray(value) ? value.map(Number) : String(value).split(/[,\s]+/).filter(Boolean).map(Number);
-      if (steps.length === 0 || steps.some((step) => !Number.isInteger(step) || step <= 0)) {
-        throw new InvalidSetting(`${field.label} is a list of whole hours, each one or more`);
+    case 'list': {
+      const steps = Array.isArray(value)
+        ? value.map(Number)
+        : String(value)
+            .split(/[,\s]+/)
+            .filter(Boolean)
+            .map(Number)
+      if (steps.length === 0 || steps.some(step => !Number.isInteger(step) || step <= 0)) {
+        throw new InvalidSetting(`${field.label} is a list of whole hours, each one or more`)
       }
       // Strictly descending, which is what "hours before the session" means:
       // 72, 24, 2. A ladder that is not ordered is one where the reminder
@@ -264,11 +282,11 @@ function parse(field: Omit<SettingField, "value" | "fallback">, value: unknown):
       for (let i = 1; i < steps.length; i++) {
         if ((steps[i] as number) >= (steps[i - 1] as number)) {
           throw new InvalidSetting(
-            `${field.label} counts down to the session, so each step is fewer hours than the one before it`,
-          );
+            `${field.label} counts down to the session, so each step is fewer hours than the one before it`
+          )
         }
       }
-      return steps;
+      return steps
     }
   }
 }
@@ -278,6 +296,8 @@ export function settingRow(env: Env, key: string) {
   return db(env)
     .select()
     .from(schema.circleSettings)
-    .where(and(eq(schema.circleSettings.circleId, FIRST_CIRCLE_ID), eq(schema.circleSettings.key, key)))
-    .get();
+    .where(
+      and(eq(schema.circleSettings.circleId, FIRST_CIRCLE_ID), eq(schema.circleSettings.key, key))
+    )
+    .get()
 }

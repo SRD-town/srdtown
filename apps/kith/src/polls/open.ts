@@ -1,18 +1,18 @@
-import { eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { mintId } from "../db/ids.ts";
-import { SETTING_KEYS, getSetting } from "../db/settings.ts";
-import { rememberUser } from "../db/users.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
-import { attendanceRows } from "../attendance/rows.ts";
-import { quorumOf } from "../attendance/quorum.ts";
-import { armPollClose, CLOSE_JOB } from "./schedule.ts";
-import type { ParsedDate } from "./parse-dates.ts";
-import type { WinRule } from "./win-rule.ts";
-import type { InteractionUser } from "../discord/types.ts";
-import { circleForPoll } from "../circles/index.ts";
-import { isFormingPoll } from "./anchor.ts";
+import { eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { mintId } from '../db/ids.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { rememberUser } from '../db/users.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { armPollClose, CLOSE_JOB } from './schedule.ts'
+import type { ParsedDate } from './parse-dates.ts'
+import type { WinRule } from './win-rule.ts'
+import type { InteractionUser } from '../discord/types.ts'
+import { circleForPoll } from '../circles/index.ts'
+import { isFormingPoll } from './anchor.ts'
 
 /**
  * Writing a poll and asking for it to be posted.
@@ -21,17 +21,17 @@ import { isFormingPoll } from "./anchor.ts";
  * there is one place that decides what a poll is and one place that arms its
  * jobs.
  */
-export const POST_JOB = "poll.post";
+export const POST_JOB = 'poll.post'
 
 /** How long answering stays open, unless somebody says otherwise. */
-export const DEFAULT_WINDOW_HOURS = 72;
+export const DEFAULT_WINDOW_HOURS = 72
 
 export type OpenResult =
   | { ok: true; pollId: string }
-  | { ok: false; reason: "already-open"; pollId?: string }
-  | { ok: false; reason: "no-channel" }
-  | { ok: false; reason: "needs-campaign" }
-  | { ok: false; reason: "no-dates" };
+  | { ok: false; reason: 'already-open'; pollId?: string }
+  | { ok: false; reason: 'no-channel' }
+  | { ok: false; reason: 'needs-campaign' }
+  | { ok: false; reason: 'no-dates' }
 
 export async function openPoll(
   env: Env,
@@ -44,21 +44,21 @@ export async function openPoll(
     winThreshold,
     channelId,
     dates,
-    now,
+    now
   }: {
-    actor: InteractionUser;
-    targetSessionId?: string | undefined;
-    campaignId?: string | undefined;
-    gameId?: string | undefined;
-    winRule?: WinRule | undefined;
-    winThreshold?: number | undefined;
-    channelId: string | undefined;
-    dates: ParsedDate[];
-    now: Date;
-  },
+    actor: InteractionUser
+    targetSessionId?: string | undefined
+    campaignId?: string | undefined
+    gameId?: string | undefined
+    winRule?: WinRule | undefined
+    winThreshold?: number | undefined
+    channelId: string | undefined
+    dates: ParsedDate[]
+    now: Date
+  }
 ): Promise<OpenResult> {
-  if (!channelId) return { ok: false, reason: "no-channel" };
-  if (dates.length === 0) return { ok: false, reason: "no-dates" };
+  if (!channelId) return { ok: false, reason: 'no-channel' }
+  if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
   /**
    * A poll moves a session or finds a forming campaign its slot, so one with no
@@ -66,10 +66,10 @@ export async function openPoll(
    * no day for a poll to go looking for on its own.
    */
   if (!targetSessionId && !(await isFormingPoll(env, campaignId ?? null))) {
-    return { ok: false, reason: "needs-campaign" };
+    return { ok: false, reason: 'needs-campaign' }
   }
 
-  await rememberUser(env, actor);
+  await rememberUser(env, actor)
 
   /**
    * What "winning" means, when nobody said.
@@ -80,7 +80,7 @@ export async function openPoll(
    * `best_available` — a threshold invented here would be a threshold nobody
    * agreed to.
    */
-  const derived = await defaultRuleFor(env, { targetSessionId, gameId, winRule, winThreshold });
+  const derived = await defaultRuleFor(env, { targetSessionId, gameId, winRule, winThreshold })
 
   /**
    * A poll about a session belongs to that session's campaign, whether the caller
@@ -94,15 +94,15 @@ export async function openPoll(
    * ever win. Filling it from the session is not a default: it is the same fact,
    * read from the row that holds it.
    */
-  const parent = campaignId ?? (await campaignOf(env, targetSessionId));
-  const circleId = await circleForPoll(env, parent, gameId, targetSessionId);
+  const parent = campaignId ?? (await campaignOf(env, targetSessionId))
+  const circleId = await circleForPoll(env, parent, gameId, targetSessionId)
 
   const windowHours =
-    (await getSetting<number>(env, SETTING_KEYS.pollWindowHours, circleId)) ?? DEFAULT_WINDOW_HOURS;
-  const closesAt = Math.floor(now.getTime() / 1000) + windowHours * 3600;
-  const pollId = mintId();
+    (await getSetting<number>(env, SETTING_KEYS.pollWindowHours, circleId)) ?? DEFAULT_WINDOW_HOURS
+  const closesAt = Math.floor(now.getTime() / 1000) + windowHours * 3600
+  const pollId = mintId()
 
-  const d = db(env);
+  const d = db(env)
   try {
     /**
      * One batch, and that is the whole point.
@@ -131,15 +131,15 @@ export async function openPoll(
         ...(derived.winThreshold !== undefined ? { winThreshold: derived.winThreshold } : {}),
         openedBy: actor.id,
         closesAt,
-        discordChannelId: channelId,
+        discordChannelId: channelId
       }),
       d.insert(schema.pollDates).values(
-        dates.map((date) => ({
+        dates.map(date => ({
           id: mintId(),
           pollId,
           startsAt: date.startsAt,
-          endsAt: date.endsAt,
-        })),
+          endsAt: date.endsAt
+        }))
       ),
       // Post it now. From a job rather than from inside this interaction, so the
       // send stays inside the governor and off the three-second budget.
@@ -148,34 +148,34 @@ export async function openPoll(
         kind: POST_JOB,
         payload: { pollId },
         idempotencyKey: `${POST_JOB}:${pollId}`,
-        runAt: Math.floor(now.getTime() / 1000),
-      }),
-    ]);
+        runAt: Math.floor(now.getTime() / 1000)
+      })
+    ])
   } catch (error) {
     // The refusal comes from the partial unique index, not from a prior read.
     // "Select, then insert" races with itself — two `/reschedule` calls a second
     // apart would both see no open poll and both write one — and stopping that
     // is exactly what the index is for.
     if (isDuplicateOpenPoll(error)) {
-      return { ok: false, reason: "already-open", ...(await openPollFor(env, targetSessionId)) };
+      return { ok: false, reason: 'already-open', ...(await openPollFor(env, targetSessionId)) }
     }
-    throw error;
+    throw error
   }
 
-  await armPollClose(env, pollId, closesAt);
+  await armPollClose(env, pollId, closesAt)
 
-  return { ok: true, pollId };
+  return { ok: true, pollId }
 }
 
 /** Which poll is in the way, so the refusal can point at it. */
 async function openPollFor(env: Env, targetSessionId: string | undefined) {
-  if (!targetSessionId) return {};
+  if (!targetSessionId) return {}
   const row = await db(env)
     .select({ id: schema.datePolls.id, messageId: schema.datePolls.discordMessageId })
     .from(schema.datePolls)
     .where(eq(schema.datePolls.targetSessionId, targetSessionId))
-    .get();
-  return row ? { pollId: row.id } : {};
+    .get()
+  return row ? { pollId: row.id } : {}
 }
 
 /**
@@ -189,24 +189,24 @@ async function openPollFor(env: Env, targetSessionId: string | undefined) {
  */
 function isDuplicateOpenPoll(error: unknown): boolean {
   for (let cause: unknown = error, depth = 0; cause && depth < 5; depth++) {
-    const message = cause instanceof Error ? cause.message : String(cause);
+    const message = cause instanceof Error ? cause.message : String(cause)
     if (
-      message.includes("UNIQUE constraint failed") &&
-      message.includes("date_polls.target_session_id")
+      message.includes('UNIQUE constraint failed') &&
+      message.includes('date_polls.target_session_id')
     ) {
-      return true;
+      return true
     }
-    cause = cause instanceof Error ? cause.cause : undefined;
+    cause = cause instanceof Error ? cause.cause : undefined
   }
-  return false;
+  return false
 }
 
 /** For the console and the tests: cancel a poll's timers without deleting it. */
 export function disarmPollClose(env: Env, pollId: string): Promise<unknown> {
   return db(env)
     .update(schema.jobs)
-    .set({ state: "cancelled", claimedUntil: null, lastError: null })
-    .where(eq(schema.jobs.id, `${CLOSE_JOB}:${pollId}`));
+    .set({ state: 'cancelled', claimedUntil: null, lastError: null })
+    .where(eq(schema.jobs.id, `${CLOSE_JOB}:${pollId}`))
 }
 
 async function defaultRuleFor(
@@ -215,17 +215,17 @@ async function defaultRuleFor(
     targetSessionId,
     gameId,
     winRule,
-    winThreshold,
+    winThreshold
   }: {
-    targetSessionId?: string | undefined;
-    gameId?: string | undefined;
-    winRule?: WinRule | undefined;
-    winThreshold?: number | undefined;
-  },
+    targetSessionId?: string | undefined
+    gameId?: string | undefined
+    winRule?: WinRule | undefined
+    winThreshold?: number | undefined
+  }
 ): Promise<{ winRule: WinRule; winThreshold?: number }> {
   // An explicit choice always wins. The derivation is a default, not a policy.
   if (winRule) {
-    return winThreshold === undefined ? { winRule } : { winRule, winThreshold };
+    return winThreshold === undefined ? { winRule } : { winRule, winThreshold }
   }
 
   /**
@@ -248,8 +248,8 @@ async function defaultRuleFor(
    */
   if (targetSessionId) {
     return (await isUnanimous(env, targetSessionId))
-      ? { winRule: "quorum_of_roster", winThreshold: WHOLE_ROSTER }
-      : { winRule: "best_available" };
+      ? { winRule: 'quorum_of_roster', winThreshold: WHOLE_ROSTER }
+      : { winRule: 'best_available' }
   }
 
   const game = gameId
@@ -258,36 +258,36 @@ async function defaultRuleFor(
         .from(schema.games)
         .where(eq(schema.games.id, gameId))
         .get()
-    : undefined;
+    : undefined
 
   return game?.minPlayers
-    ? { winRule: "min_players", winThreshold: game.minPlayers }
-    : { winRule: "best_available" };
+    ? { winRule: 'min_players', winThreshold: game.minPlayers }
+    : { winRule: 'best_available' }
 }
 
 /** Whose campaign a session belongs to, for a caller that did not say. */
 async function campaignOf(env: Env, sessionId: string | undefined) {
-  if (!sessionId) return undefined;
+  if (!sessionId) return undefined
   const row = await db(env)
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
-  return row?.campaignId ?? undefined;
+    .get()
+  return row?.campaignId ?? undefined
 }
 
 /**
  * `ceil(rosterSize * 1)` is the whole roster, which is what "everyone assigned to
  * be there can make it" means as a number.
  */
-const WHOLE_ROSTER = 1;
+const WHOLE_ROSTER = 1
 
 /**
  * Whether this session's attendance is unanimous — asked of the one function that
  * decides it, given the same rows the post renders from.
  */
 async function isUnanimous(env: Env, sessionId: string): Promise<boolean> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return false;
-  return quorumOf(target, await attendanceRows(env, sessionId)).rule === "unanimous";
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return false
+  return quorumOf(target, await attendanceRows(env, sessionId)).rule === 'unanimous'
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useServerParts, useServerPeople, type Person } from "../api.ts";
+import { useEffect, useState } from 'react'
+import { useServerParts, useServerPeople, type Person } from '../api.ts'
 
 /**
  * Pickers for a circle's Discord server, so nobody copies an id out of
@@ -8,7 +8,7 @@ import { useServerParts, useServerPeople, type Person } from "../api.ts";
  * lacks a permission), each falls back to a box for the id, as before.
  */
 
-const ID = /^\d{15,22}$/;
+const ID = /^\d{15,22}$/
 
 export function ServerSelect({
   circleId,
@@ -16,44 +16,56 @@ export function ServerSelect({
   value,
   onChange,
   what,
-  blank = "Not set",
+  blank = 'Not set'
 }: {
-  circleId: string | undefined;
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  what: "channel" | "voice" | "role";
-  blank?: string;
+  circleId: string | undefined
+  id: string
+  value: string
+  onChange: (value: string) => void
+  what: 'channel' | 'voice' | 'role'
+  blank?: string
 }) {
-  const parts = useServerParts(circleId);
-  const data = parts.data;
+  const parts = useServerParts(circleId)
+  const data = parts.data
   if (!data?.connected) {
     return (
       <input
         id={id}
         value={value}
         inputMode="numeric"
-        placeholder={parts.isLoading ? "" : blank === "Not set" ? `Its Discord ${what === "role" ? "role" : "channel"} id` : blank}
-        onChange={(e) => onChange(e.target.value)}
+        placeholder={
+          parts.isLoading
+            ? ''
+            : blank === 'Not set'
+              ? `Its Discord ${what === 'role' ? 'role' : 'channel'} id`
+              : blank
+        }
+        onChange={e => onChange(e.target.value)}
       />
-    );
+    )
   }
   const options =
-    what === "role"
-      ? data.roles.map((r) => ({ id: r.id, label: `@${r.name}` }))
-      : data.channels.filter((c) => c.voice === (what === "voice")).map((c) => ({ id: c.id, label: what === "voice" ? c.name : `#${c.name}` }));
-  const known = value === "" || options.some((o) => o.id === value);
+    what === 'role'
+      ? data.roles.map(r => ({ id: r.id, label: `@${r.name}` }))
+      : data.channels
+          .filter(c => c.voice === (what === 'voice'))
+          .map(c => ({ id: c.id, label: what === 'voice' ? c.name : `#${c.name}` }))
+  const known = value === '' || options.some(o => o.id === value)
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{blank}</option>
-      {known ? null : <option value={value}>{what === "role" ? "A role" : "A channel"} not listed here ({value})</option>}
-      {options.map((o) => (
+      {known ? null : (
+        <option value={value}>
+          {what === 'role' ? 'A role' : 'A channel'} not listed here ({value})
+        </option>
+      )}
+      {options.map(o => (
         <option key={o.id} value={o.id}>
           {o.label}
         </option>
       ))}
     </select>
-  );
+  )
 }
 
 /**
@@ -70,34 +82,40 @@ export function PersonPick({
   action,
   busy = false,
   suggestions = [],
-  onPick,
+  onPick
 }: {
-  circleId: string | undefined;
-  id: string;
-  label: string;
-  action: string;
-  busy?: boolean;
-  suggestions?: Person[];
-  onPick: (userId: string, done: () => void) => void;
+  circleId: string | undefined
+  id: string
+  label: string
+  action: string
+  busy?: boolean
+  suggestions?: Person[]
+  onPick: (userId: string, done: () => void) => void
 }) {
-  const [q, setQ] = useState("");
-  const typed = q.trim();
+  const [q, setQ] = useState('')
+  const typed = q.trim()
   // One search once typing pauses, not one per key: each asks Discord.
-  const [asked, setAsked] = useState("");
+  const [asked, setAsked] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => setAsked(typed), 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  const people = useServerPeople(circleId, asked);
-  const pick = (who: string) => onPick(who, () => setQ(""));
-  const waiting = typed !== asked || people.isFetching;
+    const timer = setTimeout(() => setAsked(typed), 300)
+    return () => clearTimeout(timer)
+  }, [typed])
+  const people = useServerPeople(circleId, asked)
+  const pick = (who: string) => onPick(who, () => setQ(''))
+  const waiting = typed !== asked || people.isFetching
   // Never the last search's people under a name they don't match.
-  const found: Person[] = typed === "" ? suggestions : waiting ? [] : (people.data?.people ?? []);
+  const found: Person[] = typed === '' ? suggestions : waiting ? [] : (people.data?.people ?? [])
   return (
     <div className="person-pick stack" style={{ gap: 6 }}>
       <div className="field">
         <label htmlFor={id}>{label}</label>
-        <input id={id} value={q} autoComplete="off" placeholder="Start typing a name" onChange={(e) => setQ(e.target.value)} />
+        <input
+          id={id}
+          value={q}
+          autoComplete="off"
+          placeholder="Start typing a name"
+          onChange={e => setQ(e.target.value)}
+        />
       </div>
       {ID.test(typed) ? (
         <div className="row">
@@ -105,9 +123,12 @@ export function PersonPick({
             {action}: Discord id {typed}
           </button>
         </div>
-      ) : found.length && (typed === "" || typed.length >= 2) ? (
-        <ul className="person-pick-list" aria-label={typed === "" ? "People at its tables" : "People found"}>
-          {found.map((p) => (
+      ) : found.length && (typed === '' || typed.length >= 2) ? (
+        <ul
+          className="person-pick-list"
+          aria-label={typed === '' ? 'People at its tables' : 'People found'}
+        >
+          {found.map(p => (
             <li key={p.id}>
               <span className="person-pick-name">
                 {p.avatarUrl ? <img src={p.avatarUrl} alt="" width="24" height="24" /> : null}
@@ -129,5 +150,5 @@ export function PersonPick({
         </p>
       )}
     </div>
-  );
+  )
 }

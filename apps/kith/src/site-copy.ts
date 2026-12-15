@@ -11,28 +11,28 @@
  * disagree.
  */
 export interface SiteCopy {
-  title: string | null;
-  kicker: string | null;
+  title: string | null
+  kicker: string | null
   /** Markdown. */
-  body: string | null;
+  body: string | null
 }
 
 export const SITE_COPY = {
   /** The front page a stranger sees: Kith as a hub for any GM (open sign-up, Jrvs 2026-12-12 mockups). */
   front: {
-    title: "Run every table from one place.",
+    title: 'Run every table from one place.',
     kicker: null,
-    body: "Campaigns and one-shots on your Discord server: who's in, whether it runs, and what happens when it doesn't. Free for any GM.",
+    body: "Campaigns and one-shots on your Discord server: who's in, whether it runs, and what happens when it doesn't. Free for any GM."
   },
   home: {
-    title: "Every game we run, in one place.",
-    kicker: "Kith.town",
-    body: "Each game has a home base: who plays whom, when it meets next, its links and what the table knows.",
+    title: 'Every game we run, in one place.',
+    kicker: 'Kith.town',
+    body: 'Each game has a home base: who plays whom, when it meets next, its links and what the table knows.'
   },
   games: {
-    title: "Games",
+    title: 'Games',
     kicker: null,
-    body: "Every table we run. Each one has a home base with who plays whom and when it meets next.",
+    body: 'Every table we run. Each one has a home base with who plays whom and when it meets next.'
   },
-  agenda: { title: "Agenda", kicker: null, body: null },
-} as const satisfies Record<string, SiteCopy>;
+  agenda: { title: 'Agenda', kicker: null, body: null }
+} as const satisfies Record<string, SiteCopy>

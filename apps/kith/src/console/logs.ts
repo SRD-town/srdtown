@@ -1,7 +1,7 @@
-import { asc, eq, inArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { sessionLogs, type SessionLog } from "../logs/session-log.ts";
+import { asc, eq, inArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { sessionLogs, type SessionLog } from '../logs/session-log.ts'
 
 /**
  * The read side of #46.
@@ -13,17 +13,17 @@ import { sessionLogs, type SessionLog } from "../logs/session-log.ts";
  * id rather than as an empty line. A log with a missing author is still a log.
  */
 export interface LogEntry {
-  id: number;
-  sessionId: string;
-  author: string;
-  authorName: string;
-  body: string;
-  createdAt: number;
+  id: number
+  sessionId: string
+  author: string
+  authorName: string
+  body: string
+  createdAt: number
 }
 
 /** One session's log, oldest first, with names. */
 export async function logsForSession(env: Env, sessionId: string): Promise<LogEntry[]> {
-  return withNames(env, await sessionLogs(env, sessionId));
+  return withNames(env, await sessionLogs(env, sessionId))
 }
 
 /**
@@ -35,10 +35,10 @@ export async function logsForSession(env: Env, sessionId: string): Promise<LogEn
  * nothing is not history, it is a blank row.
  */
 export interface SessionLogs {
-  sessionId: string;
-  number: number | null;
-  startsAt: number;
-  entries: LogEntry[];
+  sessionId: string
+  number: number | null
+  startsAt: number
+  entries: LogEntry[]
 }
 
 export async function logsForCampaign(env: Env, campaignId: string): Promise<SessionLogs[]> {
@@ -46,20 +46,20 @@ export async function logsForCampaign(env: Env, campaignId: string): Promise<Ses
     .select({
       id: schema.sessions.id,
       number: schema.sessions.number,
-      startsAt: schema.sessions.startsAt,
+      startsAt: schema.sessions.startsAt
     })
     .from(schema.sessions)
     .where(eq(schema.sessions.campaignId, campaignId))
     .orderBy(asc(schema.sessions.startsAt))
-    .all();
+    .all()
 
-  if (sessions.length === 0) return [];
+  if (sessions.length === 0) return []
 
   // One statement for every session's logs rather than one per session. D1 caps
   // a statement at a hundred bound parameters, so a campaign with more sessions
   // than that is read a page at a time.
-  const rows: SessionLog[] = [];
-  const ids = sessions.map((session) => session.id);
+  const rows: SessionLog[] = []
+  const ids = sessions.map(session => session.id)
   for (let from = 0; from < ids.length; from += 90) {
     rows.push(
       ...(await db(env)
@@ -67,52 +67,52 @@ export async function logsForCampaign(env: Env, campaignId: string): Promise<Ses
         .from(schema.sessionLogs)
         .where(inArray(schema.sessionLogs.sessionId, ids.slice(from, from + 90)))
         .orderBy(asc(schema.sessionLogs.createdAt), asc(schema.sessionLogs.id))
-        .all()),
-    );
+        .all())
+    )
   }
 
-  const named = await withNames(env, rows);
-  const by = new Map<string, LogEntry[]>();
+  const named = await withNames(env, rows)
+  const by = new Map<string, LogEntry[]>()
   for (const entry of named) {
-    const bucket = by.get(entry.sessionId);
-    if (bucket) bucket.push(entry);
-    else by.set(entry.sessionId, [entry]);
+    const bucket = by.get(entry.sessionId)
+    if (bucket) bucket.push(entry)
+    else by.set(entry.sessionId, [entry])
   }
 
   return sessions
-    .filter((session) => by.has(session.id))
-    .map((session) => ({
+    .filter(session => by.has(session.id))
+    .map(session => ({
       sessionId: session.id,
       number: session.number,
       startsAt: session.startsAt,
-      entries: by.get(session.id) as LogEntry[],
-    }));
+      entries: by.get(session.id) as LogEntry[]
+    }))
 }
 
 async function withNames(env: Env, rows: SessionLog[]): Promise<LogEntry[]> {
-  if (rows.length === 0) return [];
+  if (rows.length === 0) return []
 
-  const authors = [...new Set(rows.map((row) => row.author))];
-  const names = new Map<string, string>();
+  const authors = [...new Set(rows.map(row => row.author))]
+  const names = new Map<string, string>()
   for (let from = 0; from < authors.length; from += 90) {
     const people = await db(env)
       .select({
         discordId: schema.users.discordId,
         username: schema.users.username,
-        globalName: schema.users.globalName,
+        globalName: schema.users.globalName
       })
       .from(schema.users)
       .where(inArray(schema.users.discordId, authors.slice(from, from + 90)))
-      .all();
+      .all()
     for (const person of people) {
-      names.set(person.discordId, person.globalName ?? person.username ?? person.discordId);
+      names.set(person.discordId, person.globalName ?? person.username ?? person.discordId)
     }
   }
 
-  return rows.map((row) => ({
+  return rows.map(row => ({
     ...row,
     // The id, not a blank. A cache that has not caught up is not an anonymous
     // author.
-    authorName: names.get(row.author) ?? row.author,
-  }));
+    authorName: names.get(row.author) ?? row.author
+  }))
 }

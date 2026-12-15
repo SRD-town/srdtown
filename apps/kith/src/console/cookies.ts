@@ -1,4 +1,4 @@
-import type { Env } from "../env.ts";
+import type { Env } from '../env.ts'
 
 /**
  * The console session, carried in a signed cookie rather than a table.
@@ -12,10 +12,10 @@ import type { Env } from "../env.ts";
  * letting the OAuth redirect arrive with it, and `Path=/` because the API and
  * the SPA are the same origin by design.
  */
-export const SESSION_COOKIE = "kith_session";
-export const STATE_COOKIE = "kith_oauth_state";
+export const SESSION_COOKIE = 'kith_session'
+export const STATE_COOKIE = 'kith_oauth_state'
 /** Where to land after the callback: the page "Sign in" was pressed on. */
-export const NEXT_COOKIE = "kith_next";
+export const NEXT_COOKIE = 'kith_next'
 
 /**
  * Sixty days, renewed as it is used (see `renewing`). Signing in is the part of
@@ -23,13 +23,13 @@ export const NEXT_COOKIE = "kith_next";
  * never have to do it twice. The cookie still carries nothing a role is read
  * from: roles come from the bot token on every request.
  */
-export const SESSION_SECONDS = 60 * 24 * 60 * 60;
+export const SESSION_SECONDS = 60 * 24 * 60 * 60
 /** A session this old (a week) is re-issued for another full term on its next use. */
-const RENEW_AFTER_SECONDS = 7 * 24 * 60 * 60;
+const RENEW_AFTER_SECONDS = 7 * 24 * 60 * 60
 /** How long a sign-in link from Discord (`/console`) stays good. */
-export const LOGIN_LINK_SECONDS = 10 * 60;
+export const LOGIN_LINK_SECONDS = 10 * 60
 /** Long enough to log in, short enough that a leaked link is not a key. */
-const STATE_SECONDS = 10 * 60;
+const STATE_SECONDS = 10 * 60
 
 /**
  * Everything signed with this key names what it is for, and the purpose is
@@ -42,7 +42,7 @@ const STATE_SECONDS = 10 * 60;
  * "this is a session" a thing the signature attests to rather than a thing the
  * reader assumes.
  */
-export type Purpose = "session" | "login" | "connect";
+export type Purpose = 'session' | 'login' | 'connect'
 
 /**
  * How a session was begun. `oauth` is Discord's authorize page, and lives only
@@ -53,26 +53,26 @@ export type Purpose = "session" | "login" | "connect";
  * An `oauth` cookie is written exactly as before this existed, so every cookie
  * already in a browser still reads.
  */
-export type SessionVia = "oauth" | "discord";
+export type SessionVia = 'oauth' | 'discord'
 
 export interface SessionClaim {
-  userId: string;
-  via: SessionVia;
+  userId: string
+  via: SessionVia
   /** Unix seconds. */
-  expiresAt: number;
+  expiresAt: number
   /** Unix seconds: when this cookie was written (sessions are all one length). */
-  issuedAt: number;
+  issuedAt: number
 }
 
 export async function issueSession(
   env: Env,
   userId: string,
   now: Date,
-  via: SessionVia = "oauth",
+  via: SessionVia = 'oauth'
 ): Promise<string> {
-  const expiresAt = Math.floor(now.getTime() / 1000) + SESSION_SECONDS;
-  const payload = via === "oauth" ? `${userId}.${expiresAt}` : `${userId}.${expiresAt}.${via}`;
-  return `${payload}.${await sign(env, "session", payload)}`;
+  const expiresAt = Math.floor(now.getTime() / 1000) + SESSION_SECONDS
+  const payload = via === 'oauth' ? `${userId}.${expiresAt}` : `${userId}.${expiresAt}.${via}`
+  return `${payload}.${await sign(env, 'session', payload)}`
 }
 
 /**
@@ -82,10 +82,10 @@ export async function issueSession(
 export async function renewing(
   env: Env,
   claim: SessionClaim,
-  now: Date,
+  now: Date
 ): Promise<string | undefined> {
-  if (Math.floor(now.getTime() / 1000) - claim.issuedAt < RENEW_AFTER_SECONDS) return undefined;
-  return issueSession(env, claim.userId, now, claim.via);
+  if (Math.floor(now.getTime() / 1000) - claim.issuedAt < RENEW_AFTER_SECONDS) return undefined
+  return issueSession(env, claim.userId, now, claim.via)
 }
 
 /**
@@ -98,25 +98,25 @@ export async function renewing(
  * quietly sign anybody in.
  */
 export async function issueLoginToken(env: Env, userId: string, now: Date): Promise<string> {
-  const expiresAt = Math.floor(now.getTime() / 1000) + LOGIN_LINK_SECONDS;
-  const payload = `${userId}.${expiresAt}`;
-  return `${payload}.${await sign(env, "login", payload)}`;
+  const expiresAt = Math.floor(now.getTime() / 1000) + LOGIN_LINK_SECONDS
+  const payload = `${userId}.${expiresAt}`
+  return `${payload}.${await sign(env, 'login', payload)}`
 }
 
 /** The id a sign-in link names, if it is ours and still good. */
 export async function readLoginToken(
   env: Env,
   token: string | undefined,
-  now: Date,
+  now: Date
 ): Promise<string | undefined> {
-  if (!token) return undefined;
-  const parts = token.split(".");
-  if (parts.length !== 3) return undefined;
-  const [userId, expiresAt, signature] = parts as [string, string, string];
-  if (!/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined;
-  if (!(await verify(env, "login", `${userId}.${expiresAt}`, signature))) return undefined;
-  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined;
-  return userId;
+  if (!token) return undefined
+  const parts = token.split('.')
+  if (parts.length !== 3) return undefined
+  const [userId, expiresAt, signature] = parts as [string, string, string]
+  if (!/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined
+  if (!(await verify(env, 'login', `${userId}.${expiresAt}`, signature))) return undefined
+  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
+  return userId
 }
 
 /**
@@ -129,44 +129,49 @@ export async function readLoginToken(
 export async function readSession(
   env: Env,
   cookie: string | undefined,
-  now: Date,
+  now: Date
 ): Promise<string | undefined> {
-  return (await readSessionClaim(env, cookie, now))?.userId;
+  return (await readSessionClaim(env, cookie, now))?.userId
 }
 
 /** The whole of what a session cookie says, if it is ours and unexpired. */
 export async function readSessionClaim(
   env: Env,
   cookie: string | undefined,
-  now: Date,
+  now: Date
 ): Promise<SessionClaim | undefined> {
-  if (!cookie) return undefined;
+  if (!cookie) return undefined
 
-  const cut = cookie.lastIndexOf(".");
-  if (cut < 0) return undefined;
+  const cut = cookie.lastIndexOf('.')
+  if (cut < 0) return undefined
 
-  const payload = cookie.slice(0, cut);
-  const signature = cookie.slice(cut + 1);
-  if (!(await verify(env, "session", payload, signature))) return undefined;
+  const payload = cookie.slice(0, cut)
+  const signature = cookie.slice(cut + 1)
+  if (!(await verify(env, 'session', payload, signature))) return undefined
 
-  const [userId, expiresAt, via = "oauth", ...rest] = payload.split(".");
-  if (!userId || !expiresAt || rest.length > 0) return undefined;
-  if (via !== "oauth" && via !== "discord") return undefined;
-  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined;
+  const [userId, expiresAt, via = 'oauth', ...rest] = payload.split('.')
+  if (!userId || !expiresAt || rest.length > 0) return undefined
+  if (via !== 'oauth' && via !== 'discord') return undefined
+  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
 
-  return { userId, via, expiresAt: Number(expiresAt), issuedAt: Number(expiresAt) - SESSION_SECONDS };
+  return {
+    userId,
+    via,
+    expiresAt: Number(expiresAt),
+    issuedAt: Number(expiresAt) - SESSION_SECONDS
+  }
 }
 
 export function sessionCookie(value: string): string {
-  return attributes(`${SESSION_COOKIE}=${value}`, SESSION_SECONDS);
+  return attributes(`${SESSION_COOKIE}=${value}`, SESSION_SECONDS)
 }
 
 export function stateCookie(value: string): string {
-  return attributes(`${STATE_COOKIE}=${value}`, STATE_SECONDS);
+  return attributes(`${STATE_COOKIE}=${value}`, STATE_SECONDS)
 }
 
 export function nextCookie(path: string): string {
-  return attributes(`${NEXT_COOKIE}=${encodeURIComponent(path)}`, STATE_SECONDS);
+  return attributes(`${NEXT_COOKIE}=${encodeURIComponent(path)}`, STATE_SECONDS)
 }
 
 /**
@@ -179,66 +184,67 @@ export function nextCookie(path: string): string {
  * the landing falls back to the default.
  */
 export function safeNext(path: string | undefined | null): string | undefined {
-  if (!path) return undefined;
-  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return undefined;
+  if (!path) return undefined
+  if (!path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) return undefined
   // Control characters, and anything a Location header cannot carry as-is.
-  if (/[\u0000-\u001f\u007f]/.test(path) || /[^\u0020-\u007e]/.test(path)) return undefined;
-  return path;
+  // Printable ASCII only: that leaves out the control characters too.
+  if (/[^\u0020-\u007e]/.test(path)) return undefined
+  return path
 }
 
 /** The cookie holds the path URI-encoded; a value that will not decode is no path. */
 export function nextFromCookie(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
+  if (!raw) return undefined
   try {
-    return safeNext(decodeURIComponent(raw));
+    return safeNext(decodeURIComponent(raw))
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
 /** Same attributes, zero age: the only way a Set-Cookie removes one. */
 export function clear(name: string): string {
-  return attributes(`${name}=`, 0);
+  return attributes(`${name}=`, 0)
 }
 
 function attributes(pair: string, maxAge: number): string {
-  return `${pair}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `${pair}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`
 }
 
 export function readCookie(header: string | undefined, name: string): string | undefined {
-  if (!header) return undefined;
-  for (const part of header.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=") || undefined;
+  if (!header) return undefined
+  for (const part of header.split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) return rest.join('=') || undefined
   }
-  return undefined;
+  return undefined
 }
 
 /** 128 bits. Used for the OAuth `state`, which exists only to be unguessable. */
 export function mintState(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
 }
 
 async function key(env: Env): Promise<CryptoKey> {
-  if (!env.CONSOLE_SESSION_SECRET) throw new Error("CONSOLE_SESSION_SECRET is not set");
+  if (!env.CONSOLE_SESSION_SECRET) throw new Error('CONSOLE_SESSION_SECRET is not set')
   return crypto.subtle.importKey(
-    "raw",
+    'raw',
     new TextEncoder().encode(env.CONSOLE_SESSION_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
+    { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ["sign", "verify"],
-  );
+    ['sign', 'verify']
+  )
 }
 
 export async function sign(env: Env, purpose: Purpose, payload: string): Promise<string> {
   const mac = await crypto.subtle.sign(
-    "HMAC",
+    'HMAC',
     await key(env),
-    new TextEncoder().encode(`${purpose}:${payload}`),
-  );
-  return Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    new TextEncoder().encode(`${purpose}:${payload}`)
+  )
+  return Array.from(new Uint8Array(mac), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /**
@@ -249,15 +255,15 @@ export async function verify(
   env: Env,
   purpose: Purpose,
   payload: string,
-  signature: string,
+  signature: string
 ): Promise<boolean> {
-  const bytes = signature.match(/../g);
-  if (!bytes || bytes.length !== 32) return false;
+  const bytes = signature.match(/../g)
+  if (!bytes || bytes.length !== 32) return false
 
   return crypto.subtle.verify(
-    "HMAC",
+    'HMAC',
     await key(env),
-    Uint8Array.from(bytes, (byte) => Number.parseInt(byte, 16)),
-    new TextEncoder().encode(`${purpose}:${payload}`),
-  );
+    Uint8Array.from(bytes, byte => Number.parseInt(byte, 16)),
+    new TextEncoder().encode(`${purpose}:${payload}`)
+  )
 }

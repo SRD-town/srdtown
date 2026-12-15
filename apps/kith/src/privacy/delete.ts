@@ -1,6 +1,6 @@
-import { eq, or } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
+import { eq, or } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
 
 /**
  * Everything Kith holds that is keyed to one Discord id, in one place.
@@ -12,14 +12,14 @@ import { db, schema } from "../db/index.ts";
  * membership each join as they land.
  */
 export interface DeletionReceipt {
-  discordId: string;
+  discordId: string
   /** Rows removed, per table. Zero everywhere means Kith held nothing. */
-  removed: Record<string, number>;
-  deletedAt: string;
+  removed: Record<string, number>
+  deletedAt: string
 }
 
 export async function deleteUserData(env: Env, discordId: string): Promise<DeletionReceipt> {
-  const d = db(env);
+  const d = db(env)
 
   // All of these would cascade off the user row anyway, but a receipt that says
   // only "users (1)" is a receipt that does not tell someone what they just
@@ -27,17 +27,17 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const attendance = await d
     .delete(schema.attendance)
     .where(eq(schema.attendance.userId, discordId))
-    .returning({ sessionId: schema.attendance.sessionId });
+    .returning({ sessionId: schema.attendance.sessionId })
 
   const campaignMembers = await d
     .delete(schema.campaignMembers)
     .where(eq(schema.campaignMembers.userId, discordId))
-    .returning({ campaignId: schema.campaignMembers.campaignId });
+    .returning({ campaignId: schema.campaignMembers.campaignId })
 
   const signups = await d
     .delete(schema.signups)
     .where(eq(schema.signups.userId, discordId))
-    .returning({ targetId: schema.signups.targetId });
+    .returning({ targetId: schema.signups.targetId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -45,7 +45,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const logs = await d
     .delete(schema.sessionLogs)
     .where(eq(schema.sessionLogs.author, discordId))
-    .returning({ id: schema.sessionLogs.id });
+    .returning({ id: schema.sessionLogs.id })
 
   // Their stop sign presses, and the suggestions they put their name to. An
   // anonymous suggestion was never theirs on record, so there is nothing of
@@ -53,31 +53,38 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const stopSigns = await d
     .delete(schema.stopSigns)
     .where(eq(schema.stopSigns.userId, discordId))
-    .returning({ id: schema.stopSigns.id });
+    .returning({ id: schema.stopSigns.id })
   const suggestions = await d
     .delete(schema.suggestions)
     .where(eq(schema.suggestions.authorUserId, discordId))
-    .returning({ id: schema.suggestions.id });
+    .returning({ id: schema.suggestions.id })
 
   // Interested-by-username claims: theirs if they confirmed them, or if they
   // carry the username they have now. Unconfirmed ones under that name go
   // too, since a name is all they are. (One left under a name they've since
   // changed can't be told from anybody else's.)
-  const user = await d.select({ username: schema.users.username }).from(schema.users).where(eq(schema.users.discordId, discordId)).get();
+  const user = await d
+    .select({ username: schema.users.username })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, discordId))
+    .get()
   const claims = await d
     .delete(schema.interestClaims)
     .where(
       user?.username
-        ? or(eq(schema.interestClaims.confirmedBy, discordId), eq(schema.interestClaims.username, user.username.toLowerCase()))
-        : eq(schema.interestClaims.confirmedBy, discordId),
+        ? or(
+            eq(schema.interestClaims.confirmedBy, discordId),
+            eq(schema.interestClaims.username, user.username.toLowerCase())
+          )
+        : eq(schema.interestClaims.confirmedBy, discordId)
     )
-    .returning({ id: schema.interestClaims.id });
+    .returning({ id: schema.interestClaims.id })
 
   // Their steps on the way in (signed in, signed up, let in, ...).
   const funnel = await d
     .delete(schema.funnelEvents)
     .where(eq(schema.funnelEvents.userId, discordId))
-    .returning({ id: schema.funnelEvents.id });
+    .returning({ id: schema.funnelEvents.id })
 
   // The most sensitive thing Kith holds about anybody, and the one whose
   // deletion has an effect outside Kith: the pair stops working immediately and
@@ -85,30 +92,30 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const tokens = await d
     .delete(schema.discordTokens)
     .where(eq(schema.discordTokens.userId, discordId))
-    .returning({ userId: schema.discordTokens.userId });
+    .returning({ userId: schema.discordTokens.userId })
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
     .delete(schema.apiTokens)
     .where(eq(schema.apiTokens.userId, discordId))
-    .returning({ id: schema.apiTokens.id });
+    .returning({ id: schema.apiTokens.id })
 
   // Their answers to their GMs' surveys.
   const surveyAnswers = await d
     .delete(schema.surveyAnswers)
     .where(eq(schema.surveyAnswers.userId, discordId))
-    .returning({ surveyId: schema.surveyAnswers.surveyId });
+    .returning({ surveyId: schema.surveyAnswers.surveyId })
 
   // The servers Kith has seen them act in.
   const visits = await d
     .delete(schema.circleVisits)
     .where(eq(schema.circleVisits.userId, discordId))
-    .returning({ circleId: schema.circleVisits.circleId });
+    .returning({ circleId: schema.circleVisits.circleId })
 
   const users = await d
     .delete(schema.users)
     .where(eq(schema.users.discordId, discordId))
-    .returning({ discordId: schema.users.discordId });
+    .returning({ discordId: schema.users.discordId })
 
   // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
   // the person is forgotten while the fact that a campaign was concluded is not
@@ -128,20 +135,20 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       discord_tokens: tokens.length,
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
-      survey_answers: surveyAnswers.length,
+      survey_answers: surveyAnswers.length
     },
-    deletedAt: new Date().toISOString(),
-  };
+    deletedAt: new Date().toISOString()
+  }
 }
 
 export function describeReceipt(receipt: DeletionReceipt): string {
-  const rows = Object.values(receipt.removed).reduce((total, n) => total + n, 0);
+  const rows = Object.values(receipt.removed).reduce((total, n) => total + n, 0)
   if (rows === 0) {
-    return "Kith held no data for you — nothing to delete. Your Discord account is untouched.";
+    return 'Kith held no data for you — nothing to delete. Your Discord account is untouched.'
   }
   const tables = Object.entries(receipt.removed)
     .filter(([, n]) => n > 0)
     .map(([table, n]) => `${table} (${n})`)
-    .join(", ");
-  return `Deleted: ${tables}. Anything Kith learns about you from here on starts from nothing.`;
+    .join(', ')
+  return `Deleted: ${tables}. Anything Kith learns about you from here on starts from nothing.`
 }
