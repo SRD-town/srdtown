@@ -1,5 +1,11 @@
 # @srdtown/bot
 
+## 2.6.0
+
+### Minor Changes
+
+- [#198](https://github.com/kith-town/kith-town/pull/198) [`3a8da57`](https://github.com/kith-town/kith-town/commit/3a8da57a6c99adad5ad9984d345c318c459b21a0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/bot/components`: Discord's Components V2 as plain data (`toComponentsV2`) and a page's Component Embed (`componentEmbedJson`, `fitsComponentEmbed`, `COMPONENT_EMBED_MAX_BYTES`, `escapeJsonForScript`), loading no Discord library. `componentEmbedScript(json)` in `@kithtown/astro/head` (and `<Head componentEmbed>`) writes it in `<script id="discord:component-embed">`.
+
 ## 2.5.0
 
 No changes in this release.
