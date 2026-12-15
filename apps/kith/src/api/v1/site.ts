@@ -1,7 +1,7 @@
 import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import { HOME_CIRCLE } from "../../circles/index.ts";
+import { FIRST_CIRCLE_ID, HOME_CIRCLE, circleOf } from "../../circles/index.ts";
 import { db, schema } from "../../db/index.ts";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { SITE_COPY } from "../../site-copy.ts";
 import { agendaFor } from "../../hub/agenda.ts";
 import { catalog } from "../../hub/catalog.ts";
@@ -98,6 +98,33 @@ const copyRoute = createRoute({
   path: "/copy",
   summary: "The site's own words, by slug, as kept in Kith's code",
   responses: { 200: json(z.object({ copy: z.record(z.string(), Copy) }), "The copy") },
+});
+
+/**
+ * A circle's own public page (`/c/<slug>` on the site): its name and the
+ * games of it you may see, with a count of the rest. A test circle has none.
+ */
+export const CirclePage = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    games: z.array(GameSummary),
+    hidden: z.number().int().openapi({ description: "Its other live members-only tables, which show only to the people on them." }),
+  })
+  .openapi("CirclePage");
+
+const circlePageRoute = createRoute({
+  method: "get",
+  path: "/circle-pages/{slug}",
+  summary: "A circle's public page: the games of it you may see",
+  // A name's slug is up to 80, and a taken one gains `-xxxxxx` (makeCircle).
+  request: { params: z.object({ slug: z.string().min(1).max(120) }) },
+  responses: {
+    200: json(z.object({ asOf: z.number().int(), circle: CirclePage }), "The circle"),
+    400: refusal("A malformed slug"),
+    404: refusal("No circle here"),
+  },
 });
 
 const homesRoute = createRoute({
@@ -211,6 +238,42 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(homesRoute, async (c) => {
     const games = await gamesFor(c.env, await viewer(c));
     return c.json({ asOf: unixNow(), games: games.map((g) => GameSummary.parse(g)) }, 200);
+  });
+
+  v1.openapi(circlePageRoute, async (c) => {
+    const circle = await db(c.env)
+      .select({ id: schema.circles.id, name: schema.circles.name, slug: schema.circles.slug, staging: schema.circles.staging })
+      .from(schema.circles)
+      .where(eq(schema.circles.slug, c.req.valid("param").slug))
+      .get();
+    // A test circle is never public: it answers as if it weren't there.
+    if (!circle || circle.staging === 1) return refuse(c, "not_found", "Kith has no circle here.");
+    const games = await gamesFor(c.env, await viewer(c), new Date(), circle.id);
+    // Counted: its live members-only tables, which their own players see. An
+    // organisers-only one is still being planned, and stays unmentioned.
+    const live = await db(c.env)
+      .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId })
+      .from(schema.campaigns)
+      .where(
+        and(
+          circle.id === FIRST_CIRCLE_ID
+            ? or(eq(schema.campaigns.circleId, circle.id), isNull(schema.campaigns.circleId))
+            : eq(schema.campaigns.circleId, circle.id),
+          eq(schema.campaigns.staging, 0),
+          eq(schema.campaigns.visibility, "members"),
+          ne(schema.campaigns.state, "CONCLUDED"),
+        ),
+      )
+      .all();
+    const shown = new Set(games.map((g) => g.slug));
+    const hidden = live.filter((row) => circleOf(row) === circle.id && !shown.has(row.id)).length;
+    return c.json(
+      {
+        asOf: unixNow(),
+        circle: { id: circle.id, name: circle.name, slug: circle.slug, games: games.map((g) => GameSummary.parse(g)), hidden },
+      },
+      200,
+    );
   });
 
   v1.openapi(homeRoute, async (c) => {

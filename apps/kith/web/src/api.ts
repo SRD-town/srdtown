@@ -1194,3 +1194,20 @@ export const usePeople = () =>
     // Asks Discord once per circle, like the Tables list.
     staleTime: 60_000,
   });
+
+/** A circle's public page (`/c/<slug>`). Mirrors `CirclePage` in src/api/v1/site.ts. */
+export interface CirclePublicPage {
+  id: string;
+  name: string;
+  slug: string;
+  games: GameSummary[];
+  hidden: number;
+}
+
+export const useCirclePublicPage = (slug: string) =>
+  useQuery({
+    queryKey: ["circle-page", slug],
+    queryFn: () => api<{ asOf: number; circle: CirclePublicPage }>(`/api/v1/circle-pages/${encodeURIComponent(slug)}`),
+    select: (data) => data.circle,
+    retry: false,
+  });

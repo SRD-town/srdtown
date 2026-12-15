@@ -1,6 +1,6 @@
 /**
- * The site's own words: its front page, the games hub and the agenda's
- * headings. They are kept here, not in D1, so a change to them is a pull
+ * The site's own words: its front page (a stranger's, and a signed-in
+ * person's home), the games hub and the agenda's headings. They are kept here, not in D1, so a change to them is a pull
  * request (docs/CMS.md). The words a person writes about their own tables
  * (a game's tagline, pitch and art) are theirs to edit in the dashboard.
  *
@@ -18,6 +18,12 @@ export interface SiteCopy {
 }
 
 export const SITE_COPY = {
+  /** The front page a stranger sees: Kith as a hub for any GM (open sign-up, Jrvs 2026-12-12 mockups). */
+  front: {
+    title: "Run every table from one place.",
+    kicker: null,
+    body: "Campaigns and one-shots on your Discord server: who's in, whether it runs, and what happens when it doesn't. Free for any GM.",
+  },
   home: {
     title: "Every game we run, in one place.",
     kicker: "The Orrey of Worlds",

@@ -12,6 +12,8 @@ import { Account } from "./pages/Account.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { useMe } from "./api.ts";
 import { Table } from "./pages/Table.tsx";
+import { CirclePublic } from "./pages/CirclePublic.tsx";
+import { Front as PublicFront } from "./pages/Front.tsx";
 import { People } from "./pages/People.tsx";
 import { RemindersTab } from "./pages/RemindersTab.tsx";
 import { SurveysTab } from "./pages/SurveysTab.tsx";
@@ -32,9 +34,9 @@ import { RecordTab } from "./pages/RecordTab.tsx";
 
 /**
  * Every page here wears the site header, and every one of them is for people
- * who have signed in. Signed out, the only pages are the front page (the
- * slideshow) and each game's own page, as somebody not on it sees it. A game
- * day's own page is one of those. Anything else goes to the nearest of them
+ * who have signed in. Signed out, the only pages are the front page, the
+ * slideshow, a circle's public page and each game's own page, as somebody not
+ * on it sees it. Anything else goes to the nearest of them
  * rather than showing the app around it.
  */
 function Shell() {
@@ -73,13 +75,14 @@ const rootRoute = createRootRoute({ component: Root, notFoundComponent: NotFound
 const shell = createRoute({ getParentRoute: () => rootRoute, id: "shell", component: Shell });
 
 /**
- * The front page. Signed out, it is the landing: every game, one screen, and a
- * way in. Signed in, it is the usual home with the site header.
+ * The front page. Signed out, it says what Kith is and starts a circle (the
+ * slideshow of Kith's own games is at /slideshow). Signed in, it is the usual
+ * home with the site header.
  */
 function Front() {
   const me = useMe();
-  if (me.isPending) return <div className="show" aria-busy="true" />;
-  if (!me.data?.signedIn) return <Landing />;
+  if (me.isPending) return <div className="page" aria-busy="true" />;
+  if (!me.data?.signedIn) return <PublicFront />;
   return (
     <>
       <Header />
@@ -170,9 +173,11 @@ const knowledge = createRoute({
   validateSearch: titleSearch,
 });
 
-/** The slideshow, for anyone: signed out it is also the front page; signed in, the header links here. */
+/** The slideshow of Kith's own games, for anyone; signed in, the header links here. */
 const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slideshow", component: Landing });
 
+/** A circle's public page: anybody may read it, signed in or not, so it is outside the shell. */
+const circlePublic = createRoute({ getParentRoute: () => rootRoute, path: "/c/$slug", component: CirclePublic });
 /**
  * A join link used to open a separate splash page. There is no splash now: a
  * game's join link is just its page, so links already shared in Discord land
@@ -180,7 +185,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, people, tablePage, campaignTab, rosterTab, recordTab, remindersTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups, account]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, people, tablePage, campaignTab, rosterTab, recordTab, remindersTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups, account]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, circlePublic, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

@@ -48,7 +48,8 @@ export function Header({ over = false }: { over?: boolean }) {
           </Link>
         </nav>
       ) : (
-        <span />
+        // Holds the room the links would, so sign-in sits at the far end.
+        <span style={{ flexGrow: 1 }} />
       )}
       {me?.signedIn ? (
         <Link to="/account" className="avatar" aria-label={`Your account, ${me.user.name}`}>

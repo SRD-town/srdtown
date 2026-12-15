@@ -5383,6 +5383,65 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/circle-pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A circle's public page: the games of it you may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The circle */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            asOf: number;
+                            circle: components["schemas"]["CirclePage"];
+                        };
+                    };
+                };
+                /** @description A malformed slug */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No circle here */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/homes/{slug}": {
         parameters: {
             query?: never;
@@ -6910,6 +6969,14 @@ export type components = {
             next: number | null;
             mine: boolean;
             open: boolean;
+        };
+        CirclePage: {
+            id: string;
+            name: string;
+            slug: string;
+            games: components["schemas"]["GameSummary"][];
+            /** @description Its other live members-only tables, which show only to the people on them. */
+            hidden: number;
         };
         HomeBase: components["schemas"]["CampaignHome"];
         CampaignHome: {

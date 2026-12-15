@@ -120,8 +120,11 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : null}
           <h1>{circle?.name ?? "A circle"}</h1>
         </div>
-        {/* Up to five circles each: /circles?new is where another one starts. */}
-        <Button href="/circles?new">Start a circle</Button>
+        <div className="row">
+          {circle && !circle.staging ? <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button> : null}
+          {/* Up to five circles each: /circles?new is where another one starts. */}
+          <Button href="/circles?new">Start a circle</Button>
+        </div>
       </div>
       <nav aria-label="Circle" className="table-tabs">
         <Link to="/circles/$id" params={{ id }} activeOptions={{ exact: true }} activeProps={{ "aria-current": "page" }}>

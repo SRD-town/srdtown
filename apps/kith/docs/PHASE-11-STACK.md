@@ -41,6 +41,8 @@ this file is how the work is cut.
 | 7 | Per-table reminders: a Reminders tab sets the day-of hour (or the circle's), turns player DMs on (day-of post, date poll, recap), and shows the public calendar feed (`/ics/table/<id>.ics`, no location). Players opt out on Profile (`/me/dms`). |
 | 8a | People: everybody at the tables you run (`/me/people`), with their tables, attendance, last out, DMs and characters, on the dashboard's People page. |
 | 8b | Account: Profile moves into the dashboard as `/account` (`/profile` redirects), with Download my data (`/me/data`, site only). |
+| 10a | A circle's public page, `/c/<slug>`: the tables of it you may see, a count of the others, each opening to its own page; linked from the dashboard's Circle page. |
+| 10b | The front page a stranger sees says what Kith is and starts a circle (sign in, then add the bot); the slideshow of Kith's own games stays at `/slideshow`. |
 | c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
 | s2 | A door request per person and circle: a sign-up in another circle's game waits at that circle's server, its own organisers and admin answer it, and its listing carries its own invite. The funnel stays the first circle's. |
 
