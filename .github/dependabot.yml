@@ -1,0 +1,30 @@
+# GitHub Actions, and RANDSUM's packages the day each ships. Every other Bun
+# dependency is updated by hand. The kit's own @kithtown/* packages are
+# workspace packages here, so they need no updater.
+version: 2
+updates:
+  # RANDSUM, the day it ships: one grouped PR. No cooldown, like bunfig.toml's
+  # minimumReleaseAgeExcludes for it.
+  - package-ecosystem: "bun" # zizmor: ignore[dependabot-cooldown] own libraries, same day
+    directory: "/"
+    schedule:
+      interval: "daily"
+    allow:
+      - dependency-name: "@randsum/*"
+    groups:
+      randsum:
+        patterns: ["@randsum/*"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci(deps)"
