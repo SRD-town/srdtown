@@ -82,13 +82,15 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
   // pair (which deleting your data drops), as before.
   if (claim.via === 'discord') return known.createdAt <= claim.issuedAt ? claim.userId : undefined
   const pair = await db(env)
-    .select({ expiresAt: schema.discordTokens.expiresAt })
+    .select({ userId: schema.discordTokens.userId })
     .from(schema.discordTokens)
     .where(eq(schema.discordTokens.userId, claim.userId))
     .get()
-  // A swapped pair runs out a minute after its swap (see `swap`), so a copy of
-  // the old cookie stops working once the browser holds a kit session.
-  return pair && pair.expiresAt > Math.floor(now.getTime() / 1000) ? claim.userId : undefined
+  // As before the kit, an old cookie stands until its own expiry (at most 60
+  // days): it is per browser, and the person's other browsers swap theirs on
+  // their own next visit. `discord_tokens` is dropped only once every one has
+  // run out.
+  return pair ? claim.userId : undefined
 }
 
 /**
@@ -185,9 +187,6 @@ export async function swapOrRenew(
  */
 const swapping = new Map<string, Promise<string | undefined>>()
 
-/** How long an old cookie still reads after its swap, for requests already on their way. */
-const SWAP_GRACE_SECONDS = 60
-
 async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
@@ -195,16 +194,9 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
   if (!token) return undefined
   // A pair the Worker before this one wrote while the release went out is
   // blanked too (migration 0042 blanked the rest).
-  // The pair runs out a minute from now (requests already in flight with
-  // the old cookie still read it), so the old cookie is never swapped again,
-  // and signing out of the kit session ends it.
   await db(env)
     .update(schema.discordTokens)
-    .set({
-      accessToken: '',
-      refreshToken: '',
-      expiresAt: Math.floor(now.getTime() / 1000) + SWAP_GRACE_SECONDS
-    })
+    .set({ accessToken: '', refreshToken: '' })
     .where(eq(schema.discordTokens.userId, userId))
   return kitSessionCookie(token)
 }

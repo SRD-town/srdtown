@@ -218,11 +218,10 @@ describe('the session', () => {
     expect(
       await env.DB.prepare('SELECT access_token, refresh_token FROM discord_tokens').first()
     ).toEqual({ access_token: '', refresh_token: '' })
-    // And the old cookie reads only for a minute more: a copy of it is no way back in.
-    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 30_000))).toEqual({
+    // The person's other browsers still read until they swap theirs.
+    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toEqual({
       userId: '1001'
     })
-    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toBeUndefined()
   })
 
   it('never swaps an old cookie from before the person deleted their data', async () => {
