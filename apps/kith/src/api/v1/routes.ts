@@ -17,7 +17,7 @@ import {
 import { pollOf } from "./polls.ts";
 import { actorOf, answerDates, answerSession } from "./writes.ts";
 import { siteWrites } from "./site-writes.ts";
-import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env } from "./http.ts";
+import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env, type Via } from "./http.ts";
 import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
@@ -195,7 +195,21 @@ function keepAliveOf(c: Context<V1Env>): ((work: Promise<unknown>) => void) | un
   }
 }
 
-export function v1Routes() {
+/**
+ * Who is asking, for one door. kith.town's own reads the sign-in cookie; the
+ * gateway names the viewer its sister site signed in (`src/gateway/`).
+ */
+export interface V1Door {
+  via: Via;
+  viewer(c: Context<V1Env>): Promise<string | undefined>;
+}
+
+const SITE_DOOR: V1Door = {
+  via: "site",
+  viewer: async (c) => (await sessionFrom(c.env, c.req.header("cookie"), new Date()))?.userId,
+};
+
+export function v1Routes(door: V1Door = SITE_DOOR) {
   const v1 = new OpenAPIHono<V1Env>({
     defaultHook: (result, c) => {
       if (!result.success) {
@@ -208,8 +222,8 @@ export function v1Routes() {
   // Only who is asking. Whether they run a circle is asked per circle, where
   // a route needs it, never for every request.
   v1.use("*", async (c, next) => {
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    c.set("userId", session?.userId);
+    c.set("via", door.via);
+    c.set("userId", await door.viewer(c));
     await next();
   });
 

@@ -3,9 +3,17 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { Env } from "../../env.ts";
 import { ErrorBody } from "./schemas.ts";
 import type { Refused } from "./writes.ts";
+import { CURRENT_ORIGIN } from "../../http/legacy-host.ts";
 
 /** What every `/v1` route shares: the env, the refusal shape, the write guard. */
-export type V1Env = { Bindings: Env; Variables: { userId: string | undefined } };
+export type V1Env = { Bindings: Env; Variables: { userId: string | undefined; via: Via } };
+
+/**
+ * Which door a request came through: kith.town's own (`site`, the viewer off
+ * the sign-in cookie) or a sister site's, through the KithGateway service
+ * binding (`src/gateway/`), named by the binding.
+ */
+export type Via = "site" | `gateway:${string}`;
 
 type Code = z.infer<typeof ErrorBody>["error"]["code"];
 const STATUS = {
@@ -24,8 +32,11 @@ export function refuse<C extends Code>(c: Context<V1Env>, code: C, message: stri
   return c.json({ error: { code, message } }, STATUS[code]);
 }
 
-/** This deployment's own origin, for the links an answer carries (feeds). */
-export const origin = (c: Context<V1Env>) => new URL(c.req.url).origin;
+/**
+ * The origin for the links an answer carries (feeds): the site's own, or
+ * kith.town for a sister site's door, whose request URL is the binding's.
+ */
+export const origin = (c: Context<V1Env>) => (c.get("via")?.startsWith("gateway:") ? CURRENT_ORIGIN : new URL(c.req.url).origin);
 
 /** A refusal a route documents, under its status. */
 export const refusal = (description: string) => ({ content: { "application/json": { schema: ErrorBody } }, description });
@@ -86,6 +97,10 @@ export const uploadGuard: MiddlewareHandler<V1Env> = async (c, next) => {
 
 /** The half of the write guard that asks where a request came from. */
 function foreignOrigin(c: Context<V1Env>) {
+  // A service binding is no browser: only a Worker bound to Kith reaches it,
+  // and the site's cookie never rides along, so there is no origin to ask.
+  // Only an explicit gateway is excused: a route mounted without a door keeps the check.
+  if (c.get("via")?.startsWith("gateway:")) return undefined;
   const fetchSite = c.req.header("sec-fetch-site");
   const from = c.req.header("origin");
   if ((fetchSite && fetchSite !== "same-origin") || (from && from !== new URL(c.req.url).origin)) {

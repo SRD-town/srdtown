@@ -72,8 +72,10 @@ rules that are easy to violate by accident.
 
 ## Shape
 
-One Worker, three entry points: HTTP (interactions + site and /api/v1 + ICS), a queue consumer
-(outbound projection), and cron (the clock). Time-based work lives in the D1 `jobs` table,
+One Worker, four entry points: HTTP (interactions + site and /api/v1 + ICS), a queue consumer
+(outbound projection), cron (the clock), and `KithGateway` (`src/gateway/`), the
+service binding the sister sites call `/v1` through. The gateway takes reads and a
+player's own answers only; running a table stays on kith.town. Time-based work lives in the D1 `jobs` table,
 not in a queue, so it can be inspected and re-run.
 
 Domain tables arrive with the phase that uses them — don't add schema ahead of the phase.
