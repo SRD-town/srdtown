@@ -1,7 +1,7 @@
 import { defineConfig } from 'bunup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/head.ts', 'src/urlset.ts', 'src/headers.ts'],
+  entry: ['src/index.ts', 'src/head.ts', 'src/urlset.ts', 'src/headers.ts', 'src/sw.ts'],
   sourceBase: './src',
   format: ['esm'],
   dts: true,
