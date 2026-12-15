@@ -2,20 +2,31 @@ import { describe, expect, test } from 'bun:test'
 import { cspDirective, cspProblems, wiringProblems, wranglerProblems } from '../src/errors/check'
 
 describe('wranglerProblems', () => {
-  test('a Worker with logs, Issues and source maps on has none', () => {
+  test('a Worker with logs, Issues, traces and source maps on has none', () => {
     expect(
       wranglerProblems('apps/web', {
-        observability: { enabled: true, issues: { enabled: true } },
+        observability: { enabled: true, issues: { enabled: true }, traces: { enabled: true } },
         upload_source_maps: true
       })
     ).toEqual([])
   })
 
   test('names each missing setting', () => {
-    const problems = wranglerProblems('apps/web', {})
-    expect(problems).toHaveLength(3)
+    const problems = wranglerProblems('apps/web', {}, { traces: true })
+    expect(problems).toHaveLength(4)
     expect(problems.join('\n')).toContain('observability.issues')
+    expect(problems.join('\n')).toContain('observability.traces')
     expect(problems.join('\n')).toContain('upload_source_maps')
+  })
+
+  test('traces are checked only when asked for', () => {
+    expect(
+      wranglerProblems(
+        'apps/web',
+        { observability: { enabled: true, issues: { enabled: true } }, upload_source_maps: true },
+        {}
+      )
+    ).toEqual([])
   })
 })
 
