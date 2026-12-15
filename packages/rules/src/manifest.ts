@@ -143,13 +143,20 @@ const ENTITIES: Readonly<Record<string, string>> = {
 
 function decode(text: string): string {
   // Tags first: an escaped `&lt;Burn&gt;` is a title's text, not a tag.
-  return text
-    .replace(/<[^>]+>/g, '')
-    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCodePoint(Number.parseInt(n, 16)))
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&(\w+);/g, (whole, name: string) => ENTITIES[name] ?? whole)
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    text
+      .replace(/<[^>]+>/g, '')
+      // One pass, so a decoded `&` never starts another entity.
+      .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) =>
+        name.startsWith('#x') || name.startsWith('#X')
+          ? String.fromCodePoint(Number.parseInt(name.slice(2), 16))
+          : name.startsWith('#')
+            ? String.fromCodePoint(Number(name.slice(1)))
+            : (ENTITIES[name] ?? whole)
+      )
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 /** The outline in `pdftohtml -xml`'s output. */
@@ -229,7 +236,7 @@ function filesIn(root: string, dir: string, pattern: RegExp): string[] {
 
 /** Whether a contents page in the folder is one this tool wrote (it never touches other Markdown). */
 const isContentsPage = (path: string): boolean =>
-  /^# .*: contents\n/.test(readFileSync(path, 'utf8'))
+  /^# .*: contents\r?\n/.test(readFileSync(path, 'utf8'))
 
 /** `dir/name` as the manifest writes paths: forward slashes, no `./`. */
 const repoPath = (dir: string, name: string): string => posix.normalize(posix.join(dir, name))
@@ -242,7 +249,12 @@ function sha256(path: string): string {
 export function readManifestConfig(root: string): ManifestConfig {
   const path = join(root, MANIFEST_CONFIG)
   if (!existsSync(path)) throw new Error(`${root} has no ${MANIFEST_CONFIG}`)
-  const config = JSON.parse(readFileSync(path, 'utf8')) as Partial<ManifestConfig>
+  let config: Partial<ManifestConfig>
+  try {
+    config = (JSON.parse(readFileSync(path, 'utf8')) ?? {}) as Partial<ManifestConfig>
+  } catch (caught) {
+    throw new Error(`${path} is not JSON: ${caught instanceof Error ? caught.message : caught}`)
+  }
   const areasOk =
     Array.isArray(config.areas) &&
     config.areas.every(area => typeof area?.dir === 'string' && typeof area?.kind === 'string')
@@ -267,17 +279,30 @@ function committed(root: string): Map<string, ManifestEntry> {
     )
   }
   return new Map(
-    (Array.isArray(files) ? (files as ManifestEntry[]) : []).map(entry => [entry.path, entry])
+    (Array.isArray(files) ? (files as ManifestEntry[]) : [])
+      .filter(entry => typeof entry?.path === 'string')
+      .map(entry => [entry.path, entry])
   )
 }
 
 /** The sources file's extra fields, by path. */
 function sourcesOf(root: string, config: ManifestConfig): Map<string, Record<string, unknown>> {
   if (!config.sources) return new Map()
-  const { files } = JSON.parse(readFileSync(join(root, config.sources), 'utf8')) as {
-    files: { path: string; [field: string]: unknown }[]
+  const path = join(root, config.sources)
+  let files: unknown
+  try {
+    files = (JSON.parse(readFileSync(path, 'utf8')) as { files?: unknown }).files
+  } catch (caught) {
+    throw new Error(
+      `${path} (the config's sources) could not be read: ${caught instanceof Error ? caught.message : caught}`
+    )
   }
-  return new Map(files.map(({ path, ...fields }) => [posix.normalize(path), fields]))
+  if (!Array.isArray(files)) throw new Error(`${path} (the config's sources) has no "files" list`)
+  return new Map(
+    (files as { path?: unknown; [field: string]: unknown }[])
+      .filter(file => typeof file.path === 'string')
+      .map(({ path: at, ...fields }) => [posix.normalize(at as string), fields])
+  )
 }
 
 const extensionPattern = (area: ManifestArea): RegExp =>
@@ -310,7 +335,8 @@ export function buildManifest(
   for (const area of config.areas)
     for (const file of filesIn(root, area.dir, extensionPattern(area)))
       hashes.set(repoPath(area.dir, file), sha256(join(root, area.dir, file)))
-  const onDisk = new Set(hashes.values())
+  // A file on disk at a path the manifest didn't list is where a listed binary may have moved.
+  const onDisk = new Set([...hashes].filter(([path]) => !before.has(path)).map(([, hash]) => hash))
   const removed = new Set((config.removed ?? []).map(path => posix.normalize(path)))
   for (const area of config.areas) {
     const pattern = extensionPattern(area)
@@ -339,9 +365,11 @@ export function buildManifest(
         const pages = kept ? kept.pages : pdf.pages(abs)
         if (pages !== undefined) entry.pages = pages
         const text = area.text && repoPath(area.text, `${name}.txt`)
-        if (text && existsSync(join(root, text))) entry.text = text
+        // A required layer is always named, so the extractor writes it and --check misses it.
+        const requires = area.requires ?? []
+        if (text && (requires.includes('text') || existsSync(join(root, text)))) entry.text = text
         const raw = area.raw && repoPath(area.raw, `${name}.txt`)
-        if (raw && existsSync(join(root, raw))) entry.raw = raw
+        if (raw && (requires.includes('raw') || existsSync(join(root, raw)))) entry.raw = raw
         if (kept) {
           // Only the repo still holds a kept book's contents page; one that is gone stays gone.
           if (area.toc && kept.toc && existsSync(join(root, kept.toc))) {
@@ -411,11 +439,7 @@ export function manifestProblems(
   // Two books of one name in different areas would share a contents page or a layer.
   const claimed = new Map<string, string>()
   for (const entry of entries)
-    for (const path of [
-      entry.toc,
-      entry.kind === 'transcript' ? undefined : entry.text,
-      entry.raw
-    ]) {
+    for (const path of [entry.toc, entry.text, entry.raw]) {
       if (!path) continue
       const first = claimed.get(path)
       if (first) out.push(`${entry.path} and ${first} both use ${path}: rename one`)
@@ -440,7 +464,7 @@ export function manifestProblems(
       if (entry.kind === 'transcript' || !entry.pages) continue
       const abs = join(root, layer)
       if (!existsSync(abs)) {
-        out.push(`${layer} is missing`)
+        out.push(`${layer} is missing${hint}`)
         continue
       }
       const got = markers(abs)

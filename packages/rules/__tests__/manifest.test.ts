@@ -137,17 +137,16 @@ describe('manifestProblems', () => {
     expect(manifestProblems(root, CONFIG, buildManifest(root, CONFIG, READER))).toEqual([])
   })
 
-  test('names a stale manifest, a missing layer, short page markers, an orphan text and contents page', () => {
+  test('names a missing layer, short page markers, an orphan text and contents page', () => {
     const root = repo({ ...LANTERN, 'extracted/raw/Lantern Hollow 1.2.txt': marked(2) })
     writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
     rmSync(join(root, 'superseded/extracted/Lantern Hollow 1.1.txt'))
     writeFileSync(join(root, 'extracted/Stray.txt'), 'stray')
     writeFileSync(join(root, 'extracted/toc/Gone.md'), tocMarkdown('Gone', []))
     expect(manifestProblems(root, CONFIG, buildManifest(root, CONFIG, READER))).toEqual([
-      'manifest.json is stale',
       'extracted/toc/Gone.md has no book behind it',
       "extracted/raw/Lantern Hollow 1.2.txt's page marker 3 is missing; its PDF has 3 pages",
-      'superseded/Lantern Hollow 1.1.pdf has no text layer (run the extractor)',
+      'superseded/extracted/Lantern Hollow 1.1.txt is missing (run the extractor)',
       "extracted/Stray.txt has no PDF behind it (a transcript goes in manifest.config.json's transcripts)"
     ])
   })
