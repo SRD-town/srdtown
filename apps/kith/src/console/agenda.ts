@@ -5,6 +5,7 @@ import { SETTING_DEFAULTS, SETTING_KEYS } from "../db/settings.ts";
 import { quorumOf, type Quorum } from "../attendance/quorum.ts";
 import type { AttendanceRow } from "../attendance/render.ts";
 import { isProjectable, sessionTitle, type ProjectionTarget } from "../projection/target.ts";
+import { notGhost } from "../campaigns/ghosts.ts";
 
 /**
  * One query behind two agendas.
@@ -238,7 +239,7 @@ async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<strin
       userId: schema.campaignMembers.userId,
     })
     .from(schema.campaignMembers)
-    .where(inArray(schema.campaignMembers.campaignId, campaignIds))
+    .where(and(inArray(schema.campaignMembers.campaignId, campaignIds), notGhost))
     .all();
   for (const row of rows) {
     const list = campaigns.get(row.campaignId) ?? [];

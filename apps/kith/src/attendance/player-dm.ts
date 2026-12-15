@@ -4,6 +4,7 @@ import { circleOf } from "../circles/index.ts";
 import { db, schema } from "../db/index.ts";
 import { dmOnce } from "../discord/admin-dm.ts";
 import { rememberDmState } from "./dm.ts";
+import { notGhost } from "../campaigns/ghosts.ts";
 
 /**
  * A table's players, DMed as well as told in its channel (phase 11, Jrvs
@@ -44,7 +45,7 @@ export async function dmPlayers(
     .select({ userId: schema.campaignMembers.userId, botDms: schema.users.botDms, dmState: schema.users.dmState })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
-    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player")))
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player"), notGhost))
     .all();
 
   const sent: string[] = [];

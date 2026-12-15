@@ -163,7 +163,7 @@ async function campaignListing(
     taken:
       campaign.state === "FORMING"
         ? claims.filter((c) => c.state === "in").length
-        : members.filter((m) => m.member.role === "player").length,
+        : members.filter((m) => m.member.role === "player" && m.member.ghost === 0).length,
     waitlist: claims.filter((c) => c.state === "waitlisted").length,
     interested: claims.filter((c) => c.state === "interested").length,
     when: {

@@ -6,6 +6,7 @@ import { personFrom } from "../../hub/people.ts";
 import { json, refusal, refuse, type V1Env } from "./http.ts";
 import { Person } from "./schemas.ts";
 import { tablesOf } from "./table-routes.ts";
+import { learnBots } from "../../campaigns/ghosts.ts";
 
 /**
  * Everybody at the tables you run (the dashboard's People page): which of
@@ -19,7 +20,14 @@ import { tablesOf } from "./table-routes.ts";
 export const PersonAtYourTables = z
   .object({
     person: Person,
-    tables: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["gm", "player"]) })),
+    tables: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        role: z.enum(["gm", "player"]),
+        ghost: z.boolean().openapi({ description: "Holds the seat but no longer plays there: left out of everything that reaches the table." }),
+      }),
+    ),
     played: z.number().int().openapi({ description: "Played sessions at your tables, since they joined each, with a register." }),
     attended: z.number().int(),
     lastOut: z
@@ -28,6 +36,7 @@ export const PersonAtYourTables = z
       .openapi({ description: "The last session at your tables they said they couldn't make; null if never." }),
     dms: z.enum(["open", "closed", "unknown"]).openapi({ description: "Whether the bot's last DM reached them." }),
     botDms: z.boolean().openapi({ description: "Whether they let the bot DM them about their tables (Account)." }),
+    bot: z.boolean().openapi({ description: "Whether Discord says this account is a bot. A bot is made a ghost where it sits." }),
     characters: z.array(z.string()),
   })
   .openapi("PersonAtYourTables");
@@ -48,6 +57,12 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
   const ids = tables.map((t) => t.id);
   const nameOf = new Map(tables.map((t) => [t.id, t.name]));
   const d = db(env);
+  const everyone = await d
+    .selectDistinct({ userId: schema.campaignMembers.userId })
+    .from(schema.campaignMembers)
+    .where(inArray(schema.campaignMembers.campaignId, ids))
+    .all();
+  await learnBots(env, everyone.map((row) => row.userId));
 
   const seats = await d
     .select({
@@ -55,6 +70,8 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
       userId: schema.campaignMembers.userId,
       role: schema.campaignMembers.role,
       character: schema.campaignMembers.characterName,
+      ghost: schema.campaignMembers.ghost,
+      bot: schema.users.bot,
       username: schema.users.username,
       globalName: schema.users.globalName,
       avatar: schema.users.avatar,
@@ -134,12 +151,13 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
           dms: seat.dmState ?? "unknown",
           // As `dmPlayers` reads it: somebody who never signed in has not said no.
           botDms: seat.botDms !== 0,
+          bot: seat.bot === 1,
           characters: [],
         };
         people.set(seat.userId, made);
         return made;
       })();
-    entry.tables.push({ id: seat.campaignId, name: nameOf.get(seat.campaignId) ?? seat.campaignId, role: seat.role });
+    entry.tables.push({ id: seat.campaignId, name: nameOf.get(seat.campaignId) ?? seat.campaignId, role: seat.role, ghost: seat.ghost === 1 });
     if (seat.character && !entry.characters.includes(seat.character)) entry.characters.push(seat.character);
   }
 

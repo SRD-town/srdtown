@@ -8,6 +8,7 @@ import { dmOnce } from "../discord/admin-dm.ts";
 import { escapeMarkdown } from "../discord/markdown.ts";
 import { CURRENT_ORIGIN } from "../http/legacy-host.ts";
 import { rearmStatement } from "../jobs/arm.ts";
+import { notGhost } from "../campaigns/ghosts.ts";
 
 /**
  * Private surveys (phase 11, Jrvs 2026-12-12): whoever runs a table asks its
@@ -42,7 +43,7 @@ export async function playersOf(env: Env, campaignId: string): Promise<string[]>
   const rows = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
-    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player")))
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player"), notGhost))
     .all();
   return rows.map((r) => r.userId);
 }

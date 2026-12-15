@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { circleOf } from "../../circles/index.ts";
 import { InvalidCampaign } from "../../campaigns/write.ts";
 import { putMember, removeMember } from "../../campaigns/roster-write.ts";
+import { learnBots } from "../../campaigns/ghosts.ts";
 import type { Env } from "../../env.ts";
 import { avatarUrl } from "../../hub/people.ts";
 import { canAct } from "../../hub/visibility.ts";
@@ -34,7 +35,7 @@ const putRoute = createRoute({
   method: "put",
   path: "/campaigns/{id}/members/{userId}",
   middleware: [writeGuard] as const,
-  summary: "Put somebody on a table, or change their role or character: anybody Kith knows, or any Discord id",
+  summary: "Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id",
   request: {
     params: MemberParams,
     ...body(
@@ -42,6 +43,10 @@ const putRoute = createRoute({
         .object({
           role: z.enum(["gm", "player"]).optional(),
           characterName: z.string().trim().max(100).nullable().optional().openapi({ description: "Empty or null clears it." }),
+          ghost: z
+            .boolean()
+            .optional()
+            .openapi({ description: "A ghost keeps the seat but is left out of everything that reaches the table. Never a GM." }),
         })
         .strict(),
     ),
@@ -79,6 +84,12 @@ const LOCKED_OUT =
 
 /** The roster as `rosterRows` reads it (joined order), with each person's face. */
 async function rosterOf(env: Env, campaignId: string) {
+  const seated = await db(env)
+    .select({ userId: schema.campaignMembers.userId })
+    .from(schema.campaignMembers)
+    .where(eq(schema.campaignMembers.campaignId, campaignId))
+    .all();
+  await learnBots(env, seated.map((row) => row.userId));
   const rows = await db(env)
     .select({
       userId: schema.campaignMembers.userId,
@@ -87,6 +98,8 @@ async function rosterOf(env: Env, campaignId: string) {
       username: schema.users.username,
       globalName: schema.users.globalName,
       avatar: schema.users.avatar,
+      ghost: schema.campaignMembers.ghost,
+      bot: schema.users.bot,
     })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
@@ -98,6 +111,8 @@ async function rosterOf(env: Env, campaignId: string) {
       person: { id: r.userId, name: r.globalName ?? r.username ?? "Someone", avatarUrl: avatarUrl(r.userId, r.avatar ?? null) },
       role: r.role,
       characterName: r.characterName,
+      ghost: r.ghost === 1,
+      bot: r.bot === 1,
     })),
   });
 }
@@ -142,6 +157,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
           userId,
           ...(edit.role === undefined ? {} : { role: edit.role }),
           ...(edit.characterName === undefined ? {} : { characterName: edit.characterName ? edit.characterName : null }),
+          ...(edit.ghost === undefined ? {} : { ghost: edit.ghost }),
         },
         actor,
       );

@@ -27,6 +27,8 @@ export interface MemberInput {
   userId: string;
   role?: "gm" | "player";
   characterName?: string | null;
+  /** A ghost keeps the seat but is left out of everything that reaches the table (`ghosts.ts`). */
+  ghost?: boolean;
 }
 
 const ROLES = ["gm", "player"] as const;
@@ -65,9 +67,23 @@ export async function putMember(
     )
     .get();
 
+  // A GM runs the table, so a GM is never a ghost: the can't-make-it call and
+  // the recap go to them. Make them a player first.
+  const role = input.role ?? before?.role ?? "player";
+  const ghost = input.ghost ?? (role === "gm" ? false : undefined);
+  if (role === "gm" && input.ghost === true) {
+    throw new InvalidCampaign("A GM can't be a ghost. Make them a player first.");
+  }
+  // Somebody new who Discord already said is a bot comes in a ghost.
+  const bornGhost =
+    !before && ghost === undefined
+      ? (await db(env).select({ bot: schema.users.bot }).from(schema.users).where(eq(schema.users.discordId, input.userId)).get())?.bot === 1
+      : false;
+
   const row = {
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(input.characterName === undefined ? {} : { characterName: input.characterName }),
+    ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 }),
   };
 
   const d = db(env);
@@ -89,7 +105,7 @@ export async function putMember(
       targetId: campaignId,
       detail: {
         userId: input.userId,
-        before: before ? { role: before.role, characterName: before.characterName } : null,
+        before: before ? { role: before.role, characterName: before.characterName, ghost: before.ghost } : null,
         after: row,
       },
     }),
@@ -142,6 +158,7 @@ export function rosterRows(env: Env, campaignId: string) {
       userId: schema.campaignMembers.userId,
       role: schema.campaignMembers.role,
       characterName: schema.campaignMembers.characterName,
+      ghost: schema.campaignMembers.ghost,
       joinedAt: schema.campaignMembers.joinedAt,
       username: schema.users.username,
       globalName: schema.users.globalName,

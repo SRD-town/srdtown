@@ -1799,7 +1799,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Put somebody on a table, or change their role or character: anybody Kith knows, or any Discord id */
+        /** Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id */
         put: {
             parameters: {
                 query?: never;
@@ -1817,6 +1817,8 @@ export type paths = {
                         role?: "gm" | "player";
                         /** @description Empty or null clears it. */
                         characterName?: string | null;
+                        /** @description A ghost keeps the seat but is left out of everything that reaches the table. Never a GM. */
+                        ghost?: boolean;
                     };
                 };
             };
@@ -6745,6 +6747,10 @@ export type components = {
                 /** @enum {string} */
                 role: "gm" | "player";
                 characterName: string | null;
+                /** @description Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls. */
+                ghost: boolean;
+                /** @description Whether Discord says this account is a bot. */
+                bot: boolean;
             }[];
         };
         CampaignRecord: {
@@ -6859,6 +6865,8 @@ export type components = {
                 name: string;
                 /** @enum {string} */
                 role: "gm" | "player";
+                /** @description Holds the seat but no longer plays there: left out of everything that reaches the table. */
+                ghost: boolean;
             }[];
             /** @description Played sessions at your tables, since they joined each, with a register. */
             played: number;
@@ -6877,6 +6885,8 @@ export type components = {
             dms: "open" | "closed" | "unknown";
             /** @description Whether they let the bot DM them about their tables (Account). */
             botDms: boolean;
+            /** @description Whether Discord says this account is a bot. A bot is made a ghost where it sits. */
+            bot: boolean;
             characters: string[];
         };
         CircleGame: {

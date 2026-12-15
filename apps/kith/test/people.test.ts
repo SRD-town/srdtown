@@ -82,7 +82,7 @@ describe("People", () => {
     const { people: rows } = (await res.json()) as { people: Row[] };
     expect(rows.map((r) => r.person.name)).toEqual(["Ada", "Gale"]);
     const ada = rows[0]!;
-    expect(ada.tables).toEqual([{ id: "umbra", name: "Umbra", role: "player" }]);
+    expect(ada.tables).toEqual([{ id: "umbra", name: "Umbra", role: "player", ghost: false }]);
     expect(ada.characters).toEqual(["Thessaly"]);
     expect([ada.played, ada.attended]).toEqual([1, 0]);
     expect(ada.lastOut).toMatchObject({ sessionId: "u1", note: "work trip" });
