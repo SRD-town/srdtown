@@ -402,7 +402,7 @@ async function upcoming(interaction: Interaction, env: Env): Promise<Json> {
  * The link is the same public sign-in the front page offers; the command is a
  * shortcut to it, not the only way in (see src/console/link.ts).
  *
- * The **Delete my data** button stays here as well as on the site's Profile
+ * The **Delete my data** button stays here as well as on the site's Account page
  * page: a way out somebody can reach from Discord without signing in to the
  * site first.
  */

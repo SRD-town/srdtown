@@ -27,7 +27,7 @@ export const PersonAtYourTables = z
       .nullable()
       .openapi({ description: "The last session at your tables they said they couldn't make; null if never." }),
     dms: z.enum(["open", "closed", "unknown"]).openapi({ description: "Whether the bot's last DM reached them." }),
-    botDms: z.boolean().openapi({ description: "Whether they let the bot DM them about their tables (Profile)." }),
+    botDms: z.boolean().openapi({ description: "Whether they let the bot DM them about their tables (Account)." }),
     characters: z.array(z.string()),
   })
   .openapi("PersonAtYourTables");

@@ -27,6 +27,7 @@ import { tableRoutes } from "./table-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { surveyRoutes } from "./survey-routes.ts";
+import { accountRoutes } from "./account-routes.ts";
 import { dmRoutes } from "./dm-routes.ts";
 import { peopleRoutes } from "./people-routes.ts";
 import { recordRoutes } from "./record-routes.ts";
@@ -321,6 +322,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   recordRoutes(v1);
   surveyRoutes(v1);
   dmRoutes(v1);
+  accountRoutes(v1);
   peopleRoutes(v1);
   circleGamesRoutes(v1);
   circleAdminRoutes(v1);
@@ -336,7 +338,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     info: { title: "Kith API", version: "1", description: "Your games on Kith: people, time and words." },
     servers: [
       { url: "https://kith.town/api/v1", description: "kith.town, signed in with its cookie" },
-      { url: "https://api.kith.town/v1", description: "api.kith.town, with a token made on your Profile (Authorization: Bearer kith_…)" },
+      { url: "https://api.kith.town/v1", description: "api.kith.town, with a token made on your Account (Authorization: Bearer kith_…)" },
     ],
   });
 

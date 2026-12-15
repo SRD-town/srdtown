@@ -43,6 +43,9 @@ export function Dashboard() {
         <Link to="/circles" activeProps={{ "aria-current": "page" }}>
           {runsACircle ? "Circle" : "Start a circle"}
         </Link>
+        <Link to="/account" activeProps={{ "aria-current": "page" }}>
+          Account
+        </Link>
       </nav>
       <Outlet />
     </div>

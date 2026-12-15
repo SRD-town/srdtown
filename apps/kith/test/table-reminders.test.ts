@@ -93,7 +93,7 @@ describe("player DMs", () => {
     expect(dms.map((d) => d.to).sort()).toEqual([ADA, BEA]);
   });
 
-  it("skip a player who said no on Profile, and every player of a test table", async () => {
+  it("skip a player who said no on Account, and every player of a test table", async () => {
     await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run();
     expect((await call("PUT", "/api/v1/me/dms", ADA, { botDms: false })).status).toBe(200);
     expect(await (await call("GET", "/api/v1/me/dms", ADA)).json()).toEqual({ botDms: false });

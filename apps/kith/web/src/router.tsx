@@ -8,7 +8,7 @@ import { Games } from "./pages/Games.tsx";
 import { GameHome } from "./pages/GameHome.tsx";
 import { Join } from "./pages/Join.tsx";
 import { Agenda } from "./pages/Agenda.tsx";
-import { Profile } from "./pages/Profile.tsx";
+import { Account } from "./pages/Account.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { useMe } from "./api.ts";
 import { Table } from "./pages/Table.tsx";
@@ -153,7 +153,15 @@ const rules = createRoute({
     throw redirect({ to: "/coc", replace: true });
   },
 });
-const profile = createRoute({ getParentRoute: () => shell, path: "/profile", component: Profile });
+/** Your account. `/profile` was its address before the dashboard: it still answers. */
+const account = createRoute({ getParentRoute: () => dashboard, path: "/account", component: Account });
+const profile = createRoute({
+  getParentRoute: () => shell,
+  path: "/profile",
+  beforeLoad: () => {
+    throw redirect({ to: "/account", replace: true });
+  },
+});
 const table = createRoute({ getParentRoute: () => shell, path: "/table/$kind/$id", component: Table });
 const knowledge = createRoute({
   getParentRoute: () => shell,
@@ -172,7 +180,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, people, tablePage, campaignTab, rosterTab, recordTab, remindersTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, people, tablePage, campaignTab, rosterTab, recordTab, remindersTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups, account]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

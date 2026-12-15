@@ -9,7 +9,7 @@ import { rememberDmState } from "./dm.ts";
  * A table's players, DMed as well as told in its channel (phase 11, Jrvs
  * 2026-12-12): the day-of reminder, a date poll opening, and a recap. Only
  * when the table's GM turned it on (`campaigns.player_dms`, its Reminders
- * tab), never for a test table, and never to somebody who said no on Profile
+ * tab), never for a test table, and never to somebody who said no on Account
  * (`users.bot_dms`) or whose DMs are shut. The channel post is still the
  * thing itself; a DM only points at it, so a missed one loses nothing.
  *

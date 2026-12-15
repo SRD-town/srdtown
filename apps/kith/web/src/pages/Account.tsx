@@ -7,7 +7,12 @@ import { Button } from "@srdtown/ui/react/button";
 import { Confirm } from "@srdtown/ui/react/confirm";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
-export function Profile() {
+/**
+ * The dashboard's Account: who you are signed in as, your calendar feeds,
+ * whether the bot may DM you, your API tokens, and your data. The old
+ * `/profile` address redirects here.
+ */
+export function Account() {
   const me = useMe();
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -16,11 +21,11 @@ export function Profile() {
     onSuccess: () => void client.invalidateQueries(),
   });
 
-  if (me.isPending) return <main className="page" aria-busy="true" />;
+  if (me.isPending) return <main className="page dash-page" aria-busy="true" />;
   if (!me.data?.signedIn) {
     return (
-      <main className="page">
-        <h1>Your profile</h1>
+      <main className="page dash-page">
+        <h1>Account</h1>
         {remove.data ? <p className="notice">{remove.data.said}</p> : null}
         <p className="muted">Sign in to see your games and what Kith keeps about you.</p>
         <div className="row">
@@ -34,15 +39,17 @@ export function Profile() {
 
   const user = me.data.user;
   return (
-    <main className="page">
-      <div className="row" style={{ gap: 16 }}>
-        <span className="avatar" style={{ width: 64, height: 64, fontSize: 18 }}>
+    <main className="page dash-page">
+      <div className="page-head">
+        <h1>Account</h1>
+      </div>
+      <div className="row" style={{ gap: 12 }}>
+        <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
         </span>
-        <div className="stack" style={{ gap: 4 }}>
-          <h1 style={{ fontSize: 28 }}>{user.name}</h1>
-          <span className="label">Signed in with Discord as {me.data.organiser ? "an organiser" : "a player"}</span>
-        </div>
+        <span>
+          Signed in with Discord as <strong>{user.name}</strong>
+        </span>
       </div>
 
       <Feeds />
@@ -59,6 +66,9 @@ export function Profile() {
             <a href="/privacy">What Kith knows about you</a>
           </p>
           <div className="row">
+            <Button href="/api/v1/me/data">
+              Download my data
+            </Button>
             <form method="post" action="/console/logout">
               <SubmitButton>
                 Sign out

@@ -196,6 +196,10 @@ describe("api.kith.town/v1, the token door", () => {
       ["POST", "/v1/sessions/u-next/cancel", {}],
       ["POST", "/v1/me/tokens", { name: "another" }],
       ["GET", "/v1/me/tokens", undefined],
+      ["GET", "/v1/me/data", undefined],
+      // Spelled the way Hono reads it, so an escape can't walk past the check.
+      ["GET", "/v1/me/%64ata", undefined],
+      ["GET", "/v1/me/%74okens", undefined],
     ] as const) {
       const res = await door(path, { method, token: made.token, ...(body === undefined ? {} : { body }) });
       expect(res.status, `${method} ${path}`).toBe(403);

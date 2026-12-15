@@ -1,0 +1,95 @@
+import { eq, or } from "drizzle-orm";
+import type { Env } from "../env.ts";
+import { db, schema } from "../db/index.ts";
+
+/**
+ * Everything Kith holds about one person, as they would read it back
+ * (Account, "Download my data"): every row keyed to them (the ones
+ * `deleteUserData` removes, those its cascade takes, and the circles they
+ * organise), less the credentials. Their feed token, their Discord sign-in tokens and their
+ * API tokens' hashes stay out: a copy of the file is a copy of the data, and
+ * must never be a way into their account.
+ *
+ * Read only. Undefined for somebody Kith has no record of.
+ */
+export async function exportUserData(env: Env, discordId: string, now: Date): Promise<Record<string, unknown> | undefined> {
+  const d = db(env);
+  const user = await d
+    .select({
+      discordId: schema.users.discordId,
+      username: schema.users.username,
+      globalName: schema.users.globalName,
+      avatar: schema.users.avatar,
+      dmState: schema.users.dmState,
+      botDms: schema.users.botDms,
+      createdAt: schema.users.createdAt,
+      updatedAt: schema.users.updatedAt,
+    })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, discordId))
+    .get();
+  if (!user) return undefined;
+
+  const [
+    seats,
+    attendance,
+    signups,
+    sessionLogs,
+    stopSigns,
+    suggestions,
+    interestClaims,
+    funnelEvents,
+    apiTokens,
+    surveyAnswers,
+    circleVisits,
+    serverRequests,
+    pollResponses,
+    circlesYouOrganise,
+  ] = await Promise.all([
+      d.select().from(schema.campaignMembers).where(eq(schema.campaignMembers.userId, discordId)).all(),
+      d.select().from(schema.attendance).where(eq(schema.attendance.userId, discordId)).all(),
+      d.select().from(schema.signups).where(eq(schema.signups.userId, discordId)).all(),
+      d.select().from(schema.sessionLogs).where(eq(schema.sessionLogs.author, discordId)).all(),
+      d.select().from(schema.stopSigns).where(eq(schema.stopSigns.userId, discordId)).all(),
+      d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, discordId)).all(),
+      d
+        .select()
+        .from(schema.interestClaims)
+        .where(
+          user.username
+            ? or(eq(schema.interestClaims.confirmedBy, discordId), eq(schema.interestClaims.username, user.username.toLowerCase()))
+            : eq(schema.interestClaims.confirmedBy, discordId),
+        )
+        .all(),
+      d.select().from(schema.funnelEvents).where(eq(schema.funnelEvents.userId, discordId)).all(),
+      d
+        .select({ id: schema.apiTokens.id, name: schema.apiTokens.name, createdAt: schema.apiTokens.createdAt, lastUsedAt: schema.apiTokens.lastUsedAt })
+        .from(schema.apiTokens)
+        .where(eq(schema.apiTokens.userId, discordId))
+        .all(),
+      d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, discordId)).all(),
+      d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, discordId)).all(),
+      d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, discordId)).all(),
+      d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, discordId)).all(),
+      d.select().from(schema.circleOrganisers).where(eq(schema.circleOrganisers.userId, discordId)).all(),
+    ]);
+
+  return {
+    exportedAt: Math.floor(now.getTime() / 1000),
+    user,
+    seats,
+    attendance,
+    signups,
+    sessionLogs,
+    stopSigns,
+    suggestions,
+    interestClaims,
+    funnelEvents,
+    apiTokens,
+    surveyAnswers,
+    circleVisits,
+    serverRequests,
+    pollResponses,
+    circlesYouOrganise,
+  };
+}

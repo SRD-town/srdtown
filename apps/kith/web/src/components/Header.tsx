@@ -51,7 +51,7 @@ export function Header({ over = false }: { over?: boolean }) {
         <span />
       )}
       {me?.signedIn ? (
-        <Link to="/profile" className="avatar" aria-label={`Your profile, ${me.user.name}`}>
+        <Link to="/account" className="avatar" aria-label={`Your account, ${me.user.name}`}>
           {me.user.avatarUrl ? <img src={me.user.avatarUrl} alt="" /> : initials(me.user.name)}
         </Link>
       ) : me ? (

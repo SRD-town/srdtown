@@ -94,3 +94,25 @@ describe("People", () => {
     expect(await (await people(BEA)).json()).toEqual({ people: [] });
   });
 });
+
+describe("Download my data", () => {
+  it("is everything about you, less your credentials", async () => {
+    await env.DB.prepare(`INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('tok1', '${ADA}', 'obs', 'secret-hash')`).run();
+    const cookie = `${SESSION_COOKIE}=${await issueSession(testEnv(), ADA, new Date())}`;
+    const res = await app.fetch(new Request("https://kith.test/api/v1/me/data", { headers: { cookie } }), testEnv());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toContain("attachment");
+    const body = await res.text();
+    const data = JSON.parse(body) as { user: { discordId: string }; seats: unknown[]; attendance: unknown[]; apiTokens: { name: string }[] };
+    expect(data.user.discordId).toBe(ADA);
+    expect(data.seats).toHaveLength(2);
+    expect(data.attendance).toHaveLength(2);
+    expect(data.apiTokens).toEqual([expect.objectContaining({ name: "obs" })]);
+    expect(body).not.toContain("secret-hash");
+    expect(body).not.toContain('"t1"');
+  });
+
+  it("asks you to sign in first", async () => {
+    expect((await app.fetch(new Request("https://kith.test/api/v1/me/data"), testEnv())).status).toBe(401);
+  });
+});
