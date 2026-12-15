@@ -142,7 +142,7 @@ describe('manifestProblems', () => {
     writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
     rmSync(join(root, 'superseded/extracted/Lantern Hollow 1.1.txt'))
     writeFileSync(join(root, 'extracted/Stray.txt'), 'stray')
-    writeFileSync(join(root, 'extracted/toc/Gone.md'), '# Gone')
+    writeFileSync(join(root, 'extracted/toc/Gone.md'), tocMarkdown('Gone', []))
     expect(manifestProblems(root, CONFIG, buildManifest(root, CONFIG, READER))).toEqual([
       'manifest.json is stale',
       'extracted/toc/Gone.md has no book behind it',
@@ -195,6 +195,15 @@ describe('a kept entry', () => {
     })
   })
 
+  test('stays when another area holds a different file of the same name', () => {
+    const root = repo(LANTERN)
+    writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
+    rmSync(join(root, 'Lantern Hollow 1.2.pdf'))
+    writeFileSync(join(root, 'superseded/Lantern Hollow 1.2.pdf'), 'a different printing')
+    const paths = buildManifest(root, CONFIG, READER).entries.map(entry => entry.path)
+    expect(paths).toContain('Lantern Hollow 1.2.pdf')
+  })
+
   test('goes when its binary moved to another area', () => {
     const root = repo(LANTERN)
     writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
@@ -206,10 +215,29 @@ describe('a kept entry', () => {
   })
 })
 
+describe('two books of one name', () => {
+  test('sharing a contents page are named', () => {
+    const both: ManifestConfig = {
+      ...CONFIG,
+      areas: [...CONFIG.areas, { dir: 'supplements', kind: 'book', toc: true }]
+    }
+    const root = repo({ ...LANTERN, 'supplements/Lantern Hollow 1.2.pdf': 'supplement bytes' })
+    writeManifest(root, both, buildManifest(root, both, READER))
+    expect(manifestProblems(root, both, buildManifest(root, both, READER))).toContain(
+      'supplements/Lantern Hollow 1.2.pdf and Lantern Hollow 1.2.pdf both use extracted/toc/Lantern Hollow 1.2.md: rename one'
+    )
+  })
+})
+
 describe('writeManifest', () => {
   test('writes the about line and every entry, and removes contents pages no book has', () => {
-    const root = repo({ ...LANTERN, 'extracted/toc/Gone.md': '# Gone' })
+    const root = repo({
+      ...LANTERN,
+      'extracted/toc/Gone.md': tocMarkdown('Gone', []),
+      'extracted/toc/README.md': '# Notes'
+    })
     writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
+    expect(existsSync(join(root, 'extracted/toc/README.md'))).toBe(true)
     const written = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
     expect(written.about).toBe(CONFIG.about)
     expect(written.files).toHaveLength(4)

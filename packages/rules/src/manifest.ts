@@ -123,7 +123,8 @@ export const POPPLER: PdfReader = {
       throw new Error(`pdfinfo gave no page count for ${path}`)
     return pages
   },
-  outline: path => parseOutline(run('pdftohtml', ['-q', '-xml', '-i', '-l', '1', '-stdout', path]))
+  outline: path =>
+    parseOutline(run('pdftohtml', ['-q', '-nodrm', '-xml', '-i', '-l', '1', '-stdout', path]))
 }
 
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -220,6 +221,10 @@ function filesIn(root: string, dir: string, pattern: RegExp): string[] {
     .sort(byName)
 }
 
+/** Whether a contents page in the folder is one this tool wrote (it never touches other Markdown). */
+const isContentsPage = (path: string): boolean =>
+  /^# .*: contents\n/.test(readFileSync(path, 'utf8'))
+
 /** `dir/name` as the manifest writes paths: forward slashes, no `./`. */
 const repoPath = (dir: string, name: string): string => posix.normalize(posix.join(dir, name))
 
@@ -231,7 +236,13 @@ function sha256(path: string): string {
 export function readManifestConfig(root: string): ManifestConfig {
   const path = join(root, MANIFEST_CONFIG)
   if (!existsSync(path)) throw new Error(`${root} has no ${MANIFEST_CONFIG}`)
-  return JSON.parse(readFileSync(path, 'utf8')) as ManifestConfig
+  const config = JSON.parse(readFileSync(path, 'utf8')) as Partial<ManifestConfig>
+  const areasOk =
+    Array.isArray(config.areas) &&
+    config.areas.every(area => typeof area?.dir === 'string' && typeof area?.kind === 'string')
+  if (typeof config.about !== 'string' || !areasOk)
+    throw new Error(`${path} needs an "about" string and "areas", each with a "dir" and a "kind"`)
+  return config as ManifestConfig
 }
 
 /** The committed manifest's entries, by path. */
@@ -248,7 +259,7 @@ function sourcesOf(root: string, config: ManifestConfig): Map<string, Record<str
   const { files } = JSON.parse(readFileSync(join(root, config.sources), 'utf8')) as {
     files: { path: string; [field: string]: unknown }[]
   }
-  return new Map(files.map(({ path, ...fields }) => [path, fields]))
+  return new Map(files.map(({ path, ...fields }) => [posix.normalize(path), fields]))
 }
 
 const extensionPattern = (area: ManifestArea): RegExp =>
@@ -276,13 +287,14 @@ export function buildManifest(
   const sources = sourcesOf(root, config)
   const tocDir = config.tocDir ?? 'extracted/toc'
   const editionPattern = config.edition ? new RegExp(config.edition) : undefined
-  // Every binary on disk, by name: a committed entry whose binary now sits in another area moved.
+  // Every binary on disk, by content: a committed entry whose binary sits at another path moved.
   const onDisk = new Set(
     config.areas.flatMap(area =>
-      filesIn(root, area.dir, extensionPattern(area)).map(file => repoPath(area.dir, file))
+      filesIn(root, area.dir, extensionPattern(area)).map(file =>
+        sha256(join(root, area.dir, file))
+      )
     )
   )
-  const movedNames = new Set([...onDisk].map(path => basename(path)))
   for (const area of config.areas) {
     const pattern = extensionPattern(area)
     const dir = folder(area.dir)
@@ -297,7 +309,7 @@ export function buildManifest(
       const isPdf = /\.pdf$/i.test(file)
       const edition = editionPattern?.exec(name)?.[1]
       const kept = existsSync(abs) ? undefined : before.get(path)
-      if (!existsSync(abs) && (!kept || movedNames.has(file))) continue
+      if (!existsSync(abs) && (!kept || onDisk.has(kept.sha256))) continue
       const entry: Record<string, unknown> = {
         path,
         kind: area.kind,
@@ -341,7 +353,8 @@ export function buildManifest(
       note,
       bytes: statSync(abs).size,
       sha256: sha256(abs),
-      text: path
+      text: path,
+      ...sources.get(path)
     })
   }
   return { entries, tocs }
@@ -375,8 +388,21 @@ export function manifestProblems(
     if (!existsSync(abs) || readFileSync(abs, 'utf8') !== page) out.push(`${path} is stale`)
   }
   for (const file of filesIn(root, tocDir, /\.md$/))
-    if (!tocs.has(repoPath(tocDir, file)))
+    if (!tocs.has(repoPath(tocDir, file)) && isContentsPage(join(root, tocDir, file)))
       out.push(`${repoPath(tocDir, file)} has no book behind it`)
+  // Two books of one name in different areas would share a contents page or a layer.
+  const claimed = new Map<string, string>()
+  for (const entry of entries)
+    for (const path of [
+      entry.toc,
+      entry.kind === 'transcript' ? undefined : entry.text,
+      entry.raw
+    ]) {
+      if (!path) continue
+      const first = claimed.get(path)
+      if (first) out.push(`${entry.path} and ${first} both use ${path}: rename one`)
+      else claimed.set(path, entry.path)
+    }
   for (const path of Object.keys(config.transcripts ?? {}))
     if (!existsSync(join(root, path)))
       out.push(`${path} is missing (a transcript in ${MANIFEST_CONFIG})`)
@@ -407,7 +433,9 @@ export function manifestProblems(
         out.push(
           got.length === 0
             ? `${layer} has no page markers; its PDF has ${entry.pages} pages`
-            : `${layer}'s page marker ${wrong + 1} is ${got[wrong] === undefined ? 'missing' : `page ${got[wrong]}`}; its PDF has ${entry.pages} pages`
+            : wrong >= entry.pages
+              ? `${layer} has ${got.length} page markers; its PDF has ${entry.pages} pages`
+              : `${layer}'s page marker ${wrong + 1} is ${got[wrong] === undefined ? 'missing' : `page ${got[wrong]}`}; its PDF has ${entry.pages} pages`
         )
     }
   }
@@ -429,5 +457,6 @@ export function writeManifest(root: string, config: ManifestConfig, built: Built
   if (built.tocs.size > 0) mkdirSync(join(root, tocDir), { recursive: true })
   for (const [path, page] of built.tocs) writeFileSync(join(root, path), page)
   for (const file of filesIn(root, tocDir, /\.md$/))
-    if (!built.tocs.has(repoPath(tocDir, file))) unlinkSync(join(root, tocDir, file))
+    if (!built.tocs.has(repoPath(tocDir, file)) && isContentsPage(join(root, tocDir, file)))
+      unlinkSync(join(root, tocDir, file))
 }
