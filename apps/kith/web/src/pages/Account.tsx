@@ -6,6 +6,7 @@ import { signInHref } from "../signin.ts";
 import { Button } from "@srdtown/ui/react/button";
 import { Confirm } from "@srdtown/ui/react/confirm";
 import { SubmitButton } from "../components/SubmitButton.tsx";
+import { leaveFarewell } from "../farewell.ts";
 
 /**
  * The dashboard's Account: who you are signed in as, your calendar feeds,
@@ -18,7 +19,12 @@ export function Account() {
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({
     mutationFn: () => api<{ said: string }>("/console/me/delete", { method: "POST" }),
-    onSuccess: () => void client.invalidateQueries(),
+    // The front page shows the receipt: once `me` reads signed out, the shell
+    // sends this page away to "/".
+    onSuccess: (data) => {
+      leaveFarewell(data.said);
+      void client.invalidateQueries();
+    },
   });
 
   if (me.isPending) return <main className="page dash-page" aria-busy="true" />;
@@ -26,7 +32,6 @@ export function Account() {
     return (
       <main className="page dash-page">
         <h1>Account</h1>
-        {remove.data ? <p className="notice">{remove.data.said}</p> : null}
         <p className="muted">Sign in to see your games and what Kith keeps about you.</p>
         <div className="row">
           <Button variant="primary" href={signInHref()}>

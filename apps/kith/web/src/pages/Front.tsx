@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@srdtown/ui/react/button";
 import { SITE_COPY } from "../../../src/site-copy.ts";
 import { signInHref } from "../signin.ts";
 import { Header } from "../components/Header.tsx";
+import { clearFarewell, farewell } from "../farewell.ts";
 
 /** The first circle's slug, as drizzle/0027_circles.sql made it (its id, `FIRST_CIRCLE_ID`, too): Kith's own tables. */
 const HOME_CIRCLE_SLUG = "kith";
@@ -14,11 +16,15 @@ const HOME_CIRCLE_SLUG = "kith";
  */
 export function Front() {
   const copy = SITE_COPY.front;
+  // Shown once, after "Delete my data": leaving the page drops it.
+  const [said] = useState(farewell);
+  useEffect(() => clearFarewell, []);
   return (
     <>
       <Header />
       <main className="page front">
         <div className="front-words">
+          {said ? <p className="notice" role="status">{said}</p> : null}
           <h1>{copy.title}</h1>
           <p>{copy.body}</p>
           <div className="row">
