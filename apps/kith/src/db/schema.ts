@@ -920,6 +920,16 @@ export const discordTokens = sqliteTable('discord_tokens', {
 })
 
 /**
+ * Old signed session cookies (before the kit's sign-in) that were signed out
+ * with: only the SHA-256, until the cookie would have run out (unix seconds).
+ * Dropped with `discord_tokens`, once every old cookie has run out.
+ */
+export const retiredSessionCookies = sqliteTable('retired_session_cookies', {
+  hash: text('hash').primaryKey(),
+  expiresAt: integer('expires_at').notNull()
+})
+
+/**
  * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own
  * names: `sessions` are game sessions here. An account is found by its Discord
  * id, which is what Kith keys everything else by; a session row holds only the

@@ -5,6 +5,7 @@ import {
   accountIdOf,
   discordAvatar,
   forgetAccount,
+  sha256Hex,
   closeSession,
   openSession,
   readSession,
@@ -52,10 +53,18 @@ export async function sessionFrom(
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
   if (KIT_TOKEN.test(raw)) {
-    // Never renews: only the middleware, which sets the cookie again, may.
-    const found = await readSession(sqlOf(env), raw, now.getTime(), false, SIGN_IN_TABLES)
-    const userId = found?.account.discordId
-    return userId ? { userId } : undefined
+    // Never renews: only the middleware, which sets the cookie again, may. And
+    // only while Kith still holds the person: their row, as well as the session.
+    const { accounts, sessions } = SIGN_IN_TABLES
+    const found = await sqlOf(env).first<{ discord_id: string }>(
+      `select ${accounts}.discord_id from ${sessions}
+       join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
+       join users on users.discord_id = ${accounts}.discord_id
+       where ${sessions}.id = ? and ${sessions}.expires_at > ?`,
+      await sha256Hex(raw),
+      now.getTime()
+    )
+    return found ? { userId: found.discord_id } : undefined
   }
   const userId = await legacyUser(env, raw, now)
   return userId ? { userId } : undefined
@@ -72,6 +81,13 @@ export async function sessionFrom(
 async function legacyUser(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const claim = await readSessionClaim(env, raw, now)
   if (!claim) return undefined
+  // Signed out with it: a copy, or a request still on its way, is no way back in.
+  const retired = await db(env)
+    .select({ hash: schema.retiredSessionCookies.hash })
+    .from(schema.retiredSessionCookies)
+    .where(eq(schema.retiredSessionCookies.hash, await sha256Hex(raw)))
+    .get()
+  if (retired) return undefined
   const known = await db(env)
     .select({ createdAt: schema.users.createdAt })
     .from(schema.users)
@@ -147,12 +163,21 @@ export async function openKithSession(env: Env, userId: string, now: Date): Prom
 }
 
 /**
- * The kit session the cookie names is closed: signing out, and signing in
- * again over it (as the kit's own sign-in does). An old cookie has none.
+ * The session the cookie names is ended: signing out, and signing in again
+ * over it (as the kit's own sign-in does).
  */
 export async function endSession(env: Env, cookieHeader: string | undefined): Promise<void> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
-  if (raw && KIT_TOKEN.test(raw)) await closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
+  if (!raw) return
+  if (KIT_TOKEN.test(raw)) return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
+  // An old signed cookie has no row to close: it is retired, until it would
+  // have run out anyway, so it is never swapped again.
+  const claim = await readSessionClaim(env, raw, new Date())
+  if (!claim) return
+  await db(env)
+    .insert(schema.retiredSessionCookies)
+    .values({ hash: await sha256Hex(raw), expiresAt: claim.expiresAt })
+    .onConflictDoNothing()
 }
 
 /**

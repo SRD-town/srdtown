@@ -357,7 +357,6 @@ export function createApp() {
       const user = await identify(pair.accessToken)
       // Who they are, and nothing to act as them later: Kith keeps no Discord token.
       await rememberUser(c.env, user)
-      await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
       // Names they left while signed out (an Interested by typed username)
       // are theirs now. Never in the way of the sign-in itself.
       try {
@@ -375,6 +374,7 @@ export function createApp() {
       if (!opened) throw new Error('the person was deleted while signing in')
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
+      await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)

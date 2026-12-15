@@ -87,6 +87,8 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
+  await env.DB.prepare('DELETE FROM retired_session_cookies').run()
+  await env.DB.prepare('DELETE FROM discord_tokens').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
@@ -414,7 +416,13 @@ describe('staying signed in', () => {
   })
 
   it('never renews or swaps over a sign-out', async () => {
+    await env.DB.prepare(
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', '', '', 4102444800)"
+    ).run()
     const old = await issueSession(consoleEnv(), '1001', new Date(Date.now() - 8 * 86_400_000))
+    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toEqual({
+      userId: '1001'
+    })
     const response = await app.fetch(
       new Request('https://kith.test/console/logout', {
         method: 'POST',
@@ -426,6 +434,11 @@ describe('staying signed in', () => {
     const set = response.headers.get('set-cookie') ?? ''
     expect(set).toContain('Max-Age=0')
     expect(set.match(new RegExp(`${SESSION_COOKIE}=`, 'g'))).toHaveLength(1)
+    expect(await signIns('1001')).toBe(0)
+    // Signed out with: a request still on its way with it swaps nothing.
+    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toBeUndefined()
+    const after = await get('/healthz', `${SESSION_COOKIE}=${old}`)
+    expect(after.headers.get('set-cookie')).toBeNull()
     expect(await signIns('1001')).toBe(0)
   })
 })
