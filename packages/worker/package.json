@@ -37,6 +37,12 @@
         "default": "./dist/backup/index.js"
       }
     },
+    "./feedback": {
+      "import": {
+        "types": "./dist/feedback/index.d.ts",
+        "default": "./dist/feedback/index.js"
+      }
+    },
     "./photos": {
       "import": {
         "types": "./dist/photos/index.d.ts",

@@ -977,6 +977,12 @@
         "default": "./dist/worker/backup/index.js"
       }
     },
+    "./worker/feedback": {
+      "import": {
+        "types": "./dist/worker/feedback/index.d.ts",
+        "default": "./dist/worker/feedback/index.js"
+      }
+    },
     "./worker/photos": {
       "import": {
         "types": "./dist/worker/photos/index.d.ts",
