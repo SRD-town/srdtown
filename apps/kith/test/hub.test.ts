@@ -57,14 +57,6 @@ async function person(id: string, name: string) {
   await db(env)
     .insert(schema.users)
     .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: id,
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
 }
 
 beforeEach(async () => {
@@ -86,7 +78,8 @@ beforeEach(async () => {
     'campaigns',
     'games',
     'audit_log',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'

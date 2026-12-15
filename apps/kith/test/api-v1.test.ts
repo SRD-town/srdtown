@@ -1,9 +1,11 @@
+import { signedIn } from './sign-in.ts'
+import { deleteUserData } from '../src/privacy/delete.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -29,7 +31,7 @@ function v1Env() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(v1Env(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(v1Env(), userId, new Date())}`
 }
 
 function get(path: string, cookie?: string) {
@@ -62,7 +64,8 @@ async function wipe() {
     'campaign_members',
     'campaigns',
     'games',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
@@ -92,17 +95,6 @@ beforeEach(async () => {
       { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
       { discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' }
     ])
-  // A live session needs Discord tokens behind it (src/console/session.ts).
-  await db(env)
-    .insert(schema.discordTokens)
-    .values(
-      ['1001', '1002'].map(userId => ({
-        userId,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
-      }))
-    )
   await db(env)
     .insert(schema.circles)
     .values([
@@ -348,9 +340,9 @@ describe('anything else under /api/v1', () => {
 describe('a cookie whose person is gone', () => {
   it('is refused by /circles/{id} as /me refuses it', async () => {
     const cookie = await as('1002')
-    await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = '1002'").run()
     await env.DB.prepare("DELETE FROM circle_organisers WHERE user_id = '1002'").run()
-    await env.DB.prepare("DELETE FROM users WHERE discord_id = '1002'").run()
+    // Deleting your data takes your sign-in with it.
+    await deleteUserData(env, '1002')
     expect((await get('/me', cookie)).status).toBe(401)
     expect((await get(`/circles/${FIRST_CIRCLE_ID}`, cookie)).status).toBe(401)
   })
@@ -364,14 +356,6 @@ describe('campaigns and sessions', () => {
     await db(env)
       .insert(schema.users)
       .values({ discordId: '1003', username: 'rowan', globalName: 'Rowan', feedToken: 't-1003' })
-    await db(env)
-      .insert(schema.discordTokens)
-      .values({
-        userId: '1003',
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
-      })
     await db(env)
       .insert(schema.campaigns)
       .values([

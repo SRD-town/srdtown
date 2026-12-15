@@ -18,17 +18,19 @@ import {
   safeNext,
   mintState,
   readCookie,
-  sessionCookie,
   stateCookie,
-  issueSession,
-  readLoginToken,
-  readSessionClaim,
-  renewing
+  readLoginToken
 } from '../console/cookies.ts'
-import { authorizeUrl, exchangeCode, identify, storeTokens } from '../console/oauth.ts'
-import { sessionFrom } from '../console/session.ts'
+import { authorizeUrl, exchangeCode, identify } from '../console/oauth.ts'
+import {
+  endSession,
+  kitSessionCookie,
+  openKithSession,
+  sessionFrom,
+  swapOrRenew
+} from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
-import { getUser } from '../db/users.ts'
+import { getUser, rememberUser } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
@@ -79,10 +81,11 @@ export function createApp() {
   })
 
   /**
-   * A session in use is renewed for another full term once it is a week old, so
-   * somebody who keeps coming back is never asked to sign in again. Skipped when
-   * the response already sets the session cookie (a sign-in, a sign-out, a
-   * deletion), which always has the last word.
+   * A session in use is renewed for another full term in its second half, and
+   * a cookie from before the kit's sign-in is swapped for a kit session
+   * (`src/console/session.ts`), so somebody who keeps coming back is never asked
+   * to sign in again. Skipped when the response already sets the session cookie
+   * (a sign-in, a sign-out, a deletion), which always has the last word.
    */
   app.use('*', async (c, next) => {
     await next()
@@ -99,17 +102,14 @@ export function createApp() {
     // A response any cache may keep (the public campaign directory) must never
     // carry somebody's session to the next caller.
     if (/\bpublic\b/.test(c.res.headers.get('cache-control') ?? '')) return
-    const claim = await readSessionClaim(c.env, raw, new Date())
-    if (!claim) return
-    const fresh = await renewing(c.env, claim, new Date())
+    // Only a session that still stands is renewed or swapped: never one that a
+    // deletion has ended.
+    const fresh = await swapOrRenew(c.env, c.req.header('cookie'), new Date())
     if (!fresh) return
-    // Only a session that still stands is renewed: a renewal must never revive
-    // one that a deletion or a revoked Discord grant has ended.
-    if (!(await sessionFrom(c.env, c.req.header('cookie'), new Date()))) return
     // Asset responses come straight from ASSETS.fetch, whose headers are
     // immutable; a copy takes the cookie.
     c.res = new Response(c.res.body, c.res)
-    c.res.headers.append('set-cookie', sessionCookie(fresh))
+    c.res.headers.append('set-cookie', fresh)
   })
 
   app.get('/healthz', c => c.json({ ok: true, environment: c.env.ENVIRONMENT }))
@@ -282,7 +282,7 @@ export function createApp() {
       new Date()
     )
     if (!userId) return c.html(loginLinkPage(undefined), 400)
-    c.header('set-cookie', sessionCookie(await issueSession(c.env, userId, new Date(), 'discord')))
+    c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, userId, new Date())))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
     const who = await getUser(c.env, userId)
     if (who?.username) {
@@ -334,7 +334,8 @@ export function createApp() {
     try {
       const pair = await exchangeCode(c.env, origin, code)
       const user = await identify(pair.accessToken)
-      await storeTokens(c.env, user, pair)
+      // Who they are, and nothing to act as them later: Kith keeps no Discord token.
+      await rememberUser(c.env, user)
       await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
       // Names they left while signed out (an Interested by typed username)
       // are theirs now. Never in the way of the sign-in itself.
@@ -345,7 +346,7 @@ export function createApp() {
       }
 
       c.header('set-cookie', clear(STATE_COOKIE))
-      c.header('set-cookie', sessionCookie(await issueSession(c.env, user.id, new Date())), {
+      c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, user.id, new Date())), {
         append: true
       })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
@@ -389,7 +390,6 @@ export function createApp() {
   app.get('/console/index.html', c => c.redirect('/inbox', 302))
   app.all('/api/*', c => c.json({ error: { code: 'not_found', message: 'No such route.' } }, 404))
 
-  /** Logging out is forgetting the cookie. The token pair is dropped with it. */
   /**
    * Delete my data.
    *
@@ -477,7 +477,8 @@ export function createApp() {
     return back(await connectServer(c.env, asked.circleId, server.id, session.userId))
   })
 
-  app.post('/console/logout', c => {
+  app.post('/console/logout', async c => {
+    await endSession(c.env, c.req.header('cookie'))
     c.header('set-cookie', clear(SESSION_COOKIE))
     return c.redirect('/', 302)
   })

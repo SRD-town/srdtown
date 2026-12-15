@@ -903,25 +903,34 @@ export const auditLog = sqliteTable(
 )
 
 /**
- * The Discord OAuth pair for one person, replaced whole on every refresh.
- *
- * Discord rotates refresh tokens — a refresh returns a *new* one and retires the
- * old — so there is no "add a token" here, only "replace the pair". Keeping the
- * old refresh token is how somebody ends up permanently logged out a week later.
- *
- * It is user-keyed, so `src/privacy/delete.ts` deletes it and counts it: this is
- * the most sensitive thing Kith holds about anybody.
+ * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own
+ * names: `sessions` are game sessions here. An account is found by its Discord
+ * id, which is what Kith keys everything else by; a session row holds only the
+ * SHA-256 of the cookie's token, so a read of the database signs nobody in.
+ * Kith keeps no Discord token: the code's access token is used once, to ask
+ * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
  */
-export const discordTokens = sqliteTable('discord_tokens', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => users.discordId, { onDelete: 'cascade' }),
-  accessToken: text('access_token').notNull(),
-  refreshToken: text('refresh_token').notNull(),
-  /** Unix seconds. Discord's access tokens last about a week. */
-  expiresAt: integer('expires_at').notNull(),
-  updatedAt: integer('updated_at').notNull().default(now)
+export const signInAccounts = sqliteTable('sign_in_accounts', {
+  accountId: text('account_id').primaryKey(),
+  discordId: text('discord_id').unique(),
+  name: text('name'),
+  avatarUrl: text('avatar_url'),
+  email: text('email'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
 })
+
+export const signInSessions = sqliteTable(
+  'sign_in_sessions',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => signInAccounts.accountId, { onDelete: 'cascade' }),
+    expiresAt: integer('expires_at').notNull()
+  },
+  t => [index('sign_in_sessions_by_account').on(t.accountId)]
+)
 
 /**
  * A day that is being organised, as opposed to a session of a campaign.

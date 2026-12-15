@@ -87,7 +87,8 @@ beforeEach(async () => {
     'game_days',
     'campaigns',
     'games',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'
@@ -98,9 +99,6 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await person('1001')
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({ userId: '1001', accessToken: 'at', refreshToken: 'rt', expiresAt: START + DAY })
 })
 
 afterEach(() => {

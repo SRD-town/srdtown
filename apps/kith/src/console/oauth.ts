@@ -1,7 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
-import { rememberUser } from '../db/users.ts'
 import type { InteractionUser } from '../discord/types.ts'
 
 /**
@@ -46,11 +43,12 @@ export function authorizeUrl(env: Env, origin: string, state: string): string {
   return url.toString()
 }
 
+/**
+ * What the code buys: an access token, used once, to ask Discord who signed in.
+ * Kith keeps neither it nor the refresh token Discord sends with it.
+ */
 export interface TokenPair {
   accessToken: string
-  refreshToken: string
-  /** Unix seconds. */
-  expiresAt: number
 }
 
 export class OAuthError extends Error {
@@ -71,15 +69,6 @@ export async function exchangeCode(env: Env, origin: string, code: string): Prom
   })
 }
 
-/**
- * Discord rotates refresh tokens: the response carries a *new* one, and the old
- * one stops working. Storing only the access token, or keeping the old refresh
- * token, is how somebody ends up permanently logged out a week later.
- */
-export function refresh(env: Env, refreshToken: string): Promise<TokenPair> {
-  return tokenRequest(env, { grant_type: 'refresh_token', refresh_token: refreshToken })
-}
-
 async function tokenRequest(env: Env, fields: Record<string, string>): Promise<TokenPair> {
   const response = await fetch(DISCORD_TOKEN, {
     method: 'POST',
@@ -95,21 +84,13 @@ async function tokenRequest(env: Env, fields: Record<string, string>): Promise<T
     throw new OAuthError(response.status, `token endpoint said ${response.status}`)
   }
 
-  const body = (await response.json()) as {
-    access_token?: string
-    refresh_token?: string
-    expires_in?: number
+  const body = (await response.json()) as { access_token?: string }
+
+  if (!body.access_token) {
+    throw new OAuthError(502, 'token response carried no access token')
   }
 
-  if (!body.access_token || !body.refresh_token) {
-    throw new OAuthError(502, 'token response carried no token pair')
-  }
-
-  return {
-    accessToken: body.access_token,
-    refreshToken: body.refresh_token,
-    expiresAt: Math.floor(Date.now() / 1000) + (body.expires_in ?? 0)
-  }
+  return { accessToken: body.access_token }
 }
 
 /** Who the token belongs to. The only thing `identify` is for. */
@@ -133,46 +114,4 @@ export async function identify(accessToken: string): Promise<InteractionUser> {
     global_name: body.global_name ?? null,
     avatar: body.avatar ?? null
   }
-}
-
-/**
- * The pair, stored per person and replaced whole on every refresh. `users` is
- * upserted first because `discord_tokens` references it — and because the names
- * are a cache that every sighting of somebody should refresh.
- */
-export async function storeTokens(env: Env, user: InteractionUser, pair: TokenPair): Promise<void> {
-  await rememberUser(env, user)
-  await replaceTokens(env, user.id, pair)
-}
-
-/**
- * The pair alone. A refresh knows the id and nothing else about the person, and
- * writing through `rememberUser` with the fields it does not have would blank
- * the name cache every time a token was renewed.
- */
-export async function replaceTokens(env: Env, userId: string, pair: TokenPair): Promise<void> {
-  const row = {
-    accessToken: pair.accessToken,
-    refreshToken: pair.refreshToken,
-    expiresAt: pair.expiresAt,
-    updatedAt: sql`(unixepoch())`
-  }
-
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({ userId, ...row })
-    .onConflictDoUpdate({ target: schema.discordTokens.userId, set: row })
-}
-
-export function storedTokens(env: Env, userId: string) {
-  return db(env)
-    .select()
-    .from(schema.discordTokens)
-    .where(eq(schema.discordTokens.userId, userId))
-    .get()
-}
-
-/** A refresh that fails is a logged-out person, not an error to retry into. */
-export async function forgetTokens(env: Env, userId: string): Promise<void> {
-  await db(env).delete(schema.discordTokens).where(eq(schema.discordTokens.userId, userId))
 }

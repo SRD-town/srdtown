@@ -45,6 +45,7 @@
         <li><strong>Your Discord user id.</strong> This is how Kith knows who you are. It is the only identity Kith uses.</li>
         <li><strong>Your username, display name and avatar</strong> (the avatar as Discord's short id for the picture, not the image), cached so posts can name you without asking Discord every time. Kith treats these as a copy, never as the truth.</li>
         <li><strong>What you said about sessions</strong> — in, out, maybe, any note you attached, and afterwards whether you came.</li>
+        <li><strong>Your sign-in</strong>: for each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith), with your Discord name and avatar beside them. Signing out ends that browser's; deleting your data ends them all.</li>
         <li><strong>A calendar feed token</strong>, a random string that lets a calendar app subscribe to your games. Anyone holding it can read that feed, which is why it is not shown publicly.</li>
         <li><strong>API tokens you make</strong>, if you make any: each one's name, when it was made and last used, and a one-way hash of it. Kith never keeps the token itself, so it can't show it again.</li>
         <li><strong>When you press a game's stop sign</strong>: that you pressed it, for which game, and when. The alert in Discord never names you; the organiser is told it was you, by email, Discord message and their inbox.</li>
@@ -60,6 +61,7 @@
       <ul>
         <li>No message content, beyond what you type into Kith's own buttons and forms.</li>
         <li>No email address, no password. Sign-in is Discord's <code>identify</code> scope alone — Kith never asks Discord for the list of servers you are in.</li>
+        <li>No Discord token. Discord's answer to your sign-in is used once, to ask who you are, and not kept, so Kith can't act as you on Discord.</li>
         <li>No payment details. Kith takes no money.</li>
       </ul>
 

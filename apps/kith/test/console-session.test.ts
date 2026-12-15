@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
@@ -77,7 +78,8 @@ beforeEach(async () => {
     'campaign_members',
     'sessions',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
@@ -86,9 +88,6 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await person('1001')
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({ userId: '1001', accessToken: 'at', refreshToken: 'rt', expiresAt: START })
 })
 
 afterEach(() => {
@@ -217,7 +216,7 @@ describe('the three writes', () => {
       new Request(`https://kith.test${path}`, {
         method: 'POST',
         headers: {
-          cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', NOW)}`,
+          cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', NOW)}`,
           'content-type': 'application/json'
         },
         body: JSON.stringify(body)

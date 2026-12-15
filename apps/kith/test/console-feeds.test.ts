@@ -1,10 +1,11 @@
+import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { LAG } from '../src/ics/feeds-panel.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -43,7 +44,7 @@ async function send(
       method,
       headers: userId
         ? {
-            cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`
+            cookie: `${SESSION_COOKIE}=${await kitSession(consoleEnv(), userId, new Date())}`
           }
         : {}
     }),
@@ -56,19 +57,6 @@ async function signedIn(discordId: string, token: string) {
     .insert(schema.users)
     .values({ discordId, username: discordId, feedToken: token })
     .onConflictDoNothing()
-  // Against the real clock rather than `NOW`. `sessionFrom` compares this to the
-  // clock it is actually running on, so an expiry anchored to a frozen date is a
-  // day of life measured from a day already gone. Every test through here then
-  // takes the refresh path into a fake fetch that has no token reply, and the
-  // file turns red on a change to nothing.
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: discordId,
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
 }
 
 function tokenOf(discordId: string) {
@@ -96,7 +84,8 @@ beforeEach(async () => {
     'campaign_members',
     'sessions',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'

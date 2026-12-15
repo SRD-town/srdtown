@@ -288,6 +288,20 @@
       "when": 1797312907009,
       "tag": "0040_ghosts",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797320230849,
+      "tag": "0041_kit_sign_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1797320231305,
+      "tag": "0042_drop_discord_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -86,13 +86,23 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.funnelEvents.userId, discordId))
     .returning({ id: schema.funnelEvents.id })
 
-  // The most sensitive thing Kith holds about anybody, and the one whose
-  // deletion has an effect outside Kith: the pair stops working immediately and
-  // the console stops recognising them.
-  const tokens = await d
-    .delete(schema.discordTokens)
-    .where(eq(schema.discordTokens.userId, discordId))
-    .returning({ userId: schema.discordTokens.userId })
+  // Their sign-in: every browser they are signed in on is signed out, and the
+  // account goes (the kit's tables, src/console/session.ts).
+  const account = await d
+    .select({ accountId: schema.signInAccounts.accountId })
+    .from(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.discordId, discordId))
+    .get()
+  const signIns = account
+    ? await d
+        .delete(schema.signInSessions)
+        .where(eq(schema.signInSessions.accountId, account.accountId))
+        .returning({ id: schema.signInSessions.id })
+    : []
+  const accounts = await d
+    .delete(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.discordId, discordId))
+    .returning({ accountId: schema.signInAccounts.accountId })
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
@@ -132,7 +142,8 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       suggestions: suggestions.length,
       interest_claims: claims.length,
       funnel_events: funnel.length,
-      discord_tokens: tokens.length,
+      sign_in_accounts: accounts.length,
+      sign_in_sessions: signIns.length,
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
       survey_answers: surveyAnswers.length

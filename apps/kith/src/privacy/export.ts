@@ -6,7 +6,7 @@ import { db, schema } from '../db/index.ts'
  * Everything Kith holds about one person, as they would read it back
  * (Account, "Download my data"): every row keyed to them (the ones
  * `deleteUserData` removes, those its cascade takes, and the circles they
- * organise), less the credentials. Their feed token, their Discord sign-in tokens and their
+ * organise), less the credentials. Their feed token, their sign-in sessions and their
  * API tokens' hashes stay out: a copy of the file is a copy of the data, and
  * must never be a way into their account.
  *

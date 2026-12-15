@@ -1,9 +1,10 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -32,9 +33,7 @@ function testEnv() {
 }
 
 async function call(method: string, path: string, who?: string, body?: unknown) {
-  const cookie = who
-    ? `${SESSION_COOKIE}=${await issueSession(testEnv(), who, new Date())}`
-    : undefined
+  const cookie = who ? `${SESSION_COOKIE}=${await signedIn(testEnv(), who, new Date())}` : undefined
   return app.fetch(
     new Request(`https://kith.test${path}`, {
       method,
@@ -79,7 +78,8 @@ beforeEach(async () => {
     'audit_log',
     'campaign_members',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
@@ -94,16 +94,6 @@ beforeEach(async () => {
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Bea'][i]!,
         feedToken: `t${i}`
-      }))
-    )
-  await db(env)
-    .insert(schema.discordTokens)
-    .values(
-      [GM, ADA, BEA].map(userId => ({
-        userId,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
       }))
     )
   await db(env).insert(schema.campaigns).values({

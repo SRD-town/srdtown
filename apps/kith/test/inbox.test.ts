@@ -1,3 +1,4 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,7 +7,7 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
@@ -41,7 +42,7 @@ function testEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
 }
 
 function call(
@@ -99,7 +100,8 @@ beforeEach(async () => {
     'sessions',
     'campaign_members',
     'campaigns',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings',
@@ -128,16 +130,6 @@ beforeEach(async () => {
         username: `u${id}`,
         globalName: id.toUpperCase(),
         feedToken: `tok${id}`
-      }))
-    )
-  await db(env)
-    .insert(schema.discordTokens)
-    .values(
-      people.map(userId => ({
-        userId,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: NOW + 86_400
       }))
     )
   await db(env)
@@ -197,9 +189,6 @@ describe('an evening on hold', () => {
       .values({ campaignId: CAMPAIGN, userId: 'gm-2', role: 'gm' as const, joinedAt: 9 })
     await putOnHold()
     expect(await kinds('gm-1')).toEqual([`on-hold:${SESSION_ID}`])
-    await db(env)
-      .insert(schema.discordTokens)
-      .values({ userId: 'gm-2', accessToken: 'at', refreshToken: 'rt', expiresAt: NOW + 86_400 })
     expect(await inbox('gm-2')).toEqual([])
   })
 

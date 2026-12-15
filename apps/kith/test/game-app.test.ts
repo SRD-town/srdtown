@@ -1,9 +1,10 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { setWords } from './words-fixture.ts'
 import { mediaKeyOf } from '../src/hub/game-app.ts'
@@ -59,7 +60,7 @@ function appEnv(extra: Record<string, unknown> = {}) {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(appEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(appEnv(), userId, new Date())}`
 }
 
 function get(path: string, cookie?: string, extra?: Record<string, unknown>) {
@@ -88,7 +89,8 @@ beforeEach(async () => {
     'campaign_members',
     'campaigns',
     'games',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'
@@ -105,14 +107,6 @@ beforeEach(async () => {
     await db(env)
       .insert(schema.users)
       .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-    await db(env)
-      .insert(schema.discordTokens)
-      .values({
-        userId: id,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
-      })
   }
   await env.DB.batch([
     env.DB.prepare(

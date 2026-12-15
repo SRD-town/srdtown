@@ -1,8 +1,9 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { campaignHistory } from '../src/console/campaign-history.ts'
 import { sessionDetail } from '../src/console/session-detail.ts'
 import { logsForCampaign, logsForSession } from '../src/console/logs.ts'
@@ -43,7 +44,7 @@ async function send(method: string, path: string, body?: unknown, userId = GM) {
   // Minted against the real clock: the gate checks the cookie's expiry against
   // the clock it is running on, so a fixed date is a test that fails on a
   // Tuesday.
-  const cookie = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`
+  const cookie = `${SESSION_COOKIE}=${await signedIn(consoleEnv(), userId, new Date())}`
   return app.fetch(
     new Request(`https://kith.test${path}`, {
       method,
@@ -74,14 +75,6 @@ async function seed() {
     // The console session carries an access token as well as a cookie, and both
     // are checked against the clock the route is running on — so both are
     // minted from it rather than from a date written into this file.
-    await db(env)
-      .insert(schema.discordTokens)
-      .values({
-        userId: id,
-        accessToken: 'at',
-        refreshToken: 'rt',
-        expiresAt: Math.floor(Date.now() / 1000) + 86_400
-      })
   }
   for (const number of [11, 12]) {
     await db(env)
@@ -122,7 +115,8 @@ beforeEach(async () => {
 
   for (const table of [
     'session_logs',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'attendance',
     'campaign_members',
     'sessions',

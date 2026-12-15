@@ -1,9 +1,10 @@
+import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { SESSION_CONFIRMED, SESSION_MOVED } from '../src/db/audit.ts'
 import { loadScheduleStats } from '../src/stats/schedule.ts'
 import type { Env, OutboxMessage } from '../src/env.ts'
@@ -50,7 +51,7 @@ async function get(path: string, signedIn = true) {
   // Minted from the real clock: the gate checks the cookie against the clock it
   // is running on, so a date written into this file is a test that fails on a
   // Tuesday.
-  const cookie = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', new Date())}`
+  const cookie = `${SESSION_COOKIE}=${await kitSession(consoleEnv(), '1001', new Date())}`
   return app.fetch(
     new Request(`https://kith.test${path}`, {
       ...(signedIn ? { headers: { cookie } } : {})
@@ -69,14 +70,6 @@ async function seed() {
       { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
       { discordId: 'b', username: 'bo', globalName: 'Bo', feedToken: 't-b' }
     ])
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: '1001',
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
   await db(env)
     .insert(schema.campaignMembers)
     .values({ campaignId: 'umbra', userId: 'b', role: 'player', joinedAt: MADE })
@@ -131,7 +124,8 @@ beforeEach(async () => {
     'signups',
     'attendance',
     'campaign_members',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'sessions',
     'game_days',
     'campaigns',

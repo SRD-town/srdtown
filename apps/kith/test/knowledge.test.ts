@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
@@ -30,7 +31,7 @@ function hubEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(hubEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(hubEnv(), userId, new Date())}`
 }
 
 function call(method: string, path: string, cookie?: string, body?: unknown) {
@@ -51,14 +52,6 @@ async function person(id: string, name: string) {
   await db(env)
     .insert(schema.users)
     .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({
-      userId: id,
-      accessToken: 'at',
-      refreshToken: 'rt',
-      expiresAt: Math.floor(Date.now() / 1000) + 86_400
-    })
 }
 
 beforeEach(async () => {
@@ -82,7 +75,8 @@ beforeEach(async () => {
     'campaigns',
     'games',
     'audit_log',
-    'discord_tokens',
+    'sign_in_sessions',
+    'sign_in_accounts',
     'users',
     'settings',
     'circle_settings'

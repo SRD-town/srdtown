@@ -1,8 +1,9 @@
+import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { deleteUserData, describeReceipt } from '../src/privacy/delete.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
@@ -175,11 +176,8 @@ describe('delete-my-data', () => {
       "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', 'age-of-umbra', '1001', 'in')"
     ).run()
 
-    // The console's token pair. The most sensitive row Kith holds, and the one
-    // whose deletion has an effect outside Kith.
-    await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
-    ).run()
+    // Their sign-in: the kit's account and a session in a browser.
+    await kitSession(env, '1001')
 
     await env.DB.prepare(
       "INSERT INTO session_logs (session_id, author, body) VALUES ('age-of-umbra-s12', '1001', 'a recap')"
@@ -224,10 +222,11 @@ describe('delete-my-data', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
-      'discord_tokens',
       'funnel_events',
       'interest_claims',
       'session_logs',
+      'sign_in_accounts',
+      'sign_in_sessions',
       'signups',
       'stop_signs',
       'suggestions',
@@ -239,7 +238,8 @@ describe('delete-my-data', () => {
       attendance: 1,
       campaign_members: 1,
       signups: 1,
-      discord_tokens: 1,
+      sign_in_accounts: 1,
+      sign_in_sessions: 1,
       session_logs: 1,
       interest_claims: 1,
       funnel_events: 1,
@@ -261,7 +261,8 @@ describe('delete-my-data', () => {
       'attendance',
       'campaign_members',
       'signups',
-      'discord_tokens',
+      'sign_in_sessions',
+      'sign_in_accounts',
       'funnel_events',
       'interest_claims',
       'session_logs',
@@ -314,31 +315,21 @@ describe('delete my data, from the console', () => {
     }
   }
 
-  /**
-   * A signed-in person: the user row and the token pair the cookie is checked
-   * against. `sessionFrom` asks both — the cookie says who, `discord_tokens`
-   * says whether Kith can still act as them.
-   */
+  /** A person Kith holds; `deleteMe` signs them in. */
   async function signedIn(discordId: string) {
     await seedUser(discordId)
-    await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES (?, 'at', 'rt', ?)"
-    )
-      .bind(discordId, Math.floor(Date.now() / 1000) + 86_400)
-      .run()
   }
 
-  async function deleteMe(userId: string | null, body?: unknown) {
+  async function deleteMe(userId: string | null, body?: unknown, cookie?: string) {
+    const signIn =
+      cookie ??
+      (userId ? `${SESSION_COOKIE}=${await kitSession(consoleEnv(), userId, new Date())}` : null)
     return app.fetch(
       new Request('https://kith.test/console/me/delete', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(userId
-            ? {
-                cookie: `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`
-              }
-            : {})
+          ...(signIn ? { cookie: signIn } : {})
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
       }),
@@ -375,10 +366,11 @@ describe('delete my data, from the console', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
-      'discord_tokens',
       'funnel_events',
       'interest_claims',
       'session_logs',
+      'sign_in_accounts',
+      'sign_in_sessions',
       'signups',
       'stop_signs',
       'suggestions',
@@ -394,19 +386,19 @@ describe('delete my data, from the console', () => {
 
     // The receipt for somebody Kith holds nothing about is zeroes and a
     // sentence, not a failure. Reaching it through the console a second time is
-    // not possible — the token pair the cookie is checked against went with
-    // everything else — so this asks the function the route calls.
+    // not possible (the session the cookie names went with everything else),
+    // so this asks the function the route calls.
     expect(describeReceipt(await deleteUserData(env, '1001'))).toContain('no data for you')
   })
 
-  it('stops recognising the session, because the pair it checked is gone', async () => {
+  it('stops recognising the session, because it went with everything else', async () => {
     await signedIn('1001')
-    await deleteMe('1001')
+    const cookie = `${SESSION_COOKIE}=${await kitSession(consoleEnv(), '1001', new Date())}`
+    await deleteMe('1001', undefined, cookie)
 
     // Not an error: a 401 here is Kith correctly not knowing somebody it holds
-    // nothing about. The pair stopping working immediately is the point of
-    // deleting it.
-    expect((await deleteMe('1001')).status).toBe(401)
+    // nothing about. The session ending at once is the point of deleting it.
+    expect((await deleteMe('1001', undefined, cookie)).status).toBe(401)
   })
 
   it('clears the cookie, because the row it authenticated is gone', async () => {

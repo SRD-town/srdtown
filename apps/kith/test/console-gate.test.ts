@@ -1,3 +1,4 @@
+import { signedIn } from './sign-in.ts'
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
@@ -5,17 +6,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { issueSession, SESSION_COOKIE } from '../src/console/cookies.ts'
-import { sessionFrom } from '../src/console/session.ts'
-import { storedTokens } from '../src/console/oauth.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
+import { SIGN_IN_TABLES, sessionFrom } from '../src/console/session.ts'
+import { issueSession } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 
 const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
 
 /**
- * Who may run a circle, read the way the dashboard reads it, and the rotating
- * pair behind sign-in. The important claim is that a permission is read from
+ * Who may run a circle, read the way the dashboard reads it, and the session
+ * behind sign-in. The important claim is that a permission is read from
  * Discord with the bot token — so nothing a person holds is ever consulted
  * about what they may do. A circle's settings are only its runners', so they
  * stand in for every page that is.
@@ -23,7 +24,6 @@ const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
 const app = createApp()
 const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
-const seconds = Math.floor(NOW.getTime() / 1000)
 
 const ORGANISER_ROLE = 'role-organiser'
 
@@ -51,7 +51,7 @@ function consoleEnv() {
  * unexpired at any date those tests name.
  */
 async function cookieFor(userId: string): Promise<string> {
-  return `${SESSION_COOKIE}=${await issueSession(consoleEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(consoleEnv(), userId, new Date())}`
 }
 
 function api(path: string, cookie?: string) {
@@ -61,14 +61,10 @@ function api(path: string, cookie?: string) {
   )
 }
 
-async function seedUser(id: string, expiresAt = seconds + 86_400) {
+async function seedUser(id: string) {
   await db(env)
     .insert(schema.users)
     .values({ discordId: id, username: `u-${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-  await db(env)
-    .insert(schema.discordTokens)
-    .values({ userId: id, accessToken: 'at-old', refreshToken: 'rt-old', expiresAt })
     .onConflictDoNothing()
 }
 
@@ -94,7 +90,8 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
-  await env.DB.prepare('DELETE FROM discord_tokens').run()
+  await env.DB.prepare('DELETE FROM sign_in_sessions').run()
+  await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
@@ -183,94 +180,66 @@ describe('who may run the circle', () => {
   })
 })
 
-describe('the rotating pair', () => {
-  it('uses a token that is still good without asking Discord for another', async () => {
-    await seedUser('1001', seconds + 86_400)
+describe('the session', () => {
+  const count = async (table: string) =>
+    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n
 
-    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
-
-    expect(session).toMatchObject({ userId: '1001', accessToken: 'at-old' })
-    expect(calls.filter(call => call.url.includes('/oauth2/token'))).toEqual([])
-  })
-
-  it('refreshes one that is about to lapse, and keeps the new refresh token', async () => {
-    await seedUser('1001', seconds + 10)
-
-    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
-
-    expect(session).toMatchObject({ accessToken: 'at-new' })
-    const exchange = calls.find(call => call.url.includes('/oauth2/token'))
-    expect(exchange?.body).toMatchObject({
-      grant_type: 'refresh_token',
-      refresh_token: 'rt-old'
+  it('reads a kit session without asking Discord anything', async () => {
+    await seedUser('1001')
+    expect(await sessionFrom(consoleEnv(), await cookieFor('1001'), new Date())).toEqual({
+      userId: '1001'
     })
+    expect(calls).toEqual([])
+  })
 
-    // Discord rotates refresh tokens. Keeping the old one is how somebody is
-    // logged out for good a week later.
-    expect(await storedTokens(env, '1001')).toMatchObject({
-      accessToken: 'at-new',
-      refreshToken: 'rt-new'
+  it('swaps a cookie from before the kit for a kit session, so nobody is signed out', async () => {
+    await seedUser('1001')
+    // Written a moment after the person's row, as every real one was.
+    const later = new Date(Date.now() + 5_000)
+    const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', later)}`
+    expect(await sessionFrom(consoleEnv(), old, later)).toEqual({ userId: '1001' })
+
+    const res = await api('/healthz', old)
+    const set = res.headers.get('set-cookie') ?? ''
+    const token = /kith_session=([0-9a-f]{64});/.exec(set)?.[1]
+    expect(token).toBeDefined()
+    expect(set).toContain('HttpOnly')
+    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${token}`, new Date())).toEqual({
+      userId: '1001'
     })
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
   })
 
-  it('keeps the cached name through a refresh', async () => {
-    await seedUser('1001', seconds + 10)
-    await db(env)
-      .update(schema.users)
-      .set({ globalName: 'Ada' })
-      .where(eq(schema.users.discordId, '1001'))
-
-    await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
-
-    // A refresh knows an id and nothing else about the person; writing them
-    // through would blank the cache every time a token was renewed.
-    expect(await db(env).select().from(schema.users).get()).toMatchObject({ globalName: 'Ada' })
+  it('never swaps an old cookie from before the person deleted their data', async () => {
+    const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', new Date(Date.now() - 86_400_000))}`
+    // Deleting your data drops the row; a later visit makes a new one.
+    await seedUser('1001')
+    expect(await sessionFrom(consoleEnv(), old, new Date())).toBeUndefined()
+    const res = await api('/healthz', old)
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
   })
 
-  it('does not log anybody out for losing a race it was always going to lose', async () => {
-    await seedUser('1001', seconds + 10)
-    const e = consoleEnv()
+  it('renews a kit session in its second half, and leaves a fresh one alone', async () => {
+    await seedUser('1001')
+    const fresh = await cookieFor('1001')
+    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toBeNull()
+    await env.DB.prepare(`UPDATE ${SIGN_IN_TABLES.sessions} SET expires_at = ?`)
+      .bind(Date.now() + 86_400_000)
+      .run()
+    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toContain(
+      fresh.slice(fresh.indexOf('=') + 1)
+    )
+  })
+
+  it('signing out ends the kit session, not only the cookie', async () => {
+    await seedUser('1001')
     const cookie = await cookieFor('1001')
-
-    // The console asks for three things at once, so three requests can reach the
-    // refresh holding the same token. Discord rotates it, so the two that arrive
-    // second are refused for a token that was good when they read it.
-    let first = true
-    tokenResponse = () => {
-      if (first) {
-        first = false
-        return Response.json({
-          access_token: 'at-new',
-          refresh_token: 'rt-new',
-          expires_in: 604_800
-        })
-      }
-      return new Response('invalid_grant', { status: 400 })
-    }
-
-    const [a, b, c] = await Promise.all([
-      sessionFrom(e, cookie, NOW),
-      sessionFrom(e, cookie, NOW),
-      sessionFrom(e, cookie, NOW)
-    ])
-
-    // All three are signed in. Before this, two of them blanked the console to
-    // "Not signed in" and one of them deleted the winner's fresh pair.
-    for (const session of [a, b, c]) {
-      expect(session).toMatchObject({ userId: '1001', accessToken: 'at-new' })
-    }
-    expect(await storedTokens(env, '1001')).toMatchObject({ refreshToken: 'rt-new' })
-  })
-
-  it('logs somebody out when the refresh is refused', async () => {
-    await seedUser('1001', seconds + 10)
-    tokenResponse = () => new Response('no', { status: 400 })
-
-    const session = await sessionFrom(consoleEnv(), await cookieFor('1001'), NOW)
-
-    // Not an error to retry into: a logged-out person. The pair is dropped so
-    // the next request does not ask again with a token Discord has refused.
-    expect(session).toBeUndefined()
-    expect(await storedTokens(env, '1001')).toBeUndefined()
+    const res = await app.fetch(
+      new Request('https://kith.test/console/logout', { method: 'POST', headers: { cookie } }),
+      consoleEnv()
+    )
+    expect(res.status).toBe(302)
+    expect(await sessionFrom(consoleEnv(), cookie, new Date())).toBeUndefined()
   })
 })
