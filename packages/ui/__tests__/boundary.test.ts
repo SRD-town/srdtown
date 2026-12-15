@@ -12,7 +12,7 @@ function files(dir: string): string[] {
   )
 }
 
-describe('@srdtown/ui never reaches into RANDSUM', () => {
+describe('@kithtown/ui never reaches into RANDSUM', () => {
   test('no @randsum/* dependency of any kind', () => {
     const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<
       string,

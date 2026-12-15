@@ -11,7 +11,7 @@
 // control. The host draws nothing and joins no form itself: `label`, `hint`
 // and `error` are the site's to render, and an error is the site's control's
 // to report (setCustomValidity). Its look is the site's own rules, or the
-// kit's from `@srdtown/ui/field.css` (at zero specificity, so the site's rules
+// kit's from `@kithtown/ui/field.css` (at zero specificity, so the site's rules
 // win).
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'

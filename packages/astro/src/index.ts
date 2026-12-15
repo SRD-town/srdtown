@@ -1,5 +1,5 @@
 /**
- * `@srdtown/astro`: the Astro integration for an SRD site. One line in
+ * `@kithtown/astro`: the Astro integration for an SRD site. One line in
  * `astro.config` wires what every SRD site otherwise hand-writes:
  *
  *   - `/api/info.json` from the game config, `/llms.txt`, and any files the
@@ -25,8 +25,8 @@ import {
   jsonFile,
   type LlmsTxt,
   llmsTxt
-} from '@srdtown/api'
-import type { GameConfig } from '@srdtown/core'
+} from '@kithtown/api'
+import type { GameConfig } from '@kithtown/core'
 import type { AstroIntegration, AstroIntegrationLogger } from 'astro'
 import {
   collectFiles,
@@ -115,7 +115,7 @@ export interface LlmsOptions {
   pages: string
 }
 
-export interface SrdTownOptions<P = unknown> {
+export interface KithTownOptions<P = unknown> {
   /**
    * The site's game config (`defineGame`). Its `site` is Astro's `site` when
    * that is unset. A site that serves no `/api/info.json` (`info: false`)
@@ -161,7 +161,7 @@ export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly 
 }
 
 /** The files `/api/info.json` and `/llms.txt` add, then the site's own. */
-async function siteFiles(options: SrdTownOptions<unknown>, site: string): Promise<SiteFile[]> {
+async function siteFiles(options: KithTownOptions<unknown>, site: string): Promise<SiteFile[]> {
   const files: SiteFile[] = []
   if (options.info !== false) {
     if (!isGameConfig(options.game)) throw new BuildRefusal([INFO_NEEDS_CONFIG])
@@ -245,10 +245,10 @@ const refuseWith = (problems: readonly string[], logger: AstroIntegrationLogger)
   throw refusal
 }
 
-/** The integration. `srdtown({ game })` in `integrations`. */
-export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroIntegration {
+/** The integration. `kithtown({ game })` in `integrations`. */
+export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroIntegration {
   const files = reusable(given.files)
-  const options: SrdTownOptions<P> = { ...given, ...(files ? { files } : {}) }
+  const options: KithTownOptions<P> = { ...given, ...(files ? { files } : {}) }
   const { game } = options
   let site = game.site
   // Astro's `base` without its trailing slash: '' at the root, '/srd' under one.
@@ -283,7 +283,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
    * the pages the sitemap wrote.
    */
   const last: AstroIntegration = {
-    name: '@srdtown/astro/last',
+    name: '@kithtown/astro/last',
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
         const out = fileURLToPath(dir)
@@ -314,7 +314,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
   }
 
   return {
-    name: '@srdtown/astro',
+    name: '@kithtown/astro',
     hooks: {
       'astro:config:setup': async ({ config, updateConfig, logger }) => {
         // Checked with the config's own redirects, so a chain across the two tables shows.
@@ -330,7 +330,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
         )
         allRedirects = { ...merged, ...ours }
         const problems = [
-          ...both.map(source => `redirect ${source} is set in astro.config and in srdtown()`),
+          ...both.map(source => `redirect ${source} is set in astro.config and in kithtown()`),
           ...redirectProblems({ ...merged, ...ours }, base),
           ...(options.info !== false && !isGameConfig(game) ? [INFO_NEEDS_CONFIG] : [])
         ]
@@ -339,7 +339,7 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
           options.sitemap !== false
         )
           problems.push(
-            '@astrojs/sitemap is in integrations twice: pass its options to srdtown({ sitemap }) instead (Starlight adds its own unless srdtown() is listed before it)'
+            '@astrojs/sitemap is in integrations twice: pass its options to kithtown({ sitemap }) instead (Starlight adds its own unless kithtown() is listed before it)'
           )
 
         const own = new Set<string>()
@@ -648,4 +648,4 @@ export default function srdtown<P = unknown>(given: SrdTownOptions<P>): AstroInt
   }
 }
 
-export { srdtown }
+export { kithtown }

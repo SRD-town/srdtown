@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useParams } from "@tanstack/react-router";
 import { useTableEdits, type Table as TableData, type Visibility } from "../api.ts";
 import { ToPage } from "../components/To.tsx";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
 export const VIS_LABEL: Record<Visibility, string> = { public: "Anyone", members: "The people on it", organisers: "Organisers only" };

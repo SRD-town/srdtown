@@ -3,7 +3,7 @@
  * runs with `wrangler d1 execute`). Each statement is `if not exists`, so it
  * is safe on a database that already has them, as both sites' do.
  */
-export const SIGN_IN_SQL = `-- Accounts and sessions, as @srdtown/worker's sign-in keeps them.
+export const SIGN_IN_SQL = `-- Accounts and sessions, as @kithtown/worker's sign-in keeps them.
 --
 -- An account's id is made on its first sign-in and found again by its
 -- discord_id. name and avatar_url are Discord's, refreshed by every sign-in.

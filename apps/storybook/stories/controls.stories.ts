@@ -1,8 +1,8 @@
-import '@srdtown/ui/button'
-import '@srdtown/ui/field'
-import '@srdtown/ui/segmented'
-import '@srdtown/ui/switch'
-import '@srdtown/ui/tooltip'
+import '@kithtown/ui/button'
+import '@kithtown/ui/field'
+import '@kithtown/ui/segmented'
+import '@kithtown/ui/switch'
+import '@kithtown/ui/tooltip'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { html } from 'lit'
 

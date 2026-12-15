@@ -111,7 +111,7 @@ describe('registry', () => {
       ['c', 2]
     ])
     expect(results[0]?.output).toBe('b ran')
-    const [missing] = await runChecks([{ ...check('x', 0), cmd: ['no-such-command-srdtown'] }], {
+    const [missing] = await runChecks([{ ...check('x', 0), cmd: ['no-such-command-kithtown'] }], {
       root: process.cwd(),
       jobs: 1
     })
@@ -161,7 +161,7 @@ describe('registry', () => {
   })
 
   test('prepare runs once first, and its failure stops the run', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'srdtown-prepare-'))
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-prepare-'))
     const prepared = defineGates({
       ...config,
       prepare: { cmd: ['sh', '-c', 'echo x >> prepared'], does: 'mark the run' }
@@ -216,12 +216,12 @@ describe('registry', () => {
 })
 
 describe('scan', () => {
-  const root = mkdtempSync(join(tmpdir(), 'srdtown-gates-'))
+  const root = mkdtempSync(join(tmpdir(), 'kithtown-gates-'))
   mkdirSync(join(root, 'src/generated'), { recursive: true })
   mkdirSync(join(root, 'src/.hidden'), { recursive: true })
   mkdirSync(join(root, 'node_modules/x'), { recursive: true })
   writeFileSync(join(root, 'src/a.ts'), "import { x } from '@randsum/discord'\n")
-  writeFileSync(join(root, 'src/b.tsx'), "const y = await import('@srdtown/bot')\n")
+  writeFileSync(join(root, 'src/b.tsx'), "const y = await import('@kithtown/bot')\n")
   writeFileSync(join(root, 'src/generated/c.ts'), '')
   writeFileSync(join(root, 'src/.hidden/d.ts'), '')
   writeFileSync(join(root, 'node_modules/x/e.ts'), "import '@randsum/discord'\n")
@@ -271,13 +271,13 @@ describe('scan', () => {
   })
 
   test('noRulesText reads git', () => {
-    const repo = mkdtempSync(join(tmpdir(), 'srdtown-git-'))
+    const repo = mkdtempSync(join(tmpdir(), 'kithtown-git-'))
     mkdirSync(join(repo, 'rules'))
     writeFileSync(join(repo, 'rules/book.txt'), 'x')
     execFileSync('git', ['init', '-q'], { cwd: repo })
     execFileSync('git', ['add', '.'], { cwd: repo })
     expect(noRulesText().scan(repo)['tracked-rules-text']).toHaveLength(1)
-    const bare = mkdtempSync(join(tmpdir(), 'srdtown-nogit-'))
+    const bare = mkdtempSync(join(tmpdir(), 'kithtown-nogit-'))
     expect(noRulesText().preflight?.(bare)?.[0]).toContain('could not list the files git tracks')
   })
 })
@@ -318,7 +318,7 @@ describe('rule sets', () => {
 
 describe('cli', () => {
   test('loads a config file and runs it', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'srdtown-cli-'))
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-cli-'))
     const url = new URL('../src/index.ts', import.meta.url).href
     writeFileSync(
       join(dir, 'gates.config.ts'),

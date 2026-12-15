@@ -1,5 +1,5 @@
 /**
- * `@srdtown/api/node`: what a build under Node or Bun can do in one pass.
+ * `@kithtown/api/node`: what a build under Node or Bun can do in one pass.
  * Never import it from Worker code.
  */
 

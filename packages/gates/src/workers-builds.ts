@@ -8,7 +8,7 @@
  *
  * ```ts
  * // tools/workers-builds.ts
- * import { onlyOn, branchOf, nodeShell, workersBuilds } from '@srdtown/gates/workers-builds'
+ * import { onlyOn, branchOf, nodeShell, workersBuilds } from '@kithtown/gates/workers-builds'
  *
  * const sh = nodeShell(ROOT)
  * const run = workersBuilds({

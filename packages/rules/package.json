@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/rules",
+  "name": "@kithtown/rules",
   "description": "The CLI and library for a game's private rules text: extract the PDFs, find a rule with its page, and check a site's data against the books",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/rules"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",
@@ -19,7 +19,7 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "srdtown-rules": "./dist/bin.js"
+    "kithtown-rules": "./dist/bin.js"
   },
   "exports": {
     ".": {

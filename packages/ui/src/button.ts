@@ -6,7 +6,7 @@
 // With `native`, the site's own <button> or <a> goes in the slot and stays
 // in the page: its semantics, form behaviour and event handlers are the
 // browser's, tests find it by role, and it works before script. Its look is
-// the site's own rules, or the kit's from `@srdtown/ui/button.css` (by
+// the site's own rules, or the kit's from `@kithtown/ui/button.css` (by
 // `variant` and `size`, at zero specificity, so the site's rules win). A
 // native toggle says `aria-pressed` itself.
 import { css, html, nothing } from 'lit'

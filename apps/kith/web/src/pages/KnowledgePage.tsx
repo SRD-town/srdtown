@@ -5,9 +5,9 @@ import { Markdown } from "../markdown.tsx";
 import { ToTable } from "../components/To.tsx";
 import { useGameApp } from "../pwa.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "../components/SubmitButton.tsx";
-import { Segmented } from "@srdtown/ui/react/segmented";
+import { Segmented } from "@kithtown/ui/react/segmented";
 
 const MODES = [
   { value: "write", label: "Write" },

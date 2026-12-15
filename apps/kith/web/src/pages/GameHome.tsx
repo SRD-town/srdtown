@@ -15,7 +15,7 @@ import { Header } from "../components/Header.tsx";
 import { useGameApp } from "../pwa.ts";
 import { StopSign, SuggestionBox } from "../components/Safety.tsx";
 import { PastSessions } from "../components/PastSessions.tsx";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
 const STATE_EYEBROW: Record<string, string> = {

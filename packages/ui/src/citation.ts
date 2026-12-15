@@ -1,5 +1,5 @@
 // <st-citation>: the chip that says where a rule came from, "SRD 2.0 p.12",
-// in the format @srdtown/core's formatCitation prints. With an `href` it
+// in the format @kithtown/core's formatCitation prints. With an `href` it
 // links to the source (the book's PDF page or its licence page).
 //
 // With `printings` it is instead a line of citations, one for each printing of
@@ -8,7 +8,7 @@
 // a bold `separator` (default `//`) between two, breaking the line only there.
 // The words stay the site's, in the page's own tree (its links route as the
 // site's do); server-rendered, the line needs no script.
-import { formatCitation } from '@srdtown/core'
+import { formatCitation } from '@kithtown/core'
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'

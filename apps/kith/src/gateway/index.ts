@@ -8,7 +8,7 @@ import { otherDoorRefusal } from "../api/doors.ts";
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
  * Worker binds to it as a service (`services: [{ binding: "KITH", service:
  * "kith", entrypoint: "KithGateway", props: { site: "<name>" } }]`) and calls
- * `/v1` through it with `@srdtown/kith`'s client, as a person it signed in with
+ * `/v1` through it with `@kithtown/client`'s client, as a person it signed in with
  * Discord. Nothing on the internet reaches it: only a Worker in Kith's own
  * Cloudflare account that names it in its bindings.
  *
@@ -24,7 +24,7 @@ export const GATEWAY_SITES: ReadonlySet<string> = new Set(["salvageunion", "dual
 
 /**
  * The header a site names its signed-in person in: their Discord id. The same
- * as `KITH_VIEWER_HEADER` in @srdtown/kith (test/gateway.test.ts holds them together).
+ * as `KITH_VIEWER_HEADER` in @kithtown/client (test/gateway.test.ts holds them together).
  */
 export const VIEWER_HEADER = "kith-viewer";
 

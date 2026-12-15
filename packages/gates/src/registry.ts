@@ -318,7 +318,7 @@ export interface RunGatesOptions {
  * own annotations cannot close the group or mark a passing check.
  */
 function group(log: (line: string) => void, title: string, output: string): void {
-  const token = `srdtown-gates-${Math.random().toString(36).slice(2)}`
+  const token = `kithtown-gates-${Math.random().toString(36).slice(2)}`
   log(`::group::${title}`)
   log(`::stop-commands::${token}`)
   log(output)

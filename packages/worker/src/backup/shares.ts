@@ -10,7 +10,7 @@
  * and reads the item itself after `resolve`.
  *
  * The other model, a Public flag with a link derived from the item's id and
- * name and nothing stored, is `@srdtown/core`'s `sharePath`.
+ * name and nothing stored, is `@kithtown/core`'s `sharePath`.
  */
 
 import type { Identity } from '../auth/auth'

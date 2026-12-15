@@ -88,7 +88,7 @@ it needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secre
 
 A phase lands as a **stack** of small PRs — each based on the one before it, all open
 at once, merged bottom-first and restacked after each merge. The workflow is
-the srdtown plugin's `stack` skill; phase 1's eight slices are planned in
+the kithtown plugin's `stack` skill; phase 1's eight slices are planned in
 [`docs/PHASE-1-STACK.md`](docs/PHASE-1-STACK.md).
 
 ```sh

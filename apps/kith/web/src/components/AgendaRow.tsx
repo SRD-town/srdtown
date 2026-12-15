@@ -3,7 +3,7 @@ import { useIntent, type AgendaRow as Row, type Intent } from "../api.ts";
 import { time } from "../format.ts";
 import { TallySquares } from "./Squares.tsx";
 import { ToTable } from "./To.tsx";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 
 export function statusOf(row: Row): { label: string; tone: string } {
   if (row.state === "CANCELLED") return { label: "Called off", tone: "out" };

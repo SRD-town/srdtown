@@ -1,8 +1,8 @@
 /*
  * The family's themes, as other sites set the kit's --st-* roles: each
- * [data-theme] restyles every @srdtown/ui (and @randsum/ui) element inside it,
+ * [data-theme] restyles every @kithtown/ui (and @randsum/ui) element inside it,
  * and nothing else. The values follow each site's own role block (resolved).
- * `sage` sets nothing, so it is srd.town's own Sage, day or night.
+ * `sage` sets nothing, so it is dev.kith.town's own Sage, day or night.
  *
  * The colour roles are registered so a change of theme cross-fades instead of
  * snapping. Registered properties still inherit into each element's shadow root.
@@ -13,7 +13,7 @@
  * The registration is site-wide (on every page that loads this file): a role
  * whose value is not a colour falls back to the initial value (Sage day)
  * instead of inheriting, and the kits' var() fallbacks never apply. Sage and
- * every theme here set plain colours, and neither @srdtown/ui nor
+ * every theme here set plain colours, and neither @kithtown/ui nor
  * @randsum/ui sets a --st-* role itself, so that trade buys the cross-fade.
  */
 @layer base, themes, site;

@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useInbox, useMe } from "../api.ts";
 import { initials } from "../format.ts";
 import { signInHref } from "../signin.ts";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { InboxCount } from "./Dashboard.tsx";
 
 /**

@@ -1,0 +1,14 @@
+{
+  "name": "kithtown",
+  "displayName": "Kith.town",
+  "version": "1.0.0",
+  "description": "Shared subagents, skills and hooks for JRVS.works repos: rules lookup, gate fixing, design review, opening and stacking PRs, site operations, and session install, generated-file and typecheck hooks",
+  "author": {
+    "name": "JRVS.works",
+    "url": "https://jrvs.works"
+  },
+  "homepage": "https://dev.kith.town",
+  "repository": "https://github.com/kith-town/kith-town",
+  "license": "MIT",
+  "keywords": ["kithtown", "jrvs-works", "agents", "hooks", "bun"]
+}

@@ -1,4 +1,4 @@
-/** Accounts and sessions, in a site's D1 database (`SIGN_IN_SQL` from `@srdtown/worker/d1`). */
+/** Accounts and sessions, in a site's D1 database (`SIGN_IN_SQL` from `@kithtown/worker/d1`). */
 
 import type { Sql } from '../d1/sql'
 import { randomToken, sha256Hex } from './crypto'

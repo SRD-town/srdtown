@@ -4,7 +4,7 @@
 // import the elements as usual; each replaces its server-rendered copy with
 // the live one on upgrade.
 //
-//   import { renderToString } from '@srdtown/ui/ssr'
+//   import { renderToString } from '@kithtown/ui/ssr'
 //   const html = await renderToString('<st-state kind="not-found"></st-state>')
 //
 // Runs where Lit resolves its `node` build: Node, Bun and Deno, so an Astro
@@ -54,7 +54,7 @@ import './install-prompt'
 import './offline-banner'
 import './footer'
 import './jrvs-works-stamp'
-import './srdtown-stamp'
+import './kithtown-stamp'
 import './theme-toggle'
 import './discord-reply'
 import './backup-tools'

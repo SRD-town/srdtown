@@ -1,4 +1,4 @@
-import { defineGame, type GameConfig } from '@srdtown/core'
+import { defineGame, type GameConfig } from '@kithtown/core'
 
 /** An invented game: no real game text anywhere in these tests. */
 export const game: GameConfig = defineGame({

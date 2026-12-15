@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { defineGame } from '@srdtown/core'
+import { defineGame } from '@kithtown/core'
 import {
   apiInfo,
   COMPAT_VERSION,
@@ -55,7 +55,7 @@ describe('/api/info.json', () => {
       site: 'https://lantern.example',
       name: 'Lantern',
       status: 'ok',
-      srdTown: { compat: COMPAT_VERSION },
+      kithtown: { compat: COMPAT_VERSION },
       game: { id: 'lantern-hollow', name: 'Lantern Hollow' },
       editions: ['1.0', '1.1'],
       api: { version: 1, path: '/api/v1' },
@@ -68,7 +68,7 @@ describe('/api/info.json', () => {
       site: 'https://hub.example',
       name: 'Hub',
       status: 'ok',
-      srdTown: { compat: COMPAT_VERSION }
+      kithtown: { compat: COMPAT_VERSION }
     })
   })
 
@@ -122,7 +122,7 @@ describe('/api/info.json', () => {
       ok: false,
       reason: 'malformed'
     })
-    const future = { ...info, srdTown: { compat: '9.0' } }
+    const future = { ...info, kithtown: { compat: '9.0' } }
     expect((await readInfo('https://hub.example', serve(future))).ok).toBe(false)
     const page = { fetch: async () => new Response('<!doctype html>', { status: 200 }) }
     expect(await readInfo('https://hub.example', page)).toEqual({ ok: false, reason: 'malformed' })

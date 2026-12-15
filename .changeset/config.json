@@ -1,8 +1,8 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "SRD-town/srdtown" }],
+  "changelog": ["@changesets/changelog-github", { "repo": "kith-town/kith-town" }],
   "commit": false,
-  "fixed": [["@srdtown/*", "srdtown"]],
+  "fixed": [["@kithtown/*", "kithtown"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

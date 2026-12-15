@@ -1,7 +1,7 @@
 // <st-data-table>: a table of records: rows people scan, sort and act on. The
 // site's own <table> goes inside; it stays in the page (no shadow root), so
 // links, buttons and server rendering work on it as anywhere. The element
-// adopts @srdtown/ui/data-table.css into its document once (link that file too
+// adopts @kithtown/ui/data-table.css into its document once (link that file too
 // for server-rendered pages), scrolls the table sideways when it is wider than
 // its box, and makes a column sortable when its header has `data-sort`
 // (`text`, `number` or `date`): the header's words become a button, and a

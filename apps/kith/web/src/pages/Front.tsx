@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { SITE_COPY } from "../../../src/site-copy.ts";
 import { signInHref } from "../signin.ts";
 import { Header } from "../components/Header.tsx";

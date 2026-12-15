@@ -1,10 +1,10 @@
-# @srdtown/gates
+# @kithtown/gates
 
 One list of every check an SRD site runs. `bun run check`, pre-push and CI all read the same registry with a different profile, so no path skips a gate. Checks run in parallel and end in a pass/fail table; a failure prints the registry's fix above the check's own output.
 
 ```ts
 // gates.config.ts under Bun; gates.config.mjs where Node runs it (Node before 22.18 can't read .ts)
-import { defineGates } from '@srdtown/gates'
+import { defineGates } from '@kithtown/gates'
 
 export default defineGates({
   profiles: ['full', 'fast', 'ci'],
@@ -23,12 +23,12 @@ export default defineGates({
 ```
 
 ```bash
-srdtown-gates                       # the first profile
-srdtown-gates --fast                # or --profile=<name>
-srdtown-gates typecheck biome       # just these, whatever the profile
-srdtown-gates --areas=docs --skip=audit --jobs=4
-srdtown-gates --list
-srdtown-gates hygiene               # the kit's own gates, below
+kithtown-gates                       # the first profile
+kithtown-gates --fast                # or --profile=<name>
+kithtown-gates typecheck biome       # just these, whatever the profile
+kithtown-gates --areas=docs --skip=audit --jobs=4
+kithtown-gates --list
+kithtown-gates hygiene               # the kit's own gates, below
 ```
 
 ## Library
@@ -41,15 +41,15 @@ srdtown-gates hygiene               # the kit's own gates, below
 ## Hygiene gates
 
 - `noRulesText`: no file under `rules/` (where a site checks out the private rules text) is tracked by git.
-- `botOnly`: sites reach Discord through `@srdtown/bot`, never `@randsum/discord` (no import, no dependency).
+- `botOnly`: sites reach Discord through `@kithtown/bot`, never `@randsum/discord` (no import, no dependency).
 
-## Workers Builds (`@srdtown/gates/workers-builds`)
+## Workers Builds (`@kithtown/gates/workers-builds`)
 
 Cloudflare Workers Builds runs one command per dashboard line; point each at a script in the site's repo, so what a build does is reviewed in git. The subpath holds what every site's script repeats:
 
 ```ts
 // tools/workers-builds.ts (ROOT, WEB and BOT: the repo's, site's and bot's directories)
-import { branchOf, commitOf, nodeShell, onlyOn, refuseOtherBuild, workersBuilds } from '@srdtown/gates/workers-builds'
+import { branchOf, commitOf, nodeShell, onlyOn, refuseOtherBuild, workersBuilds } from '@kithtown/gates/workers-builds'
 
 const run = workersBuilds(
   {
@@ -80,4 +80,4 @@ if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeS
 | `secretNames`, `previewUrlOf` | Read wrangler's JSON output |
 | `workersBuilds(commands, { script })` | The command table as a CLI: exit 0, 1 on `FATAL:`, 2 for usage |
 
-Runs under Node 20+ and Bun. MIT. Part of [SRD.town](https://srd.town).
+Runs under Node 20+ and Bun. MIT. Part of [Kith.town](https://dev.kith.town).

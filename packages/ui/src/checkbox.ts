@@ -9,7 +9,7 @@
 // works before script. Its label sits inside the host, or names the input with
 // `for`: a <label> wrapping the host names the host (a form control too), not
 // the input. The host draws nothing and joins no form itself. Its look is the
-// site's own rules, or the kit's from `@srdtown/ui/choice.css` (at zero
+// site's own rules, or the kit's from `@kithtown/ui/choice.css` (at zero
 // specificity, so the site's rules win). Parts: control (the label row), box
 // (the input).
 import { css, html, nothing } from 'lit'

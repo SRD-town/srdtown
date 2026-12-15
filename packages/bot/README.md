@@ -1,4 +1,4 @@
-# @srdtown/bot
+# @kithtown/bot
 
 The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`](https://randsum.dev/tools/discord-kit/). A site imports Discord from here, never from `@randsum/discord`: this package re-exports all of it (`createWorker`, `gameCommand`, `rollContainer`, `registerCommands`…) and adds:
 
@@ -17,7 +17,7 @@ The generated modules are JSON-shaped: format them after writing (and format the
 The site brings everything game-specific: its commands, its game's `@randsum/games` spec, its entries and its cards.
 
 ```ts
-import { commandList, createTermFinder, createWorker, customIds } from '@srdtown/bot'
+import { commandList, createTermFinder, createWorker, customIds } from '@kithtown/bot'
 
 const ids = customIds({ namespace: 'gx', actions: ['roll', 'post'], retired: ['peek'] })
 const findTerms = createTermFinder(() => entries.map(e => ({ name: e.name, value: e })))

@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/bot",
+  "name": "@kithtown/bot",
   "description": "The Discord bot plumbing every SRD site repeats, on @randsum/discord: component ids, the command list, dice, sample replies and term lookup",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/bot"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",

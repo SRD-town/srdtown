@@ -153,7 +153,7 @@ describe('books', () => {
 })
 
 describe('extract dir and CLI', () => {
-  const root = mkdtempSync(join(tmpdir(), 'srdtown-rules-'))
+  const root = mkdtempSync(join(tmpdir(), 'kithtown-rules-'))
   const repo = join(root, 'site')
   const sibling = join(root, 'lantern-rules', 'extracted')
   mkdirSync(repo, { recursive: true })
@@ -291,7 +291,7 @@ describe('manifest extraction', () => {
   })
 
   test('extractTargets refuses a listed PDF that is not there', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'srdtown-extract-'))
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-extract-'))
     expect(() => extractTargets(dir, [{ pdf: 'Gone.pdf', text: 'extracted/Gone.txt' }])).toThrow(
       'Gone.pdf missing: pull the PDFs first'
     )
@@ -320,7 +320,7 @@ describe('manifest extraction', () => {
   })
 
   test('extractRules reads the manifest and refuses a bad one', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'srdtown-extract-'))
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-extract-'))
     mkdirSync(join(dir, 'extracted'))
     writeFileSync(join(dir, 'extracted/Errata.txt'), 'kept')
     writeFileSync(

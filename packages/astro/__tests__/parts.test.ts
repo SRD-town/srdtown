@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AstroIntegrationLogger } from 'astro'
-import srdtown, {
+import kithtown, {
   ALWAYS_EXCLUDED,
   BuildRefusal,
   type BuiltPage,
@@ -84,7 +84,7 @@ describe('served paths', () => {
 
 describe('writing files into a build', () => {
   test('refuses a path listed twice or one Astro already built, then writes the rest', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       await mkdir(join(dir, 'spells'), { recursive: true })
       await writeFile(join(dir, 'spells', 'index.html'), '<p>page</p>')
@@ -103,7 +103,7 @@ describe('writing files into a build', () => {
   })
 
   test('draws every preview, a few at a time', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       let running = 0
       let most = 0
@@ -140,7 +140,7 @@ describe('reading a build', () => {
   })
 
   test('lists files and pages', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       await mkdir(join(dir, 'a'), { recursive: true })
       await writeFile(join(dir, 'index.html'), '<title>home</title>')
@@ -385,7 +385,7 @@ describe('review fixes', () => {
   })
 
   test('a concurrency that is not a number still draws every preview', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       const list = [['/og/a.png', 1] as const]
       const drawn = await writePreviews(
@@ -454,7 +454,7 @@ describe('the integration hooks', () => {
   type Resolved = (o: { routes: unknown[]; logger: AstroIntegrationLogger }) => void
 
   test('checks its redirects together with those in astro.config', async () => {
-    const setup = srdtown({ game, sitemap: false, redirects: { '/b/': '/c/', '/x/': '/y/' } })
+    const setup = kithtown({ game, sitemap: false, redirects: { '/b/': '/c/', '/x/': '/y/' } })
       .hooks['astro:config:setup'] as unknown as (o: unknown) => Promise<void>
     const error = await setup({
       config: { redirects: { '/a/': '/b/', '/x/': '/z/' }, integrations: [], base: '/' },
@@ -462,21 +462,21 @@ describe('the integration hooks', () => {
       logger
     }).catch((e: unknown) => e)
     expect((error as BuildRefusal).problems).toEqual([
-      'redirect /x/ is set in astro.config and in srdtown()',
+      'redirect /x/ is set in astro.config and in kithtown()',
       'redirect chain: /a/ → /b/ → /c/'
     ])
   })
 
   test('refuses a written file that would hide an exact server route, not a fallback with params', async () => {
     type Done = (o: unknown) => Promise<void>
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       await writeFile(
         join(dir, 'index.html'),
         '<html><head><title>x</title><style></style></head></html>'
       )
       const run = async (routes: unknown[]) => {
-        const hooks = srdtown({
+        const hooks = kithtown({
           game,
           info: false,
           sitemap: false,
@@ -511,11 +511,13 @@ describe('the integration hooks', () => {
   })
 
   test('refuses a page that is also /api/info.json, and not a catch-all', () => {
-    const hooks = srdtown({ game }).hooks
+    const hooks = kithtown({ game }).hooks
     const resolved = hooks['astro:routes:resolved'] as unknown as Resolved
     expect(() => resolved({ routes: [route('/[...edition]', ['edition'])], logger })).not.toThrow()
     expect(() => resolved({ routes: [route('/api/info.json')], logger })).toThrow(BuildRefusal)
-    const off = srdtown({ game, info: false }).hooks['astro:routes:resolved'] as unknown as Resolved
+    const off = kithtown({ game, info: false }).hooks[
+      'astro:routes:resolved'
+    ] as unknown as Resolved
     expect(() => off({ routes: [route('/api/info.json')], logger })).not.toThrow()
   })
 })
@@ -533,7 +535,7 @@ describe('third review', () => {
   })
 
   test('a path that is the folder of another is refused', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       expect(await filePathProblems(dir, ['/api/v1', '/api/v1/index.json'])).toEqual([
         '"/api/v1" is a file and the folder of "/api/v1/index.json"'
@@ -558,8 +560,8 @@ describe('third review', () => {
     ])
   })
 
-  test('redirects in astro.config are checked without srdtown() redirects', async () => {
-    const setup = srdtown({ game, sitemap: false }).hooks['astro:config:setup'] as unknown as (
+  test('redirects in astro.config are checked without kithtown() redirects', async () => {
+    const setup = kithtown({ game, sitemap: false }).hooks['astro:config:setup'] as unknown as (
       o: unknown
     ) => Promise<void>
     const error = await setup({
@@ -667,7 +669,7 @@ describe('sixth review', () => {
 
 describe('seventh review', () => {
   test('a folder that is already a file in the build is refused', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       await writeFile(join(dir, 'api'), 'a file')
       expect(await filePathProblems(dir, ['/api/v1/index.json'])).toEqual([
@@ -688,7 +690,7 @@ describe('eighth review', () => {
 
   test('a % escape or a case-only twin is refused', async () => {
     expect(pathProblem('/caf%C3%A9.json')).toContain('% escape')
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       expect(await filePathProblems(dir, ['/a/Fireball.json', '/a/fireball.json'])).toEqual([
         '"/a/fireball.json" and "/a/Fireball.json" differ only in case: one would overwrite the other on macOS and Windows'
@@ -715,7 +717,7 @@ describe('ninth review', () => {
   })
 
   test('one preview that fails stops the rest being drawn', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       let drawn = 0
       const list = Array.from({ length: 50 }, (_, i) => [`/og/${i}.png`, i] as const)
@@ -857,7 +859,7 @@ describe('a site that answers its own on-demand paths', () => {
   })
 
   test('a catch-all server route passes every link, unless the site says what it answers', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       await writeFile(
         join(dir, 'index.html'),
@@ -867,7 +869,7 @@ describe('a site that answers its own on-demand paths', () => {
       )
       await writeFile(join(dir, '_redirects'), '/old/ /\n/tomes/* /\n')
       const run = (onDemand?: (path: string) => boolean) => {
-        const hooks = srdtown({
+        const hooks = kithtown({
           game,
           info: false,
           sitemap: false,
@@ -891,8 +893,8 @@ describe('a site that answers its own on-demand paths', () => {
 
 describe('a site with only a name and a site', () => {
   const logger = { error() {}, warn() {}, info() {} } as unknown as AstroIntegrationLogger
-  const setup = (options: Parameters<typeof srdtown>[0]) =>
-    (srdtown(options).hooks['astro:config:setup'] as unknown as (o: unknown) => Promise<void>)({
+  const setup = (options: Parameters<typeof kithtown>[0]) =>
+    (kithtown(options).hooks['astro:config:setup'] as unknown as (o: unknown) => Promise<void>)({
       config: { integrations: [], base: '/', outDir: pathToFileURL('/tmp/out/') },
       updateConfig: () => {},
       logger
@@ -1003,7 +1005,7 @@ describe('refusals with ignore', () => {
 
 describe('sitemapUrls', () => {
   test('reads every chunk in order, entities decoded, and nothing else', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'srdtown-astro-'))
+    const dir = await mkdtemp(join(tmpdir(), 'kithtown-astro-'))
     try {
       const chunk = (locs: string[]): string =>
         `<?xml version="1.0"?><urlset>${locs.map(loc => `<url><loc>${loc}</loc></url>`).join('')}</urlset>`
@@ -1022,7 +1024,7 @@ describe('sitemapUrls', () => {
 
 describe('llms.txt setup', () => {
   test('refuses a page list with no sitemap, or with no heading', async () => {
-    const setup = srdtown({
+    const setup = kithtown({
       game,
       llms: { text: '# Tool', pages: ' ' },
       sitemap: false

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { DataTable } from "@srdtown/ui/react/data-table";
-import { Status } from "@srdtown/ui/react/status";
+import { DataTable } from "@kithtown/ui/react/data-table";
+import { Status } from "@kithtown/ui/react/status";
 import { usePeople, type PersonAtYourTables } from "../api.ts";
 import { initials, onDay } from "../format.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";

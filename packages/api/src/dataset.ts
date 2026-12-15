@@ -13,7 +13,7 @@
  * Everything here builds file bodies; the site's framework serves them.
  */
 
-import { isSlug } from '@srdtown/core'
+import { isSlug } from '@kithtown/core'
 
 /** The tree's root path for a major version: `/api/v1`. */
 export function datasetPath(version: number): string {
@@ -129,7 +129,7 @@ function checkCollections(input: DatasetManifestInput): void {
 
 /**
  * The manifest built in one pass with the caller's `sha256`, for a build that
- * cannot wait: `sha256HexSync` from `@srdtown/api/node`.
+ * cannot wait: `sha256HexSync` from `@kithtown/api/node`.
  */
 export function datasetManifestWith(
   input: DatasetManifestInput,

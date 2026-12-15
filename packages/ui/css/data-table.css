@@ -1,6 +1,6 @@
 /*
- * @srdtown/ui data table: a site's <table> inside <st-data-table>. The element
- * adopts this sheet itself; link it too (`@srdtown/ui/data-table.css`) so
+ * @kithtown/ui data table: a site's <table> inside <st-data-table>. The element
+ * adopts this sheet itself; link it too (`@kithtown/ui/data-table.css`) so
  * server-rendered pages are styled before any script runs. Every selector is
  * wrapped in :where(), so a site's own rules win without a fight. Reads the
  * same --st-* role tokens as the elements.

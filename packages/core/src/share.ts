@@ -13,7 +13,7 @@
  * the leading digits of a v1, v6 or v7 UUID are a timestamp.
  *
  * The other model, a random token per link in a D1 table, is
- * `@srdtown/worker/backup`'s `shares`. A site picks one.
+ * `@kithtown/worker/backup`'s `shares`. A site picks one.
  *
  * Imports nothing, so a Discord bot or a browser bundle can read it.
  */

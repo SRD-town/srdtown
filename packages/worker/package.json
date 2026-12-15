@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/worker",
+  "name": "@kithtown/worker",
   "description": "The server half of an SRD site on Cloudflare Workers: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/worker"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",

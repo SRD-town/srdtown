@@ -35,7 +35,7 @@ async function readPackages(): Promise<{ pkg: Pkg; dir: string }[]> {
     const pkg = (await file.json()) as Pkg
     if (!pkg.private) found.push({ pkg, dir })
   }
-  // Dependencies first, so each package's @srdtown deps are on npm before it.
+  // Dependencies first, so each package's @kithtown deps are on npm before it.
   const names = new Set(found.map(({ pkg }) => pkg.name))
   const ordered: { pkg: Pkg; dir: string }[] = []
   const visit = (item: { pkg: Pkg; dir: string }, seen: Set<string>): void => {
@@ -74,7 +74,7 @@ async function assertNoWorkspaceProtocol(tgz: string, name: string): Promise<voi
   }
 }
 
-const packDir = mkdtempSync(join(tmpdir(), 'srdtown-publish-'))
+const packDir = mkdtempSync(join(tmpdir(), 'kithtown-publish-'))
 const failed: string[] = []
 try {
   await $`bun run build`.cwd(ROOT)

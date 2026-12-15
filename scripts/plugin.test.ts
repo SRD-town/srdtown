@@ -1,4 +1,4 @@
-// The srdtown Claude Code plugin (plugins/srdtown): its manifests, the front
+// The kithtown Claude Code plugin (plugins/kithtown): its manifests, the front
 // matter Claude Code reads from each agent and skill, and the hooks run
 // against throwaway repos.
 import { afterAll, describe, expect, test } from 'bun:test'
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '..')
-const PLUGIN = join(ROOT, 'plugins/srdtown')
+const PLUGIN = join(ROOT, 'plugins/kithtown')
 const HOOKS = join(PLUGIN, 'hooks')
 
 const readJson = (path: string): Record<string, unknown> =>
@@ -32,7 +32,7 @@ afterAll(() => {
 
 /** A throwaway git repo with the given files. */
 const repo = (files: Record<string, string> = {}): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
   temps.push(dir)
   spawnSync('git', ['init', '-q'], { cwd: dir })
   for (const [path, body] of Object.entries(files)) {
@@ -50,7 +50,7 @@ const hook = (
 ): { status: number | null; stdout: string; stderr: string } => {
   const run = spawnSync('bash', [join(HOOKS, `${name}.sh`)], {
     input: JSON.stringify(input),
-    env: { ...process.env, CLAUDE_PROJECT_DIR: project, SRDTOWN_HOOKS_OFF: '', ...env },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project, KITHTOWN_HOOKS_OFF: '', ...env },
     encoding: 'utf8'
   })
   return { status: run.status, stdout: run.stdout, stderr: run.stderr }
@@ -61,26 +61,26 @@ const edit = (file_path: string): unknown => ({ tool_name: 'Edit', tool_input: {
 describe('manifests', () => {
   test('the marketplace lists the plugin at its folder', () => {
     const market = readJson(join(ROOT, '.claude-plugin/marketplace.json'))
-    expect(market.name).toBe('srdtown')
+    expect(market.name).toBe('kithtown')
     const plugins = market.plugins as { name: string; source: string }[]
     expect(plugins).toContainEqual(
-      expect.objectContaining({ name: 'srdtown', source: './plugins/srdtown' })
+      expect.objectContaining({ name: 'kithtown', source: './plugins/kithtown' })
     )
   })
 
   test('plugin and marketplace versions agree', () => {
     const plugin = readJson(join(PLUGIN, '.claude-plugin/plugin.json'))
     const market = readJson(join(ROOT, '.claude-plugin/marketplace.json'))
-    expect(plugin.name).toBe('srdtown')
+    expect(plugin.name).toBe('kithtown')
     expect(plugin.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect((market.metadata as { version: string }).version).toBe(plugin.version as string)
   })
 
   test('base settings enable this plugin from this marketplace', () => {
     const base = readJson(join(PLUGIN, 'base-settings.json'))
-    expect(base.enabledPlugins).toEqual({ 'srdtown@srdtown': true })
+    expect(base.enabledPlugins).toEqual({ 'kithtown@kithtown': true })
     expect(base.extraKnownMarketplaces).toEqual({
-      srdtown: { source: { source: 'github', repo: 'SRD-town/srdtown' } }
+      kithtown: { source: { source: 'github', repo: 'kith-town/kith-town' } }
     })
   })
 
@@ -148,7 +148,7 @@ describe('guard-generated', () => {
   })
 
   test('never matches a directory above the repo, and lets files outside any repo through', () => {
-    const parent = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const parent = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(parent)
     const nested = join(parent, 'dist', 'node_modules', 'checkout')
     mkdirSync(nested, { recursive: true })
@@ -159,14 +159,14 @@ describe('guard-generated', () => {
   })
 
   test('guards a project that is not a git checkout', () => {
-    const plain = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const plain = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(plain)
     expect(hook('guard-generated', plain, edit(join(plain, 'bun.lock'))).status).toBe(2)
     expect(hook('guard-generated', plain, edit(join(plain, 'src/a.ts'))).status).toBe(0)
   })
 
   test('matches through a symlinked path to the repo', () => {
-    const links = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const links = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(links)
     spawnSync('ln', ['-s', project, join(links, 'via')])
     expect(hook('guard-generated', project, edit(join(links, 'via/gen/a.ts'))).status).toBe(2)
@@ -188,7 +188,7 @@ describe('guard-generated', () => {
   })
 
   test('reads the path with Bun when jq is missing', () => {
-    const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const bin = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(bin)
     for (const tool of ['bun', 'bash', 'dirname', 'basename', 'cat', 'git']) {
       const where = spawnSync('bash', ['-c', `command -v ${tool}`], {
@@ -201,7 +201,7 @@ describe('guard-generated', () => {
   })
 
   test('says so when it cannot read the edit', () => {
-    const bin = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const bin = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(bin)
     for (const tool of ['bash', 'dirname']) {
       const where = spawnSync('bash', ['-c', `command -v ${tool}`], {
@@ -218,14 +218,19 @@ describe('guard-generated', () => {
     expect(hook('guard-generated', project, edit(join(project, 'src/index.ts'))).status).toBe(0)
   })
 
-  test('stands aside for the repo’s own hook and for SRDTOWN_HOOKS_OFF', () => {
+  test('stands aside for the repo’s own hook and for KITHTOWN_HOOKS_OFF', () => {
     const own = repo({ '.claude/hooks/guard-generated.sh': 'exit 0\n' })
     expect(hook('guard-generated', own, edit('bun.lock')).status).toBe(0)
-    const off = { SRDTOWN_HOOKS_OFF: 'typecheck,guard-generated' }
+    const off = { KITHTOWN_HOOKS_OFF: 'typecheck,guard-generated' }
     expect(hook('guard-generated', project, edit('bun.lock'), off).status).toBe(0)
     expect(
-      hook('guard-generated', project, edit('bun.lock'), { SRDTOWN_HOOKS_OFF: 'all' }).status
+      hook('guard-generated', project, edit('bun.lock'), { KITHTOWN_HOOKS_OFF: 'all' }).status
     ).toBe(0)
+  })
+
+  test('still honours the pre-rename SRDTOWN_HOOKS_OFF', () => {
+    const off = { KITHTOWN_HOOKS_OFF: '', SRDTOWN_HOOKS_OFF: 'guard-generated' }
+    expect(hook('guard-generated', project, edit('bun.lock'), off).status).toBe(0)
   })
 })
 
@@ -266,7 +271,7 @@ describe('typecheck', () => {
       }),
       'src/a.ts': ''
     })
-    const env = { TMPDIR: mkdtempSync(join(tmpdir(), 'srdtown-plugin-')) }
+    const env = { TMPDIR: mkdtempSync(join(tmpdir(), 'kithtown-plugin-')) }
     temps.push(env.TMPDIR)
     const first = hook('typecheck', project, edit(join(project, 'src/a.ts')), env)
     expect(first.status).toBe(2)
@@ -276,7 +281,7 @@ describe('typecheck', () => {
 
   test('ignores a .ts file outside the project and any checkout', () => {
     const project = repo(script('exit 1'))
-    const elsewhere = mkdtempSync(join(tmpdir(), 'srdtown-plugin-'))
+    const elsewhere = mkdtempSync(join(tmpdir(), 'kithtown-plugin-'))
     temps.push(elsewhere)
     writeFileSync(join(elsewhere, 'scratch.ts'), '')
     expect(hook('typecheck', project, edit(join(elsewhere, 'scratch.ts'))).status).toBe(0)
@@ -284,7 +289,7 @@ describe('typecheck', () => {
 
   test('stands aside when turned off', () => {
     const project = repo(script('exit 1'))
-    const off = { SRDTOWN_HOOKS_OFF: 'typecheck' }
+    const off = { KITHTOWN_HOOKS_OFF: 'typecheck' }
     expect(hook('typecheck', project, edit(join(project, 'src/a.ts')), off).status).toBe(0)
   })
 })
@@ -308,7 +313,7 @@ describe('session-start', () => {
     const run = hook('session-start', project)
     expect(run.stdout).toContain('dependencies installed')
     expect(run.status).toBe(0)
-    expect(readFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'utf8').trim()).toMatch(
+    expect(readFileSync(join(project, 'node_modules/.kithtown-lockhash'), 'utf8').trim()).toMatch(
       /^[0-9a-f]{64}$/
     )
   })
@@ -319,10 +324,10 @@ describe('session-start', () => {
       'package.json': '{"name":"x","dependencies":{"y":"file:./y"}}'
     })
     spawnSync('bun', ['install'], { cwd: project })
-    writeFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'stale\n')
+    writeFileSync(join(project, 'node_modules/.kithtown-lockhash'), 'stale\n')
     const run = hook('session-start', project)
     expect(run.stdout).toContain('dependencies installed')
-    expect(readFileSync(join(project, 'node_modules/.srdtown-lockhash'), 'utf8')).not.toContain(
+    expect(readFileSync(join(project, 'node_modules/.kithtown-lockhash'), 'utf8')).not.toContain(
       'stale'
     )
     expect(hook('session-start', project).stdout).not.toContain('installing')

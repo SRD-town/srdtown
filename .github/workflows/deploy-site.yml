@@ -1,6 +1,6 @@
-# Publishes srd.town (apps/site) once CI is green on main: the Astro build as
-# static assets on the script-less `srd-town` Worker, with the srd.town custom
-# domain (apps/site/wrangler.jsonc). It needs the srd.town zone in the same
+# Publishes dev.kith.town (apps/site) once CI is green on main: the Astro build as
+# static assets on the script-less `kith-dev` Worker, with the dev.kith.town custom
+# domain (apps/site/wrangler.jsonc). It needs the dev.kith.town zone in the same
 # Cloudflare account.
 #
 # It runs the shared Deploy from jrvs-works/ci: only main's green head ships,
@@ -9,7 +9,7 @@
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID). A missing
 # credential fails the run, never a silent skip. To redeploy, re-run the last
 # green run.
-name: Deploy srd.town
+name: Deploy dev.kith.town
 
 on:
   workflow_run:
@@ -29,11 +29,11 @@ jobs:
       pull-requests: read
       deployments: read
     with:
-      name: srd-town
+      name: kith-dev
       build: bun run build && bun run site:build
-      run: bun run --filter srd.town deploy
+      run: bun run --filter dev.kith.town deploy
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
-      url: https://srd.town
-      health-url: https://srd.town/
+      url: https://dev.kith.town
+      health-url: https://dev.kith.town/
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}

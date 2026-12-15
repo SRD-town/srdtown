@@ -1,7 +1,7 @@
 /**
  * The slice of SQLite a room uses, so a room's rules are plain TypeScript:
  * Durable Object storage in the Worker ({@link storageSql}), `bun:sqlite` in
- * tests (`testRoomSql` from `@srdtown/worker/d1/testing`).
+ * tests (`testRoomSql` from `@kithtown/worker/d1/testing`).
  */
 
 export type RoomValue = string | number | null

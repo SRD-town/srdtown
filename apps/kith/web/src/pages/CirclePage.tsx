@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@srdtown/ui/react/button";
+import { Button } from "@kithtown/ui/react/button";
 import { useCircleOrganisers, useCircles, useMakeCircle, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
 import { CircleGames } from "../components/CircleGames.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";

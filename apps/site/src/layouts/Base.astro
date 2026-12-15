@@ -1,15 +1,15 @@
 ---
-// Every srd.town page: the Sage theme, its fonts, an st-page shell, and the
-// st-footer with its three stamps (SRD.town and JrvsWorks always; Rolls by
-// RANDSUM first, because SRD.town rolls with RANDSUM).
+// Every dev.kith.town page: the Sage theme, its fonts, an st-page shell, and the
+// st-footer with its three stamps (Kith.town and JrvsWorks always; Rolls by
+// RANDSUM first, because Kith.town rolls with RANDSUM).
 import '@fontsource/familjen-grotesk/400.css'
 import '@fontsource/familjen-grotesk/700.css'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/600.css'
-import '@srdtown/ui/themes/sage.css'
+import '@kithtown/ui/themes/sage.css'
 import '../styles/site.css'
-import Footer from '@srdtown/ui/astro/footer'
-import Page from '@srdtown/ui/astro/page'
+import Footer from '@kithtown/ui/astro/footer'
+import Page from '@kithtown/ui/astro/page'
 import RollsBy from '@randsum/ui/astro/rolls-by'
 import { repo } from '../data/packages'
 
@@ -21,12 +21,12 @@ interface Props {
 }
 
 const SITE_DESCRIPTION =
-  'SRD.town: tools for tables. Everything you need to get the rules out of the way for game time: rules pages, dice, a Discord bot and the server behind them, in one open-source TypeScript framework.'
+  'Kith.town: tools for tables. Everything you need to get the rules out of the way for game time: rules pages, dice, a Discord bot and the server behind them, in one open-source TypeScript framework.'
 const { title, description = SITE_DESCRIPTION, night = false } = Astro.props
-const pageTitle = title === undefined ? 'SRD.town' : `${title} · SRD.town`
+const pageTitle = title === undefined ? 'Kith.town' : `${title} · Kith.town`
 const path = Astro.url.pathname
 const nav = [
-  { href: '/#family', label: 'Built on SRD.town' },
+  { href: '/#family', label: 'Built on Kith.town' },
   { href: '/#map', label: 'Packages' },
   { href: '/#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
@@ -49,7 +49,7 @@ const nav = [
     <a class="skip" href="#main">Skip to content</a>
     <Page>
       <header slot="header" class="masthead" data-st-mode={night ? 'dark' : undefined}>
-        <a class="wordmark" href="/" aria-label="SRD.town home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--st-brand)"/><path d="M10 46V26l11-9 11 9 11-9 11 9v20c-7-3-15-3-22 2-7-5-15-5-22-2z" fill="var(--st-on-brand)"/><path d="M13 23.5V16h4v4.2z" fill="var(--st-on-brand)"/><path d="M32 26v22" stroke="var(--st-brand)" stroke-width="2"/><rect x="14" y="29" width="5" height="5" fill="#b8361f"/><path d="M22.5 46.2V36.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v10.6c-1.6.1-3.3-.3-5-.9z" fill="var(--st-brand)"/><path d="M37 31h12M37 35.5h12M37 40h8" stroke="var(--st-brand)" stroke-width="2" stroke-linecap="round"/></svg>SRD.town</a>
+        <a class="wordmark" href="/" aria-label="Kith.town home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="var(--st-brand)" fill-rule="evenodd"/></svg>Kith.town</a>
         <nav aria-label="Site">
           <ul class="nav">
             {nav.map(item => (
@@ -64,11 +64,11 @@ const nav = [
         <slot />
       </div>
       <Footer slot="footer" label="Site links">
-        <a href="/#family">Built on SRD.town</a>
+        <a href="/#family">Built on Kith.town</a>
         <a href="/#map">Packages</a>
         <a href="/#ui">UI</a>
         <a href={repo}>Source (MIT)</a>
-        <a href="https://www.npmjs.com/org/srdtown">npm</a>
+        <a href="https://www.npmjs.com/org/kithtown">npm</a>
         <RollsBy slot="stamps" />
       </Footer>
     </Page>

@@ -4,20 +4,21 @@ For every coding agent. Instructions only: history is in git.
 
 ## What this is
 
-A Bun workspace that publishes the SRD.town kit as `@srdtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `srdtown` (`packages/srdtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter srdtown exports`.
+A Bun workspace that publishes the Kith.town kit as `@kithtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `kithtown` (`packages/kithtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter kithtown exports`.
 
-It also holds the apps built on the kit here: srd.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published, keeps vitest and its own style, and Biome skips it for now. Packages never import an app.
+It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published, keeps vitest and its own style, and Biome skips it for now. Packages never import an app.
 
 ## Never
 
 - Never add game text, art, rules or any content from a private rules repo (`su-rules`, `dh-rules`). This repo is public; tests use invented games only.
 - Never run `npm publish` or `bun publish`. Publishing goes only through `scripts/publish.ts` in the Release workflow.
-- Never import another package's `src/` or `dist/`; import its published entry (`@srdtown/core`). Biome enforces this.
-- `@randsum/ui` extends `@srdtown/ui` (an optional peer of it), so `@srdtown/ui` (and `@srdtown/core` under it) never imports `@randsum/*`: dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`. No other RANDSUM package depends on SRD.town. The other SRD.town packages may depend on `@randsum/*`; sites reach Discord through `@srdtown/bot`, never `@randsum/discord` directly.
+- Never import another package's `src/` or `dist/`; import its published entry (`@kithtown/core`). Biome enforces this.
+- RANDSUM stands alone: Kith.town uses `@randsum/*`, never the other way round, and no published RANDSUM package names a Kith.town package. Dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`; sites reach Discord through `@kithtown/bot`, never `@randsum/discord` directly.
+- The kit never needs Kith the product: a game site built on `kithtown` works with no Kith account, and nothing in `packages/` calls kith.town unless the site opts in.
 
 ## The agent plugin
 
-`plugins/srdtown` is a Claude Code plugin, not a package: no changeset, and every change under it bumps its `plugin.json` version. `plugins/AGENTS.md` has the rules.
+`plugins/kithtown` is a Claude Code plugin, not a package: no changeset, and every change under it bumps its `plugin.json` version. `plugins/AGENTS.md` has the rules.
 
 ## Layout
 

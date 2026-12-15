@@ -1,6 +1,6 @@
 /*
- * srd.town's own layout. Colour, type and shape come from the Sage theme's
- * --st-* roles (@srdtown/ui/themes/sage.css); nothing here names a colour.
+ * dev.kith.town's own layout. Colour, type and shape come from the Sage theme's
+ * --st-* roles (@kithtown/ui/themes/sage.css); nothing here names a colour.
  */
 @layer base, themes, site;
 
@@ -393,7 +393,7 @@
   }
 
   .tile-name::before {
-    content: "@srdtown/";
+    content: "@kithtown/";
     color: var(--st-ink-subtle);
     font-weight: 400;
   }

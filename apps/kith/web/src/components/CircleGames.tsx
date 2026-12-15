@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "@srdtown/ui/react/button";
-import { Confirm } from "@srdtown/ui/react/confirm";
+import { Button } from "@kithtown/ui/react/button";
+import { Confirm } from "@kithtown/ui/react/confirm";
 import { useCircleGameEdit, useCircleGames, type CircleGame, type CircleGameInput } from "../api.ts";
 import { SubmitButton } from "./SubmitButton.tsx";
 

@@ -1,19 +1,19 @@
 /**
  * `GET /api/info.json`: what a product says about itself to the rest of the
  * family. Kith, Vellum and jrvs.works read it publicly, so it is CORS-open
- * and holds nothing private. `srdTown.compat` is the contract version: it
+ * and holds nothing private. `kithtown.compat` is the contract version: it
  * moves only when a shared shape changes (additive is minor, a removed or
  * retyped field is major), so either side can refuse a mismatch instead of
  * failing silently.
  */
 
-import type { GameConfig } from '@srdtown/core'
+import type { GameConfig } from '@kithtown/core'
 
 /** Where every product serves it. */
 export const INFO_PATH = '/api/info.json'
 
 /**
- * The contract version this release of SRD.town speaks: the shapes of
+ * The contract version this release of Kith.town speaks: the shapes of
  * `/api/info.json`, `Source`, `Identity` and the table and character
  * contracts. Bump the minor for an addition, the major for a removal.
  */
@@ -34,7 +34,7 @@ export interface ApiInfo {
   release?: string | undefined
   /** Whether the product is up: `ok`, or `degraded`. */
   status: 'ok' | 'degraded'
-  srdTown: { compat: string }
+  kithtown: { compat: string }
 }
 
 export interface ApiInfoInput {
@@ -52,7 +52,7 @@ export function apiInfo(input: ApiInfoInput): ApiInfo {
     site: input.site.replace(/\/$/, ''),
     name: input.name,
     status: input.status ?? 'ok',
-    srdTown: { compat: COMPAT_VERSION }
+    kithtown: { compat: COMPAT_VERSION }
   }
   if (input.game) {
     info.game = { id: input.game.id, name: input.game.name }
@@ -89,13 +89,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** A fetched body as {@link ApiInfo}, or `null` when it is not one. Unknown fields are dropped. */
 export function parseApiInfo(value: unknown): ApiInfo | null {
   if (!isRecord(value)) return null
-  const { site, name, status, srdTown, game, api, editions, release } = value
+  const { site, name, status, game, api, editions, release } = value
+  // Sites built before the Kith.town rename (kit 1.x) send `srdTown`.
+  const contract = value.kithtown ?? value.srdTown
   if (typeof site !== 'string' || typeof name !== 'string') return null
   if (typeof status !== 'string') return null
-  if (!isRecord(srdTown) || typeof srdTown.compat !== 'string') return null
+  if (!isRecord(contract) || typeof contract.compat !== 'string') return null
   // A status a later minor adds reads as `degraded`: not `ok`, but not broken.
   const known: ApiInfo['status'] = status === 'ok' ? 'ok' : 'degraded'
-  const info: ApiInfo = { site, name, status: known, srdTown: { compat: srdTown.compat } }
+  const info: ApiInfo = { site, name, status: known, kithtown: { compat: contract.compat } }
   if (isRecord(game) && typeof game.id === 'string' && typeof game.name === 'string')
     info.game = { id: game.id, name: game.name }
   if (isRecord(api) && typeof api.version === 'number' && typeof api.path === 'string')
@@ -154,6 +156,6 @@ export async function readInfo(
   }
   const info = parseApiInfo(body)
   if (info === null) return { ok: false, reason: 'malformed' }
-  if (!isCompatible(info.srdTown.compat)) return { ok: false, reason: 'incompatible', info }
+  if (!isCompatible(info.kithtown.compat)) return { ok: false, reason: 'incompatible', info }
   return { ok: true, info }
 }

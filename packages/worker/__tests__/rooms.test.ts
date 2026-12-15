@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { testRoomSql } from '@srdtown/worker/d1/testing'
+import { testRoomSql } from '@kithtown/worker/d1/testing'
 import {
   acceptSocket,
   CLOSE,
@@ -18,7 +18,7 @@ import {
   roomSchema,
   storageSql,
   toRoom
-} from '@srdtown/worker/rooms'
+} from '@kithtown/worker/rooms'
 
 // An invented game: a lantern-lit table where each seat keeps a candle count.
 const STEPS: RoomMigrations = [

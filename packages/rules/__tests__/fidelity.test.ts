@@ -464,7 +464,7 @@ describe('the lock', () => {
 })
 
 describe('runLockGate and loadLibrary', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'srdtown-fidelity-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kithtown-fidelity-'))
   const lockPath = join(dir, 'fidelity.lock.json')
   const baselinePath = join(dir, 'baseline.json')
   const items = [{ key: 'a', text: 'Wick' }]

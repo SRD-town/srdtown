@@ -1,15 +1,15 @@
 {
-  "name": "@srdtown/api",
+  "name": "@kithtown/api",
   "description": "An SRD site's public API: GET /api/info.json and the compat contract, the versioned dataset API files, and llms.txt",
   "version": "1.4.0",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SRD-town/srdtown.git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
     "directory": "packages/api"
   },
-  "homepage": "https://srd.town",
+  "homepage": "https://dev.kith.town",
   "sideEffects": false,
   "files": [
     "dist",
@@ -42,6 +42,6 @@
     "provenance": true
   },
   "dependencies": {
-    "@srdtown/core": "workspace:^"
+    "@kithtown/core": "workspace:^"
   }
 }
