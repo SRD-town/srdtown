@@ -125,14 +125,15 @@ afterEach(() => {
 });
 
 describe("the stop sign", () => {
-  it("posts an alert naming who pressed it in the game's channel, and emails the organiser", async () => {
+  it("posts an alert in the game's channel without who pressed it, and emails the organiser their name", async () => {
     const res = await call("POST", "/api/v1/homes/umbra/stop", await as("1001"), {});
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ posted: true, emailed: true, unconfirmed: false });
 
     expect(posted).toHaveLength(1);
     expect(posted[0]!.channel).toBe("umbra-chan");
-    expect(posted[0]!.body.content).toContain("Ada pressed the stop sign for The Age of Umbra");
+    expect(posted[0]!.body.content).toContain("Someone at The Age of Umbra pressed the stop sign");
+    expect(posted[0]!.body.content).not.toContain("Ada");
     expect(posted[0]!.body.allowed_mentions).toEqual({ parse: [], roles: [] });
 
     expect(emails).toHaveLength(1);
@@ -164,7 +165,7 @@ describe("the stop sign", () => {
   it("sends a board game's alert to the scheduling channel", async () => {
     await call("POST", "/api/v1/homes/arcs/stop", await as("1001"), {});
     expect(posted.map((p) => p.channel)).toEqual(["sched-1"]);
-    expect(posted[0]!.body.content).toContain("for Arcs");
+    expect(posted[0]!.body.content).toContain("Someone at Arcs");
   });
 
   it("needs somebody signed in, on a game they can see, sending JSON", async () => {
