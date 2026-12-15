@@ -187,10 +187,11 @@ async function campaignListing(
       mineClaim && viewer.userId
         ? (await serverStatusFor(env, viewer.userId, circleOf(campaign))).invite
         : null,
-    // Its channel, for whoever sits at it or runs its circle: a game site reads it
-    // through the gateway to post a linked table's rolls there.
+    // Its channel, for whoever sits at it or runs its circle (never a signup still
+    // held at the door): a game site reads it through the gateway to post a linked
+    // table's rolls there.
     channelUrl:
-      isMember || runsCircle(viewer, circleOf(campaign))
+      (isMember || runsCircle(viewer, circleOf(campaign))) && !held
         ? await channelLink(env, campaign.discordChannelId, circleOf(campaign))
         : null,
     circle: circle ?? { id: circleOf(campaign), name: '' }
