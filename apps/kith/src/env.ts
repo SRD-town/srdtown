@@ -27,6 +27,11 @@ export interface Env {
    * the Discord alert still goes and the Inbox says the email didn't.
    */
   EMAIL?: SendEmail
+  /**
+   * At most 30 browser error reports a minute per address (`ratelimits` in
+   * wrangler.jsonc). Optional: without it (tests, local dev) every report is read.
+   */
+  ERROR_REPORT_LIMIT?: RateLimit
 
   // Vars
   ENVIRONMENT: 'development' | 'production'

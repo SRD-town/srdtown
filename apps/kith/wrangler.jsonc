@@ -52,6 +52,8 @@
       "/ics/*",
       "/google/*",
       "/healthz",
+      // The browser's error reports (src/http/app.ts).
+      "/__errors",
       "/media/*",
       // Each game's pages arrive with its own app manifest linked (src/http/game-apps.ts).
       "/games/*",
@@ -80,6 +82,17 @@
   // Discord messages are send-only and never queued for reconciliation.
   // Uploaded media, served at /media/<key> (src/cms/client.ts). The bucket
   // EmDash wrote them to: Kith keeps it when kith-cms is retired.
+  // ERROR_REPORT_LIMIT: at most 30 browser error reports a minute per address.
+  // `namespace_id` is any integer unique on the account (SU and Duality Town
+  // use 1001 and 1002).
+  "ratelimits": [
+    {
+      "name": "ERROR_REPORT_LIMIT",
+      "namespace_id": "1003",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kith-emdash-media" }],
 
   // Cuts each game's art into a square icon for its installable app

@@ -30,6 +30,7 @@ import { sessionFrom } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
 import { getUser } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
+import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
 import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
 import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from '../ics/feed.ts'
@@ -105,6 +106,12 @@ export function createApp() {
   })
 
   app.get('/healthz', c => c.json({ ok: true, environment: c.env.ENVIRONMENT }))
+
+  // The browser's errors (web/src/observability.ts): logged as Errors, so
+  // Workers Issues groups them with the Worker's own. Rate-limited per address.
+  app.all(ERROR_REPORT_PATH, c =>
+    handleErrorReport(c.req.raw, { app: 'kith', limiter: c.env.ERROR_REPORT_LIMIT })
+  )
 
   // Uploaded media from the MEDIA bucket (a hero, a cover, a sound): the URLs
   // src/cms/content.ts's mediaUrl makes. An upload gets a fresh key, so a copy
