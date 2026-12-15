@@ -274,6 +274,13 @@
       "when": 1797300004227,
       "tag": "0038_surveys",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797300895950,
+      "tag": "0039_table_reminders",
+      "breakpoints": true
     }
   ]
 }

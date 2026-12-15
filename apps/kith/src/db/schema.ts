@@ -35,6 +35,12 @@ export const users = sqliteTable("users", {
   dmState: text("dm_state", { enum: ["unknown", "open", "closed"] })
     .notNull()
     .default("unknown"),
+  /**
+   * Whether the bot may DM them about tables they play at (a table's
+   * reminder, date poll and recap, when its GM turns those on). 1 unless they
+   * turned it off on Profile. A survey of theirs still reaches them.
+   */
+  botDms: integer("bot_dms").notNull().default(1),
   /** Discord's avatar hash, a cache like the names. Null is Discord's default avatar. */
   avatar: text("avatar"),
   createdAt: integer("created_at").notNull().default(now),
@@ -314,6 +320,17 @@ export const campaigns = sqliteTable(
      * that, not the next poll.
      */
     autoResolvePolls: integer("auto_resolve_polls").notNull().default(0),
+    /**
+     * The hour of the day-of reminder, on the session's own day in its
+     * circle's zone (`src/attendance/day-of.ts`). Null for the circle's.
+     */
+    dayOfHour: integer("day_of_hour"),
+    /**
+     * Whether its players are DMed as well as the channel: the day-of
+     * reminder, a date poll opening and a recap (`src/attendance/player-dm.ts`).
+     * The GM's call, per table; each player may still say no on Profile.
+     */
+    playerDms: integer("player_dms").notNull().default(0),
     /**
      * The listing: what the site's games hub, home base and splash pages say about it.
      * All optional, all organiser-written. `visibility` defaults to `members`, so

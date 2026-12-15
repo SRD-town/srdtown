@@ -1,0 +1,79 @@
+import { and, eq } from "drizzle-orm";
+import type { Env } from "../env.ts";
+import { circleOf } from "../circles/index.ts";
+import { db, schema } from "../db/index.ts";
+import { dmOnce } from "../discord/admin-dm.ts";
+import { rememberDmState } from "./dm.ts";
+
+/**
+ * A table's players, DMed as well as told in its channel (phase 11, Jrvs
+ * 2026-12-12): the day-of reminder, a date poll opening, and a recap. Only
+ * when the table's GM turned it on (`campaigns.player_dms`, its Reminders
+ * tab), never for a test table, and never to somebody who said no on Profile
+ * (`users.bot_dms`) or whose DMs are shut. The channel post is still the
+ * thing itself; a DM only points at it, so a missed one loses nothing.
+ *
+ * Once per person per `label` (`dmOnce`), so the job that calls this may run
+ * again after a failure without anybody hearing twice.
+ */
+export async function dmPlayers(
+  env: Env,
+  {
+    campaignId,
+    targetId,
+    label,
+    content,
+  }: {
+    campaignId: string;
+    /** What the DM is about (a session, a poll, a log), for the once-only ledger. */
+    targetId: string;
+    label: string;
+    content: string;
+  },
+): Promise<string[]> {
+  const d = db(env);
+  const campaign = await d
+    .select({ playerDms: schema.campaigns.playerDms, staging: schema.campaigns.staging, circleId: schema.campaigns.circleId })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get();
+  if (!campaign || campaign.playerDms !== 1 || campaign.staging === 1) return [];
+  const circleId = circleOf(campaign);
+
+  const players = await d
+    .select({ userId: schema.campaignMembers.userId, botDms: schema.users.botDms, dmState: schema.users.dmState })
+    .from(schema.campaignMembers)
+    .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, "player")))
+    .all();
+
+  const sent: string[] = [];
+  let failed: unknown;
+  for (const player of players) {
+    // Somebody who never signed in has said nothing either way: the roster is the GM's word that they play.
+    if (player.botDms === 0 || player.dmState === "closed") continue;
+    // One player Discord refuses never keeps the DM from the rest. The job fails
+    // after them all, and its retry reaches only whoever missed it (`dmOnce`).
+    try {
+      const outcome = await dmOnce(env, {
+        to: player.userId,
+        targetId,
+        label: `${label}:${player.userId}`,
+        circleId,
+        payload: { content, components: [], allowed_mentions: { parse: [], roles: [] } },
+      });
+      if (outcome.outcome === "closed") await rememberDmState(env, player.userId, "closed");
+      if (outcome.outcome === "sent") sent.push(player.userId);
+    } catch (error) {
+      console.error("player DM failed", label, player.userId, error);
+      failed ??= error;
+    }
+  }
+  if (failed !== undefined) throw failed;
+  return sent;
+}
+
+/** A Discord message's address, for a DM that points at it. */
+export function messageUrl(guildId: string, channelId: string, messageId: string): string {
+  return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
+}

@@ -82,6 +82,34 @@ export async function feedFor(
   };
 }
 
+/**
+ * One table's own calendar, for anybody (`/ics/table/<id>.ics`, phase 11): the
+ * calendar its Reminders tab and public page offer. Only a public table that
+ * is no test has one; any other is not found, as on the site. Members of a
+ * members-only table subscribe through their own token's feed instead.
+ */
+export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed | undefined> {
+  const campaign = await db(env)
+    .select({ name: schema.campaigns.name, visibility: schema.campaigns.visibility, staging: schema.campaigns.staging })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get();
+  if (!campaign || campaign.visibility !== "public" || campaign.staging === 1) return undefined;
+  const sessionIds = await db(env)
+    .select({ id: schema.sessions.id })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.campaignId, campaignId))
+    .orderBy(asc(schema.sessions.startsAt))
+    .all();
+  const events: IcsEvent[] = [];
+  for (const { id } of sessionIds) {
+    const target = await loadProjectionTarget(env, id);
+    // Anyone can subscribe to this feed, so it leaves out where the table meets.
+    if (target) events.push({ ...(await icsEventFor(target)), location: null });
+  }
+  return { name: campaign.name, events };
+}
+
 /** Whether a roster place puts a table in someone's feeds: any table but a test one, which only its GMs get. */
 export function feedShows(row: { role: string; staging: number }): boolean {
   return row.staging === 0 || row.role === "gm";

@@ -245,6 +245,18 @@ describe("the clock", () => {
     expect(await job(id)).toMatchObject({ state: "done", runAt: moved });
   });
 
+  it("goes at the table's own hour when its Reminders tab set one", async () => {
+    const startsAt = Math.floor(Date.now() / 1000) + 3 * DAY;
+    await seed(startsAt);
+    await db(env)
+      .update(schema.campaigns)
+      .set({ state: "RUNNING", recurrenceAnchor: startsAt, intervalWeeks: 2, dayOfHour: 7 })
+      .where(eq(schema.campaigns.id, "age-of-umbra"));
+    await setSetting(env, SETTING_KEYS.dayOfHour, 9, FIRST_CIRCLE_ID);
+    await materialiseHorizon(env, new Date());
+    expect((await job(`session.day-of:${SESSION_ID}`))!.runAt).toBe(dayOfInstant(startsAt, "America/New_York", 7));
+  });
+
   it("holds an early signup post back and hands it to the morning of", async () => {
     const startsAt = Math.floor(Date.now() / 1000) + 3 * DAY;
     await seed(startsAt);

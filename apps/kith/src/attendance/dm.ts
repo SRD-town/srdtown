@@ -57,7 +57,7 @@ export async function tryDm(
   return "sent";
 }
 
-async function rememberDmState(
+export async function rememberDmState(
   env: Env,
   userId: string,
   dmState: "open" | "closed",
