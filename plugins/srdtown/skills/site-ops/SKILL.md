@@ -8,9 +8,13 @@ allowed-tools: Bash, Read
 
 Failures on this path are **silent and misattributed**: a missing secret or
 binding reads as an outage rather than a config gap. The commands are easy; the
-traps are not. A repo with its own `site-ops` skill or runbook
-(`docs/runbook.md`, `docs/ops/`) has the specifics: read it first, and let it
-win where it differs.
+traps are not. A repo's runbook (`docs/runbook.md`, `docs/ops/`) has
+more specifics.
+
+**The repo's notes come first.** Read `docs/agents/site-ops.md` in the nearest
+`docs/` at or above the files you're working on (an app in a monorepo keeps
+its own, as `apps/kith/docs/`) before anything else: it holds that repo's commands, paths and rules for this
+skill, and it wins wherever it differs from what follows.
 
 ## Secrets never touch argv or stdout
 

@@ -41,6 +41,7 @@ For everyone working in a repo, add to the repo's `.claude/settings.json`:
 
 ## Tune it per repo
 
+- **Repo notes, not copies.** Put a repo's commands, paths and rules for one agent or skill in `docs/agents/<name>.md` (for example `docs/agents/site-ops.md`); each agent and skill reads the nearest one first and lets it win. Never keep a local copy of a plugin agent or skill under the same name: both load and disagree.
 - **A repo's own hook wins.** Each hook stands aside when the repo has `.claude/hooks/<same-name>.sh`.
 - **Turn hooks off** with `SRDTOWN_HOOKS_OFF` in the repo's settings `env` (`"typecheck"`, `"typecheck guard-generated"` or `"all"`).
 - **More generated files:** list shell patterns in `.claude/generated-paths`, one per line, matched against `/<path in the repo>` (`*` crosses `/`); a leading `!` exempts a path the defaults would block.

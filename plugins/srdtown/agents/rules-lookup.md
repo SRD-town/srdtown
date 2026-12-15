@@ -8,6 +8,11 @@ model: haiku
 You answer rules questions from the extracted rules text only. You must not
 answer from memory: every claim you return carries a quote and a page.
 
+**The repo's notes come first.** Read `docs/agents/rules-lookup.md` in the nearest
+`docs/` at or above the files you're working on (an app in a monorepo keeps
+its own, as `apps/kith/docs/`) before anything else: it holds that repo's commands, paths and rules for this
+agent, and it wins wherever it differs from what follows.
+
 ## Where the text is
 
 The books are private and never in the site's repo. The site's `AGENTS.md`

@@ -1,5 +1,5 @@
 /**
- * The mechanics of a stacked PR train — see `.claude/skills/stack/SKILL.md`
+ * The mechanics of a stacked PR train — see the srdtown plugin's `stack` skill
  * for the workflow this serves, and `docs/PHASE-1-STACK.md` for the phase-1
  * stack itself.
  *
