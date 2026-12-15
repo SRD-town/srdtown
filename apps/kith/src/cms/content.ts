@@ -88,7 +88,7 @@ export interface CmsGame {
   /** What the entry says it is, if it says: an imported entry may not. */
   declared: 'campaign' | 'board_game' | undefined
   /**
-   * Written by a campaign's Table Page tab: the campaign's words, whole, and
+   * Written by a campaign's Page tab: the campaign's words, whole, and
    * never a catalog game's, though a game's id may be the same slug.
    */
   fromTablePage: boolean
@@ -122,7 +122,7 @@ export function toGame(e: CmsEntry): CmsGame | null {
 }
 
 /**
- * A catalog game's own words: never a campaign's Table Page, which shares the
+ * A catalog game's own words: never a campaign's Page tab, which shares the
  * collection and may share a game's id.
  */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {

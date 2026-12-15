@@ -74,7 +74,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.stagingChannelId,
     label: 'Test channel',
     kind: 'channel',
-    help: 'Where a test table posts instead of the scheduling channel. Mark a table as a test on its Campaign tab.',
+    help: 'Where a test table posts instead of the scheduling channel. Mark a table as a test on its Settings tab.',
     caveat: "While it is blank, a test table's posts wait. They never go to the real channel.",
     writable: true
   },

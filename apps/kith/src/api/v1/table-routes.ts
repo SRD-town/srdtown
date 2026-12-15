@@ -19,7 +19,7 @@ import { Id, body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } 
 import { GameWords, TableToRun, type TableToRun as Table } from './schemas.ts'
 
 /**
- * The dashboard's Tables: the tables you may run, and each one's Table Page
+ * The dashboard's Tables: the tables you may run, and each one's Page
  * tab, where its own words (tagline, pitch, art) are written. Who may is
  * `canAct` on the campaign, asked afresh on every read and write: its GMs and
  * whoever runs its circle. Anybody else is told there is no such table, as on

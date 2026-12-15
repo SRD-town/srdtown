@@ -35,6 +35,7 @@ import { CirclePage, Circles } from './pages/CirclePage.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
 import { TablePage } from './pages/TablePage.tsx'
+import { TableSessions } from './pages/TableSessions.tsx'
 import { CampaignTab } from './pages/CampaignTab.tsx'
 import { RosterTab } from './pages/RosterTab.tsx'
 import { RecordTab } from './pages/RecordTab.tsx'
@@ -159,9 +160,14 @@ const agenda = createRoute({
 const tables = createRoute({ getParentRoute: () => dashboard, path: '/tables', component: Tables })
 /** Everybody at the tables you run. */
 const people = createRoute({ getParentRoute: () => dashboard, path: '/people', component: People })
-const tablePage = createRoute({
+const tableSessions = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id',
+  component: TableSessions
+})
+const tablePage = createRoute({
+  getParentRoute: () => dashboard,
+  path: '/tables/$id/page',
   component: TablePage
 })
 const campaignTab = createRoute({
@@ -294,6 +300,7 @@ const routeTree = rootRoute.addChildren([
       agenda,
       tables,
       people,
+      tableSessions,
       tablePage,
       campaignTab,
       rosterTab,

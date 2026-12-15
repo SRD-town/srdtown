@@ -18,7 +18,7 @@ import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
- * A table's Campaign tab: its plan, its settings and its lifecycle, for
+ * A table's plan, settings and lifecycle (its Sessions and Settings tabs), for
  * whoever runs it (`canAct` on the campaign: its GMs and whoever runs its
  * circle), asked afresh on every read and write. Anybody else is told there is
  * no such table. The writes are the console's own functions (`updateCampaign`,

@@ -65,7 +65,7 @@ export function SessionTab() {
   )
 }
 
-function SessionBody({ plan }: { plan: SessionPlan }) {
+export function SessionBody({ plan }: { plan: SessionPlan }) {
   const act = useSessionAct(plan.sessionId, plan.campaignId)
   const [asking, setAsking] = useState<'lock' | 'cancel' | 'never' | null>(null)
   const ask = asking ? ASK[asking] : null

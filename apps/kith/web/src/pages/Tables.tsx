@@ -58,7 +58,7 @@ export function Tables() {
 
 /**
  * A new table in a circle you run. It starts forming, taking sign-ups, and
- * opens on its Campaign tab, where the rest of how it runs is set.
+ * opens on its Sessions tab, where it is started; its Settings tab sets how it runs.
  */
 function MakeTable({ circles }: { circles: Circle[] }) {
   const [picked, setCircleId] = useState(circles[0]!.id)
@@ -78,7 +78,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
     if (!name.trim()) return
     make.mutate(
       { name: name.trim(), ...(gameId ? { gameId } : {}) },
-      { onSuccess: ({ id }) => void navigate({ to: '/tables/$id/campaign', params: { id } }) }
+      { onSuccess: ({ id }) => void navigate({ to: '/tables/$id', params: { id } }) }
     )
   }
   return (
@@ -135,7 +135,8 @@ function MakeTable({ circles }: { circles: Circle[] }) {
           <SubmitButton disabled={make.isPending || !name.trim()}>Make it</SubmitButton>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          It starts forming, taking sign-ups. Its Campaign tab sets the rest.
+          It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
+          how it runs.
         </p>
       </form>
     </section>
