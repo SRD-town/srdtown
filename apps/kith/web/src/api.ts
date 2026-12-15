@@ -1172,3 +1172,25 @@ export function useAnswerSurvey(id: string) {
     },
   });
 }
+
+/** Everybody at the tables you run (`/me/people`). Mirrors `PersonAtYourTables` in src/api/v1/people-routes.ts. */
+export interface PersonAtYourTables {
+  person: Person;
+  tables: { id: string; name: string; role: "gm" | "player" }[];
+  played: number;
+  attended: number;
+  lastOut: { sessionId: string; tableId: string; startsAt: number; note: string | null } | null;
+  dms: "open" | "closed" | "unknown";
+  botDms: boolean;
+  characters: string[];
+}
+
+export const usePeople = () =>
+  useQuery({
+    queryKey: ["people"],
+    queryFn: () => api<{ people: PersonAtYourTables[] }>("/api/v1/me/people"),
+    select: (data) => data.people,
+    retry: false,
+    // Asks Discord once per circle, like the Tables list.
+    staleTime: 60_000,
+  });

@@ -2303,6 +2303,120 @@
           "botDms"
         ]
       },
+      "PeopleAtYourTables": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonAtYourTables"
+            }
+          }
+        },
+        "required": [
+          "people"
+        ]
+      },
+      "PersonAtYourTables": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "gm",
+                    "player"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role"
+              ]
+            }
+          },
+          "played": {
+            "type": "integer",
+            "description": "Played sessions at your tables, since they joined each, with a register."
+          },
+          "attended": {
+            "type": "integer"
+          },
+          "lastOut": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "tableId": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "integer"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sessionId",
+              "tableId",
+              "startsAt",
+              "note"
+            ],
+            "description": "The last session at your tables they said they couldn't make; null if never."
+          },
+          "dms": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "description": "Whether the bot's last DM reached them."
+          },
+          "botDms": {
+            "type": "boolean",
+            "description": "Whether they let the bot DM them about their tables (Profile)."
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "person",
+          "tables",
+          "played",
+          "attended",
+          "lastOut",
+          "dms",
+          "botDms",
+          "characters"
+        ]
+      },
       "CircleGame": {
         "type": "object",
         "properties": {
@@ -6289,6 +6403,33 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/people": {
+      "get": {
+        "summary": "Everybody at the tables you run",
+        "responses": {
+          "200": {
+            "description": "Them, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleAtYourTables"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {

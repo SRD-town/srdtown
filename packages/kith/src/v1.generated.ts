@@ -2480,6 +2480,51 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everybody at the tables you run */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Them, by name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeopleAtYourTables"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/circles/{id}/campaigns": {
         parameters: {
             query?: never;
@@ -6568,6 +6613,36 @@ export type components = {
         };
         BotDms: {
             botDms: boolean;
+        };
+        PeopleAtYourTables: {
+            people: components["schemas"]["PersonAtYourTables"][];
+        };
+        PersonAtYourTables: {
+            person: components["schemas"]["Person"];
+            tables: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                role: "gm" | "player";
+            }[];
+            /** @description Played sessions at your tables, since they joined each, with a register. */
+            played: number;
+            attended: number;
+            /** @description The last session at your tables they said they couldn't make; null if never. */
+            lastOut: {
+                sessionId: string;
+                tableId: string;
+                startsAt: number;
+                note: string | null;
+            } | null;
+            /**
+             * @description Whether the bot's last DM reached them.
+             * @enum {string}
+             */
+            dms: "open" | "closed" | "unknown";
+            /** @description Whether they let the bot DM them about their tables (Profile). */
+            botDms: boolean;
+            characters: string[];
         };
         CircleGame: {
             id: string;

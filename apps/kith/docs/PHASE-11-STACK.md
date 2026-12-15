@@ -39,6 +39,7 @@ this file is how the work is cut.
 | s1 | A test circle (`circles.staging`): everything made in it is a test, its tests may post in its own scheduling channel, and it is chosen before anything is scheduled. `PUT /circles/{id}/staging`, and a switch on the circle's Settings. |
 | 6a | Private surveys: a table's Surveys tab sends one to its players' Inboxes and DMs; each answers their own; only whoever runs the table reads the answers. |
 | 7 | Per-table reminders: a Reminders tab sets the day-of hour (or the circle's), turns player DMs on (day-of post, date poll, recap), and shows the public calendar feed (`/ics/table/<id>.ics`, no location). Players opt out on Profile (`/me/dms`). |
+| 8a | People: everybody at the tables you run (`/me/people`), with their tables, attendance, last out, DMs and characters, on the dashboard's People page. |
 | c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
 | s2 | A door request per person and circle: a sign-up in another circle's game waits at that circle's server, its own organisers and admin answer it, and its listing carries its own invite. The funnel stays the first circle's. |
 

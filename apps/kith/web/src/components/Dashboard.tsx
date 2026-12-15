@@ -5,7 +5,7 @@ import { useCirclesIRun } from "../pages/CirclePage.tsx";
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
  * are. Inbox is what waits on you; Agenda is what is coming; Tables, shown
- * once you run one, is what you can change about the tables you run; Circle,
+ * once you run one, is what you can change about the tables you run, and People who sits at them; Circle,
  * shown once you run one, is who runs it with you. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
@@ -30,9 +30,14 @@ export function Dashboard() {
           Agenda
         </Link>
         {runsATable ? (
-          <Link to="/tables" activeProps={{ "aria-current": "page" }}>
-            Tables
-          </Link>
+          <>
+            <Link to="/tables" activeProps={{ "aria-current": "page" }}>
+              Tables
+            </Link>
+            <Link to="/people" activeProps={{ "aria-current": "page" }}>
+              People
+            </Link>
+          </>
         ) : null}
         {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
         <Link to="/circles" activeProps={{ "aria-current": "page" }}>
