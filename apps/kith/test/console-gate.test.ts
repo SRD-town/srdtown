@@ -201,7 +201,7 @@ describe('the session', () => {
     // Begun on Discord's authorize page: it stood on Kith's token pair.
     expect(await sessionFrom(consoleEnv(), old, later)).toBeUndefined()
     await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 4102444800)"
     ).run()
     expect(await sessionFrom(consoleEnv(), old, later)).toEqual({ userId: '1001' })
 
@@ -218,6 +218,11 @@ describe('the session', () => {
     expect(
       await env.DB.prepare('SELECT access_token, refresh_token FROM discord_tokens').first()
     ).toEqual({ access_token: '', refresh_token: '' })
+    // And the old cookie reads only for a minute more: a copy of it is no way back in.
+    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 30_000))).toEqual({
+      userId: '1001'
+    })
+    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toBeUndefined()
   })
 
   it('never swaps an old cookie from before the person deleted their data', async () => {
@@ -245,7 +250,7 @@ describe('the session', () => {
   it('swaps one old cookie once, however many requests carry it at once', async () => {
     await seedUser('1001')
     await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 4102444800)"
     ).run()
     const later = new Date(Date.now() + 5_000)
     const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', later)}`

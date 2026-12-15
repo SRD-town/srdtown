@@ -301,9 +301,9 @@ export function createApp() {
     // Only somebody Kith holds: a link still good after Delete my data signs nobody in.
     const who = await getUser(c.env, userId)
     if (!who) return c.html(loginLinkPage(undefined), 400)
-    await closeEarlier(c.env, c.req.header('cookie'))
     const opened = await stillHeld(c.env, userId, await openKithSession(c.env, userId, new Date()))
     if (!opened) return c.html(loginLinkPage(undefined), 400)
+    await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', kitSessionCookie(opened))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
     if (who.username) {
