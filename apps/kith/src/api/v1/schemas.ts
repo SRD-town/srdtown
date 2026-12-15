@@ -319,12 +319,24 @@ export const Seat = z
   })
   .openapi('Seat')
 
+export const Recap = z
+  .object({
+    author: Person,
+    body: z.string(),
+    writtenAt: z.number().int().openapi({ description: 'Unix seconds.' })
+  })
+  .openapi('Recap')
+
 export const PastSession = z
   .object({
     sessionId: z.string(),
     number: z.number().int().nullable(),
     startsAt: z.number().int(),
-    title: z.string().nullable()
+    title: z.string().nullable(),
+    recaps: z.array(Recap).openapi({
+      description:
+        'What was written about it, oldest first; empty unless you sit at the table or run its circle.'
+    })
   })
   .openapi('PastSession')
 

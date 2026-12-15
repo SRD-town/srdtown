@@ -1,4 +1,4 @@
-import type { AgendaEntry, KithClient } from './index'
+import type { AgendaEntry, KithClient, PastSession } from './index'
 
 /** Where Kith shows a table to people: its page on kith.town. */
 const KITH_ORIGIN = 'https://kith.town'
@@ -30,6 +30,25 @@ export function kithCampaignId(link: string): string | undefined {
   return id !== undefined && CAMPAIGN_ID.test(id) ? id : undefined
 }
 
+/** A Discord channel, as a game site's bot posts to it. */
+export interface KithChannel {
+  readonly guildId: string
+  readonly channelId: string
+}
+
+const CHANNEL_URL = /^https:\/\/discord\.com\/channels\/(\d{17,20})\/(\d{17,20})$/
+
+/** The channel a `https://discord.com/channels/<guild>/<channel>` link names, or `null`. */
+export function kithChannel(url: string | null | undefined): KithChannel | null {
+  const match = CHANNEL_URL.exec(url ?? '')
+  return match?.[1] === undefined || match[2] === undefined
+    ? null
+    : { guildId: match[1], channelId: match[2] }
+}
+
+/** How many played sessions, with their recaps, a site's panel is given. */
+export const MANAGED_RECENT = 3
+
 /** A campaign's page on kith.town. */
 export function kithCampaignUrl(campaignId: string): string {
   return `${KITH_ORIGIN}/table/campaign/${encodeURIComponent(campaignId)}`
@@ -48,6 +67,17 @@ export interface ManagedTable {
   readonly runs: boolean
   /** Its next session that is still to play, or `null` when none is scheduled. */
   readonly next: AgendaEntry | null
+  /**
+   * Its Discord channel, for the person at it or running its circle, so the
+   * site's bot posts the table's rolls there; `null` when it has none or the
+   * person may not see it.
+   */
+  readonly channel: KithChannel | null
+  /**
+   * Its last few played sessions, newest first, each with its recaps (empty
+   * unless the person sits at it or runs its circle).
+   */
+  readonly recent: readonly PastSession[]
 }
 
 /**
@@ -80,6 +110,8 @@ export async function managedTable(
     url: kithCampaignUrl(campaign.value.id),
     member: campaign.value.member,
     runs: campaign.value.canEdit,
-    next: sessions.value.upcoming[0] ?? null
+    next: sessions.value.upcoming[0] ?? null,
+    channel: kithChannel(campaign.value.listing.channelUrl),
+    recent: sessions.value.past.slice(0, MANAGED_RECENT)
   }
 }

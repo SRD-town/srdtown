@@ -4,7 +4,7 @@ import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
 import type { Visibility } from '../db/schema.ts'
 import { personFrom, type Person } from './people.ts'
-import { canSee, type Viewer } from './visibility.ts'
+import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { cmsGame } from '../cms/content.ts'
 import { campaignWordsOf } from '../cms/game-words.ts'
 import { siteVisibility } from '../projection/staging.ts'
@@ -187,8 +187,10 @@ async function campaignListing(
       mineClaim && viewer.userId
         ? (await serverStatusFor(env, viewer.userId, circleOf(campaign))).invite
         : null,
+    // Its channel, for whoever sits at it or runs its circle: a game site reads it
+    // through the gateway to post a linked table's rolls there.
     channelUrl:
-      mineClaim && !held
+      isMember || runsCircle(viewer, circleOf(campaign))
         ? await channelLink(env, campaign.discordChannelId, circleOf(campaign))
         : null,
     circle: circle ?? { id: circleOf(campaign), name: '' }

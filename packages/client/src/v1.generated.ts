@@ -6498,6 +6498,14 @@ export type components = {
             number: number | null;
             startsAt: number;
             title: string | null;
+            /** @description What was written about it, oldest first; empty unless you sit at the table or run its circle. */
+            recaps: components["schemas"]["Recap"][];
+        };
+        Recap: {
+            author: components["schemas"]["Person"];
+            body: string;
+            /** @description Unix seconds. */
+            writtenAt: number;
         };
         Session: {
             id: string;

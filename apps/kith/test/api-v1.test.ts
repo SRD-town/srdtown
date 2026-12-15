@@ -522,7 +522,7 @@ describe('campaigns and sessions', () => {
       past: { sessionId: string; title: string }[]
     }
     expect(signedIn.past).toEqual([
-      { sessionId: 'u-past', number: 1, startsAt: earlier, title: 'The fog' }
+      { sessionId: 'u-past', number: 1, startsAt: earlier, title: 'The fog', recaps: [] }
     ])
   })
 

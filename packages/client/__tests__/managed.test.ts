@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { kithCampaignId, kithCampaignUrl, kithClient, managedTable } from '../src/index'
+import {
+  kithCampaignId,
+  kithCampaignUrl,
+  kithChannel,
+  kithClient,
+  managedTable
+} from '../src/index'
 
 const entry = {
   sessionId: 's1',
@@ -75,6 +81,22 @@ describe('kithCampaignId', () => {
   })
 })
 
+describe('kithChannel', () => {
+  test('reads a Discord channel link, and nothing else', () => {
+    expect(
+      kithChannel('https://discord.com/channels/111111111111111111/222222222222222222')
+    ).toEqual({
+      guildId: '111111111111111111',
+      channelId: '222222222222222222'
+    })
+    expect(kithChannel(null)).toBeNull()
+    expect(kithChannel('https://discord.com/channels/@me/222222222222222222')).toBeNull()
+    expect(
+      kithChannel('https://evil.example/channels/111111111111111111/222222222222222222')
+    ).toBeNull()
+  })
+})
+
 describe('managedTable', () => {
   test('is the name, address, seat and next session', async () => {
     const table = await managedTable(
@@ -90,8 +112,51 @@ describe('managedTable', () => {
       url: 'https://kith.town/table/campaign/c1',
       member: true,
       runs: false,
-      next: entry as never
+      next: entry as never,
+      channel: null,
+      recent: []
     })
+  })
+
+  test('carries its channel and its last three played sessions with their recaps', async () => {
+    const played = (n: number) => ({
+      sessionId: `p${n}`,
+      number: n,
+      startsAt: 1_700_000_000 - n,
+      title: null,
+      recaps:
+        n === 4
+          ? [
+              {
+                author: { id: '1', name: 'Ash', avatarUrl: null },
+                body: 'We lit the lanterns.',
+                writtenAt: 1
+              }
+            ]
+          : []
+    })
+    const table = await managedTable(
+      kith({
+        '/campaigns/c1': [
+          200,
+          {
+            ...campaign,
+            listing: {
+              name: 'The Hollow Crown',
+              channelUrl: 'https://discord.com/channels/111111111111111111/222222222222222222'
+            }
+          }
+        ],
+        '/campaigns/c1/sessions': [200, { upcoming: [], past: [4, 3, 2, 1].map(played) }]
+      }),
+      'c1'
+    )
+    expect(table?.channel).toEqual({
+      guildId: '111111111111111111',
+      channelId: '222222222222222222'
+    })
+    expect(table?.recent.map(s => s.sessionId)).toEqual(['p4', 'p3', 'p2'])
+    expect(table?.recent[0]?.recaps[0]?.body).toBe('We lit the lanterns.')
   })
 
   test('says nothing is scheduled when nothing is', async () => {
