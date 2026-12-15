@@ -4,6 +4,12 @@ import { escapeMarkdown } from "../discord/markdown.ts";
 import { postToSession } from "../attendance/thread.ts";
 import { loadProjectionTarget, sessionTitle } from "../projection/target.ts";
 import { addSessionLog } from "./session-log.ts";
+import { dmPlayers } from "../attendance/player-dm.ts";
+import { db, schema } from "../db/index.ts";
+import { rearm } from "../jobs/arm.ts";
+import { eq } from "drizzle-orm";
+
+export const RECAP_DM_JOB = "recap.dm";
 
 /**
  * Writing a recap: the whole of what one is, with one caller today.
@@ -54,6 +60,12 @@ export async function writeRecap(
     allowed_mentions: { parse: [], roles: [] },
   });
 
+  // Its players hear it by DM too, when the GM asked for that: from a job, off
+  // the interaction's three seconds.
+  if (target.campaign?.playerDms === 1) {
+    await rearm(db(env), [{ id: `${RECAP_DM_JOB}:${log.id}`, kind: RECAP_DM_JOB, payload: { logId: log.id }, runAt: Math.floor(Date.now() / 1000) }]);
+  }
+
   return { outcome: "written", body: log.body };
 }
 
@@ -71,4 +83,24 @@ export async function mayRecap(
 ): Promise<"yes" | "no"> {
   if (!campaignId) return "no";
   return (await isGm(env, campaignId, userId)) ? "yes" : "no";
+}
+
+/** A recap, DMed to its table's players (`dmPlayers`): once each, for each recap. */
+export async function dmRecap(env: Env, logId: number): Promise<void> {
+  const log = await db(env).select().from(schema.sessionLogs).where(eq(schema.sessionLogs.id, logId)).get();
+  if (!log) return;
+  const target = await loadProjectionTarget(env, log.sessionId);
+  if (!target?.campaign) return;
+  // Escaped first, then cut, so the DM stays inside Discord's 2000 characters however much markdown it had.
+  const head = `**Recap**: ${escapeMarkdown(sessionTitle(target))}\n\n`;
+  const room = 1990 - head.length;
+  const escaped = escapeMarkdown(log.body);
+  // A cut never ends on a lone backslash, which would escape the ellipsis.
+  const body = escaped.length > room ? `${escaped.slice(0, room - 1).replace(/\\+$/, (s) => (s.length % 2 ? s.slice(1) : s))}…` : escaped;
+  await dmPlayers(env, {
+    campaignId: target.campaign.id,
+    targetId: target.session.id,
+    label: `recap-dm:${log.id}`,
+    content: head + body,
+  });
 }

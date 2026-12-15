@@ -32,7 +32,7 @@ import { getUser } from "../db/users.ts";
 import { confirmClaimsFor } from "../hub/interest-claims.ts";
 import { track } from "../obs/funnel.ts";
 import { deleteUserData, describeReceipt } from "../privacy/delete.ts";
-import { feedFor, icsResponse, retiredGameFeedFor } from "../ics/feed.ts";
+import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from "../ics/feed.ts";
 import { feedsPanel, rotateFeedToken } from "../ics/feeds-panel.ts";
 import { v1Routes } from "../api/v1/routes.ts";
 import { gameAppRoutes, squareIcon } from "./game-apps.ts";
@@ -157,14 +157,6 @@ export function createApp() {
   });
 
   /**
-   * Console login, Discord OAuth, `identify` scope and nothing else.
-   *
-   * The `state` is minted here and set as a short-lived cookie; the callback
-   * refuses to exchange anything until the two match. Without it, anybody could
-   * hand somebody a callback URL carrying their own code and have the victim's
-   * browser log in as them.
-   */
-  /**
    * The ICS feeds. **Registered above the console's session middleware on
    * purpose**: a calendar client cannot log in, and these routes must not
    * require a cookie or read one. The token in the path is the only credential
@@ -200,6 +192,23 @@ export function createApp() {
     const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
     return c.text(body, 200, headers);
   });
+  /** A public table's own calendar, for anybody: no token, so it may be cached anywhere (`tableFeedFor`). */
+  app.get("/ics/table/:file", async (c) => {
+    const file = c.req.param("file");
+    if (!file.endsWith(".ics")) return c.body(null, 404);
+    const feed = await tableFeedFor(c.env, file.slice(0, -".ics".length));
+    if (!feed) return c.body(null, 404);
+    const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
+    return c.text(body, 200, { ...headers, "cache-control": "public, max-age=900" });
+  });
+  /**
+   * Console login, Discord OAuth, `identify` scope and nothing else.
+   *
+   * The `state` is minted here and set as a short-lived cookie; the callback
+   * refuses to exchange anything until the two match. Without it, anybody could
+   * hand somebody a callback URL carrying their own code and have the victim's
+   * browser log in as them.
+   */
   app.get("/console/login", async (c) => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
     // what the callback checks before a code is worth anything.

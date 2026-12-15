@@ -6,7 +6,7 @@ import { surfacesFor } from "../campaigns/event-cap.ts";
 import { postAttendancePost } from "../attendance/post.ts";
 import { startSessionThread } from "../attendance/thread.ts";
 import { DAY_OF_JOB, armDayOf, isDayOf } from "../attendance/day-of.ts";
-import { postDayOfOnce } from "../attendance/day-of-post.ts";
+import { dmDayOf, postDayOfOnce } from "../attendance/day-of-post.ts";
 import { postNoticeOnce } from "../attendance/notice.ts";
 import { checkJeopardy, jeopardyLabel } from "../attendance/jeopardy.ts";
 import { sendReminder } from "../attendance/reminders.ts";
@@ -19,7 +19,7 @@ import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from "../sessions/gm-call.ts"
 import { CANCELLED_NOTICE_JOB, postCancelledNotice } from "../sessions/lifecycle.ts";
 import { rearm } from "./arm.ts";
 import { confirmedNotice, correctionPost, jeopardyNotice } from "../attendance/render.ts";
-import { postCloseNotice, postPollPost } from "../polls/post.ts";
+import { dmPoll, postCloseNotice, postPollPost } from "../polls/post.ts";
 import { APPLY_JOB, applyFollowUp } from "../polls/canonise.ts";
 import { SYNC_JOB, runSync } from "../google/sync.ts";
 import { loadProjectionTarget, targetCircle } from "../projection/target.ts";
@@ -31,6 +31,7 @@ import { ROLE_JOB, giveGameRole } from "../hub/game-role.ts";
 import { HOME_CIRCLE } from "../circles/index.ts";
 import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from "../hub/safety.ts";
 import { SURVEY_DM_JOB, dmSurvey } from "../surveys/index.ts";
+import { RECAP_DM_JOB, dmRecap } from "../logs/recap.ts";
 
 const CLAIM_SECONDS = 60;
 const BATCH = 25;
@@ -159,12 +160,15 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       // its own post.
       if (!isDayOf(target)) return;
 
-      if (!(await postDayOfOnce(env, target))) return;
+      const messageId = await postDayOfOnce(env, target);
+      if (!messageId) return;
 
       // The thread hangs off the session's post, which the reminder has just
       // become if it had none. Re-read, because that write was just made.
       const posted = await loadProjectionTarget(env, sessionId);
       if (posted) await startSessionThread(env, posted);
+      // Last, so a retry after a failed DM finds the post and thread already up.
+      await dmDayOf(env, target, messageId);
       return;
     }
 
@@ -395,7 +399,8 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       const { pollId } = job.payload as { pollId?: string };
       if (!pollId) throw new Error(`poll.post job ${job.id} has no pollId`);
 
-      await postPollPost(env, pollId);
+      const messageId = await postPollPost(env, pollId);
+      if (messageId) await dmPoll(env, pollId, messageId);
       return;
     }
 
@@ -441,6 +446,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
       if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`);
       await postAsk(env, userId, circleId);
+      return;
+    }
+
+    /** A recap just written: DM its table's players, when its GM asked for that. */
+    case RECAP_DM_JOB: {
+      const { logId } = job.payload as { logId?: number };
+      if (logId === undefined) throw new Error(`${RECAP_DM_JOB} job ${job.id} has no logId`);
+      await dmRecap(env, logId);
       return;
     }
 

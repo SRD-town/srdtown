@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, useMe } from "../api.ts";
+import { api, useBotDms, useMe, useSetBotDms } from "../api.ts";
 import { initials } from "../format.ts";
 import { signInHref } from "../signin.ts";
 import { Button } from "@srdtown/ui/react/button";
@@ -46,6 +46,8 @@ export function Profile() {
       </div>
 
       <Feeds />
+
+      <BotDms />
 
       <Tokens />
 
@@ -159,6 +161,31 @@ function Feeds() {
         }}
         onStCancel={() => setConfirming(false)}
       />
+    </section>
+  );
+}
+
+/**
+ * Whether the bot may DM you about the tables you play at. A table's GM turns
+ * those DMs on; this turns them off for you, whatever any GM chose.
+ */
+function BotDms() {
+  const dms = useBotDms();
+  const set = useSetBotDms();
+  if (!dms.data) return dms.isError ? <p className="notice error">{dms.error.message}</p> : null;
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Bot DMs</h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <label className="check">
+          <input type="checkbox" checked={dms.data.botDms} disabled={set.isPending} onChange={(e) => set.mutate(e.target.checked)} /> DM me a
+          table's reminders, date polls and recaps, when its GM sends them
+        </label>
+        <p className="muted" style={{ fontSize: 13 }}>
+          A survey your GM sends you still comes by DM: only you can answer it.
+        </p>
+        {set.error ? <p className="notice error">{set.error.message}</p> : null}
+      </div>
     </section>
   );
 }

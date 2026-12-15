@@ -229,6 +229,7 @@ describe("GET /api/v1/openapi.json", () => {
       "/listings/{kind}/{id}",
       "/me",
       "/me/agenda",
+      "/me/dms",
       "/me/inbox",
       "/me/tables",
       "/me/tokens",

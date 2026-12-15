@@ -37,6 +37,10 @@ export interface CampaignInput {
   autoResolvePolls?: boolean;
   /** A test campaign: its posts go to the Staging channels (src/projection/staging.ts). */
   staging?: boolean;
+  /** The day-of reminder's hour, 0 to 23, or null for its circle's. */
+  dayOfHour?: number | null;
+  /** Whether its players are DMed too (`src/attendance/player-dm.ts`). */
+  playerDms?: boolean;
 }
 
 export class InvalidCampaign extends Error {
@@ -224,6 +228,8 @@ const WRITABLE = [
   "firstSessionNumber",
   "autoResolvePolls",
   "staging",
+  "dayOfHour",
+  "playerDms",
 ] as const;
 
 type CampaignColumns = Partial<typeof schema.campaigns.$inferInsert>;
@@ -235,7 +241,7 @@ function columns(input: Partial<CampaignInput>): CampaignColumns {
     // The console sends a checkbox; the column is an integer, like every other
     // boolean in this schema.
     (out as Record<string, unknown>)[field] =
-      field === "autoResolvePolls" || field === "staging" ? (input[field] ? 1 : 0) : input[field];
+      field === "autoResolvePolls" || field === "staging" || field === "playerDms" ? (input[field] ? 1 : 0) : input[field];
   }
   return out;
 }

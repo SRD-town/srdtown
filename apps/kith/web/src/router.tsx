@@ -12,6 +12,7 @@ import { Profile } from "./pages/Profile.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { useMe } from "./api.ts";
 import { Table } from "./pages/Table.tsx";
+import { RemindersTab } from "./pages/RemindersTab.tsx";
 import { SurveysTab } from "./pages/SurveysTab.tsx";
 import { SurveyPage } from "./pages/SurveyPage.tsx";
 import { GameKnowledgePage, TableKnowledgePage } from "./pages/KnowledgePage.tsx";
@@ -129,6 +130,7 @@ const tablePage = createRoute({ getParentRoute: () => dashboard, path: "/tables/
 const campaignTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/campaign", component: CampaignTab });
 const rosterTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/roster", component: RosterTab });
 const recordTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/record", component: RecordTab });
+const remindersTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/reminders", component: RemindersTab });
 const surveysTab = createRoute({ getParentRoute: () => dashboard, path: "/tables/$id/surveys", component: SurveysTab });
 /** A survey your GM sent you, from the Inbox or the DM. */
 const survey = createRoute({ getParentRoute: () => dashboard, path: "/surveys/$id", component: SurveyPage });
@@ -167,7 +169,7 @@ const slideshow = createRoute({ getParentRoute: () => rootRoute, path: "/slidesh
  */
 const join = createRoute({ getParentRoute: () => rootRoute, path: "/join/$kind/$id", component: Join });
 
-const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, rosterTab, recordTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
+const routeTree = rootRoute.addChildren([shell.addChildren([find, games, gamePage, dashboard.addChildren([inbox, agenda, tables, tablePage, campaignTab, rosterTab, recordTab, remindersTab, surveysTab, survey, sessionTab, circles, circlePage, circleSettings, circleChanges, circleSignups]), coc, rules, profile, table, knowledge]), home, slideshow, gameHome, join]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
 

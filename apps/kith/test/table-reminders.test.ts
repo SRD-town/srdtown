@@ -1,0 +1,157 @@
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Env } from "../src/env.ts";
+import { db, schema } from "../src/db/index.ts";
+import { createApp } from "../src/http/app.ts";
+import { SESSION_COOKIE, issueSession } from "../src/console/cookies.ts";
+import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
+import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
+import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
+import { dmPlayers } from "../src/attendance/player-dm.ts";
+import { resetSettings } from "./reset-settings.ts";
+
+/**
+ * A table's Reminders tab (phase 11 step 7): its own day-of hour, whether its
+ * players are DMed, its public calendar feed; and a player's own "no" to bot DMs.
+ */
+const app = createApp();
+const realFetch = globalThis.fetch;
+const GM = "100000000000000001";
+const ADA = "100000000000000002";
+const BEA = "100000000000000003";
+let dms: { to: string; content: string }[] = [];
+
+function testEnv() {
+  return { ...env, CONSOLE_SESSION_SECRET: "a-secret", DISCORD_APPLICATION_ID: "app-1", DISCORD_CLIENT_SECRET: "shh", DISCORD_BOT_TOKEN: "bot-token" } as Env;
+}
+
+async function call(method: string, path: string, who?: string, body?: unknown) {
+  const cookie = who ? `${SESSION_COOKIE}=${await issueSession(testEnv(), who, new Date())}` : undefined;
+  return app.fetch(
+    new Request(`https://kith.test${path}`, {
+      method,
+      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+      body: body === undefined ? null : JSON.stringify(body),
+    }),
+    testEnv(),
+  );
+}
+
+const remind = (content = "Umbra is today") => dmPlayers(testEnv(), { campaignId: "umbra", targetId: "s1", label: "day-of-dm:1", content });
+
+beforeEach(async () => {
+  forgetOrganisers();
+  dms = [];
+  let open = "";
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/users/@me/channels")) {
+      open = (JSON.parse(String(init?.body)) as { recipient_id: string }).recipient_id;
+      return Response.json({ id: `dm-${open}` });
+    }
+    const dm = url.match(/\/channels\/dm-(\d+)\/messages$/);
+    if (dm) {
+      dms.push({ to: dm[1]!, content: (JSON.parse(String(init?.body)) as { content: string }).content });
+      return Response.json({ id: `m${dms.length}` });
+    }
+    if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] });
+    return new Response("unexpected", { status: 500 });
+  }) as typeof fetch;
+  for (const table of ["sessions", "jobs", "publications", "audit_log", "campaign_members", "campaigns", "discord_tokens", "users"]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  }
+  await resetSettings();
+  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
+  await db(env)
+    .insert(schema.users)
+    .values([GM, ADA, BEA].map((id, i) => ({ discordId: id, username: `u${i}`, globalName: ["Gale", "Ada", "Bea"][i]!, feedToken: `t${i}` })));
+  await db(env)
+    .insert(schema.discordTokens)
+    .values([GM, ADA, BEA].map((userId) => ({ userId, accessToken: "at", refreshToken: "rt", expiresAt: Math.floor(Date.now() / 1000) + 86_400 })));
+  await db(env).insert(schema.campaigns).values({ id: "umbra", name: "Umbra", kind: "run", state: "RUNNING", visibility: "public", circleId: FIRST_CIRCLE_ID });
+  await db(env).insert(schema.campaignMembers).values([
+    { campaignId: "umbra", userId: GM, role: "gm" },
+    { campaignId: "umbra", userId: ADA, role: "player" },
+    { campaignId: "umbra", userId: BEA, role: "player" },
+  ]);
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+describe("player DMs", () => {
+  it("are off until the table's GM turns them on", async () => {
+    expect(await remind()).toEqual([]);
+    expect(dms).toEqual([]);
+  });
+
+  it("reach each player once, and not the GM", async () => {
+    await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run();
+    expect((await remind()).sort()).toEqual([ADA, BEA]);
+    await remind();
+    expect(dms.map((d) => d.to).sort()).toEqual([ADA, BEA]);
+  });
+
+  it("skip a player who said no on Profile, and every player of a test table", async () => {
+    await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run();
+    expect((await call("PUT", "/api/v1/me/dms", ADA, { botDms: false })).status).toBe(200);
+    expect(await (await call("GET", "/api/v1/me/dms", ADA)).json()).toEqual({ botDms: false });
+    expect(await remind()).toEqual([BEA]);
+
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run();
+    expect(await dmPlayers(testEnv(), { campaignId: "umbra", targetId: "s2", label: "day-of-dm:2", content: "x" })).toEqual([]);
+  });
+
+  it("go on past a player Discord refuses, then fail so the retry reaches only them", async () => {
+    await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run();
+    const mocked = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/users/@me/channels") && String(init?.body).includes(ADA)) return new Response("boom", { status: 500 });
+      return mocked(input, init);
+    }) as typeof fetch;
+    await expect(remind()).rejects.toThrow();
+    expect(dms.map((d) => d.to)).toEqual([BEA]);
+    globalThis.fetch = mocked;
+    expect(await remind()).toEqual([ADA]);
+    expect(dms.map((d) => d.to).sort()).toEqual([ADA, BEA]);
+  });
+});
+
+describe("the Reminders tab", () => {
+  it("saves the table's hour and DMs, for whoever runs it", async () => {
+    const res = await call("PATCH", "/api/v1/campaigns/umbra", GM, { dayOfHour: 7, playerDms: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ dayOfHour: 7, playerDms: true, circleDayOfHour: 8, publicFeed: "https://kith.town/ics/table/umbra.ics" });
+    expect((await call("PATCH", "/api/v1/campaigns/umbra", ADA, { playerDms: false })).status).toBe(404);
+    const back = await call("PATCH", "/api/v1/campaigns/umbra", GM, { dayOfHour: null });
+    expect(await back.json()).toMatchObject({ dayOfHour: null, playerDms: true });
+  });
+});
+
+describe("a table's public calendar feed", () => {
+  beforeEach(async () => {
+    const at = Math.floor(Date.now() / 1000) + 86_400;
+    await db(env)
+      .insert(schema.sessions)
+      .values({ id: "s1", kind: "campaign_session", campaignId: "umbra", startsAt: at, endsAt: at + 3600, location: "Ada's flat" });
+  });
+
+  it("lists a public table's sessions, without where they meet", async () => {
+    const res = await call("GET", "/ics/table/umbra.ics");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=900");
+    const body = await res.text();
+    expect(body).toContain("BEGIN:VEVENT");
+    expect(body).not.toContain("Ada's flat");
+  });
+
+  it("is a bare 404 for a members-only or test table", async () => {
+    await env.DB.prepare("UPDATE campaigns SET visibility = 'members' WHERE id = 'umbra'").run();
+    expect((await call("GET", "/ics/table/umbra.ics")).status).toBe(404);
+    await env.DB.prepare("UPDATE campaigns SET visibility = 'public', staging = 1 WHERE id = 'umbra'").run();
+    expect((await call("GET", "/ics/table/umbra.ics")).status).toBe(404);
+    expect((await call("GET", "/ics/table/umbra")).status).toBe(404);
+  });
+});

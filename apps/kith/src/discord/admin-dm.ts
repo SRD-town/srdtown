@@ -8,9 +8,10 @@ import type { MessagePayload } from "../attendance/render.ts";
 
 /**
  * DM is how Kith talks to whoever runs a game (Jrvs, 2026-11-24: "DM the main
- * way to communicate with me"). The bot DMs only the person who answers for a
- * game, never players: a campaign's GM, and for anything without one, the
- * admin named in Settings.
+ * way to communicate with me"). Admin goes to the person who answers for a
+ * game: a campaign's GM, and for anything without one, the admin named in
+ * Settings. A player is DMed only with what is theirs: a survey, and a table's
+ * reminders when its GM turned those on (`src/attendance/player-dm.ts`).
  */
 export async function runnerOf(env: Env, { campaignId }: { campaignId?: string | null }): Promise<string | undefined> {
   return campaignId ? gmOf(env, campaignId) : undefined;

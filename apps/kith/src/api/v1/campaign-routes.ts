@@ -6,10 +6,13 @@ import { claimedElsewhere } from "../../circles/discord-ids.ts";
 import { IllegalTransition, transition } from "../../campaigns/lifecycle.ts";
 import { InvalidCampaign, updateCampaign, type CampaignInput } from "../../campaigns/write.ts";
 import { campaignPage } from "../../console/campaign.ts";
+import { healDayOf } from "../../campaigns/materialise.ts";
 import { db, schema } from "../../db/index.ts";
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../../db/settings.ts";
 import type { Env } from "../../env.ts";
 import { organiserSeenIn } from "../../hub/organiser-seen.ts";
 import { canAct } from "../../hub/visibility.ts";
+import { CURRENT_ORIGIN } from "../../http/legacy-host.ts";
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
 import { CampaignPlan } from "./schemas.ts";
 import { campaignToRun } from "./table-routes.ts";
@@ -42,6 +45,8 @@ const CampaignEdit = z
     maxSessions: z.number().int().min(1).max(1000).nullable().optional(),
     firstSessionNumber: z.number().int().min(0).max(10000).optional(),
     autoResolvePolls: z.boolean().optional(),
+    dayOfHour: z.number().int().min(0).max(23).nullable().optional().openapi({ description: "The day-of reminder's hour; null for its circle's." }),
+    playerDms: z.boolean().optional().openapi({ description: "DM its players the day-of reminder, a date poll and a recap, as well as the channel." }),
     locationType: z.enum(["external", "voice"]).optional(),
     colour: z.number().int().min(0).max(0xffffff).nullable().optional(),
     discordChannelId: SNOWFLAKE.nullable().optional().openapi({ description: "Only whoever runs its circle." }),
@@ -122,6 +127,10 @@ export async function planOf(env: Env, campaignId: string, userId: string): Prom
     ...page,
     circleId,
     autoResolvePolls: campaign.autoResolvePolls === 1,
+    dayOfHour: campaign.dayOfHour,
+    circleDayOfHour: await settingOr<number>(env, SETTING_KEYS.dayOfHour, SETTING_DEFAULTS[SETTING_KEYS.dayOfHour], circleId),
+    playerDms: campaign.playerDms === 1,
+    publicFeed: campaign.visibility === "public" && campaign.staging === 0 ? `${CURRENT_ORIGIN}/ics/table/${campaign.id}.ics` : null,
     locationType: campaign.locationType,
     colour: campaign.colour,
     discordChannelId: campaign.discordChannelId,
@@ -187,6 +196,9 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, "invalid", error.message);
       throw error;
     }
+    // A new reminder hour moves every reminder not yet sent, now rather than on the next tick.
+    // Only a running table has day-of reminders (`runningWithCadence`), so only its move.
+    if (edit.dayOfHour !== undefined && edit.dayOfHour !== campaign.dayOfHour && campaign.state === "RUNNING") await healDayOf(c.env, campaign.id, new Date(), circleId);
     return plan(c, await planOf(c.env, campaign.id, userId));
   });
 

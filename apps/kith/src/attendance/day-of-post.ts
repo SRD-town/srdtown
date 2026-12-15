@@ -9,6 +9,10 @@ import { targetCircle, type ProjectionTarget } from "../projection/target.ts";
 import { attendanceRows } from "./rows.ts";
 import { renderDayOfPost } from "./render.ts";
 import { channelOf } from "./thread.ts";
+import { getSetting, SETTING_KEYS } from "../db/settings.ts";
+import { escapeMarkdown } from "../discord/markdown.ts";
+import { sessionTitle } from "../projection/target.ts";
+import { dmPlayers, messageUrl } from "./player-dm.ts";
 
 /**
  * The day-of reminder, posted once, in the campaign's own channel.
@@ -87,4 +91,23 @@ async function adopt(env: Env, target: ProjectionTarget, messageId: string): Pro
     .update(schema.sessions)
     .set({ discordMessageId: messageId, updatedAt: sql`(unixepoch())` })
     .where(and(eq(schema.sessions.id, target.session.id), isNull(schema.sessions.discordMessageId)));
+}
+
+/**
+ * The day-of reminder, DMed to the table's players too when its GM asked for
+ * that (`dmPlayers`): when it starts, and where to say they can't make it.
+ */
+export async function dmDayOf(env: Env, target: ProjectionTarget, messageId: string): Promise<void> {
+  if (!target.campaign) return;
+  const [channelId, guildId] = await Promise.all([channelOf(env, target), getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))]);
+  const where = channelId && guildId ? messageUrl(guildId, channelId, messageId) : null;
+  await dmPlayers(env, {
+    campaignId: target.campaign.id,
+    targetId: target.session.id,
+    label: `day-of-dm:${target.session.startsAt}`,
+    content: [
+      `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
+      where ? `Can't make it? Say so on its post: ${where}` : "Can't make it? Say so on its post in the table's channel.",
+    ].join("\n"),
+  });
 }

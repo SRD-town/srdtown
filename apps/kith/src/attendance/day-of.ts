@@ -1,5 +1,6 @@
 import type { Env } from "../env.ts";
-import { db } from "../db/index.ts";
+import { eq } from "drizzle-orm";
+import { db, schema } from "../db/index.ts";
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
 import { instantOf, wallClockOf } from "../campaigns/recurrence.ts";
 import { rearm, type ArmedJob } from "../jobs/arm.ts";
@@ -38,15 +39,24 @@ export function dayOfInstant(startsAt: number, timeZone: string, hour: number): 
   return morning < startsAt ? morning : startsAt - 3600;
 }
 
-export async function dayOfAt(env: Env, startsAt: number, circleId: string): Promise<number> {
+/** When the day-of reminder goes: its table's own hour (its Reminders tab), or its circle's. */
+export async function dayOfAt(env: Env, startsAt: number, circleId: string, tableHour?: number | null): Promise<number> {
   const timeZone = await settingOr<string>(env, SETTING_KEYS.timezone, SETTING_DEFAULTS.timezone, circleId);
-  const hour = await settingOr<number>(
-    env,
-    SETTING_KEYS.dayOfHour,
-    SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
-    circleId,
-  );
+  const hour =
+    tableHour ??
+    (await settingOr<number>(env, SETTING_KEYS.dayOfHour, SETTING_DEFAULTS[SETTING_KEYS.dayOfHour], circleId));
   return dayOfInstant(startsAt, timeZone, hour);
+}
+
+/** A session's table's own reminder hour, if it set one. */
+async function tableHourOf(env: Env, sessionId: string): Promise<number | null> {
+  const row = await db(env)
+    .select({ hour: schema.campaigns.dayOfHour })
+    .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.sessions.campaignId))
+    .where(eq(schema.sessions.id, sessionId))
+    .get();
+  return row?.hour ?? null;
 }
 
 export async function dayOfJob(
@@ -59,7 +69,7 @@ export async function dayOfJob(
     id: `${DAY_OF_JOB}:${sessionId}`,
     kind: DAY_OF_JOB,
     payload: { sessionId },
-    runAt: await dayOfAt(env, startsAt, circleId),
+    runAt: await dayOfAt(env, startsAt, circleId, await tableHourOf(env, sessionId)),
   };
 }
 

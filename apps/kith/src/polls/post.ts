@@ -1,7 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import { requireGuildId } from "../db/settings.ts";
+import { SETTING_KEYS, getSetting, requireGuildId } from "../db/settings.ts";
+import { escapeMarkdown } from "../discord/markdown.ts";
+import { dmPlayers, messageUrl } from "../attendance/player-dm.ts";
 import { circleOf } from "../circles/index.ts";
 import { throughGovernor } from "../discord/governor.ts";
 import { asDiscordFailure, postMessage } from "../discord/rest.ts";
@@ -150,3 +152,29 @@ export async function postCloseNotice(env: Env, pollId: string): Promise<string 
   return message.id;
 }
 
+
+/**
+ * A table's date poll, DMed to its players too when its GM asked for that
+ * (`dmPlayers`): it is open, and where to answer. The poll's post is where the
+ * answer goes; the DM points there.
+ */
+export async function dmPoll(env: Env, pollId: string, messageId: string): Promise<void> {
+  const poll = await db(env)
+    .select({ poll: schema.datePolls, table: schema.campaigns.name })
+    .from(schema.datePolls)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.datePolls.campaignId))
+    .where(eq(schema.datePolls.id, pollId))
+    .get();
+  if (!poll?.poll.campaignId || !poll.poll.discordChannelId) return;
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll.poll));
+  const where = guildId ? messageUrl(guildId, poll.poll.discordChannelId, messageId) : null;
+  await dmPlayers(env, {
+    campaignId: poll.poll.campaignId,
+    targetId: pollId,
+    label: "poll-dm",
+    content: [
+      `**${escapeMarkdown(poll.table)}** is looking for another date.`,
+      where ? `Pick the ones you can make: ${where}` : "Pick the ones you can make on its post in the table's channel.",
+    ].join("\n"),
+  });
+}

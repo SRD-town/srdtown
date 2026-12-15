@@ -702,6 +702,12 @@ export interface CampaignPlan {
   remaining: number | null;
   cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean };
   autoResolvePolls: boolean;
+  /** The day-of reminder's hour, or null for its circle's (`circleDayOfHour`). */
+  dayOfHour: number | null;
+  circleDayOfHour: number;
+  playerDms: boolean;
+  /** Its public calendar feed: null unless it is public and not a test table. */
+  publicFeed: string | null;
   locationType: "external" | "voice";
   colour: number | null;
   discordChannelId: string | null;
@@ -727,6 +733,8 @@ export type CampaignEdit = Partial<
     | "maxSessions"
     | "firstSessionNumber"
     | "autoResolvePolls"
+    | "dayOfHour"
+    | "playerDms"
     | "locationType"
     | "colour"
     | "discordChannelId"
@@ -760,6 +768,18 @@ export function useCampaignEdit(id: string) {
   return useMutation({
     mutationFn: (edit: CampaignEdit) => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}`, { method: "PATCH", body: edit }),
     onSuccess: (plan) => afterCampaignChange(client, id, plan),
+  });
+}
+
+/** Whether the bot may DM you about the tables you play at (`/me/dms`). */
+export const useBotDms = () =>
+  useQuery({ queryKey: ["bot-dms"], queryFn: () => api<{ botDms: boolean }>("/api/v1/me/dms"), retry: false });
+
+export function useSetBotDms() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (botDms: boolean) => api<{ botDms: boolean }>("/api/v1/me/dms", { method: "PUT", body: { botDms } }),
+    onSuccess: (now) => client.setQueryData(["bot-dms"], now),
   });
 }
 

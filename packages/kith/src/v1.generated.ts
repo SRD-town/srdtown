@@ -284,6 +284,10 @@ export type paths = {
                         maxSessions?: number | null;
                         firstSessionNumber?: number;
                         autoResolvePolls?: boolean;
+                        /** @description The day-of reminder's hour; null for its circle's. */
+                        dayOfHour?: number | null;
+                        /** @description DM its players the day-of reminder, a date poll and a recap, as well as the channel. */
+                        playerDms?: boolean;
                         /** @enum {string} */
                         locationType?: "external" | "voice";
                         colour?: number | null;
@@ -2353,6 +2357,104 @@ export type paths = {
                 };
                 /** @description It's closed */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the bot may DM you about the tables you play at */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your choice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BotDms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Let the bot DM you about the tables you play at, or not */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        botDms: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your choice now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BotDms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6323,6 +6425,14 @@ export type components = {
                 stated: boolean;
             };
             autoResolvePolls: boolean;
+            /** @description The day-of reminder's hour; null for its circle's. */
+            dayOfHour: number | null;
+            /** @description Its circle's day-of hour, which it uses while `dayOfHour` is null. */
+            circleDayOfHour: number;
+            /** @description Its players are DMed the day-of reminder, a date poll and a recap. */
+            playerDms: boolean;
+            /** @description Its public calendar feed, for a public table that is not a test. */
+            publicFeed: string | null;
             /** @enum {string} */
             locationType: "external" | "voice";
             colour: number | null;
@@ -6455,6 +6565,9 @@ export type components = {
                 [key: string]: string;
             } | null;
             answeredAt: number | null;
+        };
+        BotDms: {
+            botDms: boolean;
         };
         CircleGame: {
             id: string;

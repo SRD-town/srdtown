@@ -1674,6 +1674,28 @@
           "autoResolvePolls": {
             "type": "boolean"
           },
+          "dayOfHour": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The day-of reminder's hour; null for its circle's."
+          },
+          "circleDayOfHour": {
+            "type": "integer",
+            "description": "Its circle's day-of hour, which it uses while `dayOfHour` is null."
+          },
+          "playerDms": {
+            "type": "boolean",
+            "description": "Its players are DMed the day-of reminder, a date poll and a recap."
+          },
+          "publicFeed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its public calendar feed, for a public table that is not a test."
+          },
           "locationType": {
             "type": "string",
             "enum": [
@@ -1804,6 +1826,10 @@
           "remaining",
           "cadence",
           "autoResolvePolls",
+          "dayOfHour",
+          "circleDayOfHour",
+          "playerDms",
+          "publicFeed",
           "locationType",
           "colour",
           "discordChannelId",
@@ -2264,6 +2290,17 @@
           "table",
           "answers",
           "answeredAt"
+        ]
+      },
+      "BotDms": {
+        "type": "object",
+        "properties": {
+          "botDms": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "botDms"
         ]
       },
       "CircleGame": {
@@ -3736,6 +3773,19 @@
                   },
                   "autoResolvePolls": {
                     "type": "boolean"
+                  },
+                  "dayOfHour": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 23,
+                    "description": "The day-of reminder's hour; null for its circle's."
+                  },
+                  "playerDms": {
+                    "type": "boolean",
+                    "description": "DM its players the day-of reminder, a date poll and a recap, as well as the channel."
                   },
                   "locationType": {
                     "type": "string",
@@ -6138,6 +6188,97 @@
           },
           "409": {
             "description": "It's closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/dms": {
+      "get": {
+        "summary": "Whether the bot may DM you about the tables you play at",
+        "responses": {
+          "200": {
+            "description": "Your choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotDms"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Let the bot DM you about the tables you play at, or not",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "botDms": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "botDms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotDms"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
             "content": {
               "application/json": {
                 "schema": {

@@ -191,10 +191,11 @@ async function armJobs(
  *
  * The sessions materialised before the day-of reminder existed were armed with
  * a signup post and a ladder instead, and some of those posts already went up.
- * Insert-if-missing, never re-arm: a job that exists was armed or moved by
- * somebody, and one that is `done` has posted.
+ * Inserts a missing job, and moves a pending one to the hour it should go out
+ * at now (a circle's or a table's reminder hour changed). One that has run, or
+ * is running, is left as it is: one that is `done` has posted.
  */
-async function healDayOf(env: Env, campaignId: string, now: Date, circleId: string): Promise<void> {
+export async function healDayOf(env: Env, campaignId: string, now: Date, circleId: string): Promise<void> {
   const upcoming = await db(env)
     .select({ id: schema.sessions.id, startsAt: schema.sessions.startsAt })
     .from(schema.sessions)
