@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
-import type { Visibility } from "../db/schema.ts";
+import { FIRST_CIRCLE_ID, type Visibility } from "../db/schema.ts";
 import { personFrom, type Person } from "./people.ts";
 import { canSee, isVisibility, type Viewer } from "./visibility.ts";
 import { targetType } from "./membership.ts";
@@ -60,7 +60,14 @@ async function cmsLinks(env: Env, kind: Kind, id: string): Promise<TableLink[]> 
   }));
 }
 
-export async function linksFor(env: Env, kind: Kind, id: string, viewer: Viewer, member: boolean): Promise<TableLink[]> {
+export async function linksFor(
+  env: Env,
+  kind: Kind,
+  id: string,
+  viewer: Viewer,
+  member: boolean,
+  circleId: string = FIRST_CIRCLE_ID,
+): Promise<TableLink[]> {
   const fromCms = await cmsLinks(env, kind, id);
   const rows = await db(env)
     .select()
@@ -69,10 +76,17 @@ export async function linksFor(env: Env, kind: Kind, id: string, viewer: Viewer,
     .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
     .all();
   const fromD1 = rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({ id: linkId, label, url, kind: linkKind, visibility }));
-  return [...fromCms, ...fromD1].filter((link) => canSee(link.visibility, viewer, member));
+  return [...fromCms, ...fromD1].filter((link) => canSee(link.visibility, viewer, member, circleId));
 }
 
-export async function pagesFor(env: Env, kind: Kind, id: string, viewer: Viewer, member: boolean): Promise<PageSummary[]> {
+export async function pagesFor(
+  env: Env,
+  kind: Kind,
+  id: string,
+  viewer: Viewer,
+  member: boolean,
+  circleId: string = FIRST_CIRCLE_ID,
+): Promise<PageSummary[]> {
   const rows = await db(env)
     .select({
       slug: schema.pages.slug,
@@ -89,7 +103,7 @@ export async function pagesFor(env: Env, kind: Kind, id: string, viewer: Viewer,
       ? (await pagesForGame(env, id)).map(({ slug, title, visibility, updatedAt }) => ({ slug, title, visibility, updatedAt }))
       : [];
   const taken = new Set(fromCms.map((p) => p.slug));
-  return [...fromCms, ...rows.filter((row) => !taken.has(row.slug))].filter((row) => canSee(row.visibility, viewer, member));
+  return [...fromCms, ...rows.filter((row) => !taken.has(row.slug))].filter((row) => canSee(row.visibility, viewer, member, circleId));
 }
 
 export async function pageFor(
@@ -99,11 +113,12 @@ export async function pageFor(
   slug: string,
   viewer: Viewer,
   member: boolean,
+  circleId: string = FIRST_CIRCLE_ID,
 ): Promise<Page | undefined> {
   if (kind === "campaign") {
     const cms = (await pagesForGame(env, id)).find((p) => p.slug === slug);
     if (cms) {
-      if (!canSee(cms.visibility, viewer, member)) return undefined;
+      if (!canSee(cms.visibility, viewer, member, circleId)) return undefined;
       return {
         slug: cms.slug,
         title: cms.title,
@@ -121,7 +136,7 @@ export async function pageFor(
     .leftJoin(schema.users, eq(schema.pages.updatedBy, schema.users.discordId))
     .where(and(eq(schema.pages.targetType, targetType(kind)), eq(schema.pages.targetId, id), eq(schema.pages.slug, slug)))
     .get();
-  if (!row || !canSee(row.page.visibility, viewer, member)) return undefined;
+  if (!row || !canSee(row.page.visibility, viewer, member, circleId)) return undefined;
   return {
     slug: row.page.slug,
     title: row.page.title,

@@ -12,8 +12,10 @@ import { isMemberOf } from "../../hub/membership.ts";
 import { personFrom } from "../../hub/people.ts";
 import { publicCampaigns } from "../../hub/public-campaigns.ts";
 import { serverStatusFor } from "../../hub/server-door.ts";
-import { viewerIn } from "./viewer.ts";
-import { json, origin, refusal, refuse, type V1Env } from "./http.ts";
+import { siteViewer } from "./viewer.ts";
+import { runsCircle } from "../../hub/visibility.ts";
+import { json, keepAliveOf, origin, refusal, refuse, type V1Env } from "./http.ts";
+import type { Context } from "hono";
 import {
   Agenda,
   CatalogEntry,
@@ -135,7 +137,9 @@ const directoryRoute = createRoute({
 });
 
 export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
-  const viewer = (env: V1Env["Bindings"], userId: string | undefined) => viewerIn(env, userId, HOME_CIRCLE);
+  // The hub lists every circle's tables, so it asks which circles the viewer runs (phase 14).
+  // Its role lookups run behind the answer, kept alive past it so their answers are stored for next time.
+  const viewer = (c: Context<V1Env>) => siteViewer(c.env, c.get("userId"), keepAliveOf(c));
 
   v1.openapi(sessionRoute, async (c) => {
     const userId = c.get("userId");
@@ -147,7 +151,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       SiteSession.parse({
         signedIn: true,
         user: personFrom(user),
-        organiser: (await viewer(c.env, user.discordId)).organiser,
+        organiser: (await siteViewer(c.env, user.discordId, keepAliveOf(c))).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
         ...(await serverStatusFor(c.env, user.discordId, HOME_CIRCLE)),
       }),
@@ -156,13 +160,13 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   });
 
   v1.openapi(listingsRoute, async (c) => {
-    const listings = await openListings(c.env, await viewer(c.env, c.get("userId")));
+    const listings = await openListings(c.env, await viewer(c));
     return c.json({ asOf: unixNow(), listings: listings.map((l) => Listing.parse(l)) }, 200);
   });
 
   v1.openapi(listingRoute, async (c) => {
     const { kind, id } = c.req.valid("param");
-    const listing = await listingFor(c.env, kind, id, await viewer(c.env, c.get("userId")));
+    const listing = await listingFor(c.env, kind, id, await viewer(c));
     // Not there and not yours to see are the same answer, so a guess learns nothing.
     if (!listing) return refuse(c, "not_found", "Kith has no listing here, or it is not public.");
     return c.json({ asOf: unixNow(), listing: Listing.parse(listing) }, 200);
@@ -170,7 +174,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(tableRoute, async (c) => {
     const { kind, id } = c.req.valid("param");
-    const v = await viewer(c.env, c.get("userId"));
+    const v = await viewer(c);
     const listing = await listingFor(c.env, kind, id, v);
     if (!listing) return refuse(c, "not_found", "Kith has no table here, or it is not yours to see.");
     const member = await isMemberOf(c.env, kind, id, v.userId);
@@ -178,9 +182,9 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       TableView.parse({
         listing,
         member,
-        canEdit: v.organiser,
-        links: await linksFor(c.env, kind, id, v, member),
-        pages: await pagesFor(c.env, kind, id, v, member),
+        canEdit: runsCircle(v, listing.circle.id),
+        links: await linksFor(c.env, kind, id, v, member, listing.circle.id),
+        pages: await pagesFor(c.env, kind, id, v, member, listing.circle.id),
       }),
       200,
     );
@@ -188,34 +192,35 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(pageRoute, async (c) => {
     const { kind, id, slug } = c.req.valid("param");
-    const v = await viewer(c.env, c.get("userId"));
+    const v = await viewer(c);
     const missing = "Kith has no page here, or it is not yours to see.";
-    if (!(await listingFor(c.env, kind, id, v))) return refuse(c, "not_found", missing);
+    const listing = await listingFor(c.env, kind, id, v);
+    if (!listing) return refuse(c, "not_found", missing);
     const member = await isMemberOf(c.env, kind, id, v.userId);
-    const page = await pageFor(c.env, kind, id, slug, v, member);
+    const page = await pageFor(c.env, kind, id, slug, v, member, listing.circle.id);
     return page ? c.json({ page: Page.parse(page) }, 200) : refuse(c, "not_found", missing);
   });
 
   v1.openapi(gamesRoute, async (c) => {
-    const games = await catalog(c.env, await viewer(c.env, c.get("userId")));
+    const games = await catalog(c.env, await viewer(c));
     return c.json({ games: games.map((g) => CatalogEntry.parse(g)) }, 200);
   });
 
   v1.openapi(copyRoute, (c) => c.json({ copy: SITE_COPY }, 200));
 
   v1.openapi(homesRoute, async (c) => {
-    const games = await gamesFor(c.env, await viewer(c.env, c.get("userId")));
+    const games = await gamesFor(c.env, await viewer(c));
     return c.json({ asOf: unixNow(), games: games.map((g) => GameSummary.parse(g)) }, 200);
   });
 
   v1.openapi(homeRoute, async (c) => {
-    const home = await homeBase(c.env, c.req.valid("param").slug, await viewer(c.env, c.get("userId")), origin(c));
+    const home = await homeBase(c.env, c.req.valid("param").slug, await viewer(c), origin(c));
     if (!home) return refuse(c, "not_found", "Kith has no game here, or it is not yours to see.");
     return c.json({ asOf: unixNow(), home: HomeBase.parse(home) }, 200);
   });
 
   v1.openapi(publicAgendaRoute, async (c) => {
-    const agenda = await agendaFor(c.env, await viewer(c.env, c.get("userId")), c.req.valid("query").scope ?? "public", new Date());
+    const agenda = await agendaFor(c.env, await viewer(c), c.req.valid("query").scope ?? "public", new Date());
     return c.json(Agenda.parse(agenda), 200);
   });
 

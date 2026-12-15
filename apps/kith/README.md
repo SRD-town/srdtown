@@ -51,7 +51,7 @@ src/
   cron/scheduled.ts   The clock — minute, hourly, daily, nightly
   do/                 Per-guild rate-limit governor; per-session click lock
 scripts/
-  register-commands.ts  Bulk overwrite of the guild command set
+  register-commands.ts  Bulk overwrite of the global command set
   seed-session.ts       SQL for the one hardcoded campaign and its next session
   stack.ts              Status, restack and push for a stacked PR train
 web/                  The site: React 19, TanStack Router + Query, Vite → dist/

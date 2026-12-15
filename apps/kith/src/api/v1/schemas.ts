@@ -49,6 +49,7 @@ export const Circle = z
     timezone: z.string().openapi({ description: "An IANA zone, the circle's clock." }),
     role: CircleRole,
     staging: z.boolean().openapi({ description: "A test circle: everything made in it is a test, kept off the site, Google and the real server." }),
+    connected: z.boolean().openapi({ description: "Whether its Discord server is connected (Kith's bot added there)." }),
   })
   .openapi("Circle");
 
@@ -97,6 +98,9 @@ export const Listing = z
     held: z.boolean().openapi({ description: "Your signup waits until you're let into the server." }),
     invite: z.string().nullable().openapi({ description: "Your invite to the table's server: signed up, let in, and not there yet." }),
     channelUrl: z.string().nullable(),
+    circle: z
+      .object({ id: z.string(), name: z.string() })
+      .openapi({ description: "The circle whose table it is: the group that runs it." }),
   })
   .openapi("Listing");
 

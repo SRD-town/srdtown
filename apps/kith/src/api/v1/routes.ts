@@ -17,7 +17,7 @@ import {
 import { pollOf } from "./polls.ts";
 import { actorOf, answerDates, answerSession } from "./writes.ts";
 import { siteWrites } from "./site-writes.ts";
-import { Id, body, json, origin, refusal, refuse, refused, writeGuard, type V1Env, type Via } from "./http.ts";
+import { Id, body, json, keepAliveOf, origin, refusal, refuse, refused, writeGuard, type V1Env, type Via } from "./http.ts";
 import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
@@ -186,15 +186,6 @@ const pollResponseRoute = createRoute({
   },
 });
 
-/** The request's `waitUntil`, when it has one (a test calling the app directly has none). */
-function keepAliveOf(c: Context<V1Env>): ((work: Promise<unknown>) => void) | undefined {
-  try {
-    const ctx = c.executionCtx;
-    return (work) => ctx.waitUntil(work);
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Who is asking, for one door. kith.town's own reads the sign-in cookie; the

@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@srdtown/ui/react/button";
-import { useCircleOrganisers, useCircles, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
+import { useCircleOrganisers, useCircles, useMakeCircle, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
 import { CircleGames } from "../components/CircleGames.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
@@ -13,21 +13,25 @@ export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
   return { circles: (circles.data ?? []).filter((c) => c.role !== "member"), loaded: !circles.isPending };
 }
 
-/** `/circles`: straight to the one circle you run, or a pick of them. */
+/** `/circles`: straight to the one circle you run, or a pick of them, and a new one (`?new`). */
 export function Circles() {
   const { circles, loaded } = useCirclesIRun();
-  if (circles.length === 1) return <Navigate to="/circles/$id" params={{ id: circles[0]!.id }} replace />;
+  const starting = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("new");
+  const expired = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("connect") === "expired";
+  if (circles.length === 1 && !starting && !expired) return <Navigate to="/circles/$id" params={{ id: circles[0]!.id }} replace />;
   return (
     <main className="page dash-page">
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           <h1>Circles</h1>
-          <p className="muted" style={{ fontSize: 13 }}>
-            The circles you run, and who runs them with you.
-          </p>
         </div>
       </div>
-      {loaded && circles.length === 0 ? <p className="empty">You don't run a circle.</p> : null}
+      {expired ? (
+        <p className="notice error" role="alert">
+          That link to connect a server ran out, or was somebody else's. Start again from the circle's Settings.
+        </p>
+      ) : null}
+      {loaded && circles.length === 0 ? <p className="empty">You don't run a circle yet.</p> : null}
       {circles.length ? (
         <ul className="table-list">
           {circles.map((circle) => (
@@ -40,7 +44,45 @@ export function Circles() {
           ))}
         </ul>
       ) : null}
+      {loaded ? <StartCircle /> : null}
     </main>
+  );
+}
+
+/**
+ * Start a circle: a name now, your Discord server next, from its Settings.
+ * Anybody signed in may; a circle is one server's space, owned by whoever
+ * started it.
+ */
+function StartCircle() {
+  const make = useMakeCircle();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    make.mutate(name.trim(), { onSuccess: (circle) => void navigate({ to: "/circles/$id/settings", params: { id: circle.id } }) });
+  };
+  return (
+    <section className="panel">
+      <div className="panel-head label">
+        <span>Start a circle</span>
+      </div>
+      <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
+        <p className="muted">A circle is your group's space on Kith: one Discord server, its tables and its games. Name it, then connect your server.</p>
+        <div className="row">
+          <input value={name} maxLength={80} placeholder="Your group's name" aria-label="Circle name" onChange={(e) => setName(e.currentTarget.value)} />
+          <SubmitButton variant="primary" disabled={make.isPending || !name.trim()}>
+            Start it
+          </SubmitButton>
+        </div>
+        {make.error ? (
+          <p className="notice error" role="alert">
+            {make.error.message}
+          </p>
+        ) : null}
+      </form>
+    </section>
   );
 }
 
@@ -78,6 +120,8 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : null}
           <h1>{circle?.name ?? "A circle"}</h1>
         </div>
+        {/* Up to five circles each: /circles?new is where another one starts. */}
+        <Button href="/circles?new">Start a circle</Button>
       </div>
       <nav aria-label="Circle" className="table-tabs">
         <Link to="/circles/$id" params={{ id }} activeOptions={{ exact: true }} activeProps={{ "aria-current": "page" }}>

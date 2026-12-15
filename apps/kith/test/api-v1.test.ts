@@ -144,8 +144,8 @@ describe("GET /api/v1/me", () => {
       circles: { id: string; role: string; timezone: string }[];
     };
     expect(me.circles).toEqual([
-      { id: FIRST_CIRCLE_ID, name: expect.any(String), slug: expect.any(String), timezone: "Europe/London", role: "organiser", staging: false },
-      { id: "second", name: "Second", slug: "second", timezone: "America/New_York", role: "owner", staging: false },
+      { id: FIRST_CIRCLE_ID, name: expect.any(String), slug: expect.any(String), timezone: "Europe/London", role: "organiser", staging: false, connected: true },
+      { id: "second", name: "Second", slug: "second", timezone: "America/New_York", role: "owner", staging: false, connected: false },
     ]);
   });
 
@@ -200,9 +200,11 @@ describe("GET /api/v1/openapi.json", () => {
       "/campaigns/{id}/signup",
       "/campaigns/{id}/transition",
       "/campaigns/{id}/words",
+      "/circles",
       "/circles/{id}",
       "/circles/{id}/campaigns",
       "/circles/{id}/changes",
+      "/circles/{id}/connect",
       "/circles/{id}/door",
       "/circles/{id}/games",
       "/circles/{id}/games/{gameId}",
