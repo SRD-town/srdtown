@@ -203,10 +203,10 @@ describe('the callback', () => {
 
     // A kit session, and no Discord token kept to act as them later.
     expect(await signIns('1001')).toBe(1)
-    const tables = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'discord_tokens'"
-    ).all()
-    expect(tables.results).toEqual([])
+    const tokens = await env.DB.prepare('SELECT count(*) AS n FROM discord_tokens').first<{
+      n: number
+    }>()
+    expect(tokens?.n).toBe(0)
     // The names are a cache, refreshed by every sighting.
     expect(await db(env).select().from(schema.users).get()).toMatchObject({
       discordId: '1001',

@@ -1,10 +1,11 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { ASK_JOB, postAsk } from '../src/hub/server-door.ts'
 import { isMemberOf } from '../src/hub/membership.ts'
@@ -56,7 +57,7 @@ function testEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(testEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId)}`
 }
 
 async function call(method: string, path: string, cookie?: string, body?: unknown) {

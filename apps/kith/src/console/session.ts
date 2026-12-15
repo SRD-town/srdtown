@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
+  discordAvatar,
   closeSession,
   openSession,
   readSession,
@@ -59,9 +60,12 @@ export async function sessionFrom(
 }
 
 /**
- * The person an old signed cookie names, if it still stands: unexpired, ours,
- * and no older than the person's row. Deleting your data drops the row, and a
- * later visit makes a new one, so a cookie from before the deletion stays dead.
+ * The person an old signed cookie names, if it still stands as it did before
+ * the kit: unexpired, ours, and no older than the person's row (deleting your
+ * data drops the row, and a later visit makes a new one, so a cookie from
+ * before the deletion stays dead). One begun on Discord's authorize page
+ * stood only while Kith still held its token pair, which a revoked grant or a
+ * refused refresh deleted, so it still needs that row.
  */
 async function legacyUser(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const claim = await readSessionClaim(env, raw, now)
@@ -71,7 +75,14 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
     .from(schema.users)
     .where(eq(schema.users.discordId, claim.userId))
     .get()
-  return known && known.createdAt <= claim.issuedAt ? claim.userId : undefined
+  if (!known || known.createdAt > claim.issuedAt) return undefined
+  if (claim.via === 'discord') return claim.userId
+  const pair = await db(env)
+    .select({ userId: schema.discordTokens.userId })
+    .from(schema.discordTokens)
+    .where(eq(schema.discordTokens.userId, claim.userId))
+    .get()
+  return pair ? claim.userId : undefined
 }
 
 /**
@@ -98,9 +109,15 @@ export async function openKithSession(env: Env, userId: string, now: Date): Prom
         accountId,
         discordId: userId,
         name: who?.globalName ?? who?.username ?? null,
-        avatarUrl: who?.avatar
-          ? `https://cdn.discordapp.com/avatars/${userId}/${who.avatar}.png`
-          : null,
+        // Discord's own picture, or the default it draws (which needs a real, numeric id).
+        avatarUrl:
+          who?.avatar || /^\d+$/.test(userId)
+            ? discordAvatar({
+                id: userId,
+                username: who?.username ?? '',
+                avatar: who?.avatar ?? null
+              })
+            : null,
         email: null
       },
       at,
@@ -121,7 +138,10 @@ export async function openKithSession(env: Env, userId: string, now: Date): Prom
   return openSession(sql, accountId, at, SIGN_IN_TABLES)
 }
 
-/** Signing out: the kit session the cookie names is closed. An old cookie has none. */
+/**
+ * The kit session the cookie names is closed: signing out, and signing in
+ * again over it (as the kit's own sign-in does). An old cookie has none.
+ */
 export async function endSession(env: Env, cookieHeader: string | undefined): Promise<void> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (raw && KIT_TOKEN.test(raw)) await closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
@@ -136,14 +156,34 @@ export async function endSession(env: Env, cookieHeader: string | undefined): Pr
 export async function swapOrRenew(
   env: Env,
   cookieHeader: string | undefined,
-  now: Date
+  now: Date,
+  renew: boolean
 ): Promise<string | undefined> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return undefined
   if (KIT_TOKEN.test(raw)) {
+    if (!renew) return undefined
     const found = await readSession(sqlOf(env), raw, now.getTime(), true, SIGN_IN_TABLES)
     return found?.renewed ? kitSessionCookie(raw) : undefined
   }
-  const userId = await legacyUser(env, raw, now)
-  return userId ? kitSessionCookie(await openKithSession(env, userId, now)) : undefined
+  return (await (swapping.get(raw) ?? swap(env, raw, now))) ?? undefined
+}
+
+/**
+ * One swap per old cookie at a time, per isolate: the dashboard asks for
+ * several things at once, and each would otherwise open a session of its own
+ * that the browser then drops (it keeps the last cookie set).
+ */
+const swapping = new Map<string, Promise<string | undefined>>()
+
+function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
+  const work = (async () => {
+    const userId = await legacyUser(env, raw, now)
+    if (!userId) return undefined
+    // The pair stays until `discord_tokens` is dropped: another request in
+    // flight with this cookie may still be reading it.
+    return kitSessionCookie(await openKithSession(env, userId, now))
+  })().finally(() => swapping.delete(raw))
+  swapping.set(raw, work)
+  return work
 }

@@ -1,3 +1,4 @@
+import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { SITE_COPY } from '../src/site-copy.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -36,7 +37,7 @@ function hubEnv() {
 }
 
 async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await issueSession(hubEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(hubEnv(), userId)}`
 }
 
 function call(method: string, path: string, cookie?: string, body?: unknown) {

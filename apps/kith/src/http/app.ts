@@ -103,8 +103,10 @@ export function createApp() {
     // carry somebody's session to the next caller.
     if (/\bpublic\b/.test(c.res.headers.get('cache-control') ?? '')) return
     // Only a session that still stands is renewed or swapped: never one that a
-    // deletion has ended.
-    const fresh = await swapOrRenew(c.env, c.req.header('cookie'), new Date())
+    // deletion has ended. A kit session is renewed only on `/me`, which the
+    // dashboard asks on every load, so no other call pays the read.
+    const renew = c.req.method === 'GET' && c.req.path === '/api/v1/me'
+    const fresh = await swapOrRenew(c.env, c.req.header('cookie'), new Date(), renew)
     if (!fresh) return
     // Asset responses come straight from ASSETS.fetch, whose headers are
     // immutable; a copy takes the cookie.
@@ -282,6 +284,7 @@ export function createApp() {
       new Date()
     )
     if (!userId) return c.html(loginLinkPage(undefined), 400)
+    await endSession(c.env, c.req.header('cookie'))
     c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, userId, new Date())))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
     const who = await getUser(c.env, userId)
@@ -346,6 +349,7 @@ export function createApp() {
       }
 
       c.header('set-cookie', clear(STATE_COOKIE))
+      await endSession(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, user.id, new Date())), {
         append: true
       })

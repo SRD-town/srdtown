@@ -8,7 +8,7 @@ import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { SIGN_IN_TABLES, sessionFrom } from '../src/console/session.ts'
-import { issueSession } from '../src/console/cookies.ts'
+import { issueLoginToken, issueSession } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 
@@ -90,6 +90,7 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
+  await env.DB.prepare('DELETE FROM discord_tokens').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
@@ -197,6 +198,11 @@ describe('the session', () => {
     // Written a moment after the person's row, as every real one was.
     const later = new Date(Date.now() + 5_000)
     const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', later)}`
+    // Begun on Discord's authorize page: it stood on Kith's token pair.
+    expect(await sessionFrom(consoleEnv(), old, later)).toBeUndefined()
+    await env.DB.prepare(
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
+    ).run()
     expect(await sessionFrom(consoleEnv(), old, later)).toEqual({ userId: '1001' })
 
     const res = await api('/healthz', old)
@@ -223,13 +229,50 @@ describe('the session', () => {
   it('renews a kit session in its second half, and leaves a fresh one alone', async () => {
     await seedUser('1001')
     const fresh = await cookieFor('1001')
-    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toBeNull()
+    expect((await api('/api/v1/me', fresh)).headers.get('set-cookie')).toBeNull()
     await env.DB.prepare(`UPDATE ${SIGN_IN_TABLES.sessions} SET expires_at = ?`)
       .bind(Date.now() + 86_400_000)
       .run()
-    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toContain(
+    // Only `/me` renews: other calls never pay the read.
+    expect((await api('/healthz', fresh)).headers.get('set-cookie')).toBeNull()
+    expect((await api('/api/v1/me', fresh)).headers.get('set-cookie')).toContain(
       fresh.slice(fresh.indexOf('=') + 1)
     )
+  })
+
+  it('swaps one old cookie once, however many requests carry it at once', async () => {
+    await seedUser('1001')
+    await env.DB.prepare(
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
+    ).run()
+    const later = new Date(Date.now() + 5_000)
+    const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', later)}`
+    const sets = await Promise.all(
+      [1, 2, 3].map(async () => (await api('/healthz', old)).headers.get('set-cookie'))
+    )
+    expect(new Set(sets).size).toBe(1)
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
+  })
+
+  it('signing in again ends the session the browser held', async () => {
+    await seedUser('1001')
+    const before = await cookieFor('1001')
+    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
+    const res = await app.fetch(
+      new Request('https://kith.test/console/login/discord', {
+        method: 'POST',
+        headers: {
+          cookie: before,
+          origin: 'https://kith.test',
+          'content-type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({ t: token })
+      }),
+      consoleEnv()
+    )
+    expect(res.status).toBe(303)
+    expect(await sessionFrom(consoleEnv(), before, new Date())).toBeUndefined()
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
   })
 
   it('signing out ends the kit session, not only the cookie', async () => {

@@ -910,6 +910,23 @@ export const auditLog = sqliteTable(
  * Kith keeps no Discord token: the code's access token is used once, to ask
  * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
  */
+/**
+ * Retired: the Discord token pair Kith kept before it moved onto the kit's
+ * sign-in. Nothing writes it now. A cookie from before that move still needs
+ * its row to be swapped for a kit session (`src/console/session.ts`), which
+ * deletes the row; the table is dropped in a later release, once the Worker
+ * that read it is gone.
+ */
+export const discordTokens = sqliteTable('discord_tokens', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.discordId, { onDelete: 'cascade' }),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  updatedAt: integer('updated_at').notNull().default(now)
+})
+
 export const signInAccounts = sqliteTable('sign_in_accounts', {
   accountId: text('account_id').primaryKey(),
   discordId: text('discord_id').unique(),
