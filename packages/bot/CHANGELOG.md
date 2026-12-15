@@ -1,5 +1,13 @@
 # @srdtown/bot
 
+## 2.1.0
+
+### Minor Changes
+
+- [#181](https://github.com/kith-town/kith-town/pull/181) [`e973451`](https://github.com/kith-town/kith-town/commit/e973451356d0a32cb29ff93901b5003e92427d9b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/bot/credit` (and `kithtown/bot/credit`): the bot footer and credits (`botFooter`, `sourceField`, `ROLLS_BY_RANDSUM`, `JRVS_WORKS`, the deprecated `familyCredit` and `CreditOptions`) on their own, with no import of `@randsum/discord`. A site's web code, or a workerd test, can build a card's footer without loading Discord's builders, which fail to load in workerd.
+
+- [#176](https://github.com/kith-town/kith-town/pull/176) [`8026591`](https://github.com/kith-town/kith-town/commit/8026591c58a2658d960b6b6c223c7a5a2ac76409) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `stopSignWords(game)` and `stopSignContent(game)`: the stop sign's words in Discord, the same on every bot (who pressed it is never said, nor why). Also at `@kithtown/bot/stop-sign` (`kithtown/bot/stop-sign`), with no Discord library behind it. Kith's own alert now uses them.
+
 ## 2.0.0
 
 ### Major Changes
