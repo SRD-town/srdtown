@@ -215,6 +215,24 @@ describe('a kept entry', () => {
   })
 })
 
+describe('removed and extra markers', () => {
+  test('a removed binary leaves the manifest; markers past the last page are named', () => {
+    const root = repo({ ...LANTERN, 'extracted/Lantern Hollow 1.2.txt': marked(5) })
+    writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
+    rmSync(join(root, 'superseded/Lantern Hollow 1.1.pdf'))
+    rmSync(join(root, 'superseded/extracted/Lantern Hollow 1.1.txt'))
+    const config = { ...CONFIG, removed: ['superseded/Lantern Hollow 1.1.pdf'] }
+    const built = buildManifest(root, config, READER)
+    expect(built.entries.map(entry => entry.path)).not.toContain(
+      'superseded/Lantern Hollow 1.1.pdf'
+    )
+    expect(manifestProblems(root, config, built)).toEqual([
+      'manifest.json is stale',
+      'extracted/Lantern Hollow 1.2.txt has 5 page markers; its PDF has 3 pages'
+    ])
+  })
+})
+
 describe('two books of one name', () => {
   test('sharing a contents page are named', () => {
     const both: ManifestConfig = {

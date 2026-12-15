@@ -72,6 +72,12 @@ export interface ManifestConfig {
   readonly tocDir?: string
   /** What to run when a required layer is missing, shown with the problem. */
   readonly extractHint?: string
+  /**
+   * Binaries gone for good (from the repo and from wherever they were kept): their committed
+   * entries are dropped instead of kept. A binary moved to another path drops on its own once
+   * it is on disk there.
+   */
+  readonly removed?: readonly string[]
 }
 
 /** One file of the manifest. */
@@ -242,6 +248,9 @@ export function readManifestConfig(root: string): ManifestConfig {
     config.areas.every(area => typeof area?.dir === 'string' && typeof area?.kind === 'string')
   if (typeof config.about !== 'string' || !areasOk)
     throw new Error(`${path} needs an "about" string and "areas", each with a "dir" and a "kind"`)
+  const dirs = (config.areas ?? []).map(area => folder(area.dir))
+  const shared = dirs.find((dir, at) => dirs.indexOf(dir) !== at)
+  if (shared !== undefined) throw new Error(`${path}: two areas share the folder ${shared}`)
   return config as ManifestConfig
 }
 
@@ -249,8 +258,17 @@ export function readManifestConfig(root: string): ManifestConfig {
 function committed(root: string): Map<string, ManifestEntry> {
   const path = join(root, MANIFEST_FILE)
   if (!existsSync(path)) return new Map()
-  const { files } = JSON.parse(readFileSync(path, 'utf8')) as { files: ManifestEntry[] }
-  return new Map(files.map(entry => [entry.path, entry]))
+  let files: unknown
+  try {
+    files = (JSON.parse(readFileSync(path, 'utf8')) as { files?: unknown }).files
+  } catch (caught) {
+    throw new Error(
+      `${MANIFEST_FILE} is not JSON (a merge conflict?): fix it by hand first, or its kept entries are lost. ${caught instanceof Error ? caught.message : ''}`
+    )
+  }
+  return new Map(
+    (Array.isArray(files) ? (files as ManifestEntry[]) : []).map(entry => [entry.path, entry])
+  )
 }
 
 /** The sources file's extra fields, by path. */
@@ -288,13 +306,12 @@ export function buildManifest(
   const tocDir = config.tocDir ?? 'extracted/toc'
   const editionPattern = config.edition ? new RegExp(config.edition) : undefined
   // Every binary on disk, by content: a committed entry whose binary sits at another path moved.
-  const onDisk = new Set(
-    config.areas.flatMap(area =>
-      filesIn(root, area.dir, extensionPattern(area)).map(file =>
-        sha256(join(root, area.dir, file))
-      )
-    )
-  )
+  const hashes = new Map<string, string>()
+  for (const area of config.areas)
+    for (const file of filesIn(root, area.dir, extensionPattern(area)))
+      hashes.set(repoPath(area.dir, file), sha256(join(root, area.dir, file)))
+  const onDisk = new Set(hashes.values())
+  const removed = new Set((config.removed ?? []).map(path => posix.normalize(path)))
   for (const area of config.areas) {
     const pattern = extensionPattern(area)
     const dir = folder(area.dir)
@@ -309,14 +326,14 @@ export function buildManifest(
       const isPdf = /\.pdf$/i.test(file)
       const edition = editionPattern?.exec(name)?.[1]
       const kept = existsSync(abs) ? undefined : before.get(path)
-      if (!existsSync(abs) && (!kept || onDisk.has(kept.sha256))) continue
+      if (!existsSync(abs) && (!kept || onDisk.has(kept.sha256) || removed.has(path))) continue
       const entry: Record<string, unknown> = {
         path,
         kind: area.kind,
         current: area.current ?? true,
         ...(edition ? { edition } : {}),
         bytes: kept ? kept.bytes : statSync(abs).size,
-        sha256: kept ? kept.sha256 : sha256(abs)
+        sha256: kept ? kept.sha256 : (hashes.get(path) ?? sha256(abs))
       }
       if (isPdf) {
         const pages = kept ? kept.pages : pdf.pages(abs)
@@ -343,7 +360,8 @@ export function buildManifest(
       entries.push({ ...entry, ...sources.get(path) } as ManifestEntry)
     }
   }
-  for (const [path, note] of Object.entries(config.transcripts ?? {})) {
+  for (const [written, note] of Object.entries(config.transcripts ?? {})) {
+    const path = posix.normalize(written)
     const abs = join(root, path)
     if (!existsSync(abs)) continue
     entries.push({
@@ -403,7 +421,7 @@ export function manifestProblems(
       if (first) out.push(`${entry.path} and ${first} both use ${path}: rename one`)
       else claimed.set(path, entry.path)
     }
-  for (const path of Object.keys(config.transcripts ?? {}))
+  for (const path of Object.keys(config.transcripts ?? {}).map(written => posix.normalize(written)))
     if (!existsSync(join(root, path)))
       out.push(`${path} is missing (a transcript in ${MANIFEST_CONFIG})`)
 
@@ -426,8 +444,9 @@ export function manifestProblems(
         continue
       }
       const got = markers(abs)
-      const wrong = Array.from({ length: Math.max(got.length, entry.pages) }, (_, i) => i).find(
-        i => got[i] !== i + 1
+      const pages = entry.pages
+      const wrong = Array.from({ length: Math.max(got.length, pages) }, (_, i) => i).find(
+        i => i >= pages || got[i] !== i + 1
       )
       if (wrong !== undefined)
         out.push(
