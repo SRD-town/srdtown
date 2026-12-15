@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.2.0
+
+### Minor Changes
+
+- [#185](https://github.com/kith-town/kith-town/pull/185) [`4209e68`](https://github.com/kith-town/kith-town/commit/4209e680176900502377c6c114e8df5e723c5824) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `managedTable` now carries the campaign's Discord channel (`channel`, parsed by the new `kithChannel`) and its last `MANAGED_RECENT` sessions with their recaps (`recent`), so a linked game site can bind the channel and show what happened last time.
+
 ## 2.1.0
 
 ### Minor Changes
