@@ -94,3 +94,16 @@ export function renderHead(tags: readonly HeadTag[]): string {
     })
     .join('\n')
 }
+
+/**
+ * A page's Discord Component Embed as its `<script id="discord:component-embed">`:
+ * the card Discord draws when the page's link is pasted. `json` is
+ * `componentEmbedJson(...)` from `kithtown/bot/components`, checked against
+ * its budget there (`fitsComponentEmbed`). Each `<` is written as the JSON
+ * escape `\u003c`, so a name can't end the element; anything that is not
+ * JSON is refused.
+ */
+export function componentEmbedScript(json: string): string {
+  JSON.parse(json)
+  return `<script id="discord:component-embed" type="application/json">${json.replace(/</g, '\\u003c')}</script>`
+}

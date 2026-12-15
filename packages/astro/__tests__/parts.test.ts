@@ -33,7 +33,7 @@ import kithtown, {
   sitemapUrls
 } from '../src'
 import { collectFiles, filePathProblems, reusable, writeFiles, writePreviews } from '../src/files'
-import { headTags, renderHead } from '../src/head'
+import { componentEmbedScript, headTags, renderHead } from '../src/head'
 import { game } from './game'
 
 const page = (route: string, body: string, head = '<title>A page</title>'): BuiltPage => ({
@@ -303,6 +303,13 @@ describe('redirects', () => {
 })
 
 describe('page heads', () => {
+  test('a Component Embed is its script, every `<` escaped, JSON only', () => {
+    expect(componentEmbedScript('{"component":{"content":"</script>"}}')).toBe(
+      '<script id="discord:component-embed" type="application/json">{"component":{"content":"\\u003c/script>"}}</script>'
+    )
+    expect(() => componentEmbedScript('not json')).toThrow()
+  })
+
   test('tags for a page, with absolute URLs and escaped values', () => {
     const html = renderHead(
       headTags({

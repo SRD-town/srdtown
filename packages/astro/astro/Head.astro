@@ -2,9 +2,13 @@
 /**
  * A page's head tags (title, description, canonical, link preview). Put it
  * inside <head>: <Head title="Fireball" site={Astro.site!.origin} path={Astro.url.pathname} />
+ * `componentEmbed` adds the card Discord draws for the page's link
+ * (`componentEmbedJson` from `kithtown/bot/components`).
  */
-import { headTags, type PageHead, renderHead } from '@kithtown/astro/head'
+import { componentEmbedScript, headTags, type PageHead, renderHead } from '@kithtown/astro/head'
 
-type Props = PageHead
+type Props = PageHead & { componentEmbed?: string | undefined }
+const { componentEmbed, ...head } = Astro.props
 ---
-<Fragment set:html={renderHead(headTags(Astro.props))} />
+<Fragment set:html={renderHead(headTags(head))} />
+{componentEmbed && <Fragment set:html={componentEmbedScript(componentEmbed)} />}
