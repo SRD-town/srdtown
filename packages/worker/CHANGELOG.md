@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 1.4.0
+
+### Minor Changes
+
+- [#156](https://github.com/SRD-town/srdtown/pull/156) [`407a99e`](https://github.com/SRD-town/srdtown/commit/407a99ec83bab45ce1c709fe55f8211e03938866) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `wranglerProblems` takes `{ traces: true }` to also require `observability.traces`, so a slow request can be followed. Without it the result is unchanged.
+
 ## 1.3.0
 
 ### Patch Changes

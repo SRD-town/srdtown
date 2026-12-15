@@ -1,5 +1,11 @@
 # @srdtown/bot
 
+## 1.4.0
+
+### Minor Changes
+
+- [#157](https://github.com/SRD-town/srdtown/pull/157) [`ad9c377`](https://github.com/SRD-town/srdtown/commit/ad9c377d8c94d5f2c51c08e161f1e28c8a3a8279) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `botFooter(site)` and `sourceField(citation)`: a bot card ends on "salvageunion.io || Rolls by Randsum", the site that summoned it, with the rules source in its own field above. `familyCredit` is deprecated.
+
 ## 1.3.0
 
 ### Minor Changes
