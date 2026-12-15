@@ -1,7 +1,7 @@
 import { defineConfig } from 'bunup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/stop-sign.ts'],
+  entry: ['src/index.ts', 'src/stop-sign.ts', 'src/credit.ts'],
   sourceBase: './src',
   format: ['esm'],
   dts: true,
