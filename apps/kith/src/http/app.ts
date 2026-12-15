@@ -367,10 +367,14 @@ export function createApp() {
       }
 
       c.header('set-cookie', clear(STATE_COOKIE))
+      const opened = await stillHeld(
+        c.env,
+        user.id,
+        await openKithSession(c.env, user.id, new Date())
+      )
+      if (!opened) throw new Error('the person was deleted while signing in')
       await closeEarlier(c.env, c.req.header('cookie'))
-      c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, user.id, new Date())), {
-        append: true
-      })
+      c.header('set-cookie', kitSessionCookie(opened), { append: true })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)

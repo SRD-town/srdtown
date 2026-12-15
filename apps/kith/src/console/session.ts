@@ -187,7 +187,14 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
   const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
-  return token ? kitSessionCookie(token) : undefined
+  if (!token) return undefined
+  // A pair the Worker before this one wrote while the release went out is
+  // blanked too (migration 0042 blanked the rest); the row stays for now.
+  await db(env)
+    .update(schema.discordTokens)
+    .set({ accessToken: '', refreshToken: '' })
+    .where(eq(schema.discordTokens.userId, userId))
+  return kitSessionCookie(token)
 }
 
 /**

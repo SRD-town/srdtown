@@ -214,6 +214,10 @@ describe('the session', () => {
       userId: '1001'
     })
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
+    // Kith keeps no Discord token: the pair the old cookie stood on is blanked.
+    expect(
+      await env.DB.prepare('SELECT access_token, refresh_token FROM discord_tokens').first()
+    ).toEqual({ access_token: '', refresh_token: '' })
   })
 
   it('never swaps an old cookie from before the person deleted their data', async () => {
