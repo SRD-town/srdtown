@@ -15,7 +15,6 @@ export function NotFound() {
   )
 }
 
-/** Anything a page throws while drawing itself, rather than a blank screen. */
 /**
  * What a page shows when it throws while loading or rendering. The router
  * catches that error, so the window never hears it: it is reported here.
