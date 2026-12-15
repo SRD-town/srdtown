@@ -53,7 +53,7 @@
         <li><strong>Suggestions you leave with your name on them.</strong> One you leave anonymously is stored with no name and only the day it was left, so Kith can't tell anybody, the organiser included, who wrote it.</li>
         <li><strong>Which servers it has seen you in</strong>, to the day: a server where you used a command or a button, so your dashboard knows where to ask whether you run things.</li>
         <li><strong>Whether Kith can DM you.</strong> Discord only reveals this by refusing, so Kith records the refusal and uses the channel instead.</li>
-        <li><strong>Errors your browser hits on Kith's pages</strong>: the error, the page's address without anything after a <code>?</code> or <code>#</code>, and your browser's name, kept in Cloudflare's logs so the bug can be fixed. Never what you typed, and not in the database.</li>
+        <li><strong>Errors your browser hits on Kith's pages</strong>: the error's message and where in Kith's code it happened, the page's address without anything after a <code>?</code> or <code>#</code>, and your browser's user-agent (its name, version and system), kept in Cloudflare's logs so the bug can be fixed, not in the database. An error's message can quote what a page was handling when it broke.</li>
       </ul>
 
       <h2>What it does not store</h2>

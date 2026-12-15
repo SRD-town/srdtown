@@ -29,7 +29,8 @@ export interface Env {
   EMAIL?: SendEmail
   /**
    * At most 30 browser error reports a minute per address (`ratelimits` in
-   * wrangler.jsonc). Optional: without it (tests, local dev) every report is read.
+   * wrangler.jsonc). Bound in tests and `wrangler dev` too, where every request
+   * shares one address: a test posts fewer than 30.
    */
   ERROR_REPORT_LIMIT?: RateLimit
 

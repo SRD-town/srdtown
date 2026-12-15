@@ -1,5 +1,7 @@
-import { Link } from '@tanstack/react-router'
+import { type ErrorComponentProps, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { captureException } from '../observability.ts'
 
 export function NotFound() {
   return (
@@ -14,7 +16,12 @@ export function NotFound() {
 }
 
 /** Anything a page throws while drawing itself, rather than a blank screen. */
-export function Broken() {
+/**
+ * What a page shows when it throws while loading or rendering. The router
+ * catches that error, so the window never hears it: it is reported here.
+ */
+export function Broken({ error }: ErrorComponentProps) {
+  useEffect(() => captureException(error), [error])
   return (
     <main className="page">
       <h1>Something went wrong</h1>

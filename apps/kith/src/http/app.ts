@@ -87,7 +87,14 @@ export function createApp() {
   app.use('*', async (c, next) => {
     await next()
     const raw = readCookie(c.req.header('cookie'), SESSION_COOKIE)
-    if (!raw || c.req.path.startsWith('/ics/') || c.req.path.startsWith('/media/')) return
+    if (
+      !raw ||
+      c.req.path.startsWith('/ics/') ||
+      c.req.path.startsWith('/media/') ||
+      // A background error report is no visit, and must stay cheap.
+      c.req.path === ERROR_REPORT_PATH
+    )
+      return
     if ((c.res.headers.get('set-cookie') ?? '').includes(`${SESSION_COOKIE}=`)) return
     // A response any cache may keep (the public campaign directory) must never
     // carry somebody's session to the next caller.
