@@ -601,9 +601,11 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) { padding-bottom: calc(
  */
 /* No scrolling a page does not need (Jrvs): the app is at least one screen tall
    and the footer sits at its foot on a short page, below the content on a long
-   one, in the flow, never fixed. Every child keeps the full width it had as a block. */
+   one, in the flow, never fixed. Every child in the flow keeps the full width it had
+   as a block. Out of the flow, the stop sign and dialogs size to themselves: a
+   full-width stop sign ran off the left edge of the screen and hid its octagon. */
 #root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-#root > * { width: 100%; flex-shrink: 0; }
+#root > :not(.stop-sign, dialog) { width: 100%; flex-shrink: 0; }
 #root > st-footer.site-footer { margin-top: auto; }
 st-footer.site-footer { --st-sunken: var(--panel); --st-line: var(--deep); --st-footer-width: 1084px; --st-tap: 52px; }
 st-footer.site-footer::part(footer) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 22px; padding-block: 0; }
