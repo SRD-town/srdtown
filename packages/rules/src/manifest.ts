@@ -117,7 +117,12 @@ function run(cmd: string, args: readonly string[]): string {
 
 /** poppler's `pdfinfo` and `pdftohtml`. */
 export const POPPLER: PdfReader = {
-  pages: path => Number(run('pdfinfo', [path]).match(/^Pages:\s+(\d+)/m)?.[1]),
+  pages: path => {
+    const pages = Number(run('pdfinfo', [path]).match(/^Pages:\s+(\d+)/m)?.[1])
+    if (!Number.isInteger(pages) || pages < 1)
+      throw new Error(`pdfinfo gave no page count for ${path}`)
+    return pages
+  },
   outline: path => parseOutline(run('pdftohtml', ['-q', '-xml', '-i', '-l', '1', '-stdout', path]))
 }
 
@@ -130,10 +135,12 @@ const ENTITIES: Readonly<Record<string, string>> = {
 }
 
 function decode(text: string): string {
+  // Tags first: an escaped `&lt;Burn&gt;` is a title's text, not a tag.
   return text
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCodePoint(Number.parseInt(n, 16)))
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
     .replace(/&(\w+);/g, (whole, name: string) => ENTITIES[name] ?? whole)
-    .replace(/<[^>]+>/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -197,7 +204,12 @@ function informative(items: readonly OutlineItem[]): boolean {
   return titles.some(title => title && !/^(page \d+|untitled)$/i.test(title))
 }
 
-const byName = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true })
+// A fixed locale, so every machine writes the same order.
+const COLLATOR = new Intl.Collator('en', { numeric: true })
+const byName = (a: string, b: string): number => COLLATOR.compare(a, b)
+
+/** A folder as the manifest's paths name it: forward slashes, no `./`, no trailing `/`. */
+const folder = (dir: string): string => posix.normalize(dir).replace(/(.)\/+$/, '$1')
 
 /** The files directly in `dir` (relative to `root`) whose names match. */
 function filesIn(root: string, dir: string, pattern: RegExp): string[] {
@@ -264,42 +276,50 @@ export function buildManifest(
   const sources = sourcesOf(root, config)
   const tocDir = config.tocDir ?? 'extracted/toc'
   const editionPattern = config.edition ? new RegExp(config.edition) : undefined
+  // Every binary on disk, by name: a committed entry whose binary now sits in another area moved.
+  const onDisk = new Set(
+    config.areas.flatMap(area =>
+      filesIn(root, area.dir, extensionPattern(area)).map(file => repoPath(area.dir, file))
+    )
+  )
+  const movedNames = new Set([...onDisk].map(path => basename(path)))
   for (const area of config.areas) {
     const pattern = extensionPattern(area)
-    const names = new Set(filesIn(root, area.dir, pattern))
-    // A binary kept elsewhere is still listed: its committed entry stands for it.
+    const dir = folder(area.dir)
+    const names = new Set(filesIn(root, dir, pattern))
+    // A binary kept elsewhere (a bucket) is still listed: its committed entry stands for it.
     for (const entry of before.values())
-      if (dirname(entry.path) === posix.normalize(area.dir) && pattern.test(entry.path))
-        names.add(basename(entry.path))
+      if (dirname(entry.path) === dir && pattern.test(entry.path)) names.add(basename(entry.path))
     for (const file of [...names].sort(byName)) {
-      const path = repoPath(area.dir, file)
+      const path = repoPath(dir, file)
       const abs = join(root, path)
-      const kept = before.get(path)
-      if (!existsSync(abs)) {
-        if (!kept) continue
-        entries.push(kept)
-        if (kept.toc && existsSync(join(root, kept.toc)))
-          tocs.set(kept.toc, readFileSync(join(root, kept.toc), 'utf8'))
-        continue
-      }
       const name = file.replace(/\.[^.]+$/, '')
       const isPdf = /\.pdf$/i.test(file)
       const edition = editionPattern?.exec(name)?.[1]
+      const kept = existsSync(abs) ? undefined : before.get(path)
+      if (!existsSync(abs) && (!kept || movedNames.has(file))) continue
       const entry: Record<string, unknown> = {
         path,
         kind: area.kind,
         current: area.current ?? true,
         ...(edition ? { edition } : {}),
-        bytes: statSync(abs).size,
-        sha256: sha256(abs)
+        bytes: kept ? kept.bytes : statSync(abs).size,
+        sha256: kept ? kept.sha256 : sha256(abs)
       }
       if (isPdf) {
-        entry.pages = pdf.pages(abs)
+        const pages = kept ? kept.pages : pdf.pages(abs)
+        if (pages !== undefined) entry.pages = pages
         const text = area.text && repoPath(area.text, `${name}.txt`)
         if (text && existsSync(join(root, text))) entry.text = text
         const raw = area.raw && repoPath(area.raw, `${name}.txt`)
         if (raw && existsSync(join(root, raw))) entry.raw = raw
-        if (area.toc) {
+        if (kept) {
+          // Only the repo still holds a kept book's contents page; one that is gone stays gone.
+          if (area.toc && kept.toc && existsSync(join(root, kept.toc))) {
+            entry.toc = kept.toc
+            tocs.set(kept.toc, readFileSync(join(root, kept.toc), 'utf8'))
+          }
+        } else if (area.toc) {
           const items = pdf.outline(abs)
           if (informative(items)) {
             const toc = repoPath(tocDir, `${name}.md`)
@@ -357,12 +377,12 @@ export function manifestProblems(
   for (const file of filesIn(root, tocDir, /\.md$/))
     if (!tocs.has(repoPath(tocDir, file)))
       out.push(`${repoPath(tocDir, file)} has no book behind it`)
-  // A book kept elsewhere names its contents page, which only the repo still holds.
-  for (const entry of entries)
-    if (entry.toc && !tocs.has(entry.toc)) out.push(`${entry.toc} is missing`)
+  for (const path of Object.keys(config.transcripts ?? {}))
+    if (!existsSync(join(root, path)))
+      out.push(`${path} is missing (a transcript in ${MANIFEST_CONFIG})`)
 
   const areaOf = new Map<string, ManifestArea>()
-  for (const area of config.areas) areaOf.set(posix.normalize(area.dir), area)
+  for (const area of config.areas) areaOf.set(folder(area.dir), area)
   const hint = config.extractHint ? ` (${config.extractHint})` : ''
   const texts = new Set<string>()
   for (const entry of entries) {
@@ -380,10 +400,14 @@ export function manifestProblems(
         continue
       }
       const got = markers(abs)
-      const want = Array.from({ length: entry.pages }, (_, i) => i + 1)
-      if (got.join() !== want.join())
+      const wrong = Array.from({ length: Math.max(got.length, entry.pages) }, (_, i) => i).find(
+        i => got[i] !== i + 1
+      )
+      if (wrong !== undefined)
         out.push(
-          `${layer} has page markers ${got.length ? `1..${got.length}` : 'none'}; its PDF has ${entry.pages} pages`
+          got.length === 0
+            ? `${layer} has no page markers; its PDF has ${entry.pages} pages`
+            : `${layer}'s page marker ${wrong + 1} is ${got[wrong] === undefined ? 'missing' : `page ${got[wrong]}`}; its PDF has ${entry.pages} pages`
         )
     }
   }

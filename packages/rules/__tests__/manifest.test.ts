@@ -146,20 +146,63 @@ describe('manifestProblems', () => {
     expect(manifestProblems(root, CONFIG, buildManifest(root, CONFIG, READER))).toEqual([
       'manifest.json is stale',
       'extracted/toc/Gone.md has no book behind it',
-      'extracted/raw/Lantern Hollow 1.2.txt has page markers 1..2; its PDF has 3 pages',
+      "extracted/raw/Lantern Hollow 1.2.txt's page marker 3 is missing; its PDF has 3 pages",
       'superseded/Lantern Hollow 1.1.pdf has no text layer (run the extractor)',
       "extracted/Stray.txt has no PDF behind it (a transcript goes in manifest.config.json's transcripts)"
     ])
   })
 
-  test('names a contents page that a kept entry points at but the repo lost', () => {
+  test('drops the contents page a kept book lost, and names a missing transcript', () => {
     const root = repo(LANTERN)
     writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
     rmSync(join(root, 'Lantern Hollow 1.2.pdf'))
     rmSync(join(root, 'extracted/toc/Lantern Hollow 1.2.md'))
-    expect(manifestProblems(root, CONFIG, buildManifest(root, CONFIG, READER))).toEqual([
-      'extracted/toc/Lantern Hollow 1.2.md is missing'
+    rmSync(join(root, 'extracted/Keeper Errata.txt'))
+    const built = buildManifest(root, CONFIG, READER)
+    expect(built.entries[0]).not.toHaveProperty('toc')
+    expect(manifestProblems(root, CONFIG, built)).toEqual([
+      'manifest.json is stale',
+      'extracted/Keeper Errata.txt is missing (a transcript in manifest.config.json)'
     ])
+  })
+})
+
+describe('a kept entry', () => {
+  test('takes the config as it is now: kind, current, edition and sources', () => {
+    const root = repo(LANTERN)
+    writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
+    rmSync(join(root, 'maps/Hollow.png'))
+    writeFileSync(
+      join(root, 'sources.json'),
+      JSON.stringify({
+        files: [{ path: 'maps/Hollow.png', url: 'https://example.com/hollow.png' }]
+      })
+    )
+    const changed: ManifestConfig = {
+      ...CONFIG,
+      areas: CONFIG.areas.map(area =>
+        area.dir === 'maps' ? { ...area, kind: 'poster', current: false } : area
+      ),
+      sources: 'sources.json'
+    }
+    const map = buildManifest(root, changed, READER).entries.find(
+      entry => entry.path === 'maps/Hollow.png'
+    )
+    expect(map).toMatchObject({
+      kind: 'poster',
+      current: false,
+      url: 'https://example.com/hollow.png'
+    })
+  })
+
+  test('goes when its binary moved to another area', () => {
+    const root = repo(LANTERN)
+    writeManifest(root, CONFIG, buildManifest(root, CONFIG, READER))
+    rmSync(join(root, 'Lantern Hollow 1.2.pdf'))
+    writeFileSync(join(root, 'superseded/Lantern Hollow 1.2.pdf'), 'pdf bytes')
+    const paths = buildManifest(root, CONFIG, READER).entries.map(entry => entry.path)
+    expect(paths).toContain('superseded/Lantern Hollow 1.2.pdf')
+    expect(paths).not.toContain('Lantern Hollow 1.2.pdf')
   })
 })
 
