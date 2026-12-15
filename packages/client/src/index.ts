@@ -87,6 +87,12 @@ export interface KithClient {
   ): Promise<Answer<'/polls/{id}/response', 'put'>>
   /** The campaigns running or signing up, as a stranger sees them: the same for every caller. */
   directory(): Promise<Answer<'/directory/campaigns', 'get'>>
+  /**
+   * Press the stop sign for a game (a campaign by its id): Kith records it, posts
+   * the alert in the game's Discord channel and tells whoever runs it. No reason
+   * is asked. A second press within two minutes is the same press.
+   */
+  stop(slug: string): Promise<Answer<'/homes/{slug}/stop', 'post'>>
 }
 
 const DEFAULT_BASE = 'https://kith.town/api/v1'
@@ -146,7 +152,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
   const send = options.fetch ?? ((request: Request) => fetch(request))
   const id = (value: string): string => encodeURIComponent(value)
 
-  async function call<T>(method: 'GET' | 'PUT', path: string, body?: unknown): Promise<T> {
+  async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
     const headers = new Headers(options.headers)
     headers.set('accept', 'application/json')
     if (body !== undefined) headers.set('content-type', 'application/json')
@@ -182,7 +188,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     poll: pollId => call('GET', `/polls/${id(pollId)}`),
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
     answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
-    directory: () => call('GET', '/directory/campaigns')
+    directory: () => call('GET', '/directory/campaigns'),
+    stop: slug => call('POST', `/homes/${id(slug)}/stop`)
   }
 }
 
