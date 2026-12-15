@@ -27,6 +27,7 @@ import {
   kitSessionCookie,
   openKithSession,
   sessionFrom,
+  stillHeld,
   swapOrRenew
 } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
@@ -46,9 +47,9 @@ import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 
 /**
- * The browser's earlier session, closed as a new one opens (as the kit's own
- * sign-in does). Best effort: the new session stands even if this fails, and
- * the earlier one runs out on its own.
+ * The browser's kit session closed: on signing out, and as a new one opens on
+ * signing in (as the kit's own sign-in does). Best effort: the cookie is
+ * replaced or cleared even if this fails, and the session runs out on its own.
  */
 async function closeEarlier(env: Env, cookie: string | undefined): Promise<void> {
   await endSession(env, cookie).catch(error =>
@@ -301,7 +302,9 @@ export function createApp() {
     const who = await getUser(c.env, userId)
     if (!who) return c.html(loginLinkPage(undefined), 400)
     await closeEarlier(c.env, c.req.header('cookie'))
-    c.header('set-cookie', kitSessionCookie(await openKithSession(c.env, userId, new Date())))
+    const opened = await stillHeld(c.env, userId, await openKithSession(c.env, userId, new Date()))
+    if (!opened) return c.html(loginLinkPage(undefined), 400)
+    c.header('set-cookie', kitSessionCookie(opened))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
     if (who.username) {
       try {
@@ -497,7 +500,8 @@ export function createApp() {
   })
 
   app.post('/console/logout', async c => {
-    await endSession(c.env, c.req.header('cookie'))
+    // The cookie is cleared whatever happens: signing out never fails.
+    await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', clear(SESSION_COOKIE))
     return c.redirect('/', 302)
   })

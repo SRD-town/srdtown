@@ -4,6 +4,7 @@ import {
   type SignInTables,
   accountIdOf,
   discordAvatar,
+  forgetAccount,
   closeSession,
   openSession,
   readSession,
@@ -76,8 +77,10 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
     .from(schema.users)
     .where(eq(schema.users.discordId, claim.userId))
     .get()
-  if (!known || known.createdAt > claim.issuedAt) return undefined
-  if (claim.via === 'discord') return claim.userId
+  if (!known) return undefined
+  // A link session stood on the row's age; one from the authorize page on its
+  // pair (which deleting your data drops), as before.
+  if (claim.via === 'discord') return known.createdAt <= claim.issuedAt ? claim.userId : undefined
   const pair = await db(env)
     .select({ userId: schema.discordTokens.userId })
     .from(schema.discordTokens)
@@ -182,5 +185,34 @@ const swapping = new Map<string, Promise<string | undefined>>()
 
 async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const userId = await legacyUser(env, raw, now)
-  return userId ? kitSessionCookie(await openKithSession(env, userId, now)) : undefined
+  if (!userId) return undefined
+  const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
+  return token ? kitSessionCookie(token) : undefined
+}
+
+/**
+ * The session's token if Kith still holds the person once it is open, or
+ * undefined with the session closed: a Delete my data that ran while it was
+ * being opened would otherwise leave them signed in to nothing.
+ */
+export async function stillHeld(
+  env: Env,
+  userId: string,
+  token: string
+): Promise<string | undefined> {
+  const known = await db(env)
+    .select({ discordId: schema.users.discordId })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, userId))
+    .get()
+  if (known) return token
+  await forgetSignIn(env, userId)
+  return undefined
+}
+
+/** The person's sign-in account and every session it has. */
+async function forgetSignIn(env: Env, userId: string): Promise<void> {
+  const sql = sqlOf(env)
+  const accountId = await accountIdOf(sql, userId, undefined, SIGN_IN_TABLES)
+  if (accountId) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
 }
