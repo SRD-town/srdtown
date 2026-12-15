@@ -1,5 +1,11 @@
 # @srdtown/rules
 
+## 2.5.0
+
+### Minor Changes
+
+- [#194](https://github.com/kith-town/kith-town/pull/194) [`78629fc`](https://github.com/kith-town/kith-town/commit/78629fca010ef13622a9b3adf42f55ffcbb0df25) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown-rules manifest [repo] [--check]` writes a private rules repo's `manifest.json` and per-book contents pages from its `manifest.config.json`, and checks them in CI: one tool for every rules repo instead of a copy in each.
+
 ## 2.4.0
 
 No changes in this release.
