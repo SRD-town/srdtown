@@ -15,6 +15,7 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
   ["PUT", /^\/homes\/[^/]+\/character$/],
   ["POST", /^\/homes\/[^/]+\/stop$/],
   ["POST", /^\/homes\/[^/]+\/suggestions$/],
+  ["PUT", /^\/surveys\/[^/]+\/answers$/],
 ];
 
 /** Routes no other door reads either: they are about how you sign in to Kith. */

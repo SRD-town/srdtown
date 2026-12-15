@@ -30,6 +30,7 @@ import { roleOutcome } from "../obs/role-alert.ts";
 import { ROLE_JOB, giveGameRole } from "../hub/game-role.ts";
 import { HOME_CIRCLE } from "../circles/index.ts";
 import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from "../hub/safety.ts";
+import { SURVEY_DM_JOB, dmSurvey } from "../surveys/index.ts";
 
 const CLAIM_SECONDS = 60;
 const BATCH = 25;
@@ -440,6 +441,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       const { userId, circleId = HOME_CIRCLE } = job.payload as { userId?: string; circleId?: string };
       if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`);
       await postAsk(env, userId, circleId);
+      return;
+    }
+
+    /** A survey just sent: DM each player of its table, once each. */
+    case SURVEY_DM_JOB: {
+      const { surveyId } = job.payload as { surveyId?: string };
+      if (!surveyId) throw new Error(`${SURVEY_DM_JOB} job ${job.id} has no surveyId`);
+      await dmSurvey(env, surveyId);
       return;
     }
 

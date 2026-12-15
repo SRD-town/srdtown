@@ -78,6 +78,7 @@ const KIND: Record<InboxItem["kind"], { label: string; tone: StatusTone }> = {
   "on-hold": { label: "On hold", tone: "danger" },
   door: { label: "At the door", tone: "warning" },
   recap: { label: "Recap", tone: "brand" },
+  survey: { label: "Survey", tone: "brand" },
   "stop-sign": { label: "Stop sign", tone: "danger" },
   suggestion: { label: "Suggestion", tone: "neutral" },
 };
@@ -127,6 +128,14 @@ function InboxEntry({ item, circle, onDone }: { item: InboxItem; circle: string 
       );
     case "suggestion":
       return <Suggestion item={item} shell={shell} onDone={onDone} />;
+    case "survey":
+      return shell(
+        item.title,
+        <>Only whoever runs the table reads your answers.</>,
+        <Button slot="actions" variant="primary" href={`/surveys/${encodeURIComponent(item.surveyId)}`}>
+          Answer it
+        </Button>,
+      );
   }
 }
 

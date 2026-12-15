@@ -14,6 +14,7 @@ import { markSuggestion, type GameKind } from "../../hub/safety.ts";
 import { canAct } from "../../hub/visibility.ts";
 import { RoleUnreadable } from "../../console/roles.ts";
 import { personFrom } from "../../hub/people.ts";
+import { surveysWaitingOn } from "../../surveys/index.ts";
 import type { Inbox, InboxItem } from "./schemas.ts";
 
 type Item = z.infer<typeof InboxItem>;
@@ -34,6 +35,8 @@ export const STOP_SIGN_DAYS = 14;
  *   people `decidersFor` DMs, and anybody who runs that circle.
  * - **Recap**: a session played in the last fortnight with nothing written
  *   about it, for its GM (`mayRecap`).
+ * - **Survey**: an open survey of a table somebody plays at, until they answer
+ *   it (`src/surveys/`). The DM about it went to them too.
  * - **Stop sign** and **suggestion**: for whoever may act on that game
  *   (`canAct`). A suggestion leaves once it is marked read; a stop sign after
  *   a fortnight.
@@ -49,10 +52,23 @@ export async function inboxOf(env: Env, userId: string, now: Date): Promise<z.in
       atTheDoor(env, userId, acts),
       recapsDue(env, userId, seconds),
       safety(env, userId, seconds, acts),
+      surveys(env, userId),
     ])
   ).flat();
   items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
   return { asOf: seconds, items };
+}
+
+async function surveys(env: Env, userId: string): Promise<Item[]> {
+  return (await surveysWaitingOn(env, userId)).map(({ survey, table }) => ({
+    kind: "survey" as const,
+    id: `survey:${survey.id}`,
+    at: survey.createdAt,
+    circleId: survey.circleId,
+    table: { id: survey.campaignId, name: table },
+    surveyId: survey.id,
+    title: survey.title,
+  }));
 }
 
 /** `canAct`, asked once per circle and table in one read of the inbox: it may ask Discord. */

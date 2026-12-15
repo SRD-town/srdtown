@@ -37,6 +37,7 @@ this file is how the work is cut.
 | c1–c6 | A table's Campaign, Roster, Record and Session tabs; Make a table and a circle's games; a circle's Settings, Changes and Sign-ups. |
 | c7a | The site's last writes (a table's visibility, links and pages, a forming poll, a game's catalog entry) move from `/api` to `/v1`. |
 | s1 | A test circle (`circles.staging`): everything made in it is a test, its tests may post in its own scheduling channel, and it is chosen before anything is scheduled. `PUT /circles/{id}/staging`, and a switch on the circle's Settings. |
+| 6a | Private surveys: a table's Surveys tab sends one to its players' Inboxes and DMs; each answers their own; only whoever runs the table reads the answers. |
 | c7b | The console is retired: `/console` redirects to `/inbox`, the `/api/*` organiser routes and `public/console/` are gone, and its tests run against `/v1`. The calendar feeds moved to Profile; a table's Record carries how its sessions moved and confirmed; a turned-away answer names the places kept. |
 | s2 | A door request per person and circle: a sign-up in another circle's game waits at that circle's server, its own organisers and admin answer it, and its listing carries its own invite. The funnel stays the first circle's. |
 
