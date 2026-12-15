@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { and, eq, lte, ne, sql } from 'drizzle-orm'
+import { eq, lte, ne, sql } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
@@ -239,8 +239,15 @@ export async function swapOrRenew(
     )
     return kitSessionCookie(raw)
   }
-  return swap(env, raw, now)
+  const inFlight = swapping.get(raw)
+  if (inFlight) return inFlight
+  const cookie = swap(env, raw, now).finally(() => swapping.delete(raw))
+  swapping.set(raw, cookie)
+  return cookie
 }
+
+/** The dashboard's requests at once share one swap, per isolate: the same answer, less work. */
+const swapping = new Map<string, Promise<string | undefined>>()
 
 /**
  * An old cookie's kit token is derived from it (Kith's secret over the
@@ -248,7 +255,8 @@ export async function swapOrRenew(
  * dashboard's requests at once, on any isolate, open one session between them,
  * and a browser that never kept the answer (an aborted fetch, a dropped
  * connection) gets the same cookie again in the grace minute. Only a holder of
- * the old cookie, while it still reads, can learn it.
+ * the old cookie, while it still reads, can learn it: the same holder who
+ * could read with it for that minute anyway.
  */
 async function swappedToken(env: Env, raw: string): Promise<string> {
   return sign(env, 'swap', raw)
@@ -279,13 +287,25 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     accountId,
     at
   )
+  // Never once the cookie is retired: a sign-out while this swap was on its
+  // way has deleted this very session, and must not see it back.
+  const id = await sha256Hex(token)
   await sqlOf(env).run(
-    `insert into ${sessions} (id, account_id, expires_at) values (?, ?, ?) on conflict (id) do nothing`,
-    await sha256Hex(token),
+    `insert into ${sessions} (id, account_id, expires_at)
+     select ?, ?, ? where not exists (
+       select 1 from retired_session_cookies where hash = ? and retired_at <= ?
+     ) on conflict (id) do nothing`,
+    id,
     accountId,
-    at + SESSION_MS
+    at + SESSION_MS,
+    hash,
+    Math.floor(at / 1000)
   )
-  if (!(await stillHeld(env, userId, token))) return undefined
+  const opened = await sqlOf(env).first<{ id: string }>(
+    `select id from ${sessions} where id = ?`,
+    id
+  )
+  if (!opened || !(await stillHeld(env, userId, token))) return undefined
   // Retired once the session stands (a swap that fails leaves the old cookie
   // to try again), after a minute for the requests already on their way with
   // it: so signing out of the kit session leaves no old copy that gets back
