@@ -91,6 +91,7 @@ beforeEach(async () => {
   }) as typeof fetch
 
   await env.DB.prepare('DELETE FROM discord_tokens').run()
+  await env.DB.prepare('DELETE FROM retired_session_cookies').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
@@ -220,8 +221,14 @@ describe('the session', () => {
       await env.DB.prepare('SELECT access_token, refresh_token FROM discord_tokens').first()
     ).toEqual({ access_token: '', refresh_token: '' })
     expect(await sessionFrom(consoleEnv(), old, later)).toEqual({ userId: '1001' })
-    // The person's other browsers still read until they swap theirs.
-    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toEqual({
+    // The swapped cookie reads for a minute more (requests on their way), then
+    // never again; the person's other browsers still read until they swap theirs.
+    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 30_000))).toEqual({
+      userId: '1001'
+    })
+    expect(await sessionFrom(consoleEnv(), old, new Date(Date.now() + 120_000))).toBeUndefined()
+    const phone = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', new Date(Date.now() + 9_000))}`
+    expect(await sessionFrom(consoleEnv(), phone, new Date(Date.now() + 120_000))).toEqual({
       userId: '1001'
     })
   })

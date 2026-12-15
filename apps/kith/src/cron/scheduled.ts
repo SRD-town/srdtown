@@ -4,7 +4,7 @@ import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
-import { blankDiscordTokens } from '../console/session.ts'
+import { blankDiscordTokens, pruneRetiredCookies } from '../console/session.ts'
 
 /**
  * The clock. One cron expression, every minute, and the four logical schedules
@@ -44,8 +44,9 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // sign-in wrote while that release went out is blanked within the hour.
         try {
           await blankDiscordTokens(env)
+          await pruneRetiredCookies(env, new Date(event.scheduledTime))
         } catch (error) {
-          console.error('sign-in: could not blank old Discord tokens', error)
+          console.error('sign-in: could not tidy old sessions', error)
         }
         // Then the server's event list is made to match: every upcoming
         // session that should have an event gets one (or keeps it in step),

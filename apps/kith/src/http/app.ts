@@ -371,7 +371,12 @@ export function createApp() {
         user.id,
         await openKithSession(c.env, user.id, new Date())
       )
-      if (!opened) throw new Error('the person was deleted while signing in')
+      // Deleted their data while this sign-in was on its way: nothing to sign in to.
+      if (!opened)
+        return c.html(
+          errorPage('That account was just deleted', 'Sign in again to start afresh.'),
+          409
+        )
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
       await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })

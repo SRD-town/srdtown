@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "115edba9-e94b-40a8-b849-8ea04c04aaca",
+  "id": "d6c7d316-b331-4a95-98cd-a20fd839a0d6",
   "prevId": "ee9586d7-0dbf-4efe-80ac-73a99e735453",
   "tables": {
     "api_tokens": {
@@ -2347,6 +2347,13 @@
           "name": "hash",
           "type": "text",
           "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "integer",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },

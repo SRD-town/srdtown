@@ -920,12 +920,14 @@ export const discordTokens = sqliteTable('discord_tokens', {
 })
 
 /**
- * Old signed session cookies (before the kit's sign-in) that were signed out
- * with: only the SHA-256, until the cookie would have run out (unix seconds).
- * Dropped with `discord_tokens`, once every old cookie has run out.
+ * Old signed session cookies (before the kit's sign-in) that were swapped for
+ * a kit session or signed out with: only the SHA-256, refused from
+ * `retired_at` until the cookie would have run out (both unix seconds), when
+ * the clock sweeps the row. Dropped with `discord_tokens`.
  */
 export const retiredSessionCookies = sqliteTable('retired_session_cookies', {
   hash: text('hash').primaryKey(),
+  retiredAt: integer('retired_at').notNull(),
   expiresAt: integer('expires_at').notNull()
 })
 
