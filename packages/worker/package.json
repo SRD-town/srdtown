@@ -37,6 +37,12 @@
         "default": "./dist/backup/index.js"
       }
     },
+    "./photos": {
+      "import": {
+        "types": "./dist/photos/index.d.ts",
+        "default": "./dist/photos/index.js"
+      }
+    },
     "./rooms": {
       "import": {
         "types": "./dist/rooms/index.d.ts",
