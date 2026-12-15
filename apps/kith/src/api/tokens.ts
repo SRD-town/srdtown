@@ -3,7 +3,7 @@ import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 
 /**
- * API tokens (phase 13): a person makes one on their Profile, and any program
+ * API tokens (phase 13): a person makes one on their Account page, and any program
  * holding it reads `api.kith.town/v1` as them, through the token door
  * (`src/api/token-door.ts`). Kith keeps only each token's SHA-256, so a token
  * is shown once, when it is made, and a lost one is revoked and made again.

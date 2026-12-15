@@ -441,14 +441,14 @@ export function createApp() {
 
   /**
    * Discord's terms require a stated privacy policy and a delete-my-data path.
-   * The policy is a page; the delete path is a button on the site's Profile
+   * The policy is a page; the delete path is a button on the site's Account page
    * page and on `/console` in Discord, because
    * Discord is the only identity Kith has — an unauthenticated HTTP DELETE
    * would be a way to erase someone else's data.
    */
   app.get("/privacy", (c) => c.env.ASSETS.fetch(new Request(new URL("/privacy.html", c.req.url), c.req.raw)));
   app.delete("/me", (c) =>
-    c.json({ error: "Choose “Delete my data” on your Profile, or run /console in Discord." }, 405),
+    c.json({ error: "Choose “Delete my data” on your Account page, or run /console in Discord." }, 405),
   );
 
   /**

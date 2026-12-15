@@ -8,7 +8,7 @@ import { holderOf } from "./tokens.ts";
 /**
  * `api.kith.town/v1`: Kith's third door (phase 13), for anybody's program,
  * as the person whose token it presents (`Authorization: Bearer kith_…`, made
- * on their Profile). The same `/v1`, through the same functions, as kith.town;
+ * on their Account page). The same `/v1`, through the same functions, as kith.town;
  * it takes every read its person may make and a player's own answers only
  * (`src/api/doors.ts`). With no token it answers what anybody may read.
  *
@@ -43,7 +43,7 @@ export async function tokenDoorFetch(request: Request, env: Env, ctx: Ctx): Prom
   const url = new URL(request.url);
   if (url.pathname === "/" || url.pathname === "/v1" || url.pathname === "/v1/") {
     return Response.json(
-      { api: "Kith /v1", contract: `${url.origin}/v1/openapi.json`, tokens: `${CURRENT_ORIGIN}/profile` },
+      { api: "Kith /v1", contract: `${url.origin}/v1/openapi.json`, tokens: `${CURRENT_ORIGIN}/account` },
       { headers: CORS },
     );
   }

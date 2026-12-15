@@ -12,7 +12,7 @@
     },
     {
       "url": "https://api.kith.town/v1",
-      "description": "api.kith.town, with a token made on your Profile (Authorization: Bearer kith_…)"
+      "description": "api.kith.town, with a token made on your Account (Authorization: Bearer kith_…)"
     }
   ],
   "components": {
@@ -2303,6 +2303,10 @@
           "botDms"
         ]
       },
+      "YourData": {
+        "type": "object",
+        "additionalProperties": {}
+      },
       "PeopleAtYourTables": {
         "type": "object",
         "properties": {
@@ -2397,7 +2401,7 @@
           },
           "botDms": {
             "type": "boolean",
-            "description": "Whether they let the bot DM them about their tables (Profile)."
+            "description": "Whether they let the bot DM them about their tables (Account)."
           },
           "characters": {
             "type": "array",
@@ -6403,6 +6407,34 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/data": {
+      "get": {
+        "summary": "Everything Kith holds about you, as one JSON file",
+        "description": "Every row keyed to you, less your feed token, your Discord sign-in and the hashes of your API tokens.",
+        "responses": {
+          "200": {
+            "description": "It, as an attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YourData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
             "content": {
               "application/json": {
                 "schema": {

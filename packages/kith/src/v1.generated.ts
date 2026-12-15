@@ -2480,6 +2480,54 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything Kith holds about you, as one JSON file
+         * @description Every row keyed to you, less your feed token, your Discord sign-in and the hashes of your API tokens.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description It, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["YourData"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/people": {
         parameters: {
             query?: never;
@@ -6614,6 +6662,9 @@ export type components = {
         BotDms: {
             botDms: boolean;
         };
+        YourData: {
+            [key: string]: unknown;
+        };
         PeopleAtYourTables: {
             people: components["schemas"]["PersonAtYourTables"][];
         };
@@ -6640,7 +6691,7 @@ export type components = {
              * @enum {string}
              */
             dms: "open" | "closed" | "unknown";
-            /** @description Whether they let the bot DM them about their tables (Profile). */
+            /** @description Whether they let the bot DM them about their tables (Account). */
             botDms: boolean;
             characters: string[];
         };

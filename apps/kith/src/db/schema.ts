@@ -38,7 +38,7 @@ export const users = sqliteTable("users", {
   /**
    * Whether the bot may DM them about tables they play at (a table's
    * reminder, date poll and recap, when its GM turns those on). 1 unless they
-   * turned it off on Profile. A survey of theirs still reaches them.
+   * turned it off on Account. A survey of theirs still reaches them.
    */
   botDms: integer("bot_dms").notNull().default(1),
   /** Discord's avatar hash, a cache like the names. Null is Discord's default avatar. */
@@ -328,7 +328,7 @@ export const campaigns = sqliteTable(
     /**
      * Whether its players are DMed as well as the channel: the day-of
      * reminder, a date poll opening and a recap (`src/attendance/player-dm.ts`).
-     * The GM's call, per table; each player may still say no on Profile.
+     * The GM's call, per table; each player may still say no on Account.
      */
     playerDms: integer("player_dms").notNull().default(0),
     /**

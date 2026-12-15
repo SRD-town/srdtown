@@ -6,7 +6,7 @@ import { body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
 /**
  * Whether the bot may DM you about the tables you play at: a table's
  * reminder, date poll and recap, when its GM turned those on
- * (`src/attendance/player-dm.ts`). Yours to turn off on Profile, whatever any
+ * (`src/attendance/player-dm.ts`). Yours to turn off on Account, whatever any
  * GM chose. A survey sent to you still reaches you: it is only yours.
  */
 const BotDms = z.object({ botDms: z.boolean() }).openapi("BotDms");
