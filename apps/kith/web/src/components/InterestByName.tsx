@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { useInterestClaim, type Listing } from "../api.ts";
-import { GetJarvis } from "./GetJarvis.tsx";
-import { SubmitButton } from "./SubmitButton.tsx";
+import { useState, type FormEvent } from 'react'
+import { useInterestClaim, type Listing } from '../api.ts'
+import { GetJarvis } from './GetJarvis.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
 
 /**
  * The fallback for somebody who fell off Discord sign-in: leave your Discord
@@ -9,22 +9,22 @@ import { SubmitButton } from "./SubmitButton.tsx";
  * that name (or Kith finds you in the server under it), and whoever runs the
  * game is told either way.
  */
-export function InterestByName({ listing }: { listing: Pick<Listing, "kind" | "id"> }) {
-  const claim = useInterestClaim(listing);
-  const [name, setName] = useState("");
+export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'id'> }) {
+  const claim = useInterestClaim(listing)
+  const [name, setName] = useState('')
 
   if (claim.isSuccess) {
     return (
       <p className="notice interest-by-name">
-        Thanks, @{claim.data.username}. You're down as Interested, and whoever runs this game has been told. Sign in with
-        Discord any time to make it official.
+        Thanks, @{claim.data.username}. You're down as Interested, and whoever runs this game has
+        been told. Sign in with Discord any time to make it official.
       </p>
-    );
+    )
   }
 
   function submit(event: FormEvent) {
-    event.preventDefault();
-    if (name.trim()) claim.mutate(name);
+    event.preventDefault()
+    if (name.trim()) claim.mutate(name)
   }
 
   return (
@@ -43,11 +43,9 @@ export function InterestByName({ listing }: { listing: Pick<Listing, "kind" | "i
           placeholder="your_discord_name"
           maxLength={33}
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={event => setName(event.target.value)}
         />
-        <SubmitButton disabled={claim.isPending || !name.trim()}>
-          Mark me
-        </SubmitButton>
+        <SubmitButton disabled={claim.isPending || !name.trim()}>Mark me</SubmitButton>
       </div>
       {claim.error ? (
         <>
@@ -56,5 +54,5 @@ export function InterestByName({ listing }: { listing: Pick<Listing, "kind" | "i
         </>
       ) : null}
     </form>
-  );
+  )
 }

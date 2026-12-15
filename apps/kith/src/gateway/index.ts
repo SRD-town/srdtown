@@ -1,8 +1,8 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
-import { Hono } from "hono";
-import type { Env } from "../env.ts";
-import { v1Routes } from "../api/v1/routes.ts";
-import { otherDoorRefusal } from "../api/doors.ts";
+import { WorkerEntrypoint } from 'cloudflare:workers'
+import { Hono } from 'hono'
+import type { Env } from '../env.ts'
+import { v1Routes } from '../api/v1/routes.ts'
+import { otherDoorRefusal } from '../api/doors.ts'
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -20,13 +20,13 @@ import { otherDoorRefusal } from "../api/doors.ts";
  */
 
 /** The sister sites a binding may name. A site joins here, by pull request. */
-export const GATEWAY_SITES: ReadonlySet<string> = new Set(["salvageunion", "duality-town"]);
+export const GATEWAY_SITES: ReadonlySet<string> = new Set(['salvageunion', 'duality-town'])
 
 /**
  * The header a site names its signed-in person in: their Discord id. The same
  * as `KITH_VIEWER_HEADER` in @kithtown/client (test/gateway.test.ts holds them together).
  */
-export const VIEWER_HEADER = "kith-viewer";
+export const VIEWER_HEADER = 'kith-viewer'
 
 /**
  * The reads a site may make for its person: what a player sees. Whoever runs a
@@ -55,19 +55,20 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/homes\/[^/]+$/,
   /^\/circle-pages\/[^/]+$/,
   /^\/agenda$/,
-  /^\/directory\/campaigns$/,
-];
+  /^\/directory\/campaigns$/
+]
 
-const SNOWFLAKE = /^\d{17,20}$/;
+const SNOWFLAKE = /^\d{17,20}$/
 
-type Code = "invalid" | "forbidden" | "not_found";
-const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404 };
-const refuse = (code: Code, message: string) => Response.json({ error: { code, message } }, { status: STATUS[code] });
+type Code = 'invalid' | 'forbidden' | 'not_found'
+const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404 }
+const refuse = (code: Code, message: string) =>
+  Response.json({ error: { code, message } }, { status: STATUS[code] })
 
 /** The site a binding names, if it is one Kith knows. */
 export function siteOf(props: unknown): string | undefined {
-  const site = (props as { site?: unknown } | undefined)?.site;
-  return typeof site === "string" && GATEWAY_SITES.has(site) ? site : undefined;
+  const site = (props as { site?: unknown } | undefined)?.site
+  return typeof site === 'string' && GATEWAY_SITES.has(site) ? site : undefined
 }
 
 /**
@@ -75,39 +76,48 @@ export function siteOf(props: unknown): string | undefined {
  * any other door takes, and of the reads only what a player sees.
  */
 export function gatewayAllows(method: string, path: string): boolean {
-  return gatewayRefusal(method, path) === undefined;
+  return gatewayRefusal(method, path) === undefined
 }
 
 /** Why the gateway won't carry this request, or nothing when it will. */
 function gatewayRefusal(method: string, path: string): string | undefined {
-  if ((method === "GET" || method === "HEAD") && !PLAYER_READS.some((pattern) => pattern.test(path))) {
-    return "Through the gateway, Kith shows what a player sees. Whoever runs a table reads the rest on kith.town.";
+  if (
+    (method === 'GET' || method === 'HEAD') &&
+    !PLAYER_READS.some(pattern => pattern.test(path))
+  ) {
+    return 'Through the gateway, Kith shows what a player sees. Whoever runs a table reads the rest on kith.town.'
   }
-  return otherDoorRefusal(method, path);
+  return otherDoorRefusal(method, path)
 }
 
 /** One request through the gateway, for the site its binding names. */
-export async function gatewayFetch(request: Request, env: Env, ctx: ExecutionContext, props: unknown): Promise<Response> {
-  const site = siteOf(props);
-  if (!site) return refuse("forbidden", "This binding names no site Kith knows.");
+export async function gatewayFetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  props: unknown
+): Promise<Response> {
+  const site = siteOf(props)
+  if (!site) return refuse('forbidden', 'This binding names no site Kith knows.')
 
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/v1/")) return refuse("not_found", "No such route.");
-  const path = url.pathname.slice("/v1".length);
-  const refused = gatewayRefusal(request.method, path);
-  if (refused) return refuse("forbidden", refused);
+  const url = new URL(request.url)
+  if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
+  const path = url.pathname.slice('/v1'.length)
+  const refused = gatewayRefusal(request.method, path)
+  if (refused) return refuse('forbidden', refused)
 
-  const viewer = request.headers.get(VIEWER_HEADER) ?? undefined;
-  if (viewer !== undefined && !SNOWFLAKE.test(viewer)) return refuse("invalid", `${VIEWER_HEADER} is a Discord id.`);
+  const viewer = request.headers.get(VIEWER_HEADER) ?? undefined
+  if (viewer !== undefined && !SNOWFLAKE.test(viewer))
+    return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
 
-  const app = new Hono<{ Bindings: Env }>();
-  app.route("/v1", v1Routes({ via: `gateway:${site}`, viewer: async () => viewer }));
-  app.all("*", () => refuse("not_found", "No such route."));
-  return app.fetch(request, env, ctx);
+  const app = new Hono<{ Bindings: Env }>()
+  app.route('/v1', v1Routes({ via: `gateway:${site}`, viewer: async () => viewer }))
+  app.all('*', () => refuse('not_found', 'No such route.'))
+  return app.fetch(request, env, ctx)
 }
 
 export class KithGateway extends WorkerEntrypoint<Env> {
   override fetch(request: Request): Promise<Response> {
-    return gatewayFetch(request, this.env, this.ctx, (this.ctx as { props?: unknown }).props);
+    return gatewayFetch(request, this.env, this.ctx, (this.ctx as { props?: unknown }).props)
   }
 }

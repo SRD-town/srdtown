@@ -1,10 +1,10 @@
-import { eq, sql } from "drizzle-orm";
-import { FIRST_CIRCLE_ID } from "../circles/index.ts";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import type { Visibility } from "../db/schema.ts";
-import { getSetting, SETTING_KEYS } from "../db/settings.ts";
-import type { ProjectionTarget } from "./target.ts";
+import { eq, sql } from 'drizzle-orm'
+import { FIRST_CIRCLE_ID } from '../circles/index.ts'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import type { Visibility } from '../db/schema.ts'
+import { getSetting, SETTING_KEYS } from '../db/settings.ts'
+import type { ProjectionTarget } from './target.ts'
 
 /**
  * Test games, and the one rule for where they may show up.
@@ -35,16 +35,16 @@ import type { ProjectionTarget } from "./target.ts";
  * is a test server's, a test there falls back to it when the circle names no
  * Staging channel. Kith's own circle is never one.
  */
-export function isStaging(target: Pick<ProjectionTarget, "campaign">): boolean {
-  return target.campaign?.staging === 1;
+export function isStaging(target: Pick<ProjectionTarget, 'campaign'>): boolean {
+  return target.campaign?.staging === 1
 }
 
 /** The same question, for a caller holding ids rather than a target. */
 export async function isStagingParent(
   env: Env,
-  parent: { campaignId?: string | null | undefined; gameId?: string | null | undefined },
+  parent: { campaignId?: string | null | undefined; gameId?: string | null | undefined }
 ): Promise<boolean> {
-  const d = db(env);
+  const d = db(env)
   // A campaign decides for itself, as in `isStaging`: its sessions never ask
   // its game, so neither does anything else of the campaign's.
   if (parent.campaignId) {
@@ -52,18 +52,18 @@ export async function isStagingParent(
       .select({ staging: schema.campaigns.staging })
       .from(schema.campaigns)
       .where(eq(schema.campaigns.id, parent.campaignId))
-      .get();
-    return row?.staging === 1;
+      .get()
+    return row?.staging === 1
   }
   if (parent.gameId) {
     const row = await d
       .select({ staging: schema.games.staging })
       .from(schema.games)
       .where(eq(schema.games.id, parent.gameId))
-      .get();
-    if (row?.staging === 1) return true;
+      .get()
+    if (row?.staging === 1) return true
   }
-  return false;
+  return false
 }
 
 /**
@@ -73,15 +73,19 @@ export async function isStagingParent(
  * with no Staging channel set, which every caller already treats as "nowhere
  * to post".
  */
-export async function schedulingChannel(env: Env, staging: boolean, circleId: string): Promise<string | undefined> {
+export async function schedulingChannel(
+  env: Env,
+  staging: boolean,
+  circleId: string
+): Promise<string | undefined> {
   const channel = await getSetting<string>(
     env,
     staging ? SETTING_KEYS.stagingChannelId : SETTING_KEYS.schedulingChannelId,
-    circleId,
-  );
-  if (channel || !staging || !(await circleIsStaging(env, circleId))) return channel;
+    circleId
+  )
+  if (channel || !staging || !(await circleIsStaging(env, circleId))) return channel
   // A test circle's server is a test server: its scheduling channel is safe.
-  return getSetting<string>(env, SETTING_KEYS.schedulingChannelId, circleId);
+  return getSetting<string>(env, SETTING_KEYS.schedulingChannelId, circleId)
 }
 
 /** Whether a circle is a test circle: everything made in it is a test. */
@@ -90,14 +94,14 @@ export async function circleIsStaging(env: Env, circleId: string): Promise<boole
     .select({ staging: schema.circles.staging })
     .from(schema.circles)
     .where(eq(schema.circles.id, circleId))
-    .get();
-  return row?.staging === 1;
+    .get()
+  return row?.staging === 1
 }
 
 export class CircleStagingRefused extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "CircleStagingRefused";
+    super(message)
+    this.name = 'CircleStagingRefused'
   }
 }
 
@@ -110,56 +114,86 @@ export class CircleStagingRefused extends Error {
  * anything scheduled, so none has posted anywhere yet). Kith's own circle is
  * never a test.
  */
-export async function setCircleStaging(env: Env, circleId: string, staging: boolean, actor: string): Promise<void> {
-  if (circleId === FIRST_CIRCLE_ID) throw new CircleStagingRefused("Kith's own circle can't be a test circle.");
-  const d = db(env);
-  const circle = await d.select().from(schema.circles).where(eq(schema.circles.id, circleId)).get();
-  if (!circle) throw new CircleStagingRefused("There is no such circle.");
-  if ((circle.staging === 1) === staging) return;
+export async function setCircleStaging(
+  env: Env,
+  circleId: string,
+  staging: boolean,
+  actor: string
+): Promise<void> {
+  if (circleId === FIRST_CIRCLE_ID)
+    throw new CircleStagingRefused("Kith's own circle can't be a test circle.")
+  const d = db(env)
+  const circle = await d.select().from(schema.circles).where(eq(schema.circles.id, circleId)).get()
+  if (!circle) throw new CircleStagingRefused('There is no such circle.')
+  if ((circle.staging === 1) === staging) return
 
   const [campaigns, games] = await Promise.all([
-    d.select({ id: schema.campaigns.id }).from(schema.campaigns).where(eq(schema.campaigns.circleId, circleId)).all(),
-    d.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.circleId, circleId)).all(),
-  ]);
+    d
+      .select({ id: schema.campaigns.id })
+      .from(schema.campaigns)
+      .where(eq(schema.campaigns.circleId, circleId))
+      .all(),
+    d
+      .select({ id: schema.games.id })
+      .from(schema.games)
+      .where(eq(schema.games.circleId, circleId))
+      .all()
+  ])
   for (const { id } of campaigns) {
     if (await stagingIsSettled(env, { campaignId: id })) {
-      throw new CircleStagingRefused("One of its tables already has sessions or a poll, so the circle stays as it is.");
+      throw new CircleStagingRefused(
+        'One of its tables already has sessions or a poll, so the circle stays as it is.'
+      )
     }
   }
   for (const { id } of games) {
     if (await stagingIsSettled(env, { gameId: id })) {
-      throw new CircleStagingRefused("One of its games already has a poll, so the circle stays as it is.");
+      throw new CircleStagingRefused(
+        'One of its games already has a poll, so the circle stays as it is.'
+      )
     }
   }
 
   await d.batch([
-    d.update(schema.circles).set({ staging: staging ? 1 : 0, updatedAt: sql`(unixepoch())` }).where(eq(schema.circles.id, circleId)),
-    d.update(schema.campaigns).set({ staging: staging ? 1 : 0 }).where(eq(schema.campaigns.circleId, circleId)),
-    d.update(schema.games).set({ staging: staging ? 1 : 0 }).where(eq(schema.games.circleId, circleId)),
+    d
+      .update(schema.circles)
+      .set({ staging: staging ? 1 : 0, updatedAt: sql`(unixepoch())` })
+      .where(eq(schema.circles.id, circleId)),
+    d
+      .update(schema.campaigns)
+      .set({ staging: staging ? 1 : 0 })
+      .where(eq(schema.campaigns.circleId, circleId)),
+    d
+      .update(schema.games)
+      .set({ staging: staging ? 1 : 0 })
+      .where(eq(schema.games.circleId, circleId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "circle.staging",
-      targetType: "circle",
+      action: 'circle.staging',
+      targetType: 'circle',
       targetId: circleId,
-      detail: { before: circle.staging === 1, after: staging },
-    }),
-  ]);
+      detail: { before: circle.staging === 1, after: staging }
+    })
+  ])
 }
 
 /** Whether a test may be published to this surface at all. Real games always may. */
-export function publishesTo(target: ProjectionTarget, surface: "discord" | "google"): boolean {
-  if (!isStaging(target)) return true;
-  if (surface === "google") return false;
-  return target.campaign?.locationType === "voice" && Boolean(target.campaign.discordVoiceChannelId);
+export function publishesTo(target: ProjectionTarget, surface: 'discord' | 'google'): boolean {
+  if (!isStaging(target)) return true
+  if (surface === 'google') return false
+  return target.campaign?.locationType === 'voice' && Boolean(target.campaign.discordVoiceChannelId)
 }
 
 /**
  * Who may see it on the site: a test is organisers-only whatever its listing
  * says, so a test game born public in the CMS still stays out of sight.
  */
-export function siteVisibility(visibility: Visibility, staging: number | null | undefined): Visibility {
-  return staging === 1 ? "organisers" : visibility;
+export function siteVisibility(
+  visibility: Visibility,
+  staging: number | null | undefined
+): Visibility {
+  return staging === 1 ? 'organisers' : visibility
 }
 
 /**
@@ -173,19 +207,35 @@ export function siteVisibility(visibility: Visibility, staging: number | null | 
  */
 export async function stagingIsSettled(
   env: Env,
-  parent: { campaignId: string } | { gameId: string },
+  parent: { campaignId: string } | { gameId: string }
 ): Promise<boolean> {
-  const d = db(env);
-  if ("campaignId" in parent) {
+  const d = db(env)
+  if ('campaignId' in parent) {
     const [session, poll] = await Promise.all([
-      d.select({ id: schema.sessions.id }).from(schema.sessions).where(eq(schema.sessions.campaignId, parent.campaignId)).get(),
-      d.select({ id: schema.datePolls.id }).from(schema.datePolls).where(eq(schema.datePolls.campaignId, parent.campaignId)).get(),
-    ]);
-    return session !== undefined || poll !== undefined;
+      d
+        .select({ id: schema.sessions.id })
+        .from(schema.sessions)
+        .where(eq(schema.sessions.campaignId, parent.campaignId))
+        .get(),
+      d
+        .select({ id: schema.datePolls.id })
+        .from(schema.datePolls)
+        .where(eq(schema.datePolls.campaignId, parent.campaignId))
+        .get()
+    ])
+    return session !== undefined || poll !== undefined
   }
   const [day, poll] = await Promise.all([
-    d.select({ id: schema.gameDays.id }).from(schema.gameDays).where(eq(schema.gameDays.gameId, parent.gameId)).get(),
-    d.select({ id: schema.datePolls.id }).from(schema.datePolls).where(eq(schema.datePolls.gameId, parent.gameId)).get(),
-  ]);
-  return day !== undefined || poll !== undefined;
+    d
+      .select({ id: schema.gameDays.id })
+      .from(schema.gameDays)
+      .where(eq(schema.gameDays.gameId, parent.gameId))
+      .get(),
+    d
+      .select({ id: schema.datePolls.id })
+      .from(schema.datePolls)
+      .where(eq(schema.datePolls.gameId, parent.gameId))
+      .get()
+  ])
+  return day !== undefined || poll !== undefined
 }

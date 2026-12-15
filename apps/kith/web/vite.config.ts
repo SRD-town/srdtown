@@ -1,5 +1,5 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 
 /**
  * The site is the Worker's static assets, so it builds into the folder
@@ -12,23 +12,23 @@ import react from "@vitejs/plugin-react";
  * In dev, Vite serves the app and hands everything the Worker answers to
  * `wrangler dev` on its default port.
  */
-const worker = "http://127.0.0.1:8787";
+const worker = 'http://127.0.0.1:8787'
 
 export default defineConfig({
   plugins: [react()],
-  publicDir: "../public",
-  build: { outDir: "../dist", emptyOutDir: true },
+  publicDir: '../public',
+  build: { outDir: '../dist', emptyOutDir: true },
   server: {
     proxy: {
-      "/api": worker,
-      "/console/login": worker,
-      "/console/callback": worker,
-      "/console/logout": worker,
-      "/console/me": worker,
-      "/ics": worker,
-      "/privacy": worker,
-      "^/games/[^/]+/manifest\\.webmanifest$": worker,
-      "^/media/[^/]+/icon/": worker,
-    },
-  },
-});
+      '/api': worker,
+      '/console/login': worker,
+      '/console/callback': worker,
+      '/console/logout': worker,
+      '/console/me': worker,
+      '/ics': worker,
+      '/privacy': worker,
+      '^/games/[^/]+/manifest\\.webmanifest$': worker,
+      '^/media/[^/]+/icon/': worker
+    }
+  }
+})

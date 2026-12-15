@@ -1,7 +1,7 @@
-import type { Env } from "../env.ts";
-import { MEDIA_KEY } from "../cms/client.ts";
-import { gamesFor } from "./home-base.ts";
-import { ANONYMOUS } from "./visibility.ts";
+import type { Env } from '../env.ts'
+import { MEDIA_KEY } from '../cms/client.ts'
+import { gamesFor } from './home-base.ts'
+import { ANONYMOUS } from './visibility.ts'
 
 /**
  * `GET /api/v1/directory/campaigns`: the campaigns Kith shows the world, for other
@@ -24,69 +24,73 @@ import { ANONYMOUS } from "./visibility.ts";
  * a second way.
  */
 export interface PublicCampaign {
-  slug: string;
-  name: string;
-  state: "RUNNING" | "FORMING";
+  slug: string
+  name: string
+  state: 'RUNNING' | 'FORMING'
   /** Takes signups right now. */
-  open: boolean;
+  open: boolean
   /** "Daggerheart" */
-  system: string | null;
-  tagline: string | null;
+  system: string | null
+  tagline: string | null
   /** The pitch, as plain text in one paragraph. */
-  description: string | null;
+  description: string | null
   /** The campaign's home base on Kith. */
-  url: string;
+  url: string
   /** The hero art cut to 1200x630, or an outside URL as given. Absolute. */
-  imageUrl: string | null;
+  imageUrl: string | null
   /** The crest, worn over the art. Absolute. */
-  logoUrl: string | null;
+  logoUrl: string | null
   /** Unix seconds of the next session on the calendar. */
-  next: number | null;
-  players: number;
-  capacity: number | null;
+  next: number | null
+  players: number
+  capacity: number | null
 }
 
-const SHOWN = new Set(["RUNNING", "FORMING"]);
+const SHOWN = new Set(['RUNNING', 'FORMING'])
 
-export async function publicCampaigns(env: Env, origin: string, now = new Date()): Promise<PublicCampaign[]> {
-  const games = await gamesFor(env, ANONYMOUS, now);
+export async function publicCampaigns(
+  env: Env,
+  origin: string,
+  now = new Date()
+): Promise<PublicCampaign[]> {
+  const games = await gamesFor(env, ANONYMOUS, now)
   return games
-    .filter((g) => g.kind === "campaign" && SHOWN.has(g.state))
-    .map((g) => ({
+    .filter(g => g.kind === 'campaign' && SHOWN.has(g.state))
+    .map(g => ({
       slug: g.slug,
       name: g.name,
-      state: g.state as PublicCampaign["state"],
+      state: g.state as PublicCampaign['state'],
       open: g.open,
       system: g.label,
       tagline: g.tagline,
       description: plain(g.pitch),
       url: new URL(`/games/${encodeURIComponent(g.slug)}`, origin).href,
-      imageUrl: absolute(g.imageUrl, origin, "/card"),
-      logoUrl: absolute(g.logoUrl, origin, ""),
+      imageUrl: absolute(g.imageUrl, origin, '/card'),
+      logoUrl: absolute(g.logoUrl, origin, ''),
       next: g.next,
       players: g.players,
-      capacity: g.capacity,
-    }));
+      capacity: g.capacity
+    }))
 }
 
 /** `/media/<key>` made absolute (with a cut, for the art); an https URL as it is; anything else, nothing. */
 function absolute(url: string | null, origin: string, cut: string): string | null {
-  if (!url) return null;
-  if (/^https:\/\//.test(url)) return url;
-  const key = url.match(/^\/media\/([^/]+)$/)?.[1];
-  return key && MEDIA_KEY.test(key) ? new URL(`/media/${key}${cut}`, origin).href : null;
+  if (!url) return null
+  if (/^https:\/\//.test(url)) return url
+  const key = url.match(/^\/media\/([^/]+)$/)?.[1]
+  return key && MEDIA_KEY.test(key) ? new URL(`/media/${key}${cut}`, origin).href : null
 }
 
 /** Markdown to one plain paragraph: links keep their words, marks and block markers go. */
 export function plain(markdown: string | null): string | null {
-  if (!markdown) return null;
+  if (!markdown) return null
   const text = markdown
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
     // only marks in pairs around words: snake_case and 5 * 3 keep theirs
-    .replace(/(\*\*|__|~~|`|\*|(?<!\w)_)(\S(?:.*?\S)?)\1(?!\w)/g, "$2")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text || null;
+    .replace(/(\*\*|__|~~|`|\*|(?<!\w)_)(\S(?:.*?\S)?)\1(?!\w)/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text || null
 }

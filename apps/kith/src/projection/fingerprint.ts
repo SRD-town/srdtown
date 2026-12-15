@@ -9,11 +9,11 @@
  * next to the id it wrote, and skip when they match.
  */
 export async function fingerprint(content: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(content)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(content)))
   return [...new Uint8Array(digest)]
     .slice(0, 16)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 /**
@@ -22,14 +22,14 @@ export async function fingerprint(content: unknown): Promise<string> {
  * field Kith does not set and a field it sets to nothing project identically.
  */
 function canonical(value: unknown): string {
-  if (value === undefined || value === null) return "null";
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (typeof value === "object") {
+  if (value === undefined || value === null) return 'null'
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
       .filter(([, v]) => v !== undefined && v !== null)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`);
-    return `{${entries.join(",")}}`;
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+    return `{${entries.join(',')}}`
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value)
 }

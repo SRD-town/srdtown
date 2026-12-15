@@ -1,12 +1,12 @@
-import { DurableObject } from "cloudflare:workers";
-import { and, eq, inArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { rememberUser } from "../db/users.ts";
-import { pollView } from "../polls/rows.ts";
-import { applyOutcomes } from "../polls/canonise.ts";
-import type { PollView } from "../polls/render.ts";
-import type { InteractionUser } from "../discord/types.ts";
+import { DurableObject } from 'cloudflare:workers'
+import { and, eq, inArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { rememberUser } from '../db/users.ts'
+import { pollView } from '../polls/rows.ts'
+import { applyOutcomes } from '../polls/canonise.ts'
+import type { PollView } from '../polls/render.ts'
+import type { InteractionUser } from '../discord/types.ts'
 
 /**
  * One per poll, not one per session.
@@ -22,12 +22,12 @@ import type { InteractionUser } from "../discord/types.ts";
  * what the interaction response renders.
  */
 export class PollLock extends DurableObject<Env> {
-  private chain: Promise<unknown> = Promise.resolve();
+  private chain: Promise<unknown> = Promise.resolve()
 
   private serialise<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(work);
-    this.chain = next.catch(() => undefined);
-    return next as Promise<T>;
+    const next = this.chain.then(work)
+    this.chain = next.catch(() => undefined)
+    return next as Promise<T>
   }
 
   /**
@@ -45,7 +45,7 @@ export class PollLock extends DurableObject<Env> {
    * must not cross into here.
    */
   async apply(pollId: string, wonIds: string[]): Promise<PollView | undefined> {
-    return this.serialise(() => applyOutcomes(this.env, pollId, wonIds));
+    return this.serialise(() => applyOutcomes(this.env, pollId, wonIds))
   }
 
   /**
@@ -64,11 +64,11 @@ export class PollLock extends DurableObject<Env> {
         .select()
         .from(schema.datePolls)
         .where(eq(schema.datePolls.id, pollId))
-        .get();
-      if (!poll) return undefined;
+        .get()
+      if (!poll) return undefined
 
       // Identity is the Discord id; the names are a cache this refreshes.
-      await rememberUser(this.env, actor);
+      await rememberUser(this.env, actor)
 
       // Every date of this poll, so a stale select naming a date that has since
       // been removed cannot write a row against another poll's date.
@@ -76,11 +76,11 @@ export class PollLock extends DurableObject<Env> {
         .select({ id: schema.pollDates.id })
         .from(schema.pollDates)
         .where(eq(schema.pollDates.pollId, pollId))
-        .all();
-      const known = new Set(dates.map((date) => date.id));
-      const chosen = [...new Set(pollDateIds)].filter((id) => known.has(id));
+        .all()
+      const known = new Set(dates.map(date => date.id))
+      const chosen = [...new Set(pollDateIds)].filter(id => known.has(id))
 
-      const d = db(this.env);
+      const d = db(this.env)
       const clear = d
         .delete(schema.pollResponses)
         .where(
@@ -88,32 +88,32 @@ export class PollLock extends DurableObject<Env> {
             eq(schema.pollResponses.userId, actor.id),
             inArray(
               schema.pollResponses.pollDateId,
-              dates.length ? dates.map((date) => date.id) : [""],
-            ),
-          ),
-        );
-      const inserts = chosen.map((pollDateId) =>
-        d.insert(schema.pollResponses).values({ pollDateId, userId: actor.id }),
-      );
+              dates.length ? dates.map(date => date.id) : ['']
+            )
+          )
+        )
+      const inserts = chosen.map(pollDateId =>
+        d.insert(schema.pollResponses).values({ pollDateId, userId: actor.id })
+      )
 
       // One batch: a clear that lands without its inserts reads as "none of
       // these work", which is a different answer from the one they gave. `clear`
       // leads so the tuple is non-empty however many dates were chosen.
-      await d.batch([clear, ...inserts]);
+      await d.batch([clear, ...inserts])
 
-      return pollView(this.env, pollId, new Date(), actor.id);
-    });
+      return pollView(this.env, pollId, new Date(), actor.id)
+    })
   }
 
   /** The same read with no write behind it. */
   async read(pollId: string, userId: string): Promise<PollView | undefined> {
-    return this.serialise(() => pollView(this.env, pollId, new Date(), userId));
+    return this.serialise(() => pollView(this.env, pollId, new Date(), userId))
   }
 }
 
 export interface PollSelection {
-  pollId: string;
-  actor: InteractionUser;
+  pollId: string
+  actor: InteractionUser
   /** The complete selection Discord sent. Empty is an answer. */
-  pollDateIds: string[];
+  pollDateIds: string[]
 }

@@ -1,6 +1,6 @@
-import { Link, Outlet } from "@tanstack/react-router";
-import { useInbox, useMyTables } from "../api.ts";
-import { useCirclesIRun } from "../pages/CirclePage.tsx";
+import { Link, Outlet } from '@tanstack/react-router'
+import { useInbox, useMyTables } from '../api.ts'
+import { useCirclesIRun } from '../pages/CirclePage.tsx'
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
@@ -11,52 +11,54 @@ import { useCirclesIRun } from "../pages/CirclePage.tsx";
  * is only as tall as its page: a short page keeps the footer on screen.
  */
 export function Dashboard() {
-  const inbox = useInbox();
-  const waiting = inbox.data?.items.length ?? 0;
-  const runsATable = (useMyTables().data?.length ?? 0) > 0;
-  const runsACircle = useCirclesIRun().circles.length > 0;
+  const inbox = useInbox()
+  const waiting = inbox.data?.items.length ?? 0
+  const runsATable = (useMyTables().data?.length ?? 0) > 0
+  const runsACircle = useCirclesIRun().circles.length > 0
   return (
     <div className="dash">
       <nav aria-label="Dashboard" className="dash-nav">
-        <Link to="/inbox" activeProps={{ "aria-current": "page" }}>
+        <Link to="/inbox" activeProps={{ 'aria-current': 'page' }}>
           Inbox
           {waiting > 0 ? (
-            <span className="dash-count num" aria-label={`${waiting} waiting`}>
-              {waiting}
+            <span className="dash-count num">
+              <span aria-hidden="true">{waiting}</span>
+              <span className="visually-hidden">{waiting} waiting</span>
             </span>
           ) : null}
         </Link>
-        <Link to="/agenda" activeProps={{ "aria-current": "page" }}>
+        <Link to="/agenda" activeProps={{ 'aria-current': 'page' }}>
           Agenda
         </Link>
         {runsATable ? (
           <>
-            <Link to="/tables" activeProps={{ "aria-current": "page" }}>
+            <Link to="/tables" activeProps={{ 'aria-current': 'page' }}>
               Tables
             </Link>
-            <Link to="/people" activeProps={{ "aria-current": "page" }}>
+            <Link to="/people" activeProps={{ 'aria-current': 'page' }}>
               People
             </Link>
           </>
         ) : null}
         {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
-        <Link to="/circles" activeProps={{ "aria-current": "page" }}>
-          {runsACircle ? "Circle" : "Start a circle"}
+        <Link to="/circles" activeProps={{ 'aria-current': 'page' }}>
+          {runsACircle ? 'Circle' : 'Start a circle'}
         </Link>
-        <Link to="/account" activeProps={{ "aria-current": "page" }}>
+        <Link to="/account" activeProps={{ 'aria-current': 'page' }}>
           Account
         </Link>
       </nav>
       <Outlet />
     </div>
-  );
+  )
 }
 
 /** The inbox count beside the header's dashboard link, so what waits shows from any page. */
 export function InboxCount({ waiting }: { waiting: number }) {
   return waiting > 0 ? (
-    <span className="dash-count num" aria-label={`${waiting} waiting`}>
-      {waiting}
+    <span className="dash-count num">
+      <span aria-hidden="true">{waiting}</span>
+      <span className="visually-hidden">{waiting} waiting</span>
     </span>
-  ) : null;
+  ) : null
 }

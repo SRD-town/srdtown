@@ -10,9 +10,10 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
-      "!apps/kith",
       "!packages/client/openapi.json",
       "!packages/client/src/v1.generated.ts",
+      "!apps/kith/design",
+      "!apps/kith/drizzle",
       "!**/dist",
       "!**/coverage",
       "!**/*.d.ts",

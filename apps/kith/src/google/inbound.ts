@@ -1,9 +1,9 @@
-import { eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { enqueueProjection } from "../projection/outbox.ts";
-import { shapeOf, type SessionShape } from "./classify.ts";
-import type { CalendarEvent } from "./sync.ts";
+import { eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { enqueueProjection } from '../projection/outbox.ts'
+import { shapeOf, type SessionShape } from './classify.ts'
+import type { CalendarEvent } from './sync.ts'
 
 /**
  * Somebody changed an event Kith owns. What Kith does about it.
@@ -16,7 +16,7 @@ import type { CalendarEvent } from "./sync.ts";
  * because the title is derived from the campaign and the session number and
  * adopting it would start a fight the projector wins on the next write anyway.
  */
-export type ChangeOutcome = "moved" | "re-projected" | "nothing";
+export type ChangeOutcome = 'moved' | 're-projected' | 'nothing'
 
 /**
  * Somebody deleted an event Kith owns. **It comes back.**
@@ -34,20 +34,20 @@ export type ChangeOutcome = "moved" | "re-projected" | "nothing";
  * the session id — so the re-insert is the ordinary `insert`, and on 409
  * `update`, path that already exists.
  */
-export async function applyDeletion(env: Env, sessionId: string): Promise<"re-inserted"> {
+export async function applyDeletion(env: Env, sessionId: string): Promise<'re-inserted'> {
   await db(env)
     .update(schema.calendarLinks)
     .set({ fingerprint: null })
-    .where(eq(schema.calendarLinks.sessionId, sessionId));
+    .where(eq(schema.calendarLinks.sessionId, sessionId))
 
-  await enqueueProjection(env, sessionId, ["google"]);
-  return "re-inserted";
+  await enqueueProjection(env, sessionId, ['google'])
+  return 're-inserted'
 }
 
 export async function applyChange(
   env: Env,
   sessionId: string,
-  event: CalendarEvent,
+  event: CalendarEvent
 ): Promise<ChangeOutcome> {
   const session = await db(env)
     .select({
@@ -55,18 +55,18 @@ export async function applyChange(
       startsAt: schema.sessions.startsAt,
       endsAt: schema.sessions.endsAt,
       location: schema.sessions.location,
-      state: schema.sessions.state,
+      state: schema.sessions.state
     })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
-    .get();
-  if (!session) return "nothing";
+    .get()
+  if (!session) return 'nothing'
 
-  const shown = shapeOf(event, session as SessionShape);
+  const shown = shapeOf(event, session as SessionShape)
   const moved =
     shown.startsAt !== session.startsAt ||
     shown.endsAt !== session.endsAt ||
-    (shown.location ?? null) !== session.location;
+    (shown.location ?? null) !== session.location
 
   if (moved) {
     // Behind the session's own lock: a drag in Google and a click on the post
@@ -78,14 +78,14 @@ export async function applyChange(
     // could drift. The projector then rewrites the event with a fingerprint
     // computed from the new row — so the push *that* write provokes classifies
     // as `echo` and stops there. That is the whole termination argument.
-    const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId));
+    const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
     await lock.moveFromGoogle({
       sessionId,
       startsAt: shown.startsAt,
       endsAt: shown.endsAt,
-      location: shown.location ?? null,
-    });
-    return "moved";
+      location: shown.location ?? null
+    })
+    return 'moved'
   }
 
   /**
@@ -106,8 +106,8 @@ export async function applyChange(
   await db(env)
     .update(schema.calendarLinks)
     .set({ fingerprint: null })
-    .where(eq(schema.calendarLinks.sessionId, sessionId));
+    .where(eq(schema.calendarLinks.sessionId, sessionId))
 
-  await enqueueProjection(env, sessionId, ["google"]);
-  return "re-projected";
+  await enqueueProjection(env, sessionId, ['google'])
+  return 're-projected'
 }

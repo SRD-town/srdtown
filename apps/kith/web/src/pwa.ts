@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect } from 'react'
 
 /**
  * Makes the page a game's own installable app (src/hub/game-app.ts): links the
@@ -13,22 +13,22 @@ import { useEffect } from "react";
  */
 export function useGameApp(slug: string | undefined): void {
   useEffect(() => {
-    if (!slug) return;
-    const scope = `/games/${encodeURIComponent(slug)}`;
-    const href = `${scope}/manifest.webmanifest`;
-    let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!slug) return
+    const scope = `/games/${encodeURIComponent(slug)}`
+    const href = `${scope}/manifest.webmanifest`
+    let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
     if (!link) {
-      link = document.createElement("link");
-      link.rel = "manifest";
-      link.crossOrigin = "use-credentials";
-      document.head.append(link);
+      link = document.createElement('link')
+      link.rel = 'manifest'
+      link.crossOrigin = 'use-credentials'
+      document.head.append(link)
     }
-    if (link.getAttribute("href") !== href) link.setAttribute("href", href);
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/game-sw.js", { scope }).catch((error: unknown) => {
-        console.warn("this game could not be made installable", error);
-      });
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/game-sw.js', { scope }).catch((error: unknown) => {
+        console.warn('this game could not be made installable', error)
+      })
     }
-    return () => link.remove();
-  }, [slug]);
+    return () => link.remove()
+  }, [slug])
 }

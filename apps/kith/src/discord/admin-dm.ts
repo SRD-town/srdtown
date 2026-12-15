@@ -1,10 +1,10 @@
-import type { Env } from "../env.ts";
-import { SETTING_KEYS, getSetting, requireGuildId } from "../db/settings.ts";
-import { throughGovernor } from "./governor.ts";
-import { isClosedDm, openDm, postMessage } from "./rest.ts";
-import { claim, record, release } from "../projection/publications.ts";
-import { gmOf } from "../campaigns/roster.ts";
-import type { MessagePayload } from "../attendance/render.ts";
+import type { Env } from '../env.ts'
+import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { throughGovernor } from './governor.ts'
+import { isClosedDm, openDm, postMessage } from './rest.ts'
+import { claim, record, release } from '../projection/publications.ts'
+import { gmOf } from '../campaigns/roster.ts'
+import type { MessagePayload } from '../attendance/render.ts'
 
 /**
  * DM is how Kith talks to whoever runs a game (Jrvs, 2026-11-24: "DM the main
@@ -13,16 +13,22 @@ import type { MessagePayload } from "../attendance/render.ts";
  * Settings. A player is DMed only with what is theirs: a survey, and a table's
  * reminders when its GM turned those on (`src/attendance/player-dm.ts`).
  */
-export async function runnerOf(env: Env, { campaignId }: { campaignId?: string | null }): Promise<string | undefined> {
-  return campaignId ? gmOf(env, campaignId) : undefined;
+export async function runnerOf(
+  env: Env,
+  { campaignId }: { campaignId?: string | null }
+): Promise<string | undefined> {
+  return campaignId ? gmOf(env, campaignId) : undefined
 }
 
 /** Whoever runs a circle, from its Settings. */
 export async function adminUser(env: Env, circleId: string): Promise<string | undefined> {
-  return (await getSetting<string>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined;
+  return (await getSetting<string>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined
 }
 
-export type DmOnce = { outcome: "sent"; messageId: string } | { outcome: "already" } | { outcome: "closed" };
+export type DmOnce =
+  | { outcome: 'sent'; messageId: string }
+  | { outcome: 'already' }
+  | { outcome: 'closed' }
 
 /**
  * One DM, once: claimed in the publications ledger under `targetId`/`label`
@@ -38,30 +44,30 @@ export async function dmOnce(
     targetId,
     label,
     payload,
-    circleId,
+    circleId
   }: {
-    to: string;
-    targetId: string;
-    label: string;
-    payload: MessagePayload;
+    to: string
+    targetId: string
+    label: string
+    payload: MessagePayload
     /** The circle the DM is about, whose server's governor it queues behind. */
-    circleId: string;
-  },
+    circleId: string
+  }
 ): Promise<DmOnce> {
-  const guildId = await requireGuildId(env, circleId);
-  const ref = { surface: "discord", kind: "message", targetId, label } as const;
-  const { mine } = await claim(env, ref);
-  if (!mine) return { outcome: "already" };
+  const guildId = await requireGuildId(env, circleId)
+  const ref = { surface: 'discord', kind: 'message', targetId, label } as const
+  const { mine } = await claim(env, ref)
+  if (!mine) return { outcome: 'already' }
   try {
     const messageId = await throughGovernor(env, guildId, async () => {
-      const dm = await openDm(env, to);
-      return (await postMessage(env, dm.id, payload)).id;
-    });
-    await record(env, ref, messageId);
-    return { outcome: "sent", messageId };
+      const dm = await openDm(env, to)
+      return (await postMessage(env, dm.id, payload)).id
+    })
+    await record(env, ref, messageId)
+    return { outcome: 'sent', messageId }
   } catch (error) {
-    await release(env, ref);
-    if (isClosedDm(error)) return { outcome: "closed" };
-    throw error;
+    await release(env, ref)
+    if (isClosedDm(error)) return { outcome: 'closed' }
+    throw error
   }
 }

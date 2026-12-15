@@ -1,13 +1,13 @@
-import { asc, eq, inArray } from "drizzle-orm";
-import type { z } from "@hono/zod-openapi";
-import type { Env } from "../../env.ts";
-import { db, schema } from "../../db/index.ts";
-import { circleOf } from "../../circles/index.ts";
-import { listingFor } from "../../hub/listings.ts";
-import { isPlayingIn } from "../../hub/membership.ts";
-import { personFrom } from "../../hub/people.ts";
-import { viewerIn } from "./viewer.ts";
-import { Poll } from "./schemas.ts";
+import { asc, eq, inArray } from 'drizzle-orm'
+import type { z } from '@hono/zod-openapi'
+import type { Env } from '../../env.ts'
+import { db, schema } from '../../db/index.ts'
+import { circleOf } from '../../circles/index.ts'
+import { listingFor } from '../../hub/listings.ts'
+import { isPlayingIn } from '../../hub/membership.ts'
+import { personFrom } from '../../hub/people.ts'
+import { viewerIn } from './viewer.ts'
+import { Poll } from './schemas.ts'
 
 /**
  * Whether this viewer may see the poll, whether they are among those it names,
@@ -19,24 +19,30 @@ export async function pollAccess(
   env: Env,
   id: string,
   userId: string | undefined,
-  viewerFor: typeof viewerIn = viewerIn,
+  viewerFor: typeof viewerIn = viewerIn
 ): Promise<
-  { poll: typeof schema.datePolls.$inferSelect; circleId: string; named: boolean; answers: boolean } | undefined
+  | {
+      poll: typeof schema.datePolls.$inferSelect
+      circleId: string
+      named: boolean
+      answers: boolean
+    }
+  | undefined
 > {
-  const d = db(env);
-  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get();
-  if (!poll) return undefined;
-  const circleId = circleOf(poll);
-  const viewer = await viewerFor(env, userId, circleId);
+  const d = db(env)
+  const poll = await d.select().from(schema.datePolls).where(eq(schema.datePolls.id, id)).get()
+  if (!poll) return undefined
+  const circleId = circleOf(poll)
+  const viewer = await viewerFor(env, userId, circleId)
 
   // A poll with no campaign was a game day's; Kith runs campaigns only now,
   // so it is nobody's to read.
-  if (!poll.campaignId) return undefined;
-  if (!(await listingFor(env, "campaign", poll.campaignId, viewer))) return undefined;
+  if (!poll.campaignId) return undefined
+  if (!(await listingFor(env, 'campaign', poll.campaignId, viewer))) return undefined
   // A campaign's poll asks its players, and only them: an organiser who
   // isn't playing reads it but doesn't tip it.
-  const playing = await isPlayingIn(env, "campaign", poll.campaignId, userId);
-  return { poll, circleId, named: viewer.organiser || playing, answers: playing };
+  const playing = await isPlayingIn(env, 'campaign', poll.campaignId, userId)
+  return { poll, circleId, named: viewer.organiser || playing, answers: playing }
 }
 
 /**
@@ -47,27 +53,36 @@ export async function pollAccess(
  * Only a yes is stored (`poll_responses`): somebody who answered and left a
  * date unpicked can't make it, and somebody with no row at all hasn't said.
  */
-export async function pollOf(env: Env, id: string, userId: string | undefined): Promise<z.infer<typeof Poll> | undefined> {
-  const access = await pollAccess(env, id, userId);
-  if (!access) return undefined;
-  const { poll, circleId, named } = access;
-  const d = db(env);
+export async function pollOf(
+  env: Env,
+  id: string,
+  userId: string | undefined
+): Promise<z.infer<typeof Poll> | undefined> {
+  const access = await pollAccess(env, id, userId)
+  if (!access) return undefined
+  const { poll, circleId, named } = access
+  const d = db(env)
 
   const dates = await d
     .select()
     .from(schema.pollDates)
     .where(eq(schema.pollDates.pollId, id))
     .orderBy(asc(schema.pollDates.startsAt), asc(schema.pollDates.id))
-    .all();
+    .all()
   const responses = dates.length
     ? await d
         .select({ dateId: schema.pollResponses.pollDateId, user: schema.users })
         .from(schema.pollResponses)
         .innerJoin(schema.users, eq(schema.pollResponses.userId, schema.users.discordId))
-        .where(inArray(schema.pollResponses.pollDateId, dates.map((date) => date.id)))
+        .where(
+          inArray(
+            schema.pollResponses.pollDateId,
+            dates.map(date => date.id)
+          )
+        )
         .all()
-    : [];
-  const answered = userId !== undefined && responses.some((r) => r.user.discordId === userId);
+    : []
+  const answered = userId !== undefined && responses.some(r => r.user.discordId === userId)
 
   return Poll.parse({
     id: poll.id,
@@ -76,17 +91,17 @@ export async function pollOf(env: Env, id: string, userId: string | undefined): 
     gameId: poll.gameId,
     status: poll.status,
     closesAt: poll.closesAt,
-    dates: dates.map((date) => {
-      const yes = responses.filter((r) => r.dateId === date.id);
+    dates: dates.map(date => {
+      const yes = responses.filter(r => r.dateId === date.id)
       return {
         id: date.id,
         startsAt: date.startsAt,
         endsAt: date.endsAt,
         outcome: date.outcome,
         available: yes.length,
-        people: named ? yes.map((r) => personFrom(r.user)) : null,
-        mine: answered ? yes.some((r) => r.user.discordId === userId) : null,
-      };
-    }),
-  });
+        people: named ? yes.map(r => personFrom(r.user)) : null,
+        mine: answered ? yes.some(r => r.user.discordId === userId) : null
+      }
+    })
+  })
 }

@@ -1,10 +1,10 @@
-import { asc, eq, inArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
-import { feedZone, icsEventFor } from "./event.ts";
-import { serialise, type IcsEvent } from "./serialise.ts";
-import { listingFor } from "../hub/listings.ts";
+import { asc, eq, inArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
+import { feedZone, icsEventFor } from './event.ts'
+import { serialise, type IcsEvent } from './serialise.ts'
+import { listingFor } from '../hub/listings.ts'
 
 /**
  * What one person's feed contains.
@@ -19,45 +19,52 @@ import { listingFor } from "../hub/listings.ts";
  * one thing a credential in a URL must not do.
  */
 export interface Feed {
-  name: string;
-  events: IcsEvent[];
+  name: string
+  events: IcsEvent[]
 }
 
 export async function feedFor(
   env: Env,
   feedToken: string,
-  campaignId?: string,
+  campaignId?: string
 ): Promise<Feed | undefined> {
   const holder = await db(env)
     .select({ discordId: schema.users.discordId })
     .from(schema.users)
     .where(eq(schema.users.feedToken, feedToken))
-    .get();
-  if (!holder) return undefined;
+    .get()
+  if (!holder) return undefined
 
   // A test table reaches nobody's calendar but its GMs': players on its roster
   // are testers, and a subscribed feed is a calendar, not the site.
   const onRosters = await db(env)
-    .select({ id: schema.campaignMembers.campaignId, role: schema.campaignMembers.role, staging: schema.campaigns.staging })
+    .select({
+      id: schema.campaignMembers.campaignId,
+      role: schema.campaignMembers.role,
+      staging: schema.campaigns.staging
+    })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignMembers.campaignId))
     .where(eq(schema.campaignMembers.userId, holder.discordId))
-    .all();
-  const campaigns = onRosters.filter(feedShows).map((row) => row.id);
+    .all()
+  const campaigns = onRosters.filter(feedShows).map(row => row.id)
   // A test table's own feed, subscribed to before it was kept off, still answers (an old address never 404s), empty.
-  if (campaignId !== undefined && onRosters.some((row) => row.id === campaignId && !feedShows(row))) {
-    return { name: `Kith — ${campaignId}`, events: [] };
+  if (campaignId !== undefined && onRosters.some(row => row.id === campaignId && !feedShows(row))) {
+    return { name: `Kith — ${campaignId}`, events: [] }
   }
 
   // One campaign's feed is for whoever the site would show the campaign to:
   // its roster, or anybody at all once it is public. Read as a plain member,
   // never an organiser: a token is not a session and carries no role.
   if (campaignId !== undefined && !campaigns.includes(campaignId)) {
-    const listing = await listingFor(env, "campaign", campaignId, { userId: holder.discordId, organiser: false });
-    if (!listing) return undefined;
+    const listing = await listingFor(env, 'campaign', campaignId, {
+      userId: holder.discordId,
+      organiser: false
+    })
+    if (!listing) return undefined
   }
 
-  const mine = campaignId === undefined ? campaigns : [campaignId];
+  const mine = campaignId === undefined ? campaigns : [campaignId]
 
   const sessionIds =
     mine.length > 0
@@ -67,19 +74,19 @@ export async function feedFor(
           .where(inArray(schema.sessions.campaignId, mine))
           .orderBy(asc(schema.sessions.startsAt))
           .all()
-          .then((rows) => rows.map((row) => row.id))
-      : [];
+          .then(rows => rows.map(row => row.id))
+      : []
 
-  const events: IcsEvent[] = [];
+  const events: IcsEvent[] = []
   for (const id of sessionIds) {
-    const target = await loadProjectionTarget(env, id);
-    if (target) events.push(await icsEventFor(target));
+    const target = await loadProjectionTarget(env, id)
+    if (target) events.push(await icsEventFor(target))
   }
 
   return {
-    name: campaignId === undefined ? "Kith" : `Kith — ${campaignId}`,
-    events,
-  };
+    name: campaignId === undefined ? 'Kith' : `Kith — ${campaignId}`,
+    events
+  }
 }
 
 /**
@@ -90,29 +97,33 @@ export async function feedFor(
  */
 export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed | undefined> {
   const campaign = await db(env)
-    .select({ name: schema.campaigns.name, visibility: schema.campaigns.visibility, staging: schema.campaigns.staging })
+    .select({
+      name: schema.campaigns.name,
+      visibility: schema.campaigns.visibility,
+      staging: schema.campaigns.staging
+    })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  if (!campaign || campaign.visibility !== "public" || campaign.staging === 1) return undefined;
+    .get()
+  if (!campaign || campaign.visibility !== 'public' || campaign.staging === 1) return undefined
   const sessionIds = await db(env)
     .select({ id: schema.sessions.id })
     .from(schema.sessions)
     .where(eq(schema.sessions.campaignId, campaignId))
     .orderBy(asc(schema.sessions.startsAt))
-    .all();
-  const events: IcsEvent[] = [];
+    .all()
+  const events: IcsEvent[] = []
   for (const { id } of sessionIds) {
-    const target = await loadProjectionTarget(env, id);
+    const target = await loadProjectionTarget(env, id)
     // Anyone can subscribe to this feed, so it leaves out where the table meets.
-    if (target) events.push({ ...(await icsEventFor(target)), location: null });
+    if (target) events.push({ ...(await icsEventFor(target)), location: null })
   }
-  return { name: campaign.name, events };
+  return { name: campaign.name, events }
 }
 
 /** Whether a roster place puts a table in someone's feeds: any table but a test one, which only its GMs get. */
 export function feedShows(row: { role: string; staging: number }): boolean {
-  return row.staging === 0 || row.role === "gm";
+  return row.staging === 0 || row.role === 'gm'
 }
 
 /**
@@ -127,29 +138,37 @@ export function feedShows(row: { role: string; staging: number }): boolean {
  * a real token gets a valid, empty calendar under the game's name rather than
  * a 404 that some clients report as a broken subscription.
  */
-export async function retiredGameFeedFor(env: Env, feedToken: string, gameId: string): Promise<Feed | undefined> {
+export async function retiredGameFeedFor(
+  env: Env,
+  feedToken: string,
+  gameId: string
+): Promise<Feed | undefined> {
   const holder = await db(env)
     .select({ discordId: schema.users.discordId })
     .from(schema.users)
     .where(eq(schema.users.feedToken, feedToken))
-    .get();
-  if (!holder) return undefined;
-  const game = await db(env).select({ name: schema.games.name }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game) return undefined;
-  return { name: `Kith — ${game.name}`, events: [] };
+    .get()
+  if (!holder) return undefined
+  const game = await db(env)
+    .select({ name: schema.games.name })
+    .from(schema.games)
+    .where(eq(schema.games.id, gameId))
+    .get()
+  if (!game) return undefined
+  return { name: `Kith — ${game.name}`, events: [] }
 }
 
 export async function icsResponse(
   env: Env,
   feed: Feed,
-  stampedAt: number,
+  stampedAt: number
 ): Promise<{ body: string; headers: Record<string, string> }> {
-  const timeZone = await feedZone(env);
+  const timeZone = await feedZone(env)
   return {
     body: serialise({ name: feed.name, timeZone, events: feed.events, stampedAt }),
     headers: {
-      "content-type": "text/calendar; charset=utf-8",
-      "cache-control": "private, max-age=900",
-    },
-  };
+      'content-type': 'text/calendar; charset=utf-8',
+      'cache-control': 'private, max-age=900'
+    }
+  }
 }

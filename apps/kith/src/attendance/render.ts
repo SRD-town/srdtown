@@ -1,12 +1,12 @@
-import { encodeCustomId } from "../discord/custom-id.ts";
-import { ButtonStyle, ComponentType } from "../discord/types.ts";
-import { sessionTitle, type ProjectionTarget } from "../projection/target.ts";
-import { escapeMarkdown } from "../discord/markdown.ts";
+import { encodeCustomId } from '../discord/custom-id.ts'
+import { ButtonStyle, ComponentType } from '../discord/types.ts'
+import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
+import { escapeMarkdown } from '../discord/markdown.ts'
 
-export { escapeMarkdown };
-import { suggestRow } from "../polls/buttons.ts";
-import { quorumLine, quorumOf, type Quorum, type RuleKind } from "./quorum.ts";
-import { isDayOf } from "./day-of.ts";
+export { escapeMarkdown }
+import { suggestRow } from '../polls/buttons.ts'
+import { quorumLine, quorumOf, type Quorum, type RuleKind } from './quorum.ts'
+import { isDayOf } from './day-of.ts'
 
 /**
  * The attendance post, rendered from D1 and nothing else.
@@ -20,11 +20,11 @@ import { isDayOf } from "./day-of.ts";
  * click renders is exactly what a test can render.
  */
 export interface AttendanceRow {
-  userId: string;
+  userId: string
   /** Display name at the time they clicked; `users` holds it as a cache. */
-  name: string;
-  intent: "in" | "out" | "maybe" | null;
-  note: string | null;
+  name: string
+  intent: 'in' | 'out' | 'maybe' | null
+  note: string | null
   /**
    * Whether this person is *assigned* to the session, rather than somebody who
    * answered about it.
@@ -39,28 +39,28 @@ export interface AttendanceRow {
    * cannot make the date. The tallies above go on counting every answer, because
    * an answer is still true of the person who gave it.
    */
-  onRoster: boolean;
+  onRoster: boolean
 }
 
 export interface AttendanceView {
-  target: ProjectionTarget;
-  rows: AttendanceRow[];
-  asOf: Date;
+  target: ProjectionTarget
+  rows: AttendanceRow[]
+  asOf: Date
 }
 
 export interface MessagePayload {
-  content: string;
-  components: Record<string, unknown>[];
+  content: string
+  components: Record<string, unknown>[]
   /**
    * `parse: []` is the important half: it turns off @everyone, @here and every
    * role mention Kith did not name on purpose. `roles` and `users` are then the
    * exhaustive list of what may actually fire.
    */
-  allowed_mentions: { parse: never[]; roles: string[]; users?: string[] };
+  allowed_mentions: { parse: never[]; roles: string[]; users?: string[] }
 }
 
 export function renderAttendancePost(view: AttendanceView): MessagePayload {
-  return dayOfWindow(view) ? renderDayOfPost(view) : renderSignupPost(view);
+  return dayOfWindow(view) ? renderDayOfPost(view) : renderSignupPost(view)
 }
 
 /**
@@ -74,91 +74,91 @@ export function renderAttendancePost(view: AttendanceView): MessagePayload {
  * campaigns stopped taking signups, and it keeps its five buttons. A game day's
  * session always has the signup post.
  */
-export function dayOfWindow({ target, asOf }: Pick<AttendanceView, "target" | "asOf">): boolean {
-  return isDayOf(target) && unix(asOf) >= target.session.startsAt - DAY_OF_WINDOW;
+export function dayOfWindow({ target, asOf }: Pick<AttendanceView, 'target' | 'asOf'>): boolean {
+  return isDayOf(target) && unix(asOf) >= target.session.startsAt - DAY_OF_WINDOW
 }
 
-const DAY_OF_WINDOW = 24 * 3600;
+const DAY_OF_WINDOW = 24 * 3600
 
 /** The signup post: In / Out / Maybe / Note / Refresh, and Suggest another day. */
 export function renderSignupPost({ target, rows, asOf }: AttendanceView): MessagePayload {
-  const { session, campaign } = target;
+  const { session, campaign } = target
 
   // Three passes, because a post over Discord's 2000 characters is not a post
   // that reads badly — it is a post whose every later click is rejected, and
   // under send-only there is no shortening it afterwards. Notes go first, then
   // the names themselves, leaving the counts that actually answer the question.
-  let content = compose(target, rows, asOf, { notes: true, names: true });
-  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: true });
-  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: false });
+  let content = compose(target, rows, asOf, { notes: true, names: true })
+  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: true })
+  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: false })
 
   return {
     content,
     components: [buttons(session.id), suggestRow(session.id)],
     // The roster is the audience, and only the roster: a mention Kith did not
     // mean — @everyone, or a user id that wandered in from a note — cannot fire.
-    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] },
-  };
+    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }
+  }
 }
 
 /** Discord's ceiling is 2000; the slack absorbs the characters escaping adds. */
-const LIMIT = 1900;
+const LIMIT = 1900
 
 /** How much of each row survives this pass. */
 interface Detail {
-  notes: boolean;
-  names: boolean;
+  notes: boolean
+  names: boolean
   /** The day-of reminder's words rather than the signup post's. */
-  dayOf?: boolean;
+  dayOf?: boolean
 }
 
 function compose(
   target: ProjectionTarget,
   rows: AttendanceRow[],
   asOf: Date,
-  detail: Detail,
+  detail: Detail
 ): string {
-  const { session } = target;
-  const verdict = quorumOf(target, rows);
-  const off = detail.dayOf ? calledOff(verdict) : null;
+  const { session } = target
+  const verdict = quorumOf(target, rows)
+  const off = detail.dayOf ? calledOff(verdict) : null
   const lines = detail.dayOf
     ? [
-        off === "cancelled"
+        off === 'cancelled'
           ? `**CANCELLED** ${heading(target)}`
-          : off === "veto"
+          : off === 'veto'
             ? `**ON HOLD** ${heading(target)}`
             : `${heading(target)} starts <t:${session.startsAt}:R>!`,
-        `<t:${session.startsAt}:t> → <t:${session.endsAt}:t>`,
+        `<t:${session.startsAt}:t> → <t:${session.endsAt}:t>`
       ]
-    : [heading(target), when(session.startsAt, session.endsAt)];
+    : [heading(target), when(session.startsAt, session.endsAt)]
 
-  if (session.location) lines.push(escapeMarkdown(session.location));
-  lines.push("");
+  if (session.location) lines.push(escapeMarkdown(session.location))
+  lines.push('')
 
   const labels = detail.dayOf
     ? ([
-        ["in", HELL_YEAH],
-        ["out", "Can't make it"],
-        ["maybe", "Maybe"],
+        ['in', HELL_YEAH],
+        ['out', "Can't make it"],
+        ['maybe', 'Maybe']
       ] as const)
     : ([
-        ["in", "In"],
-        ["out", "Out"],
-        ["maybe", "Maybe"],
-      ] as const);
+        ['in', 'In'],
+        ['out', 'Out'],
+        ['maybe', 'Maybe']
+      ] as const)
 
   for (const [intent, label] of labels) {
-    const named = rows.filter((row) => row.intent === intent);
-    if (named.length === 0) continue;
-    const who = detail.names ? ` — ${named.map((row) => name(row, detail)).join(", ")}` : "";
-    lines.push(`**${label} (${named.length})**${who}`);
+    const named = rows.filter(row => row.intent === intent)
+    if (named.length === 0) continue
+    const who = detail.names ? ` — ${named.map(row => name(row, detail)).join(', ')}` : ''
+    lines.push(`**${label} (${named.length})**${who}`)
   }
 
   // A note without an answer is still something the others should see.
-  const unanswered = rows.filter((row) => row.intent === null && row.note);
-  const showNotes = detail.notes && detail.names && unanswered.length > 0;
+  const unanswered = rows.filter(row => row.intent === null && row.note)
+  const showNotes = detail.notes && detail.names && unanswered.length > 0
   if (showNotes) {
-    lines.push(`**Notes** — ${unanswered.map((row) => name(row, detail)).join(", ")}`);
+    lines.push(`**Notes** — ${unanswered.map(row => name(row, detail)).join(', ')}`)
   }
 
   // The people on the roster who have not answered. This is the half of the
@@ -169,13 +169,13 @@ function compose(
   // pass*. The truncation passes drop Notes, and somebody who left a note but no
   // answer would then appear nowhere at all — which also made the count smaller
   // than the roster and turned a shortened post into a quietly wrong one.
-  const silent = rows.filter((row) => row.intent === null && !(showNotes && row.note));
+  const silent = rows.filter(row => row.intent === null && !(showNotes && row.note))
   if (silent.length > 0) {
-    const who = detail.names ? ` — ${silent.map((row) => name(row, detail)).join(", ")}` : "";
-    lines.push(`**Not heard from (${silent.length})**${who}`);
+    const who = detail.names ? ` — ${silent.map(row => name(row, detail)).join(', ')}` : ''
+    lines.push(`**Not heard from (${silent.length})**${who}`)
   }
 
-  if (rows.length === 0 && !detail.dayOf) lines.push("*Nobody has said yet.*");
+  if (rows.length === 0 && !detail.dayOf) lines.push('*Nobody has said yet.*')
 
   // Does it run. Last, because it is the answer and the tallies above are the
   // working — and it survives every truncation pass, because a post shortened
@@ -187,23 +187,26 @@ function compose(
   // heading says ON HOLD (somebody is out, and the GM is deciding) or CANCELLED. A line saying "on" was the post saying the
   // thing everybody already assumed. A campaign that opted into a quorum still
   // gets its tally, because there "on" is not the default.
-  if (detail.dayOf && verdict.rule === "unanimous") {
-    if (off === "veto") {
-      lines.push("", "-# Somebody can't make it, so it's on hold while the GM decides: call it off, or find a new date.");
+  if (detail.dayOf && verdict.rule === 'unanimous') {
+    if (off === 'veto') {
+      lines.push(
+        '',
+        "-# Somebody can't make it, so it's on hold while the GM decides: call it off, or find a new date."
+      )
     }
   } else {
-    const quorum = quorumLine(verdict, detail.dayOf ? CANT_MAKE_IT : "Out");
-    if (quorum) lines.push("", quorum);
+    const quorum = quorumLine(verdict, detail.dayOf ? CANT_MAKE_IT : 'Out')
+    if (quorum) lines.push('', quorum)
   }
 
   // The day-of post has no Refresh: every click rewrites it with a fresh reading.
   lines.push(
-    "",
+    '',
     detail.dayOf
       ? `-# As of <t:${unix(asOf)}:R>.`
-      : `-# As of <t:${unix(asOf)}:R>. Refresh for a fresh reading.`,
-  );
-  return lines.join("\n");
+      : `-# As of <t:${unix(asOf)}:R>. Refresh for a fresh reading.`
+  )
+  return lines.join('\n')
 }
 
 /**
@@ -221,40 +224,45 @@ function compose(
  * shows, because the tallies are the same tallies.
  */
 export function renderDayOfPost({ target, rows, asOf }: AttendanceView): MessagePayload {
-  const { session, campaign } = target;
+  const { session, campaign } = target
 
-  const dayOf = { dayOf: true };
-  let content = compose(target, rows, asOf, { notes: true, names: true, ...dayOf });
-  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: true, ...dayOf });
-  if (content.length > LIMIT) content = compose(target, rows, asOf, { notes: false, names: false, ...dayOf });
+  const dayOf = { dayOf: true }
+  let content = compose(target, rows, asOf, { notes: true, names: true, ...dayOf })
+  if (content.length > LIMIT)
+    content = compose(target, rows, asOf, { notes: false, names: true, ...dayOf })
+  if (content.length > LIMIT)
+    content = compose(target, rows, asOf, { notes: false, names: false, ...dayOf })
 
   // A called-off session takes no answers (`takesIntent` refuses them), so it
   // offers none. Otherwise **Hell yeah** goes once the whole roster has said it:
   // the buttons are one row shared by everybody reading the message, so "gone
   // for the person who clicked it" is not something a channel message can do,
   // and gone for everybody after the first click would take it from the rest.
-  const closed = session.state === "CANCELLED" || session.state === "PLAYED";
-  const roster = rows.filter((row) => row.onRoster);
-  const allIn = roster.length > 0 && roster.every((row) => row.intent === "in");
+  const closed = session.state === 'CANCELLED' || session.state === 'PLAYED'
+  const roster = rows.filter(row => row.onRoster)
+  const allIn = roster.length > 0 && roster.every(row => row.intent === 'in')
 
   return {
     content,
     components: closed ? [] : [dayOfButtons(session.id, { hellYeah: !allIn })],
-    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] },
-  };
+    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }
+  }
 }
 
-export const HELL_YEAH = "Hell yeah";
-export const CANT_MAKE_IT = "I can't make it";
+export const HELL_YEAH = 'Hell yeah'
+export const CANT_MAKE_IT = "I can't make it"
 
-function dayOfButtons(sessionId: string, { hellYeah }: { hellYeah: boolean }): Record<string, unknown> {
+function dayOfButtons(
+  sessionId: string,
+  { hellYeah }: { hellYeah: boolean }
+): Record<string, unknown> {
   return {
     type: ComponentType.ACTION_ROW,
     components: [
-      ...(hellYeah ? [button(HELL_YEAH, sessionId, "in", ButtonStyle.SUCCESS)] : []),
-      button(CANT_MAKE_IT, sessionId, "out", ButtonStyle.DANGER),
-    ],
-  };
+      ...(hellYeah ? [button(HELL_YEAH, sessionId, 'in', ButtonStyle.SUCCESS)] : []),
+      button(CANT_MAKE_IT, sessionId, 'out', ButtonStyle.DANGER)
+    ]
+  }
 }
 
 /**
@@ -262,10 +270,10 @@ function dayOfButtons(sessionId: string, { hellYeah }: { hellYeah: boolean }): R
  * — a roster member is out, which moves the evening to a date poll. Tonight is
  * off either way, and that is what the reminder is about.
  */
-function calledOff(verdict: Quorum): "cancelled" | "veto" | null {
-  if (verdict.state === "CANCELLED") return "cancelled";
-  if (verdict.rule === "unanimous" && !verdict.met) return "veto";
-  return null;
+function calledOff(verdict: Quorum): 'cancelled' | 'veto' | null {
+  if (verdict.state === 'CANCELLED') return 'cancelled'
+  if (verdict.rule === 'unanimous' && !verdict.met) return 'veto'
+  return null
 }
 
 /** The five buttons, in one row — Discord allows five, which is exactly enough. */
@@ -273,13 +281,13 @@ export function buttons(sessionId: string): Record<string, unknown> {
   return {
     type: ComponentType.ACTION_ROW,
     components: [
-      button("In", sessionId, "in", ButtonStyle.SUCCESS),
-      button("Out", sessionId, "out", ButtonStyle.DANGER),
-      button("Maybe", sessionId, "maybe", ButtonStyle.SECONDARY),
-      button("Note", sessionId, "note", ButtonStyle.SECONDARY),
-      button("Refresh", sessionId, "refresh", ButtonStyle.SECONDARY),
-    ],
-  };
+      button('In', sessionId, 'in', ButtonStyle.SUCCESS),
+      button('Out', sessionId, 'out', ButtonStyle.DANGER),
+      button('Maybe', sessionId, 'maybe', ButtonStyle.SECONDARY),
+      button('Note', sessionId, 'note', ButtonStyle.SECONDARY),
+      button('Refresh', sessionId, 'refresh', ButtonStyle.SECONDARY)
+    ]
+  }
 }
 
 function button(label: string, sessionId: string, arg: string, style: number) {
@@ -287,14 +295,14 @@ function button(label: string, sessionId: string, arg: string, style: number) {
     type: ComponentType.BUTTON,
     style,
     label,
-    custom_id: encodeCustomId({ action: "attend", arg, target: sessionId }),
-  };
+    custom_id: encodeCustomId({ action: 'attend', arg, target: sessionId })
+  }
 }
 
 function heading(target: ProjectionTarget): string {
-  const role = target.campaign?.discordRoleId;
-  const title = escapeMarkdown(sessionTitle(target));
-  return role ? `<@&${role}> **${title}**` : `**${title}**`;
+  const role = target.campaign?.discordRoleId
+  const title = escapeMarkdown(sessionTitle(target))
+  return role ? `<@&${role}> **${title}**` : `**${title}**`
 }
 
 /**
@@ -302,16 +310,16 @@ function heading(target: ProjectionTarget): string {
  * a single posted string is correct for everyone reading it.
  */
 function when(startsAt: number, endsAt: number): string {
-  return `<t:${startsAt}:F> → <t:${endsAt}:t>`;
+  return `<t:${startsAt}:F> → <t:${endsAt}:t>`
 }
 
 function name(row: AttendanceRow, detail: Detail): string {
-  const who = escapeMarkdown(row.name);
-  return detail.notes && row.note ? `${who} (${escapeMarkdown(row.note)})` : who;
+  const who = escapeMarkdown(row.name)
+  return detail.notes && row.note ? `${who} (${escapeMarkdown(row.note)})` : who
 }
 
 function unix(at: Date): number {
-  return Math.floor(at.getTime() / 1000);
+  return Math.floor(at.getTime() / 1000)
 }
 
 /**
@@ -323,15 +331,15 @@ function unix(at: Date): number {
  * concerns, and the thing this concerns is the attendance post.
  */
 export function confirmedNotice(target: ProjectionTarget): MessagePayload {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   return {
     content: [
       `**It's on.** ${escapeMarkdown(sessionTitle(target))}`,
-      `<t:${session.startsAt}:F>${session.location ? ` — ${escapeMarkdown(session.location)}` : ""}`,
-    ].join("\n"),
+      `<t:${session.startsAt}:F>${session.location ? ` — ${escapeMarkdown(session.location)}` : ''}`
+    ].join('\n'),
     components: [],
-    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] },
-  };
+    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }
+  }
 }
 
 /**
@@ -351,17 +359,17 @@ export function jeopardyNotice({
   rows,
   gmId,
   quorum,
-  asOf,
+  asOf
 }: {
-  target: ProjectionTarget;
-  rows: AttendanceRow[];
-  gmId: string | undefined;
+  target: ProjectionTarget
+  rows: AttendanceRow[]
+  gmId: string | undefined
   /** The verdict, so the notice says which rule found the session short. */
-  quorum: Quorum;
-  asOf: Date;
+  quorum: Quorum
+  asOf: Date
 }): MessagePayload {
-  const { session, campaign } = target;
-  const silent = rows.filter((row) => row.intent === null);
+  const { session, campaign } = target
+  const silent = rows.filter(row => row.intent === null)
 
   /**
    * **Who to chase, and it is not the same people under the two rules.**
@@ -376,36 +384,33 @@ export function jeopardyNotice({
    * not mentioned: the notice exists to move a date, not to put anybody on the
    * spot for having a Tuesday.
    */
-  const veto = quorum.rule === "unanimous";
-  const chased = veto ? [] : silent.map((row) => row.userId);
+  const veto = quorum.rule === 'unanimous'
+  const chased = veto ? [] : silent.map(row => row.userId)
 
   const lines = veto
     ? [
         `**This one has to move.** ${escapeMarkdown(sessionTitle(target))}`,
-        `<t:${session.startsAt}:F> — ${outNames(rows, quorum)} cannot make it.`,
+        `<t:${session.startsAt}:F> — ${outNames(rows, quorum)} cannot make it.`
       ]
     : [
         `**Is this one happening?** ${escapeMarkdown(sessionTitle(target))}`,
-        `<t:${session.startsAt}:F> — ${tallyPhrase(quorum)}.`,
-      ];
+        `<t:${session.startsAt}:F> — ${tallyPhrase(quorum)}.`
+      ]
 
   if (!veto && silent.length > 0) {
-    lines.push(
-      "",
-      `Not heard from: ${silent.map((row) => `<@${row.userId}>`).join(", ")}`,
-    );
+    lines.push('', `Not heard from: ${silent.map(row => `<@${row.userId}>`).join(', ')}`)
   }
 
   lines.push(
-    "",
+    '',
     gmId
       ? `<@${gmId}> decides whether it runs. Answering on the post above is what changes it.`
-      : "Whoever is running it decides. Answering on the post above is what changes it.",
-    `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`,
-  );
+      : 'Whoever is running it decides. Answering on the post above is what changes it.',
+    `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`
+  )
 
   return {
-    content: lines.join("\n"),
+    content: lines.join('\n'),
     // The same mint the attendance post uses. Phase 3 said this notice would
     // gain the button "until then it says who to talk to"; this is then.
     components: [suggestRow(session.id)],
@@ -418,19 +423,19 @@ export function jeopardyNotice({
       // Deduplicated: a GM who has not answered is in both lists, and Discord
       // caps this at 100 ids — a list that repeats people runs out sooner than
       // the number of people in it suggests.
-      users: [...new Set([...chased, ...(gmId ? [gmId] : [])])],
-    },
-  };
+      users: [...new Set([...chased, ...(gmId ? [gmId] : [])])]
+    }
+  }
 }
 
 /** Who vetoed it, by display name — the ids are in `quorum.vetoes`. */
 function outNames(rows: AttendanceRow[], quorum: Quorum): string {
-  const out = new Set(quorum.vetoes);
-  const names = rows.filter((row) => out.has(row.userId)).map((row) => escapeMarkdown(row.name));
+  const out = new Set(quorum.vetoes)
+  const names = rows.filter(row => out.has(row.userId)).map(row => escapeMarkdown(row.name))
   // A veto with no row to name it cannot happen — the ids come from these rows —
   // but a notice that renders an empty list is worse than one that counts.
-  if (names.length === 0) return `${out.size} of ${quorum.roster}`;
-  return names.join(", ");
+  if (names.length === 0) return `${out.size} of ${quorum.roster}`
+  return names.join(', ')
 }
 
 /**
@@ -440,8 +445,8 @@ function outNames(rows: AttendanceRow[], quorum: Quorum): string {
  * it says the true thing instead of printing "of null".
  */
 function tallyPhrase(quorum: Quorum): string {
-  const { saidIn, required } = quorum;
-  return required === null ? `${saidIn} in` : `${saidIn} of ${required} in`;
+  const { saidIn, required } = quorum
+  return required === null ? `${saidIn} in` : `${saidIn} of ${required} in`
 }
 
 /**
@@ -452,23 +457,23 @@ function tallyPhrase(quorum: Quorum): string {
 export function remindDm(
   target: ProjectionTarget,
   hours: number,
-  rule: RuleKind = "quorum",
+  rule: RuleKind = 'quorum'
 ): MessagePayload {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   const where =
     campaign?.discordChannelId && session.discordMessageId
       ? `https://discord.com/channels/${GUILD_PLACEHOLDER}/${session.threadId ?? campaign.discordChannelId}/${session.discordMessageId}`
-      : undefined;
+      : undefined
 
   return {
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** — ${inWords(hours)}.`,
       `<t:${session.startsAt}:F>. ${nudge(rule)}`,
-      ...(where ? [where] : ["Answer on the attendance post."]),
-    ].join("\n"),
+      ...(where ? [where] : ['Answer on the attendance post.'])
+    ].join('\n'),
     components: [],
-    allowed_mentions: { parse: [], roles: [] },
-  };
+    allowed_mentions: { parse: [], roles: [] }
+  }
 }
 
 /**
@@ -496,9 +501,9 @@ export function remindDm(
  * nothing and opens no poll.
  */
 function nudge(rule: RuleKind): string {
-  return rule === "unanimous"
-    ? "You are down as **in** — only an **Out** takes you off it."
-    : "You have not said whether you are coming.";
+  return rule === 'unanimous'
+    ? 'You are down as **in** — only an **Out** takes you off it.'
+    : 'You have not said whether you are coming.'
 }
 
 /**
@@ -510,19 +515,19 @@ export function remindInThread(
   target: ProjectionTarget,
   hours: number,
   userIds: string[],
-  rule: RuleKind = "quorum",
+  rule: RuleKind = 'quorum'
 ): MessagePayload {
   return {
     content: [
-      `${userIds.map((id) => `<@${id}>`).join(" ")} — ${inWords(hours)}.`,
+      `${userIds.map(id => `<@${id}>`).join(' ')} — ${inWords(hours)}.`,
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${target.session.startsAt}:F>.`,
-      rule === "unanimous"
-        ? "You are down as in. Say so on the post above only if you cannot make it."
-        : "Answering on the post above is what changes it.",
-    ].join("\n"),
+      rule === 'unanimous'
+        ? 'You are down as in. Say so on the post above only if you cannot make it.'
+        : 'Answering on the post above is what changes it.'
+    ].join('\n'),
     components: [],
-    allowed_mentions: { parse: [], roles: [], users: [...new Set(userIds)] },
-  };
+    allowed_mentions: { parse: [], roles: [], users: [...new Set(userIds)] }
+  }
 }
 
 /**
@@ -530,28 +535,28 @@ export function remindInThread(
  * link is built with a placeholder Discord accepts: `@me` resolves to whatever
  * guild the channel is in when somebody clicks it.
  */
-const GUILD_PLACEHOLDER = "@me";
+const GUILD_PLACEHOLDER = '@me'
 
 function inWords(hours: number): string {
-  if (hours >= 48) return `in ${Math.round(hours / 24)} days`;
-  if (hours >= 24) return "tomorrow";
-  if (hours === 1) return "in an hour";
-  return `in ${hours} hours`;
+  if (hours >= 48) return `in ${Math.round(hours / 24)} days`
+  if (hours >= 24) return 'tomorrow'
+  if (hours === 1) return 'in an hour'
+  return `in ${hours} hours`
 }
 
 /** One row of the register, as the correction post shows it. */
 export interface RegisterRow {
-  userId: string;
-  name: string;
-  attended: boolean;
+  userId: string
+  name: string
+  attended: boolean
   /** Whether a person said so, as opposed to Kith having assumed it. */
-  corrected: boolean;
+  corrected: boolean
   /**
    * What they played on a multi day, in whoever ran it's own words. Null
    * everywhere else, and null on a multi day nobody has filled it in for —
    * which is most of them, because it is optional and meant to be.
    */
-  tablesPlayed?: string | null;
+  tablesPlayed?: string | null
 }
 
 /**
@@ -583,15 +588,15 @@ export interface RegisterRow {
  * One number, because the toggles and the row under them share the post's
  * component budget.
  */
-const MAX_TOGGLES = 20;
+const MAX_TOGGLES = 20
 
 export function correctionPost(
   target: ProjectionTarget,
   register: RegisterRow[],
-  asOf: Date,
+  asOf: Date
 ): MessagePayload {
-  const shown = register.slice(0, MAX_TOGGLES);
-  const dropped = register.length - shown.length;
+  const shown = register.slice(0, MAX_TOGGLES)
+  const dropped = register.length - shown.length
 
   // The same three-pass ladder the attendance post and the signup post climb,
   // and for the same reason: over two thousand characters is not a post that
@@ -602,19 +607,19 @@ export function correctionPost(
   //
   // What is shed: the list of names. The count and the toggles are what the
   // post is for, and they survive.
-  let content = correctionBody(target, register, dropped, asOf, { names: true });
+  let content = correctionBody(target, register, dropped, asOf, { names: true })
   if (content.length > LIMIT) {
-    content = correctionBody(target, register, dropped, asOf, { names: false });
+    content = correctionBody(target, register, dropped, asOf, { names: false })
   }
 
   return {
     content,
     components: [
-      ...rowsOf(shown.map((row) => toggle(target.session.id, row))),
-      afterRow(target.session.id),
+      ...rowsOf(shown.map(row => toggle(target.session.id, row))),
+      afterRow(target.session.id)
     ],
-    allowed_mentions: { parse: [], roles: [] },
-  };
+    allowed_mentions: { parse: [], roles: [] }
+  }
 }
 
 function correctionBody(
@@ -622,28 +627,28 @@ function correctionBody(
   register: RegisterRow[],
   dropped: number,
   asOf: Date,
-  detail: { names: boolean },
+  detail: { names: boolean }
 ): string {
-  const came = register.filter((row) => row.attended);
+  const came = register.filter(row => row.attended)
   const names =
     detail.names && came.length > 0
-      ? ` — ${came.map((row) => escapeMarkdown(row.name)).join(", ")}`
-      : "";
+      ? ` — ${came.map(row => escapeMarkdown(row.name)).join(', ')}`
+      : ''
   const lines = [
     `**Who came?** ${escapeMarkdown(sessionTitle(target))}`,
     `${came.length} of ${register.length}${names}`,
-    "",
-    "Kith guessed this from what people said. Tap anybody it got wrong.",
-  ];
+    '',
+    'Kith guessed this from what people said. Tap anybody it got wrong.'
+  ]
 
   if (dropped > 0) {
     lines.push(
-      `-# ${dropped} more on the roster than there are buttons; correct those on the table's Record tab on the site.`,
-    );
+      `-# ${dropped} more on the roster than there are buttons; correct those on the table's Record tab on the site.`
+    )
   }
-  lines.push(`-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`);
+  lines.push(`-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`)
 
-  return lines.join("\n");
+  return lines.join('\n')
 }
 
 /**
@@ -660,8 +665,8 @@ export function afterRow(sessionId: string): Record<string, unknown> {
       {
         type: ComponentType.BUTTON,
         style: ButtonStyle.SECONDARY,
-        label: "Recap",
-        custom_id: encodeCustomId({ action: "recap", target: sessionId }),
+        label: 'Recap',
+        custom_id: encodeCustomId({ action: 'recap', target: sessionId })
       },
       // The GM's own post (it goes to them by DM), so the GM's own answer: it
       // never happened.
@@ -669,13 +674,13 @@ export function afterRow(sessionId: string): Record<string, unknown> {
         type: ComponentType.BUTTON,
         style: ButtonStyle.DANGER,
         label: GAME_WAS_CANCELLED,
-        custom_id: encodeCustomId({ action: "nogame", target: sessionId }),
-      },
-    ],
-  };
+        custom_id: encodeCustomId({ action: 'nogame', target: sessionId })
+      }
+    ]
+  }
 }
 
-export const GAME_WAS_CANCELLED = "Game was cancelled";
+export const GAME_WAS_CANCELLED = 'Game was cancelled'
 
 function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
   return {
@@ -683,18 +688,18 @@ function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
     // Green for came, grey for did not. A corrected row keeps the tick that says
     // a person decided it rather than Kith guessing.
     style: row.attended ? ButtonStyle.SUCCESS : ButtonStyle.SECONDARY,
-    label: `${row.attended ? "✓" : "✗"} ${row.name}`.slice(0, 80),
-    custom_id: encodeCustomId({ action: "attended", arg: row.userId, target: sessionId }),
-  };
+    label: `${row.attended ? '✓' : '✗'} ${row.name}`.slice(0, 80),
+    custom_id: encodeCustomId({ action: 'attended', arg: row.userId, target: sessionId })
+  }
 }
 
 /** Five to a row, which is all Discord allows. */
 function rowsOf(buttons: Record<string, unknown>[]): Record<string, unknown>[] {
-  const rows: Record<string, unknown>[] = [];
+  const rows: Record<string, unknown>[] = []
   for (let i = 0; i < buttons.length; i += 5) {
-    rows.push({ type: ComponentType.ACTION_ROW, components: buttons.slice(i, i + 5) });
+    rows.push({ type: ComponentType.ACTION_ROW, components: buttons.slice(i, i + 5) })
   }
-  return rows;
+  return rows
 }
 
 /**
@@ -706,16 +711,16 @@ function rowsOf(buttons: Record<string, unknown>[]): Record<string, unknown>[] {
  * posts a new notice" means for a cancellation.
  */
 export function cancelledSessionNotice(target: ProjectionTarget): MessagePayload {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   return {
     content: [
       `**It's off.** ${escapeMarkdown(sessionTitle(target))} is not happening.`,
-      `It was <t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ""}.`,
-      "",
-      "-# The calendar entries have been taken down.",
-    ].join("\n"),
+      `It was <t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ''}.`,
+      '',
+      '-# The calendar entries have been taken down.'
+    ].join('\n'),
     components: [],
     // The roster, because they were going to turn up. Nothing else can fire.
-    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] },
-  };
+    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }
+  }
 }

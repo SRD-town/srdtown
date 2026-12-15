@@ -1,14 +1,14 @@
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { eq } from "drizzle-orm";
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from "../db/settings.ts";
-import { sameTimeDaysLater } from "../campaigns/recurrence.ts";
-import { loadProjectionTarget, targetCircle } from "../projection/target.ts";
-import { attendanceRows } from "../attendance/rows.ts";
-import { quorumOf } from "../attendance/quorum.ts";
-import { rosterOf } from "../campaigns/roster.ts";
-import { openPoll, type OpenResult } from "./open.ts";
-import type { ParsedDate } from "./parse-dates.ts";
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { eq } from 'drizzle-orm'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { sameTimeDaysLater } from '../campaigns/recurrence.ts'
+import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { rosterOf } from '../campaigns/roster.ts'
+import { openPoll, type OpenResult } from './open.ts'
+import type { ParsedDate } from './parse-dates.ts'
 
 /**
  * What happens when somebody on the roster cannot make it.
@@ -23,7 +23,7 @@ import type { ParsedDate } from "./parse-dates.ts";
  * plus a Discord post: the click rewrites its own message and arms this, which is
  * the same division every other posted consequence in this repo is built on.
  */
-export const RESCHEDULE_JOB = "session.reschedule";
+export const RESCHEDULE_JOB = 'session.reschedule'
 
 /**
  * How many days get proposed, and why it is a handful rather than the next
@@ -39,7 +39,7 @@ export const RESCHEDULE_JOB = "session.reschedule";
  * with `/reschedule`, pick a date the rule did not, or close the poll and leave
  * the session where it is.
  */
-export const PROPOSED_DAYS = 4;
+export const PROPOSED_DAYS = 4
 
 /**
  * Everybody, and not a fraction of everybody.
@@ -52,41 +52,48 @@ export const PROPOSED_DAYS = 4;
  *
  * The rule already computed exactly this, so this phase added no win rule.
  */
-export const WHOLE_ROSTER_THRESHOLD = 1;
+export const WHOLE_ROSTER_THRESHOLD = 1
 
 /**
  * The states an evening can still be moved from. The same set `vetoed()` uses, and
  * for the same reason — a cancelled, locked or played session is not one a date
  * poll has anything to ask about.
  */
-const UNSETTLED = new Set(["SCHEDULED", "CONFIRMED", "JEOPARDY"]);
+const UNSETTLED = new Set(['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
 
 export type RescheduleResult =
   | { ok: true; pollId: string }
   | {
-      ok: false;
-      reason: "no-session" | "no-campaign" | "no-dates" | "nobody" | "settled" | "no-veto" | OpenFailure;
-    };
+      ok: false
+      reason:
+        | 'no-session'
+        | 'no-campaign'
+        | 'no-dates'
+        | 'nobody'
+        | 'settled'
+        | 'no-veto'
+        | OpenFailure
+    }
 
-type OpenFailure = Extract<OpenResult, { ok: false }>["reason"];
+type OpenFailure = Extract<OpenResult, { ok: false }>['reason']
 
 export async function openRescheduleFor(
   env: Env,
   sessionId: string,
-  { by, now }: { by?: string | undefined; now: Date },
+  { by, now }: { by?: string | undefined; now: Date }
 ): Promise<RescheduleResult> {
-  const target = await loadProjectionTarget(env, sessionId);
-  if (!target) return { ok: false, reason: "no-session" };
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!target) return { ok: false, reason: 'no-session' }
 
-  const { session, campaign } = target;
+  const { session, campaign } = target
   // A game day has its own machinery for this and no cadence to propose around.
-  if (!campaign) return { ok: false, reason: "no-campaign" };
+  if (!campaign) return { ok: false, reason: 'no-campaign' }
 
-  const roster = await rosterOf(env, campaign.id);
+  const roster = await rosterOf(env, campaign.id)
   // Nobody to ask, and nothing a whole-roster rule could mean. This is
   // unreachable from a veto — a veto is a roster member — and worth refusing by
   // name rather than opening a poll no answer can ever win.
-  if (roster.length === 0) return { ok: false, reason: "nobody" };
+  if (roster.length === 0) return { ok: false, reason: 'nobody' }
 
   /**
    * Asked again here, and not only where the job was armed.
@@ -101,18 +108,23 @@ export async function openRescheduleFor(
    * So the verdict is re-read from D1 rather than carried in the job payload. A
    * payload is what was true when it was written; this is a decision about now.
    */
-  if (!UNSETTLED.has(session.state)) return { ok: false, reason: "settled" };
+  if (!UNSETTLED.has(session.state)) return { ok: false, reason: 'settled' }
 
-  const verdict = quorumOf(target, await attendanceRows(env, sessionId));
-  if (verdict.rule !== "unanimous" || verdict.vetoes.length === 0) {
-    return { ok: false, reason: "no-veto" };
+  const verdict = quorumOf(target, await attendanceRows(env, sessionId))
+  if (verdict.rule !== 'unanimous' || verdict.vetoes.length === 0) {
+    return { ok: false, reason: 'no-veto' }
   }
 
-  const timezone = await settingOr(env, SETTING_KEYS.timezone, SETTING_DEFAULTS.timezone, targetCircle(target));
-  const dates = proposalsFor(session, { timezone, now });
-  if (dates.length === 0) return { ok: false, reason: "no-dates" };
+  const timezone = await settingOr(
+    env,
+    SETTING_KEYS.timezone,
+    SETTING_DEFAULTS.timezone,
+    targetCircle(target)
+  )
+  const dates = proposalsFor(session, { timezone, now })
+  if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
-  const actor = await actorFor(env, by ?? roster[0]?.userId);
+  const actor = await actorFor(env, by ?? roster[0]?.userId)
 
   const opened = await openPoll(env, {
     actor,
@@ -121,14 +133,14 @@ export async function openRescheduleFor(
     // whose roster, and the poll's own `campaign_id` is where every reader of it
     // looks.
     campaignId: campaign.id,
-    winRule: "quorum_of_roster",
+    winRule: 'quorum_of_roster',
     winThreshold: WHOLE_ROSTER_THRESHOLD,
     channelId: campaign.discordChannelId ?? undefined,
     dates,
-    now,
-  });
+    now
+  })
 
-  return opened.ok ? { ok: true, pollId: opened.pollId } : { ok: false, reason: opened.reason };
+  return opened.ok ? { ok: true, pollId: opened.pollId } : { ok: false, reason: opened.reason }
 }
 
 /**
@@ -142,24 +154,24 @@ export async function openRescheduleFor(
  */
 export function proposalsFor(
   session: { startsAt: number; endsAt: number },
-  { timezone, now }: { timezone: string; now: Date },
+  { timezone, now }: { timezone: string; now: Date }
 ): ParsedDate[] {
-  const duration = session.endsAt - session.startsAt;
-  const after = Math.floor(now.getTime() / 1000);
+  const duration = session.endsAt - session.startsAt
+  const after = Math.floor(now.getTime() / 1000)
 
-  const dates: ParsedDate[] = [];
+  const dates: ParsedDate[] = []
   for (let day = 1; day <= PROPOSED_DAYS; day++) {
-    const startsAt = sameTimeDaysLater(session.startsAt, day, timezone);
-    if (startsAt <= after) continue;
+    const startsAt = sameTimeDaysLater(session.startsAt, day, timezone)
+    if (startsAt <= after) continue
     dates.push({
       startsAt,
       endsAt: startsAt + duration,
       // What the poll post quotes back. `parseDates` fills this with the line
       // somebody typed; nobody typed these, so it says what they are.
-      source: `${day} ${day === 1 ? "day" : "days"} later`,
-    });
+      source: `${day} ${day === 1 ? 'day' : 'days'} later`
+    })
   }
-  return dates;
+  return dates
 }
 
 /**
@@ -178,11 +190,11 @@ async function actorFor(env: Env, userId: string | undefined) {
         .from(schema.users)
         .where(eq(schema.users.discordId, userId))
         .get()
-    : undefined;
+    : undefined
 
   return {
-    id: userId ?? "kith",
-    username: row?.username ?? userId ?? "kith",
-    global_name: row?.globalName ?? null,
-  };
+    id: userId ?? 'kith',
+    username: row?.username ?? userId ?? 'kith',
+    global_name: row?.globalName ?? null
+  }
 }

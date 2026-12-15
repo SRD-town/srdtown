@@ -10,27 +10,27 @@
  *   |  action
  *   namespace + schema version
  */
-export const NAMESPACE = "o1";
+export const NAMESPACE = 'o1'
 
 export interface CustomId {
-  action: string;
-  arg?: string;
-  target?: string;
+  action: string
+  arg?: string
+  target?: string
 }
 
 export function encodeCustomId({ action, arg, target }: CustomId): string {
-  const id = [NAMESPACE, action, arg ?? "", target ?? ""].join(":").replace(/:+$/, "");
-  if (id.length > 100) throw new Error(`custom_id too long: ${id}`);
-  return id;
+  const id = [NAMESPACE, action, arg ?? '', target ?? ''].join(':').replace(/:+$/, '')
+  if (id.length > 100) throw new Error(`custom_id too long: ${id}`)
+  return id
 }
 
 /** Returns undefined for anything Kith did not mint — including every Hermuz id. */
 export function decodeCustomId(raw: string): CustomId | undefined {
-  const [ns, action, arg, target] = raw.split(":");
-  if (ns !== NAMESPACE || !action) return undefined;
+  const [ns, action, arg, target] = raw.split(':')
+  if (ns !== NAMESPACE || !action) return undefined
   return {
     action,
     ...(arg ? { arg } : {}),
-    ...(target ? { target } : {}),
-  };
+    ...(target ? { target } : {})
+  }
 }

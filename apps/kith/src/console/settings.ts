@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID, HOME_CIRCLE } from "../circles/index.ts";
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from "../db/settings.ts";
-import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
+import { and, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from '../db/settings.ts'
+import { DISCORD_ID_KEYS, claimedElsewhere } from '../circles/discord-ids.ts'
 
 /**
  * The settings page: the keys, and only the keys.
@@ -21,153 +21,162 @@ import { DISCORD_ID_KEYS, claimedElsewhere } from "../circles/discord-ids.ts";
  */
 export class InvalidSetting extends Error {
   constructor(message: string) {
-    super(message);
-    this.name = "InvalidSetting";
+    super(message)
+    this.name = 'InvalidSetting'
   }
 }
 
-export type SettingKind = "text" | "number" | "list" | "zone";
+export type SettingKind = 'text' | 'number' | 'list' | 'zone'
 
 export interface SettingField {
-  key: string;
-  label: string;
-  kind: SettingKind;
+  key: string
+  label: string
+  kind: SettingKind
   /** What it is for, in the words the key's own comment uses. */
-  help: string;
+  help: string
   /**
    * What changing it costs, where it costs something. Stated on the page and not
    * only in a commit message: a number that quietly stops being true is worse
    * than one nobody touched.
    */
-  caveat?: string;
-  value: unknown;
+  caveat?: string
+  value: unknown
   /** The value used when nothing is written, so a blank field is not a mystery. */
-  fallback: unknown;
+  fallback: unknown
   /** For a number: the largest value that means anything. */
-  max?: number;
+  max?: number
   /**
    * False for `discord.guild_id`. Re-pointing the guild from a web form is not a
    * setting, it is a migration — `scripts/adopt-ids.ts` owns it, and every id in
    * the database belongs to the guild it names.
    */
-  writable: boolean;
+  writable: boolean
 }
 
-const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
+const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
   {
     key: SETTING_KEYS.guildId,
-    label: "Guild",
-    kind: "text",
-    help: "The Discord guild Kith adopts. Every id in the database belongs to it.",
-    caveat: "Read-only. `scripts/adopt-ids.ts` owns this — re-pointing the guild is a migration, not a setting.",
-    writable: false,
+    label: 'Guild',
+    kind: 'text',
+    help: 'The Discord guild Kith adopts. Every id in the database belongs to it.',
+    caveat:
+      'Read-only. `scripts/adopt-ids.ts` owns this — re-pointing the guild is a migration, not a setting.',
+    writable: false
   },
   {
     key: SETTING_KEYS.schedulingChannelId,
-    label: "Scheduling channel",
-    kind: "text",
-    help: "Where anything not belonging to a campaign channel is posted.",
-    writable: true,
+    label: 'Scheduling channel',
+    kind: 'text',
+    help: 'Where anything not belonging to a campaign channel is posted.',
+    writable: true
   },
   {
     key: SETTING_KEYS.stagingChannelId,
-    label: "Staging scheduling channel",
-    kind: "text",
+    label: 'Staging scheduling channel',
+    kind: 'text',
     help: "Where a test game's posts go instead of the scheduling channel. Mark a campaign or game as a test in Organise.",
-    caveat: "While it is blank, a test game's posts wait and retry. They never fall back to the real channel.",
-    writable: true,
+    caveat:
+      "While it is blank, a test game's posts wait and retry. They never fall back to the real channel.",
+    writable: true
   },
   {
     key: SETTING_KEYS.approvalsChannelId,
-    label: "Approvals channel",
-    kind: "text",
-    help: "Where Kith asks you to let somebody into the server when they sign up from the site. Blank uses the Staging channel.",
-    writable: true,
+    label: 'Approvals channel',
+    kind: 'text',
+    help: 'Where Kith asks you to let somebody into the server when they sign up from the site. Blank uses the Staging channel.',
+    writable: true
   },
   {
     key: SETTING_KEYS.adminUserId,
-    label: "Admin (Discord user id)",
-    kind: "text",
+    label: 'Admin (Discord user id)',
+    kind: 'text',
     help: "Who Kith DMs about admin that has no GM or host to go to, such as a board game's suggestions. Everything else goes to the game's GM by DM.",
-    caveat: "Blank uses the approvals channel for those instead.",
-    writable: true,
+    caveat: 'Blank uses the approvals channel for those instead.',
+    writable: true
   },
   {
     key: SETTING_KEYS.inviteChannelId,
-    label: "Invite channel",
-    kind: "text",
+    label: 'Invite channel',
+    kind: 'text',
     help: "The channel a new person's invite opens on. Blank uses the scheduling channel.",
-    caveat: "The bot needs Create Invite in this channel, or letting somebody in fails and says so.",
-    writable: true,
+    caveat:
+      'The bot needs Create Invite in this channel, or letting somebody in fails and says so.',
+    writable: true
   },
   {
     key: SETTING_KEYS.organiserRoleId,
-    label: "Organiser role",
-    kind: "text",
-    help: "The role that may administer. Read with the bot token, never from your own OAuth token.",
-    caveat: "Get this wrong and nobody can reach this page. It is read fresh on every request, so a correction takes effect immediately.",
-    writable: true,
+    label: 'Organiser role',
+    kind: 'text',
+    help: 'The role that may administer. Read with the bot token, never from your own OAuth token.',
+    caveat:
+      'Get this wrong and nobody can reach this page. It is read fresh on every request, so a correction takes effect immediately.',
+    writable: true
   },
   {
     key: SETTING_KEYS.timezone,
-    label: "Guild timezone",
-    kind: "zone",
-    help: "The zone recurrence, reminders and day headings are reckoned in.",
-    caveat: "Changes which calendar day an evening session falls on for everybody at once. It does not move any session.",
-    writable: true,
+    label: 'Guild timezone',
+    kind: 'zone',
+    help: 'The zone recurrence, reminders and day headings are reckoned in.',
+    caveat:
+      'Changes which calendar day an evening session falls on for everybody at once. It does not move any session.',
+    writable: true
   },
   {
     key: SETTING_KEYS.horizonSessions,
-    label: "Horizon",
-    kind: "number",
-    help: "How many sessions ahead the materialiser keeps in D1 and on Google.",
-    caveat: "Shrinking it does not delete sessions already materialised. It only stops new ones being added until the horizon catches up.",
-    writable: true,
+    label: 'Horizon',
+    kind: 'number',
+    help: 'How many sessions ahead the materialiser keeps in D1 and on Google.',
+    caveat:
+      'Shrinking it does not delete sessions already materialised. It only stops new ones being added until the horizon catches up.',
+    writable: true
   },
   {
     key: SETTING_KEYS.dayOfHour,
-    label: "Day-of reminder hour",
-    kind: "number",
+    label: 'Day-of reminder hour',
+    kind: 'number',
     help: "The hour (1 to 23, guild time) a running campaign's reminder goes up in its channel on the day.",
     max: 23,
-    caveat: "Reminders not yet sent move to the new hour within the hour.",
-    writable: true,
+    caveat: 'Reminders not yet sent move to the new hour within the hour.',
+    writable: true
   },
   {
     key: SETTING_KEYS.jeopardyLeadHours,
-    label: "Jeopardy check lead",
-    kind: "number",
-    help: "How many hours before a session Kith asks whether it still runs.",
-    writable: true,
+    label: 'Jeopardy check lead',
+    kind: 'number',
+    help: 'How many hours before a session Kith asks whether it still runs.',
+    writable: true
   },
   {
     key: SETTING_KEYS.reminderStepsHours,
-    label: "Reminder ladder",
-    kind: "list",
-    help: "How many hours before a session each reminder goes out. Descending.",
-    caveat: "Changing it does not re-arm reminders already scheduled.",
-    writable: true,
+    label: 'Reminder ladder',
+    kind: 'list',
+    help: 'How many hours before a session each reminder goes out. Descending.',
+    caveat: 'Changing it does not re-arm reminders already scheduled.',
+    writable: true
   },
   {
     key: SETTING_KEYS.pollWindowHours,
-    label: "Poll window",
-    kind: "number",
-    help: "How long a date poll takes answers for, in hours.",
-    writable: true,
-  },
-];
+    label: 'Poll window',
+    kind: 'number',
+    help: 'How long a date poll takes answers for, in hours.',
+    writable: true
+  }
+]
 
-const BY_KEY = new Map(FIELDS.map((field) => [field.key, field]));
+const BY_KEY = new Map(FIELDS.map(field => [field.key, field]))
 
 /** One circle's settings: the console's are `HOME_CIRCLE`'s, the dashboard's each circle's own. */
-export async function settingsView(env: Env, circleId: string = HOME_CIRCLE): Promise<SettingField[]> {
+export async function settingsView(
+  env: Env,
+  circleId: string = HOME_CIRCLE
+): Promise<SettingField[]> {
   return Promise.all(
-    FIELDS.map(async (field) => ({
+    FIELDS.map(async field => ({
       ...field,
       value: await getSetting(env, field.key, circleId),
-      fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null,
-    })),
-  );
+      fallback: (SETTING_DEFAULTS as Record<string, unknown>)[field.key] ?? null
+    }))
+  )
 }
 
 /**
@@ -181,78 +190,91 @@ export async function putSetting(
   key: string,
   value: unknown,
   actor: string,
-  circleId: string = HOME_CIRCLE,
+  circleId: string = HOME_CIRCLE
 ): Promise<void> {
-  const field = BY_KEY.get(key);
-  if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`);
+  const field = BY_KEY.get(key)
+  if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`)
   if (!field.writable) {
     throw new InvalidSetting(
-      `${field.label} is read-only here — scripts/adopt-ids.ts owns it, because re-pointing the guild is a migration and not a setting`,
-    );
+      `${field.label} is read-only here — scripts/adopt-ids.ts owns it, because re-pointing the guild is a migration and not a setting`
+    )
   }
 
-  const parsed = parse(field, value);
+  const parsed = parse(field, value)
   // A circle's channels and role are its own server's, never another circle's.
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
-    throw new InvalidSetting(`${field.label} is another circle's: pick one in this circle's own server`);
+    throw new InvalidSetting(
+      `${field.label} is another circle's: pick one in this circle's own server`
+    )
   }
   // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.
   const other =
-    key === SETTING_KEYS.stagingChannelId ? SETTING_KEYS.schedulingChannelId : key === SETTING_KEYS.schedulingChannelId ? SETTING_KEYS.stagingChannelId : undefined;
+    key === SETTING_KEYS.stagingChannelId
+      ? SETTING_KEYS.schedulingChannelId
+      : key === SETTING_KEYS.schedulingChannelId
+        ? SETTING_KEYS.stagingChannelId
+        : undefined
   if (other && (await getSetting(env, other, circleId)) === parsed) {
-    throw new InvalidSetting("The Staging channel and the scheduling channel must be different channels");
+    throw new InvalidSetting(
+      'The Staging channel and the scheduling channel must be different channels'
+    )
   }
-  const before = await getSetting(env, key, circleId);
+  const before = await getSetting(env, key, circleId)
 
-  const d = db(env);
+  const d = db(env)
   await d.batch([
     ...settingWrites(env, key, parsed, circleId),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: "setting.update",
-      targetType: "setting",
+      action: 'setting.update',
+      targetType: 'setting',
       targetId: key,
       // The circle, because the key alone doesn't say whose (src/console/audit.ts).
-      detail: { before: before ?? null, after: parsed, circleId },
-    }),
-  ]);
+      detail: { before: before ?? null, after: parsed, circleId }
+    })
+  ])
 }
 
-function parse(field: Omit<SettingField, "value" | "fallback">, value: unknown): unknown {
+function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown): unknown {
   switch (field.kind) {
-    case "text": {
-      if (typeof value !== "string" || value.trim() === "") {
-        throw new InvalidSetting(`${field.label} needs a value`);
+    case 'text': {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new InvalidSetting(`${field.label} needs a value`)
       }
-      return value.trim();
+      return value.trim()
     }
-    case "number": {
-      const n = typeof value === "number" ? value : Number(value);
+    case 'number': {
+      const n = typeof value === 'number' ? value : Number(value)
       if (!Number.isInteger(n) || n <= 0) {
-        throw new InvalidSetting(`${field.label} is a whole number of one or more`);
+        throw new InvalidSetting(`${field.label} is a whole number of one or more`)
       }
       if (field.max !== undefined && n > field.max) {
-        throw new InvalidSetting(`${field.label} is at most ${field.max}`);
+        throw new InvalidSetting(`${field.label} is at most ${field.max}`)
       }
-      return n;
+      return n
     }
-    case "zone": {
-      const zone = typeof value === "string" ? value.trim() : "";
+    case 'zone': {
+      const zone = typeof value === 'string' ? value.trim() : ''
       // Asked of `Intl` rather than matched against a list. A list goes stale the
       // next time a country moves its clocks, and a zone the runtime does not
       // know is a zone every rendering in the repo would throw on.
       try {
-        new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+        new Intl.DateTimeFormat('en-GB', { timeZone: zone })
       } catch {
-        throw new InvalidSetting(`${zone || "that"} is not a timezone this runtime knows`);
+        throw new InvalidSetting(`${zone || 'that'} is not a timezone this runtime knows`)
       }
-      return zone;
+      return zone
     }
-    case "list": {
-      const steps = Array.isArray(value) ? value.map(Number) : String(value).split(/[,\s]+/).filter(Boolean).map(Number);
-      if (steps.length === 0 || steps.some((step) => !Number.isInteger(step) || step <= 0)) {
-        throw new InvalidSetting(`${field.label} is a list of whole hours, each one or more`);
+    case 'list': {
+      const steps = Array.isArray(value)
+        ? value.map(Number)
+        : String(value)
+            .split(/[,\s]+/)
+            .filter(Boolean)
+            .map(Number)
+      if (steps.length === 0 || steps.some(step => !Number.isInteger(step) || step <= 0)) {
+        throw new InvalidSetting(`${field.label} is a list of whole hours, each one or more`)
       }
       // Strictly descending, which is what "hours before the session" means:
       // 72, 24, 2. A ladder that is not ordered is one where the reminder
@@ -260,11 +282,11 @@ function parse(field: Omit<SettingField, "value" | "fallback">, value: unknown):
       for (let i = 1; i < steps.length; i++) {
         if ((steps[i] as number) >= (steps[i - 1] as number)) {
           throw new InvalidSetting(
-            `${field.label} counts down to the session, so each step is fewer hours than the one before it`,
-          );
+            `${field.label} counts down to the session, so each step is fewer hours than the one before it`
+          )
         }
       }
-      return steps;
+      return steps
     }
   }
 }
@@ -274,6 +296,8 @@ export function settingRow(env: Env, key: string) {
   return db(env)
     .select()
     .from(schema.circleSettings)
-    .where(and(eq(schema.circleSettings.circleId, FIRST_CIRCLE_ID), eq(schema.circleSettings.key, key)))
-    .get();
+    .where(
+      and(eq(schema.circleSettings.circleId, FIRST_CIRCLE_ID), eq(schema.circleSettings.key, key))
+    )
+    .get()
 }

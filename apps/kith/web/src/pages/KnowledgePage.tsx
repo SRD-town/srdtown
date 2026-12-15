@@ -1,62 +1,72 @@
-import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ApiError, usePage, useTable, useTableEdits, type Visibility } from "../api.ts";
-import { Markdown } from "../markdown.tsx";
-import { ToTable } from "../components/To.tsx";
-import { useGameApp } from "../pwa.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { Button } from "@kithtown/ui/react/button";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { Segmented } from "@kithtown/ui/react/segmented";
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { ApiError, usePage, useTable, useTableEdits, type Visibility } from '../api.ts'
+import { Markdown } from '../markdown.tsx'
+import { ToTable } from '../components/To.tsx'
+import { useGameApp } from '../pwa.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { Button } from '@kithtown/ui/react/button'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { Segmented } from '@kithtown/ui/react/segmented'
 
 const MODES = [
-  { value: "write", label: "Write" },
-  { value: "preview", label: "Preview" },
-] as const;
+  { value: 'write', label: 'Write' },
+  { value: 'preview', label: 'Preview' }
+] as const
 
 /** A campaign's page, under its game's home base. */
 export function GameKnowledgePage() {
-  const { slug, page } = useParams({ from: "/shell/games/$slug/$page" });
-  const search = useSearch({ from: "/shell/games/$slug/$page" });
-  return <KnowledgePage kind="campaign" id={slug} slug={page} title={search.title} />;
+  const { slug, page } = useParams({ from: '/shell/games/$slug/$page' })
+  const search = useSearch({ from: '/shell/games/$slug/$page' })
+  return <KnowledgePage kind="campaign" id={slug} slug={page} title={search.title} />
 }
 
 /** A game day's page, under the day. */
 export function TableKnowledgePage() {
-  const { kind, id, slug } = useParams({ from: "/shell/table/$kind/$id/$slug" });
-  const search = useSearch({ from: "/shell/table/$kind/$id/$slug" });
+  const { kind, id, slug } = useParams({ from: '/shell/table/$kind/$id/$slug' })
+  const search = useSearch({ from: '/shell/table/$kind/$id/$slug' })
   // Game days are retired: a day's old page link goes to the list of games.
-  if (kind !== "campaign") return <Navigate to="/games" replace />;
-  return <KnowledgePage kind={kind} id={id} slug={slug} title={search.title} />;
+  if (kind !== 'campaign') return <Navigate to="/games" replace />
+  return <KnowledgePage kind={kind} id={id} slug={slug} title={search.title} />
 }
 
 /** One knowledge page: read it, or, for organisers, write it. */
-function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; slug: string; title: string | undefined }) {
-  const search = { title };
-  const table = useTable(kind, id);
-  const page = usePage(kind, id, slug);
+function KnowledgePage({
+  kind,
+  id,
+  slug,
+  title
+}: {
+  kind: string
+  id: string
+  slug: string
+  title: string | undefined
+}) {
+  const search = { title }
+  const table = useTable(kind, id)
+  const page = usePage(kind, id, slug)
   // A campaign's page is inside its game's app.
-  useGameApp(kind === "campaign" && table.data ? id : undefined);
-  const canEdit = table.data?.canEdit === true;
+  useGameApp(kind === 'campaign' && table.data ? id : undefined)
+  const canEdit = table.data?.canEdit === true
   // Only a 404 is a page that does not exist yet. Any other failure must never
   // open an empty editor over a page that is really there.
-  const missing = page.error instanceof ApiError && page.error.status === 404;
+  const missing = page.error instanceof ApiError && page.error.status === 404
   // A page imported from EmDash is kept in the words table (docs/CMS.md) and
   // can't be edited here yet; a new page, and any written here, is Kith's own.
-  const inCms = page.data ? page.data.page.source === "cms" : false;
-  const [editing, setEditing] = useState(false);
+  const inCms = page.data ? page.data.page.source === 'cms' : false
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
-    if (missing && canEdit && !inCms) setEditing(true);
-  }, [missing, canEdit, inCms]);
+    if (missing && canEdit && !inCms) setEditing(true)
+  }, [missing, canEdit, inCms])
 
   const back = (
     <ToTable kind={kind} id={id} style={{ fontSize: 13 }}>
-      Back to {table.data?.listing.name ?? "the table"}
+      Back to {table.data?.listing.name ?? 'the table'}
     </ToTable>
-  );
+  )
 
-  if (page.isPending || table.isPending) return <main className="page" aria-busy="true" />;
+  if (page.isPending || table.isPending) return <main className="page" aria-busy="true" />
 
   if (editing) {
     return (
@@ -67,15 +77,15 @@ function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; sl
           id={id}
           slug={slug}
           initial={{
-            title: page.data?.page.title ?? search.title ?? "",
-            body: page.data?.page.body ?? "",
-            visibility: page.data?.page.visibility ?? "members",
+            title: page.data?.page.title ?? search.title ?? '',
+            body: page.data?.page.body ?? '',
+            visibility: page.data?.page.visibility ?? 'members'
           }}
           done={() => setEditing(false)}
           isNew={missing}
         />
       </main>
-    );
+    )
   }
 
   if (page.isError) {
@@ -86,10 +96,10 @@ function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; sl
         <p className="muted">{page.error.message}</p>
         <GetJarvis />
       </main>
-    );
+    )
   }
 
-  const data = page.data.page;
+  const data = page.data.page
   return (
     <main className="page">
       {back}
@@ -98,15 +108,11 @@ function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; sl
           <h1>{data.title}</h1>
           <span className="muted" style={{ fontSize: 12 }}>
             Updated {new Date(data.updatedAt * 1000).toLocaleDateString()}
-            {data.updatedBy ? ` by ${data.updatedBy.name}` : ""}
+            {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
           </span>
         </div>
         {/* A page that came from EmDash is edited in the dashboard's Table Page tab, once it lands. */}
-        {canEdit && !inCms ? (
-          <Button onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        ) : null}
+        {canEdit && !inCms ? <Button onClick={() => setEditing(true)}>Edit</Button> : null}
       </div>
       <article className="panel">
         <div className="panel-body">
@@ -114,7 +120,7 @@ function KnowledgePage({ kind, id, slug, title }: { kind: string; id: string; sl
         </div>
       </article>
     </main>
-  );
+  )
 }
 
 function PageEditor({
@@ -123,38 +129,48 @@ function PageEditor({
   slug,
   initial,
   done,
-  isNew,
+  isNew
 }: {
-  kind: string;
-  id: string;
-  slug: string;
-  initial: { title: string; body: string; visibility: Visibility };
-  done: () => void;
-  isNew: boolean;
+  kind: string
+  id: string
+  slug: string
+  initial: { title: string; body: string; visibility: Visibility }
+  done: () => void
+  isNew: boolean
 }) {
-  const edits = useTableEdits(kind, id);
-  const navigate = useNavigate();
-  const [title, setTitle] = useState(initial.title);
-  const [body, setBody] = useState(initial.body);
-  const [visibility, setVisibility] = useState<Visibility>(initial.visibility);
-  const [preview, setPreview] = useState(false);
+  const edits = useTableEdits(kind, id)
+  const navigate = useNavigate()
+  const [title, setTitle] = useState(initial.title)
+  const [body, setBody] = useState(initial.body)
+  const [visibility, setVisibility] = useState<Visibility>(initial.visibility)
+  const [preview, setPreview] = useState(false)
 
   return (
     <form
       className="stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        edits.putPage.mutate({ slug, title, body, visibility }, { onSuccess: done });
+      onSubmit={event => {
+        event.preventDefault()
+        edits.putPage.mutate({ slug, title, body, visibility }, { onSuccess: done })
       }}
     >
-      <div className="row" style={{ alignItems: "flex-end" }}>
-        <div className="field" style={{ flex: "3 1 320px" }}>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="field" style={{ flex: '3 1 320px' }}>
           <label htmlFor="pe-title">Title</label>
-          <input id="pe-title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            id="pe-title"
+            required
+            maxLength={120}
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor="pe-vis">Who can read it</label>
-          <select id="pe-vis" value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
+          <select
+            id="pe-vis"
+            value={visibility}
+            onChange={e => setVisibility(e.target.value as Visibility)}
+          >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
             <option value="organisers">Organisers only</option>
@@ -164,8 +180,10 @@ function PageEditor({
       <Segmented
         label="Write or preview"
         options={MODES}
-        value={preview ? "preview" : "write"}
-        onChange={(event) => setPreview((event.currentTarget as HTMLElement & { value: string }).value === "preview")}
+        value={preview ? 'preview' : 'write'}
+        onChange={event =>
+          setPreview((event.currentTarget as HTMLElement & { value: string }).value === 'preview')
+        }
       />
       {preview ? (
         <div className="panel">
@@ -175,8 +193,15 @@ function PageEditor({
         </div>
       ) : (
         <div className="field">
-          <label htmlFor="pe-body">Markdown: # headings, - lists, **bold**, *italic*, [links](https://…)</label>
-          <textarea id="pe-body" style={{ minHeight: 360, fontFamily: "var(--font-mono)" }} value={body} onChange={(e) => setBody(e.target.value)} />
+          <label htmlFor="pe-body">
+            Markdown: # headings, - lists, **bold**, *italic*, [links](https://…)
+          </label>
+          <textarea
+            id="pe-body"
+            style={{ minHeight: 360, fontFamily: 'var(--font-mono)' }}
+            value={body}
+            onChange={e => setBody(e.target.value)}
+          />
         </div>
       )}
       {edits.putPage.error ? <p className="notice error">{edits.putPage.error.message}</p> : null}
@@ -186,18 +211,16 @@ function PageEditor({
         </SubmitButton>
         {isNew ? null : (
           <>
-            <Button onClick={done}>
-              Cancel
-            </Button>
+            <Button onClick={done}>Cancel</Button>
             <Button
               variant="danger"
-              style={{ marginLeft: "auto" }}
+              style={{ marginLeft: 'auto' }}
               onClick={() =>
                 edits.removePage.mutate(slug, {
                   onSuccess: () =>
-                    void (kind === "campaign"
-                      ? navigate({ to: "/games/$slug", params: { slug: id } })
-                      : navigate({ to: "/table/$kind/$id", params: { kind, id } })),
+                    void (kind === 'campaign'
+                      ? navigate({ to: '/games/$slug', params: { slug: id } })
+                      : navigate({ to: '/table/$kind/$id', params: { kind, id } }))
                 })
               }
             >
@@ -207,5 +230,5 @@ function PageEditor({
         )}
       </div>
     </form>
-  );
+  )
 }
