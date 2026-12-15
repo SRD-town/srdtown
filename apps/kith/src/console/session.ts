@@ -264,9 +264,9 @@ const swapping = new Map<string, Promise<string | undefined>>()
  * cookie), so every swap of one cookie hands out the same session: the
  * dashboard's requests at once, on any isolate, open one session between them,
  * and a browser that never kept the answer (an aborted fetch, a dropped
- * connection) gets the same cookie again in the grace minute. Only a holder of
- * the old cookie, while it still reads, can learn it: the same holder who
- * could read with it for that minute anyway.
+ * connection) gets the same cookie again in the grace minute. The cost: a
+ * copy of the old cookie used in that minute gets the same session as the
+ * browser, as it would have by being first; signing out ends both.
  */
 async function swappedToken(env: Env, raw: string): Promise<string> {
   return sign(env, 'swap', raw)
