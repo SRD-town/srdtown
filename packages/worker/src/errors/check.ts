@@ -15,12 +15,28 @@ import { ERROR_REPORT_PATH } from './server'
 
 /** The slice of a `wrangler.jsonc` the check reads. */
 export interface WranglerObservability {
-  observability?: { enabled?: boolean; issues?: { enabled?: boolean } }
+  observability?: {
+    enabled?: boolean
+    issues?: { enabled?: boolean }
+    traces?: { enabled?: boolean }
+  }
   upload_source_maps?: boolean
 }
 
-/** A Worker whose errors would reach nothing: one line per missing setting. */
-export function wranglerProblems(app: string, config: WranglerObservability): string[] {
+export interface WranglerOptions {
+  /** Also require traces (request timings across bindings), as every JRVS.works Worker does. Default `false`. */
+  traces?: boolean | undefined
+}
+
+/**
+ * A Worker whose errors would reach nothing, or whose slow requests can't be
+ * traced: one line per missing setting.
+ */
+export function wranglerProblems(
+  app: string,
+  config: WranglerObservability,
+  options: WranglerOptions = {}
+): string[] {
   const problems: string[] = []
   if (config.observability?.enabled !== true)
     problems.push(`${app}: wrangler.jsonc does not turn on "observability" (Workers Logs)`)
@@ -31,6 +47,10 @@ export function wranglerProblems(app: string, config: WranglerObservability): st
   if (config.upload_source_maps !== true)
     problems.push(
       `${app}: wrangler.jsonc does not set "upload_source_maps", so its issues point at the bundle`
+    )
+  if (options.traces === true && config.observability?.traces?.enabled !== true)
+    problems.push(
+      `${app}: wrangler.jsonc does not turn on "observability.traces", so a slow request can't be followed`
     )
   return problems
 }

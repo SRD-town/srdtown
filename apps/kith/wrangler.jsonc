@@ -7,7 +7,8 @@
   "compatibility_flags": ["nodejs_compat"],
   // Workers Issues groups this Worker's errors (uncaught throws, 5xx,
   // console.error) so they can be watched; source maps point them at src/.
-  "observability": { "enabled": true, "issues": { "enabled": true } },
+  // Traces follow a slow request through D1 and the Discord API.
+  "observability": { "enabled": true, "issues": { "enabled": true }, "traces": { "enabled": true } },
   "upload_source_maps": true,
 
   // kith.town, plus its two old hostnames (orrey.alxjrvs.com, then
