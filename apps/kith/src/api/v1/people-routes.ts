@@ -1,0 +1,156 @@
+import { type OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { and, desc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
+import type { Env } from "../../env.ts";
+import { personFrom } from "../../hub/people.ts";
+import { json, refusal, refuse, type V1Env } from "./http.ts";
+import { Person } from "./schemas.ts";
+import { tablesOf } from "./table-routes.ts";
+
+/**
+ * Everybody at the tables you run (the dashboard's People page): which of
+ * your tables they sit at, how often they came, when they last said they
+ * couldn't, whether the bot can DM them, and who they play. Only the tables
+ * `tablesOf` says you run count, so a person's other tables never show.
+ *
+ * Attendance is information, never a consequence: the same counts the Record
+ * tab shows (`flakeFor`), summed over your tables in one query.
+ */
+export const PersonAtYourTables = z
+  .object({
+    person: Person,
+    tables: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["gm", "player"]) })),
+    played: z.number().int().openapi({ description: "Played sessions at your tables, since they joined each, with a register." }),
+    attended: z.number().int(),
+    lastOut: z
+      .object({ sessionId: z.string(), tableId: z.string(), startsAt: z.number().int(), note: z.string().nullable() })
+      .nullable()
+      .openapi({ description: "The last session at your tables they said they couldn't make; null if never." }),
+    dms: z.enum(["open", "closed", "unknown"]).openapi({ description: "Whether the bot's last DM reached them." }),
+    botDms: z.boolean().openapi({ description: "Whether they let the bot DM them about their tables (Profile)." }),
+    characters: z.array(z.string()),
+  })
+  .openapi("PersonAtYourTables");
+
+export const PeopleAtYourTables = z.object({ people: z.array(PersonAtYourTables) }).openapi("PeopleAtYourTables");
+type PeopleAtYourTables = z.infer<typeof PeopleAtYourTables>;
+
+const peopleRoute = createRoute({
+  method: "get",
+  path: "/me/people",
+  summary: "Everybody at the tables you run",
+  responses: { 200: json(PeopleAtYourTables, "Them, by name"), 401: refusal("Not signed in") },
+});
+
+export async function peopleOf(env: Env, userId: string, now: Date): Promise<PeopleAtYourTables> {
+  const tables = await tablesOf(env, userId);
+  if (tables.length === 0) return { people: [] };
+  const ids = tables.map((t) => t.id);
+  const nameOf = new Map(tables.map((t) => [t.id, t.name]));
+  const d = db(env);
+
+  const seats = await d
+    .select({
+      campaignId: schema.campaignMembers.campaignId,
+      userId: schema.campaignMembers.userId,
+      role: schema.campaignMembers.role,
+      character: schema.campaignMembers.characterName,
+      username: schema.users.username,
+      globalName: schema.users.globalName,
+      avatar: schema.users.avatar,
+      dmState: schema.users.dmState,
+      botDms: schema.users.botDms,
+    })
+    .from(schema.campaignMembers)
+    .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .where(inArray(schema.campaignMembers.campaignId, ids))
+    .all();
+
+  // The Record tab's counts (`flakeFor`), for every table at once: played sessions
+  // since each person joined that table, with a register row written for them.
+  const counted = await d
+    .select({
+      userId: schema.campaignMembers.userId,
+      played: sql<number>`count(*)`,
+      attended: sql<number>`sum(case when ${schema.attendance.attended} = 1 then 1 else 0 end)`,
+    })
+    .from(schema.campaignMembers)
+    .innerJoin(
+      schema.sessions,
+      and(
+        eq(schema.sessions.campaignId, schema.campaignMembers.campaignId),
+        eq(schema.sessions.state, "PLAYED"),
+        gte(schema.sessions.startsAt, schema.campaignMembers.joinedAt),
+      ),
+    )
+    .innerJoin(
+      schema.attendance,
+      and(eq(schema.attendance.sessionId, schema.sessions.id), eq(schema.attendance.userId, schema.campaignMembers.userId)),
+    )
+    .where(and(inArray(schema.campaignMembers.campaignId, ids), isNotNull(schema.attendance.attended)))
+    .groupBy(schema.campaignMembers.userId)
+    .all();
+  const flakes = new Map(counted.map((row) => [row.userId, { played: Number(row.played), attended: Number(row.attended ?? 0) }]));
+
+  // Said out, for a session that has started: a future "out" is an answer still open to change.
+  const outs = await d
+    .select({
+      userId: schema.attendance.userId,
+      sessionId: schema.sessions.id,
+      tableId: schema.sessions.campaignId,
+      startsAt: schema.sessions.startsAt,
+      note: schema.attendance.note,
+    })
+    .from(schema.attendance)
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendance.sessionId))
+    .where(
+      and(
+        inArray(schema.sessions.campaignId, ids),
+        eq(schema.attendance.intent, "out"),
+        // Played: an evening called off was never one anybody missed.
+        eq(schema.sessions.state, "PLAYED"),
+        lte(schema.sessions.startsAt, Math.floor(now.getTime() / 1000)),
+      ),
+    )
+    .orderBy(desc(schema.sessions.startsAt))
+    .all();
+  const lastOut = new Map<string, PeopleAtYourTables["people"][number]["lastOut"]>();
+  for (const out of outs) {
+    if (!lastOut.has(out.userId) && out.tableId) lastOut.set(out.userId, { sessionId: out.sessionId, tableId: out.tableId, startsAt: out.startsAt, note: out.note });
+  }
+
+  const people = new Map<string, PeopleAtYourTables["people"][number]>();
+  for (const seat of seats) {
+    const entry =
+      people.get(seat.userId) ??
+      (() => {
+        const flake = flakes.get(seat.userId) ?? { played: 0, attended: 0 };
+        const made: PeopleAtYourTables["people"][number] = {
+          person: personFrom({ discordId: seat.userId, username: seat.username, globalName: seat.globalName, avatar: seat.avatar }),
+          tables: [],
+          played: flake.played,
+          attended: flake.attended,
+          lastOut: lastOut.get(seat.userId) ?? null,
+          dms: seat.dmState ?? "unknown",
+          // As `dmPlayers` reads it: somebody who never signed in has not said no.
+          botDms: seat.botDms !== 0,
+          characters: [],
+        };
+        people.set(seat.userId, made);
+        return made;
+      })();
+    entry.tables.push({ id: seat.campaignId, name: nameOf.get(seat.campaignId) ?? seat.campaignId, role: seat.role });
+    if (seat.character && !entry.characters.includes(seat.character)) entry.characters.push(seat.character);
+  }
+
+  for (const entry of people.values()) entry.tables.sort((a, b) => a.name.localeCompare(b.name));
+  return { people: [...people.values()].sort((a, b) => a.person.name.localeCompare(b.person.name)) };
+}
+
+export function peopleRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(peopleRoute, async (c) => {
+    const userId = c.get("userId");
+    if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
+    return c.json(await peopleOf(c.env, userId, new Date()), 200);
+  });
+}
