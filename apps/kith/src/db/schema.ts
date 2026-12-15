@@ -938,6 +938,8 @@ export const retiredSessionCookies = sqliteTable('retired_session_cookies', {
  * SHA-256 of the cookie's token, so a read of the database signs nobody in.
  * Kith keeps no Discord token: the code's access token is used once, to ask
  * who signed in. `src/privacy/delete.ts` deletes both, and counts them.
+ * No test sign-in columns (`test_email`, `secret`): Kith never turns on the
+ * kit's test sign-in, so those store calls must never name these tables.
  */
 export const signInAccounts = sqliteTable('sign_in_accounts', {
   accountId: text('account_id').primaryKey(),

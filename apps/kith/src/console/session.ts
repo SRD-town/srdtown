@@ -108,7 +108,9 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
     .get()
   if (!known) return undefined
   // A link session stood on the row's age; one from the authorize page on its
-  // pair (which deleting your data drops), as before.
+  // pair (which deleting your data drops). The pair is no longer refreshed, so
+  // revoking Kith in Discord no longer ends it: Kith keeps no Discord token
+  // (Jrvs's call), and signing out or Delete my data are the ways out.
   if (claim.via === 'discord') return known.createdAt <= claim.issuedAt ? claim.userId : undefined
   const pair = await db(env)
     .select({ userId: schema.discordTokens.userId })
@@ -227,22 +229,18 @@ export async function swapOrRenew(
  * One swap per old cookie at a time, per isolate: the dashboard asks for
  * several things at once, and each would otherwise open a session of its own
  * that the browser then drops (it keeps the last cookie set). A request on
- * another isolate can still open one; it is never used and runs out in 30 days.
+ * another isolate, or one later in the grace minute, can still open one; an
+ * unused one runs out in 30 days.
  */
 const swapping = new Map<string, Promise<string | undefined>>()
 
 async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
-  // Swapped already (by an earlier request, or on another isolate): the
-  // browser has its kit cookie, or is about to; no second session.
-  const hash = await sha256Hex(raw)
-  const swapped = await db(env)
-    .select({ hash: schema.retiredSessionCookies.hash })
-    .from(schema.retiredSessionCookies)
-    .where(eq(schema.retiredSessionCookies.hash, hash))
-    .get()
-  if (swapped) return undefined
+  // Swapped already but still in its minute's grace (legacyUser refuses it
+  // after): the browser never kept that answer (an aborted fetch, a dropped
+  // connection), so it gets a session again rather than being signed out. The
+  // retirement keeps its first time, so this never stretches the grace.
   const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
   if (!token) return undefined
   // Retired once the session stands (a swap that fails leaves the old cookie

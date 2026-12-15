@@ -267,6 +267,10 @@ describe('the session', () => {
     )
     expect(new Set(sets).size).toBe(1)
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
+    // A browser that never kept that answer gets a session again in the grace
+    // minute, and is not signed out.
+    const again = (await api('/healthz', old)).headers.get('set-cookie') ?? ''
+    expect(again).toMatch(/kith_session=[0-9a-f]{64};/)
   })
 
   it('signing in again ends the session the browser held', async () => {
