@@ -67,6 +67,23 @@ describe('kithClient', () => {
     })
   })
 
+  test("puts the person's own character on a campaign", async () => {
+    const f = fake(200, { ok: true })
+    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
+    expect(
+      await client.character('camp/1', { name: 'Marlowe', sheetUrl: 'https://example.test/s' })
+    ).toEqual({ ok: true })
+    const [sent] = f.seen
+    expect(sent).toMatchObject({
+      method: 'PUT',
+      url: 'https://kith.test/api/v1/homes/camp%2F1/character'
+    })
+    expect(JSON.parse(sent?.body ?? '')).toEqual({
+      name: 'Marlowe',
+      sheetUrl: 'https://example.test/s'
+    })
+  })
+
   test('throws a refusal as a KithError with its code', async () => {
     const client = kithClient({
       fetch: fake(404, { error: { code: 'not_found', message: 'No such campaign.' } }).fetch
