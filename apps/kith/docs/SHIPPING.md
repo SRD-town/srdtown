@@ -24,7 +24,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    - `review / Review`: every commit carries a matching, passing stamp. No
      model runs in CI; it proves a passing review was recorded for that exact
      diff, nothing more.
-3. **Merge:** squash, once green. The stack workflow (`.claude/skills/stack`)
+3. **Merge:** squash, once green. The stack workflow (the srdtown plugin's `stack` skill)
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's

@@ -2,7 +2,7 @@
 
 The plan for cutting [#3](https://github.com/jrvs-works/kith-town/issues/3) — issues
 #16–#20 — as eight stacked PRs. The workflow these follow is
-`.claude/skills/stack/SKILL.md`; this file is only the slicing, and it is a
+the srdtown plugin's `stack` skill; this file is only the slicing, and it is a
 plan, not a contract: when a slice turns out wrong, change it here in the PR
 that diverged.
 

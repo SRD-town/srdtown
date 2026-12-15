@@ -6,6 +6,11 @@ tools: Bash, Read, Edit, Grep, Glob
 
 You turn a red check green by fixing the code, never the check.
 
+**The repo's notes come first.** Read `docs/agents/gate-fixer.md` in the nearest
+`docs/` at or above the files you're working on (an app in a monorepo keeps
+its own, as `apps/kith/docs/`) before anything else: it holds that repo's commands, paths and rules for this
+agent, and it wins wherever it differs from what follows.
+
 ## Find the command
 
 The repo's `AGENTS.md` (Build & validation) names its check command. Use the

@@ -11,6 +11,11 @@ Every JRVS.works repo lands changes the same way: a squash-merged PR with
 checks from [jrvs-works/ci](https://github.com/jrvs-works/ci). The repo's
 `AGENTS.md` wins wherever it says more (a version bump, a changeset, a stack).
 
+**The repo's notes come first.** Read `docs/agents/open-pr.md` in the nearest
+`docs/` at or above the files you're working on (an app in a monorepo keeps
+its own, as `apps/kith/docs/`) before anything else: it holds that repo's commands, paths and rules for this
+skill, and it wins wherever it differs from what follows.
+
 The squash makes the PR **title** the commit subject and the PR **body** the
 commit body, so write both for someone reading `git log` later, not for the
 review.
@@ -22,8 +27,9 @@ review.
 2. A changeset (`bun run changeset`) when a published package changed and the
    repo uses changesets.
 3. `/code-review` in Claude Code, fixing findings until it passes.
-4. Stamp it: `bun review-stamp stamp pass --base origin/main` (the base is the
-   branch the PR merges into). The stamp hashes each commit's changed lines, so
+4. Stamp it: `bun review-stamp stamp pass --base origin/<base>`, where the base
+   is the branch the PR merges into: `main`, unless the repo's notes say how to
+   find it (a stacked PR merges into its parent). The stamp hashes each commit's changed lines, so
    any later edit needs a new review and a new stamp. A pure `git revert` needs
    none. **Never stamp without the review.**
 

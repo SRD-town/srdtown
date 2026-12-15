@@ -10,6 +10,11 @@ under UI), waiting for review between them advances one round-trip at a time.
 Cut the whole slice as a **stack** instead: each PR based on the one before it,
 every one open and reviewable now, landing bottom-first.
 
+**The repo's notes come first.** Read `docs/agents/stack.md` in the nearest
+`docs/` at or above the files you're working on (an app in a monorepo keeps
+its own, as `apps/kith/docs/`) before anything else: it holds that repo's commands, paths and rules for this
+skill, and it wins wherever it differs from what follows.
+
 The repo's own tooling wins: when its `AGENTS.md` names a stack tool (`gh
 stack`, a `stack` script), use that. What follows is the convention under any
 of them, and the manual path for a repo with none.
@@ -35,7 +40,7 @@ No PR lands until all hold:
 - The repo's check command locally, and Test, Audit and Review green on the PR.
 - `/code-review` on the branch, its findings fixed or answered, then the
   branch's own commits stamped against its parent:
-  `bun review-stamp stamp pass --base <parent branch>`. A restack that only
+  `git fetch` then `bun review-stamp stamp pass --base origin/<parent branch>`. A restack that only
   moves lines keeps the stamp; any edit needs a new review.
 - The invariants in the repo's `AGENTS.md`, checked against this diff by name,
   not "looks fine".

@@ -107,8 +107,8 @@ bun run test         # builds the site, then vitest
 
 ## Agent tooling
 
-- Skills in `.claude/skills/`: `stack` (cut a phase as stacked PRs) and `cutover`
-  (phase 0's one-sitting cutover).
+- The srdtown plugin's skills (`stack` cuts a phase as stacked PRs) and, in
+  `.claude/skills/`, Kith's own `cutover` (phase 0's one-sitting cutover).
 - No MCP servers are declared. Prefer a hosted connector (a remote endpoint added by
   URL) to a local stdio server, and keep any secret it needs in 1Password under
   `op://JrvsWorks/kith-*`, never in the repo.
@@ -118,7 +118,7 @@ bun run test         # builds the site, then vitest
 ## How work lands
 
 A phase is cut as a stack of small PRs, reviewed and merged bottom-first:
-`.claude/skills/stack/SKILL.md` is the workflow, `docs/PHASE-1-STACK.md` is phase 1's
+the srdtown plugin's `stack` skill is the workflow, `docs/PHASE-1-STACK.md` is phase 1's
 slicing, and `bun run stack -- status p1` is where the chain's state lives.
 
 ## Shipping
