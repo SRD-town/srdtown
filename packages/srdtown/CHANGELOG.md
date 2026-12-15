@@ -1,5 +1,20 @@
 # srdtown
 
+## 1.4.0
+
+### Patch Changes
+
+- Updated dependencies [[`ad9c377`](https://github.com/SRD-town/srdtown/commit/ad9c377d8c94d5f2c51c08e161f1e28c8a3a8279), [`407a99e`](https://github.com/SRD-town/srdtown/commit/407a99ec83bab45ce1c709fe55f8211e03938866)]:
+  - @srdtown/bot@1.4.0
+  - @srdtown/worker@1.4.0
+  - @srdtown/api@1.4.0
+  - @srdtown/astro@1.4.0
+  - @srdtown/core@1.4.0
+  - @srdtown/gates@1.4.0
+  - @srdtown/kith@1.4.0
+  - @srdtown/rules@1.4.0
+  - @srdtown/ui@1.4.0
+
 ## 1.3.0
 
 ### Patch Changes
