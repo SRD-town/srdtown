@@ -3,6 +3,8 @@
  * one line per passage, `Book p.N: …snippet…`, across every text in the extract.
  * `kithtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
  * poppler); with `--manifest`, where the repo's `manifest.json` says.
+ * `kithtown-rules manifest [repo=.] [--check]`: writes a rules repo's `manifest.json` and contents
+ * pages from its `manifest.config.json`; `--check` fails when they are stale (`./manifest`).
  *
  * A site that labels its books or narrows the search wraps `runFind` with its own `texts`.
  */
@@ -11,10 +13,12 @@ import { join } from 'node:path'
 import { extractRules, findExtractDir, LAYER_DIR, listFiles } from './extract'
 import { findHits, formatHit, type SearchText } from './find'
 import { joinWraps } from './fold'
+import { buildManifest, manifestProblems, readManifestConfig, writeManifest } from './manifest'
 
 const USAGE =
   'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--raw] [--limit=N]\n' +
-  '       kithtown-rules extract [rules dir] [--manifest]'
+  '       kithtown-rules extract [rules dir] [--manifest]\n' +
+  '       kithtown-rules manifest [rules repo] [--check]'
 
 /** What `runFind` reads and prints through. */
 export interface FindOptions {
@@ -116,6 +120,43 @@ export function main(argv: readonly string[]): number {
       return 1
     }
   }
+  if (command === 'manifest') return runManifest(rest)
   console.error(USAGE)
   return 2
+}
+
+/** The `manifest` command; returns the exit code. */
+export function runManifest(
+  args: readonly string[],
+  // biome-ignore lint/suspicious/noConsole: a CLI prints its progress
+  log: (line: string) => void = console.log,
+  error: (line: string) => void = console.error
+): number {
+  const flags = args.filter(arg => arg.startsWith('-'))
+  const dirs = args.filter(arg => !arg.startsWith('-'))
+  if (flags.some(flag => flag !== '--check') || dirs.length > 1) {
+    error(USAGE)
+    return 2
+  }
+  const root = dirs[0] ?? '.'
+  try {
+    const config = readManifestConfig(root)
+    const built = buildManifest(root, config)
+    if (flags.includes('--check')) {
+      const found = manifestProblems(root, config, built)
+      for (const problem of found) error(`✗ ${problem}`)
+      if (found.length > 0) {
+        error('\nFix: `kithtown-rules manifest` rewrites the manifest and contents pages.')
+        return 1
+      }
+      log(`✓ ${built.entries.length} files, ${built.tocs.size} contents pages`)
+      return 0
+    }
+    writeManifest(root, config, built)
+    log(`Wrote manifest.json (${built.entries.length} files) and ${built.tocs.size} contents pages`)
+    return 0
+  } catch (caught) {
+    error(caught instanceof Error ? caught.message : String(caught))
+    return 1
+  }
 }
