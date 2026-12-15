@@ -24,12 +24,7 @@ export function Tables() {
   return (
     <main className="page dash-page">
       <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1>Tables</h1>
-          <p className="muted" style={{ fontSize: 13 }}>
-            The tables you run, and what their pages say.
-          </p>
-        </div>
+        <h1>Tables</h1>
       </div>
       {tables.isError ? (
         <div className="notice error">

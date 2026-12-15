@@ -226,7 +226,7 @@ describe("what the page says a change costs", () => {
       (f) => f.key === SETTING_KEYS.horizonSessions,
     );
     expect(horizon?.caveat).toContain(
-      "does not delete sessions already materialised",
+      "does not delete sessions already made",
     );
   });
 

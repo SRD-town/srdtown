@@ -281,7 +281,9 @@ export function CircleSignupsTab() {
                 .filter((c) => c.n > 0)
                 .map((c) => (
                   <li key={c.step}>
-                    <strong>{c.n}</strong> {STEP[c.step] ?? c.step}
+                    <span>
+                      <strong className="num">{c.n}</strong> {STEP[c.step] ?? c.step}
+                    </span>
                   </li>
                 ))}
             </ul>

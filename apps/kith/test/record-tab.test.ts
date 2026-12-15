@@ -72,7 +72,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-type TableRecord = { sessions: { number: number | null; came: number; missed: number }[]; members: { userId: string; played: number }[]; note: string | null; polls: { pollId: string; dates: { yes: number; proposed: boolean }[] }[] };
+type TableRecord = { sessions: { number: number | null; came: number; missed: number }[]; members: { userId: string; name: string; played: number }[]; note: string | null; polls: { pollId: string; dates: { yes: number; proposed: boolean }[] }[] };
 
 describe("a table's Record tab", () => {
   it("says there is nothing yet, to whoever runs it, and is nobody else's", async () => {
@@ -82,6 +82,12 @@ describe("a table's Record tab", () => {
     expect(body.sessions).toEqual([]);
     expect(body.note).toBeTruthy();
     for (const who of ["p-1", "owner-2"]) expect((await call("GET", "/campaigns/hollowmere/record", await as(who))).status).toBe(404);
+  });
+
+  it("names a member who has not played yet, never as a raw mention", async () => {
+    const body = (await (await call("GET", "/campaigns/hollowmere/record", await as("gm-1"))).json()) as TableRecord;
+    expect(body.members.length).toBeGreaterThan(0);
+    for (const m of body.members) expect(m.name).not.toMatch(/^<@/);
   });
 
   it("shows what it played, newest first, who came, and its open polls", async () => {

@@ -148,7 +148,7 @@ function Feeds() {
                   aria-label={`${link.label} feed address`}
                   onFocus={(e) => e.currentTarget.select()}
                 />
-                <Button variant="quiet" onClick={() => void copy(link.url)}>
+                <Button onClick={() => void copy(link.url)}>
                   {copied === link.url ? "Copied" : "Copy"}
                 </Button>
               </span>
@@ -276,14 +276,14 @@ function Tokens() {
           </ul>
         ) : null}
         <form
-          className="row"
+          className="row form"
           onSubmit={(e) => {
             e.preventDefault();
             if (name.trim()) make.mutate(name.trim());
           }}
         >
           <input
-            className="feed-url"
+            className="token-name"
             value={name}
             maxLength={60}
             placeholder="What it's for"

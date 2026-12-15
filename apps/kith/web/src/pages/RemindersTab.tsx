@@ -114,19 +114,32 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
 }
 
 function Feed({ plan }: { plan: CampaignPlan }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard: the address is in the box beside the button, selectable.
+    }
+  };
   return (
     <section className="panel">
       <h2 className="panel-head label">Calendar feed</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         {plan.publicFeed ? (
           <>
-            <input
-              className="feed-url"
-              readOnly
-              value={plan.publicFeed}
-              aria-label="Its public calendar feed"
-              onFocus={(e) => e.currentTarget.select()}
-            />
+            <div className="row">
+              <input
+                className="feed-url"
+                readOnly
+                value={plan.publicFeed}
+                aria-label="Its public calendar feed"
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <Button onClick={() => void copy(plan.publicFeed ?? "")}>{copied ? "Copied" : "Copy"}</Button>
+            </div>
             <p className="muted" style={{ fontSize: 13 }}>
               Anyone with this address sees its sessions, without where they meet. Its players also have it among their own feeds on Account.
             </p>

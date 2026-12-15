@@ -78,7 +78,7 @@ function NewSurveyForm({ id, players }: { id: string; players: number }) {
       <div className="panel-head label">
         <span>Send a survey</span>
       </div>
-      <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
+      <form className="panel-body stack form" style={{ gap: 12 }} onSubmit={submit}>
         <label className="stack" style={{ gap: 4 }}>
           Title
           <input value={title} maxLength={120} placeholder="Session zero" onChange={(e) => (setSent(false), setTitle(e.currentTarget.value))} />

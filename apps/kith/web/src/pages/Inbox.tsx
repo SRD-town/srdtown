@@ -5,7 +5,7 @@ import { Confirm } from "@kithtown/ui/react/confirm";
 import { InboxItem as Item } from "@kithtown/ui/react/inbox-item";
 import { Status, type StatusTone } from "@kithtown/ui/react/status";
 import { useCircles, useDoor, useGmCall, useInbox, useRecap, useSuggestionRead, type InboxItem } from "../api.ts";
-import { ago, asOf, isoDay, onDay, stamp } from "../format.ts";
+import { ago, isoDay, onDay, stamp } from "../format.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { ToTable } from "../components/To.tsx";
 
@@ -37,12 +37,7 @@ export function Inbox() {
   return (
     <main className="page dash-page">
       <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1>Inbox</h1>
-          <p className="muted" style={{ fontSize: 13 }}>
-            What waits on you, newest first. {inbox.data ? <span className="num">{asOf(inbox.data.asOf)}</span> : null}
-          </p>
-        </div>
+        <h1>Inbox</h1>
       </div>
 
       {done ? (

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from "../api.ts";
 import { AgendaRow, statusOf } from "../components/AgendaRow.tsx";
-import { asOf, inDays, isoDay, time } from "../format.ts";
+import { inDays, isoDay, time } from "../format.ts";
 import { signInHref } from "../signin.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { ToTable } from "../components/To.tsx";
@@ -45,12 +45,7 @@ export function Agenda() {
   return (
     <main className="page dash-page" style={{ gap: 20 }}>
       <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1>Agenda</h1>
-          <p className="muted" style={{ fontSize: 13 }}>
-            Does it run, then when. {agenda.data ? <span className="num">{asOf(agenda.data.asOf)}</span> : null}
-          </p>
-        </div>
+        <h1>Agenda</h1>
         <div className="row">
           <Segmented
             label="Show the agenda as"
