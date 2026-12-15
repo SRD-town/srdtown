@@ -645,7 +645,8 @@ describe("the public campaigns feed", () => {
   it("is the stranger's list whoever asks, an organiser included", async () => {
     roles["1003"] = [ORGANISER_ROLE];
     await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'secret'`).run();
-    expect(await feed(await as("1003"))).toEqual(await feed());
+    // asOf is the second it was asked, which can tick between the two asks.
+    expect((await feed(await as("1003"))).campaigns).toEqual((await feed()).campaigns);
     expect((await feed()).campaigns.map((c) => c.slug)).toEqual(["hollowmere"]);
   });
 });

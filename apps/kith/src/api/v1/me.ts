@@ -55,6 +55,7 @@ async function circleView(env: Env, row: typeof schema.circles.$inferSelect, use
     slug: row.slug,
     timezone: await settingOr(env, SETTING_KEYS.timezone, SETTING_DEFAULTS[SETTING_KEYS.timezone], row.id),
     role: known ?? (await roleIn(env, row, userId)),
+    staging: row.staging === 1,
   };
 }
 

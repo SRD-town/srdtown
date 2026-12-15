@@ -4,7 +4,8 @@ import { db, schema } from "../../db/index.ts";
 import type { Env } from "../../env.ts";
 import { OrganiserRefused, addOrganiser, organisersOf, removeOrganiser } from "../../hub/organisers.ts";
 import { canAct } from "../../hub/visibility.ts";
-import { Id, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from "./http.ts";
+import { CircleStagingRefused, setCircleStaging } from "../../projection/staging.ts";
 import { CircleOrganisers } from "./schemas.ts";
 
 /**
@@ -39,6 +40,23 @@ const addRoute = createRoute({
     401: refusal("Not signed in"),
     403: refusal("Not sent from Kith"),
     404: refusal("Not a circle you run"),
+  },
+});
+
+const stagingRoute = createRoute({
+  method: "put",
+  path: "/circles/{id}/staging",
+  middleware: [writeGuard] as const,
+  summary: "Make a circle you run a test circle, or a real one again, before any of its tables has anything scheduled",
+  request: { params: Id, ...body(z.object({ staging: z.boolean() }).strict()) },
+  responses: {
+    200: json(z.object({ staging: z.boolean() }), "What it is now"),
+    400: refusal("Not an answer, or a malformed id"),
+    401: refusal("Not signed in"),
+    403: refusal("Not sent from Kith"),
+    404: refusal("Not a circle you run"),
+    409: refusal("Kith's own circle, or one whose tables already have something scheduled"),
+    415: refusal("Not JSON"),
   },
 });
 
@@ -93,6 +111,20 @@ export function circleRoutes(v1: OpenAPIHono<V1Env>) {
       throw error;
     }
     return c.json(await organisersOf(c.env, circleId), 200);
+  });
+
+  v1.openapi(stagingRoute, async (c) => {
+    const userId = c.get("userId")!;
+    const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
+    if (!circleId) return refuse(c, "not_found", NOT_YOURS);
+    const { staging } = c.req.valid("json");
+    try {
+      await setCircleStaging(c.env, circleId, staging, userId);
+    } catch (error) {
+      if (error instanceof CircleStagingRefused) return refuse(c, "conflict", error.message);
+      throw error;
+    }
+    return c.json({ staging }, 200);
   });
 
   v1.openapi(removeRoute, async (c) => {

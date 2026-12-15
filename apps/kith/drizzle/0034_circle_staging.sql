@@ -1,0 +1,1 @@
+ALTER TABLE `circles` ADD `staging` integer DEFAULT 0 NOT NULL;
