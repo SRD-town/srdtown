@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { useServerParts, useServerPeople, type Person } from "../api.ts";
+
+/**
+ * Pickers for a circle's Discord server, so nobody copies an id out of
+ * Discord's developer mode: its channels and roles as a list, its people found
+ * by name. When Kith can't read the server (none connected yet, or the bot
+ * lacks a permission), each falls back to a box for the id, as before.
+ */
+
+const ID = /^\d{15,22}$/;
+
+export function ServerSelect({
+  circleId,
+  id,
+  value,
+  onChange,
+  what,
+  blank = "Not set",
+}: {
+  circleId: string | undefined;
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  what: "channel" | "voice" | "role";
+  blank?: string;
+}) {
+  const parts = useServerParts(circleId);
+  const data = parts.data;
+  if (!data?.connected) {
+    return (
+      <input
+        id={id}
+        value={value}
+        inputMode="numeric"
+        placeholder={parts.isLoading ? "" : blank === "Not set" ? `Its Discord ${what === "role" ? "role" : "channel"} id` : blank}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  const options =
+    what === "role"
+      ? data.roles.map((r) => ({ id: r.id, label: `@${r.name}` }))
+      : data.channels.filter((c) => c.voice === (what === "voice")).map((c) => ({ id: c.id, label: what === "voice" ? c.name : `#${c.name}` }));
+  const known = value === "" || options.some((o) => o.id === value);
+  return (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{blank}</option>
+      {known ? null : <option value={value}>{what === "role" ? "A role" : "A channel"} not listed here ({value})</option>}
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * Find somebody by the name they go by in the server, and pick them. A
+ * Discord id pasted in still works, for anybody the search can't see.
+ * `suggestions` are offered before anything is typed (the people at a
+ * circle's tables, say). `onPick` calls `done` once the pick is saved, and only
+ * then is the box cleared, so a refused id is still there to fix.
+ */
+export function PersonPick({
+  circleId,
+  id,
+  label,
+  action,
+  busy = false,
+  suggestions = [],
+  onPick,
+}: {
+  circleId: string | undefined;
+  id: string;
+  label: string;
+  action: string;
+  busy?: boolean;
+  suggestions?: Person[];
+  onPick: (userId: string, done: () => void) => void;
+}) {
+  const [q, setQ] = useState("");
+  const typed = q.trim();
+  // One search once typing pauses, not one per key: each asks Discord.
+  const [asked, setAsked] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(typed), 300);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const people = useServerPeople(circleId, asked);
+  const pick = (who: string) => onPick(who, () => setQ(""));
+  const waiting = typed !== asked || people.isFetching;
+  // Never the last search's people under a name they don't match.
+  const found: Person[] = typed === "" ? suggestions : waiting ? [] : (people.data?.people ?? []);
+  return (
+    <div className="person-pick stack" style={{ gap: 6 }}>
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <input id={id} value={q} autoComplete="off" placeholder="Start typing a name" onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {ID.test(typed) ? (
+        <div className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => pick(typed)}>
+            {action}: Discord id {typed}
+          </button>
+        </div>
+      ) : found.length && (typed === "" || typed.length >= 2) ? (
+        <ul className="person-pick-list" aria-label={typed === "" ? "People at its tables" : "People found"}>
+          {found.map((p) => (
+            <li key={p.id}>
+              <span className="person-pick-name">
+                {p.avatarUrl ? <img src={p.avatarUrl} alt="" width="24" height="24" /> : null}
+                {p.name}
+              </span>
+              <button type="button" className="btn" disabled={busy} onClick={() => pick(p.id)}>
+                {action}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : typed.length < 2 || waiting ? null : people.isError || !circleId ? (
+        <p className="muted" style={{ fontSize: 13 }}>
+          Kith can't search this server for you. Paste their Discord id instead.
+        </p>
+      ) : (
+        <p className="muted" style={{ fontSize: 13 }}>
+          Nobody by that name in the server. Paste their Discord id instead.
+        </p>
+      )}
+    </div>
+  );
+}

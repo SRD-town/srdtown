@@ -5,6 +5,7 @@ import { Button } from "@kithtown/ui/react/button";
 import { useCircleOrganisers, useCircles, useMakeCircle, useMe, useOrganiserEdit, type Circle, type Person } from "../api.ts";
 import { CircleGames } from "../components/CircleGames.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";
+import { PersonPick } from "../components/ServerPick.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 
 /** The circles you run: the ones you own or organise, by Kith's word or your server's role. */
@@ -209,7 +210,7 @@ function CircleBody({ id }: { id: string }) {
               ))}
             </ul>
             {data.organisers.length === 0 ? <p className="empty">Nobody organises it beside its owner yet.</p> : null}
-            <AddOrganiser candidates={data.candidates} busy={edit.isPending} add={(userId, done) => edit.mutate({ userId }, { onSuccess: done })} />
+            <AddOrganiser circleId={id} candidates={data.candidates} busy={edit.isPending} add={(userId, done) => edit.mutate({ userId }, { onSuccess: done })} />
           </div>
         </section>
       ) : null}
@@ -227,49 +228,7 @@ function Face({ person }: { person: Person }) {
   );
 }
 
-/** One of the people at its tables, or anybody by their Discord id (they may not have signed in yet). */
-function AddOrganiser({ candidates, busy, add }: { candidates: Person[]; busy: boolean; add: (userId: string, done: () => void) => void }) {
-  const [picked, setPicked] = useState("");
-  const [typed, setTyped] = useState("");
-  const userId = typed.trim() || picked;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!userId) return;
-    // Cleared only once it's added, so a refused id is still there to fix.
-    add(userId, () => {
-      setPicked("");
-      setTyped("");
-    });
-  };
-  return (
-    <form className="row" style={{ alignItems: "flex-end" }} onSubmit={submit}>
-      {candidates.length ? (
-        <div className="field" style={{ flex: "1 1 220px" }}>
-          <label htmlFor="add-organiser-pick">Somebody at its tables</label>
-          <select id="add-organiser-pick" value={picked} onChange={(e) => {
-              // One or the other: picking somebody clears a typed id.
-              setPicked(e.target.value);
-              setTyped("");
-            }}
-          >
-            <option value="">Pick somebody</option>
-            {candidates.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <div className="field" style={{ flex: "1 1 220px" }}>
-        <label htmlFor="add-organiser-id">{candidates.length ? "Or their Discord id" : "Their Discord id"}</label>
-        <input id="add-organiser-id" inputMode="numeric" value={typed} placeholder="Copy User ID, in Discord" onChange={(e) => {
-            setTyped(e.target.value);
-            setPicked("");
-          }}
-        />
-      </div>
-      <SubmitButton disabled={busy || !userId}>Add organiser</SubmitButton>
-    </form>
-  );
+/** Somebody in its server or at its tables, found by name; a pasted id still works for anybody else. */
+function AddOrganiser({ circleId, candidates, busy, add }: { circleId: string; candidates: Person[]; busy: boolean; add: (userId: string, done: () => void) => void }) {
+  return <PersonPick circleId={circleId} id="add-organiser" label="Add an organiser" action="Add organiser" busy={busy} suggestions={candidates} onPick={add} />;
 }
