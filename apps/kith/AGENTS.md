@@ -130,4 +130,4 @@ slicing, and `bun run stack -- status p1` is where the chain's state lives.
 - Before pushing: `bun run kith:check` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review
 - Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `design/` (design assets) and `drizzle/` (drizzle-kit writes it)
-- Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the srd-town-ci 1Password Environment); fix or revert before landing anything else
+- Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the kith-town-ci 1Password Environment); fix or revert before landing anything else
