@@ -1,12 +1,11 @@
 import type { Env } from '../env.ts'
-import { eq, lte, ne, sql } from 'drizzle-orm'
+import { eq, lte, ne } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
   discordAvatar,
   forgetAccount,
   sha256Hex,
-  closeSession,
   openSession,
   SESSION_MS,
   saveAccount
@@ -199,27 +198,31 @@ export async function endSession(
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return
   const nowSec = Math.floor(now.getTime() / 1000)
+  const { sessions } = SIGN_IN_TABLES
   if (KIT_TOKEN.test(raw)) {
-    // A session an old cookie was swapped for: that cookie is retired now too,
-    // so neither it nor a swap still on its way brings the session back.
-    // Marked before the close, so a swap on its way can't reopen it between
-    // the two; a failure marking it never keeps the session open.
-    try {
-      await db(env)
-        .update(schema.retiredSessionCookies)
-        .set({ retiredAt: sql`min(retired_at, ${nowSec})`, signedOut: true })
-        .where(eq(schema.retiredSessionCookies.sessionId, await sha256Hex(raw)))
-    } finally {
-      await closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
-    }
+    // A session an old cookie was swapped for: that cookie is marked signed out
+    // in the same step, so neither it nor a swap still on its way brings the
+    // session back. (A swap writes its row with the session, in one step, so
+    // the row is there whenever the session is.)
+    const id = await sha256Hex(raw)
+    await env.DB.batch([
+      env.DB.prepare(
+        'update retired_session_cookies set retired_at = min(retired_at, ?), signed_out = 1 where session_id = ?'
+      ).bind(nowSec, id),
+      env.DB.prepare(`delete from ${sessions} where id = ?`).bind(id)
+    ])
     return
   }
-  // An old signed cookie is retired now, until it would have run out anyway,
-  // so it is never swapped again; and the session it was swapped for, if it
-  // was, ends with it.
+  // An old signed cookie is marked signed out until it would have run out
+  // anyway, so it is never swapped again; and the session it was swapped for,
+  // if it was, ends with it.
+  const claim = await readSessionClaim(env, raw, now)
+  if (!claim) return
   const id = await swappedId(env, raw)
-  await retire(env, raw, now, nowSec, id, true)
-  await sqlOf(env).run(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`, id)
+  await env.DB.batch([
+    retiring(env, await sha256Hex(raw), nowSec, claim.expiresAt, id, true),
+    env.DB.prepare(`delete from ${sessions} where id = ?`).bind(id)
+  ])
 }
 
 /**
@@ -286,65 +289,25 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
     accountId,
     at
   )
-  // Retired before the session opens, so a sign-out with the kit cookie always
-  // finds the row to mark; after a minute's grace for the requests already on
-  // their way with it (a second swap keeps the first's time). Per cookie, so
-  // the person's other browsers swap theirs on their own.
-  await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, id)
+  const claim = await readSessionClaim(env, raw, now)
+  if (!claim) return undefined
   const hash = await sha256Hex(raw)
-  try {
-    const cookie = await openSwapped(env, userId, token, id, hash, accountId, at)
-    if (cookie) {
-      // Again once it stands: a failed swap beside this one (another isolate)
-      // may have taken the row away before this session went in.
-      await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, id)
-      return cookie
-    }
-  } catch (error) {
-    await unretire(env, hash, id).catch(() => undefined)
-    throw error
-  }
-  await unretire(env, hash, id)
-  return undefined
-}
-
-/**
- * A swap that opened nothing leaves the old cookie as it was, to try again on
- * the next visit, unless a sign-out marked it or another swap's session stands.
- */
-async function unretire(env: Env, hash: string, id: string): Promise<void> {
-  await sqlOf(env).run(
-    `delete from retired_session_cookies where hash = ? and signed_out = 0
-     and not exists (select 1 from ${SIGN_IN_TABLES.sessions} where id = ?)`,
-    hash,
-    id
-  )
-}
-
-async function openSwapped(
-  env: Env,
-  userId: string,
-  token: string,
-  id: string,
-  hash: string,
-  accountId: string,
-  at: number
-): Promise<string | undefined> {
-  const { sessions } = SIGN_IN_TABLES
-  // The same session for every swap of this cookie (a repeat in the grace
-  // minute included), and never once a sign-out has marked the cookie: it
-  // deleted this very session. Checked in the insert itself, so no sign-out
-  // slips in between.
-  await sqlOf(env).run(
-    `insert into ${sessions} (id, account_id, expires_at)
-     select ?, ?, ? where not exists (
-       select 1 from retired_session_cookies where hash = ? and signed_out = 1
-     ) on conflict (id) do nothing`,
-    id,
-    accountId,
-    at + SESSION_MS,
-    hash
-  )
+  // One step: the cookie retired (after a minute's grace for the requests
+  // already on their way with it; a second swap keeps the first's time) and
+  // its session opened, so whenever the session stands its row is there for a
+  // sign-out to mark. The same session for every swap of this cookie (a repeat
+  // in the grace minute included), and never once a sign-out has marked it: it
+  // deleted this very session. A failure undoes both, leaving the old cookie
+  // to try again. Per cookie, so the person's other browsers swap their own.
+  await env.DB.batch([
+    retiring(env, hash, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, claim.expiresAt, id, false),
+    env.DB.prepare(
+      `insert into ${sessions} (id, account_id, expires_at)
+       select ?, ?, ? where not exists (
+         select 1 from retired_session_cookies where hash = ? and signed_out = 1
+       ) on conflict (id) do nothing`
+    ).bind(id, accountId, at + SESSION_MS, hash)
+  ])
   // stillHeld first, always: it forgets an account made for someone whose data
   // was deleted meanwhile, whether or not the session went in.
   if (!(await stillHeld(env, userId, token))) return undefined
@@ -360,32 +323,21 @@ async function openSwapped(
 const SWAP_GRACE_SECONDS = 60
 
 /** An old signed cookie retired from `from` (unix seconds) until it would have run out. */
-async function retire(
+function retiring(
   env: Env,
-  raw: string,
-  now: Date,
+  hash: string,
   from: number,
+  expiresAt: number,
   sessionId: string,
-  signedOut = false
-): Promise<void> {
-  const claim = await readSessionClaim(env, raw, now)
-  if (!claim) return
-  await db(env)
-    .insert(schema.retiredSessionCookies)
-    .values({
-      hash: await sha256Hex(raw),
-      retiredAt: from,
-      expiresAt: claim.expiresAt,
-      sessionId,
-      signedOut
-    })
-    .onConflictDoUpdate({
-      target: schema.retiredSessionCookies.hash,
-      set: {
-        retiredAt: sql`min(retired_at, excluded.retired_at)`,
-        signedOut: sql`max(signed_out, excluded.signed_out)`
-      }
-    })
+  signedOut: boolean
+): D1PreparedStatement {
+  return env.DB.prepare(
+    `insert into retired_session_cookies (hash, retired_at, expires_at, session_id, signed_out)
+     values (?, ?, ?, ?, ?)
+     on conflict (hash) do update set
+       retired_at = min(retired_at, excluded.retired_at),
+       signed_out = max(signed_out, excluded.signed_out)`
+  ).bind(hash, from, expiresAt, sessionId, signedOut ? 1 : 0)
 }
 
 /** Retired old cookies that have run out anyway: the clock's hourly sweep. */
