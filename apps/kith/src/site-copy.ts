@@ -26,7 +26,7 @@ export const SITE_COPY = {
   },
   home: {
     title: "Every game we run, in one place.",
-    kicker: "The Orrey of Worlds",
+    kicker: "Kith.town",
     body: "Each game has a home base: who plays whom, when it meets next, its links and what the table knows.",
   },
   games: {

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { logsForCampaign, type SessionLogs } from "./logs.ts";
@@ -84,9 +84,16 @@ export interface CampaignHistory {
 
 export async function campaignHistory(env: Env, campaignId: string): Promise<CampaignHistory> {
   const sessions = await playedSessions(env, campaignId);
-  const members = (await flakeForRoster(env, campaignId)).map((flake) => ({
+  const flakes = await flakeForRoster(env, campaignId);
+  // A member who has not played yet has no register row to name them, so their
+  // user row does, rather than a raw Discord mention.
+  const named = await namesOf(
+    env,
+    flakes.map((flake) => flake.userId).filter((id) => nameOf(sessions, id) === undefined),
+  );
+  const members = flakes.map((flake) => ({
     userId: flake.userId,
-    name: nameOf(sessions, flake.userId) ?? `<@${flake.userId}>`,
+    name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? `<@${flake.userId}>`,
     played: flake.played,
     attended: flake.attended,
     // Under ENOUGH there is no honest proportion to state, so there is none.
@@ -168,6 +175,22 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
   }
 
   return [...by.values()];
+}
+
+/** Names for people the register doesn't carry, read off their user rows. */
+async function namesOf(env: Env, userIds: string[]): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await db(env)
+    .select({ id: schema.users.discordId, username: schema.users.username, globalName: schema.users.globalName })
+    .from(schema.users)
+    .where(inArray(schema.users.discordId, userIds))
+    .all();
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    const name = row.globalName ?? row.username;
+    if (name) names.set(row.id, name);
+  }
+  return names;
 }
 
 /** The name the register already carries, so this costs no second query. */

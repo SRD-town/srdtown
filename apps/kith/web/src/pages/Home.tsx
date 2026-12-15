@@ -10,7 +10,8 @@ import { inDays, stamp } from "../format.ts";
 export function Home() {
   const signedIn = useMe().data?.signedIn === true;
   const copy = SITE_COPY.home;
-  const games = (useHomes().data?.games ?? []).filter((g) => g.state !== "CONCLUDED");
+  const homes = useHomes();
+  const games = (homes.data?.games ?? []).filter((g) => g.state !== "CONCLUDED");
   // Yours first, then the rest in the hub's order.
   const shown = [...games.filter((g) => g.mine), ...games.filter((g) => !g.mine)].slice(0, 6);
   const agenda = useAgenda(signedIn ? "mine" : "public").data?.rows ?? [];
@@ -63,8 +64,13 @@ export function Home() {
             See every game
           </Link>
         </div>
+        {/* Say there are none only once the answer is in: while loading, the space waits. */}
         {games.length === 0 ? (
-          <p className="empty">No games you can see yet.</p>
+          homes.isError ? (
+            <p className="notice error">{homes.error.message}</p>
+          ) : homes.isSuccess ? (
+            <p className="empty">No games you can see yet.</p>
+          ) : null
         ) : (
           <div className="grid">
             {shown.map((game) => (
