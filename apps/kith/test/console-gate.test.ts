@@ -277,7 +277,8 @@ describe('the session', () => {
     const again = (await api('/healthz', old)).headers.get('set-cookie') ?? ''
     const token = /kith_session=([0-9a-f]{64});/.exec(again)?.[1]
     expect(token).toBeDefined()
-    // One live session per old cookie: the first is closed for the second.
+    // The same session again, not a second one.
+    expect(again).toBe(sets[0])
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
     // Signing out of it ends the old cookie too, grace or not.
     await endSession(consoleEnv(), `${SESSION_COOKIE}=${token}`)
@@ -285,6 +286,21 @@ describe('the session', () => {
     expect(await sessionFrom(consoleEnv(), old, new Date())).toBeUndefined()
     expect((await api('/healthz', old)).headers.get('set-cookie')).toBeNull()
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
+  })
+
+  it('signing out with a swapped old cookie ends the session it was swapped for', async () => {
+    await seedUser('1001')
+    await env.DB.prepare(
+      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 4102444800)"
+    ).run()
+    const old = `${SESSION_COOKIE}=${await issueSession(consoleEnv(), '1001', new Date(Date.now() + 5_000))}`
+    expect((await api('/healthz', old)).headers.get('set-cookie')).toMatch(
+      /kith_session=[0-9a-f]{64};/
+    )
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
+    await endSession(consoleEnv(), old)
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
+    expect((await api('/healthz', old)).headers.get('set-cookie')).toBeNull()
   })
 
   it('signing in again ends the session the browser held', async () => {

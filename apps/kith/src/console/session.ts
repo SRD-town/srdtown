@@ -13,7 +13,7 @@ import {
 } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
-import { SESSION_COOKIE, readCookie, readSessionClaim } from './cookies.ts'
+import { SESSION_COOKIE, readCookie, readSessionClaim, sign } from './cookies.ts'
 
 /**
  * Who is asking: the kit's sign-in (`@kithtown/worker/auth`), as every site
@@ -97,19 +97,17 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
   if (!claim) return undefined
   // Signed out with it: a copy, or a request still on its way, is no way back in.
   const retired = await db(env)
-    .select({
-      retiredAt: schema.retiredSessionCookies.retiredAt,
-      sessionId: schema.retiredSessionCookies.sessionId
-    })
+    .select({ retiredAt: schema.retiredSessionCookies.retiredAt })
     .from(schema.retiredSessionCookies)
     .where(eq(schema.retiredSessionCookies.hash, await sha256Hex(raw)))
     .get()
   if (retired) {
-    if (Math.floor(now.getTime() / 1000) >= retired.retiredAt || !retired.sessionId)
-      return undefined
+    // In its grace minute only while the session it was swapped for stands:
+    // signing out of that ends the old cookie too.
+    if (Math.floor(now.getTime() / 1000) >= retired.retiredAt) return undefined
     const live = await sqlOf(env).first<{ id: string }>(
       `select id from ${SIGN_IN_TABLES.sessions} where id = ? and expires_at > ?`,
-      retired.sessionId,
+      await swappedId(env, raw),
       now.getTime()
     )
     if (!live) return undefined
@@ -143,6 +141,11 @@ async function legacyUser(env: Env, raw: string, now: Date): Promise<string | un
  * its name and avatar come from Kith's own row for them, when there is one.
  */
 export async function openKithSession(env: Env, userId: string, now: Date): Promise<string> {
+  return openSession(sqlOf(env), await kithAccount(env, userId, now), now.getTime(), SIGN_IN_TABLES)
+}
+
+/** The person's sign-in account, made or brought up to date from their users row. */
+async function kithAccount(env: Env, userId: string, now: Date): Promise<string> {
   const sql = sqlOf(env)
   const at = now.getTime()
   const who = await db(env)
@@ -187,7 +190,7 @@ export async function openKithSession(env: Env, userId: string, now: Date): Prom
     accountId = made
     await save(accountId)
   }
-  return openSession(sql, accountId, at, SIGN_IN_TABLES)
+  return accountId
 }
 
 /**
@@ -202,9 +205,14 @@ export async function endSession(
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw) return
   if (KIT_TOKEN.test(raw)) return closeSession(sqlOf(env), raw, SIGN_IN_TABLES)
-  // An old signed cookie has no row to close: it is retired now, until it
-  // would have run out anyway, so it is never swapped again.
+  // An old signed cookie is retired now, until it would have run out anyway,
+  // so it is never swapped again; and the session it was swapped for, if it
+  // was, ends with it.
   await retire(env, raw, now, Math.floor(now.getTime() / 1000))
+  await sqlOf(env).run(
+    `delete from ${SIGN_IN_TABLES.sessions} where id = ?`,
+    await swappedId(env, raw)
+  )
 }
 
 /**
@@ -231,65 +239,58 @@ export async function swapOrRenew(
     )
     return kitSessionCookie(raw)
   }
-  const inFlight = swapping.get(raw)
-  if (inFlight) return inFlight
-  const cookie = swap(env, raw, now).finally(() => swapping.delete(raw))
-  swapping.set(raw, cookie)
-  return cookie
+  return swap(env, raw, now)
 }
 
 /**
- * One swap per old cookie at a time, per isolate: the dashboard asks for
- * several things at once, and each would otherwise open a session of its own
- * that the browser then drops (it keeps the last cookie set). A request on
- * another isolate can still open one before the first swap is recorded; it
- * is never used and runs out in 30 days.
+ * An old cookie's kit token is derived from it (Kith's secret over the
+ * cookie), so every swap of one cookie hands out the same session: the
+ * dashboard's requests at once, on any isolate, open one session between them,
+ * and a browser that never kept the answer (an aborted fetch, a dropped
+ * connection) gets the same cookie again in the grace minute. Only a holder of
+ * the old cookie, while it still reads, can learn it.
  */
-const swapping = new Map<string, Promise<string | undefined>>()
+async function swappedToken(env: Env, raw: string): Promise<string> {
+  return sign(env, 'swap', raw)
+}
+
+async function swappedId(env: Env, raw: string): Promise<string> {
+  return sha256Hex(await swappedToken(env, raw))
+}
 
 async function swap(env: Env, raw: string, now: Date): Promise<string | undefined> {
   const userId = await legacyUser(env, raw, now)
   if (!userId) return undefined
+  const token = await swappedToken(env, raw)
   const hash = await sha256Hex(raw)
-  const earlier = await db(env)
-    .select({ sessionId: schema.retiredSessionCookies.sessionId })
+  const swapped = await db(env)
+    .select({ hash: schema.retiredSessionCookies.hash })
     .from(schema.retiredSessionCookies)
     .where(eq(schema.retiredSessionCookies.hash, hash))
     .get()
-  // Swapped already, and still in its minute's grace (legacyUser refuses it
-  // after): the browser never kept that answer (an aborted fetch, a dropped
-  // connection), so it gets a session again rather than being signed out. Only
-  // while the session it was swapped for still stands (signing out of it ends
-  // the old cookie too), and that session is closed for the new one: one live
-  // session per old cookie. The retirement keeps its first time.
-  // (legacyUser has checked that session stands.)
-  const token = await stillHeld(env, userId, await openKithSession(env, userId, now))
-  if (!token) return undefined
-  const id = await sha256Hex(token)
-  if (earlier?.sessionId) {
-    // Another request re-swapped it first: this one's session goes unused.
-    const moved = await db(env)
-      .update(schema.retiredSessionCookies)
-      .set({ sessionId: id })
-      .where(
-        and(
-          eq(schema.retiredSessionCookies.hash, hash),
-          eq(schema.retiredSessionCookies.sessionId, earlier.sessionId)
-        )
-      )
-      .run()
-    if (!moved.meta.changes) {
-      await closeSession(sqlOf(env), token, SIGN_IN_TABLES)
-      return undefined
-    }
-    await sqlOf(env).run(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`, earlier.sessionId)
-    return kitSessionCookie(token)
-  }
+  // Swapped already, in its grace minute (legacyUser has checked its session
+  // stands): the same cookie again, and no new session.
+  if (swapped) return kitSessionCookie(token)
+  const at = now.getTime()
+  const accountId = await kithAccount(env, userId, now)
+  const { sessions } = SIGN_IN_TABLES
+  await sqlOf(env).run(
+    `delete from ${sessions} where account_id = ? and expires_at <= ?`,
+    accountId,
+    at
+  )
+  await sqlOf(env).run(
+    `insert into ${sessions} (id, account_id, expires_at) values (?, ?, ?) on conflict (id) do nothing`,
+    await sha256Hex(token),
+    accountId,
+    at + SESSION_MS
+  )
+  if (!(await stillHeld(env, userId, token))) return undefined
   // Retired once the session stands (a swap that fails leaves the old cookie
   // to try again), after a minute for the requests already on their way with
   // it: so signing out of the kit session leaves no old copy that gets back
   // in. Per cookie, so the person's other browsers swap theirs on their own.
-  await retire(env, raw, now, Math.floor(now.getTime() / 1000) + SWAP_GRACE_SECONDS, id)
+  await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS)
   return kitSessionCookie(token)
 }
 
@@ -297,25 +298,15 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
 const SWAP_GRACE_SECONDS = 60
 
 /** An old signed cookie retired from `from` (unix seconds) until it would have run out. */
-async function retire(
-  env: Env,
-  raw: string,
-  now: Date,
-  from: number,
-  sessionId: string | null = null
-): Promise<void> {
+async function retire(env: Env, raw: string, now: Date, from: number): Promise<void> {
   const claim = await readSessionClaim(env, raw, now)
   if (!claim) return
   await db(env)
     .insert(schema.retiredSessionCookies)
-    .values({ hash: await sha256Hex(raw), retiredAt: from, expiresAt: claim.expiresAt, sessionId })
+    .values({ hash: await sha256Hex(raw), retiredAt: from, expiresAt: claim.expiresAt })
     .onConflictDoUpdate({
       target: schema.retiredSessionCookies.hash,
-      set: {
-        retiredAt: sql`min(retired_at, excluded.retired_at)`,
-        // A sign-out (no session) clears it; a second first-swap keeps the first.
-        sessionId: sql`case when excluded.session_id is null then null else session_id end`
-      }
+      set: { retiredAt: sql`min(retired_at, excluded.retired_at)` }
     })
 }
 

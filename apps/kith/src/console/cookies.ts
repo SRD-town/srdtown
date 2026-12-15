@@ -36,7 +36,7 @@ const STATE_SECONDS = 10 * 60
  * "this is a session" a thing the signature attests to rather than a thing the
  * reader assumes.
  */
-export type Purpose = 'session' | 'login' | 'connect'
+export type Purpose = 'session' | 'login' | 'connect' | 'swap'
 
 /**
  * How a session was begun. `oauth` is Discord's authorize page, and lives only
