@@ -965,6 +965,12 @@
         "default": "./dist/worker/backup/index.js"
       }
     },
+    "./worker/photos": {
+      "import": {
+        "types": "./dist/worker/photos/index.d.ts",
+        "default": "./dist/worker/photos/index.js"
+      }
+    },
     "./worker/rooms": {
       "import": {
         "types": "./dist/worker/rooms/index.d.ts",

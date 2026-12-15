@@ -1,3 +1,5 @@
+export type { ArchiveBucket, ArchivedRoom, ArchiveManifest, ArchiveOptions } from './archive'
+export { archiveDay, archiveKey, archiveRooms } from './archive'
 export type { RoomDump } from './dump'
 export { dumpRoom, isEmptyDump, loadRoom } from './dump'
 export type { SocketPresence } from './presence'

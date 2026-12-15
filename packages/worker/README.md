@@ -12,7 +12,8 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 | `@kithtown/worker/errors` | `reportError`, and `handleErrorReport` for `/__errors`, where the browser posts. Workers Issues is the tracker, with no SDK |
 | `@kithtown/worker/errors/browser` | `createBrowserObservability`: uncaught errors and rejections, `captureException`, browser noise dropped, a cap per page, and one reload when a deploy removes a chunk |
 | `@kithtown/worker/errors/check` | Pure checks for a site's gate: `wranglerProblems`, `cspProblems`, `wiringProblems` |
-| `@kithtown/worker/rooms` | Live tables on Durable Objects with WebSocket hibernation: `RoomHub` (each member's own view, removed members closed), `acceptSocket`, `toRoom` (the Worker names the member, never the browser), `readMessage`, presence, `migrateRoom` for room storage, and `dumpRoom`/`loadRoom` for backups that outlast the 30-day recovery |
+| `@kithtown/worker/photos` | Player pictures in R2: `readPhoto` (WebP, JPEG or PNG under a ceiling, checked by its first bytes), `newPhotoKey`, `putPhoto` (marked with its uploader), `servePhoto` (cached for a year, `nosniff`) and `dropPhotos` (deletes what nothing holds and the same person uploaded). The site keeps its route, sign-in and words |
+| `@kithtown/worker/rooms` | Live tables on Durable Objects with WebSocket hibernation: `RoomHub` (each member's own view, removed members closed), `acceptSocket`, `toRoom` (the Worker names the member, never the browser), `readMessage`, presence, `migrateRoom` for room storage, `dumpRoom`/`loadRoom` for backups that outlast the 30-day recovery, and `archiveRooms`, the nightly run that writes every room's dump to R2 with a manifest |
 
 ```ts
 import { createAuth } from '@kithtown/worker/auth'
