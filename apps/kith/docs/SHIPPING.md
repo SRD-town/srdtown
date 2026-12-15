@@ -77,9 +77,9 @@ health URL is fixed in `deploy-kith.yml`.
    the new workflow can't report the new names, and one with it can't report
    the old ones.
 2. **Production environment.** Workflow credentials live in the
-   `srd-town-ci` 1Password Environment, not in GitHub: `CLOUDFLARE_API_TOKEN`,
+   `kith-town-ci` 1Password Environment, not in GitHub: `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID` and `SLACK_ALERTS_WEBHOOK_URL`. GitHub holds only
-   `OP_SERVICE_ACCOUNT_TOKEN` (the `srd-town-ci` service account, read-only on
+   `OP_SERVICE_ACCOUNT_TOKEN` (the `kith-town-ci` service account, read-only on
    that Environment) and the variable `OP_ENVIRONMENT_ID`, both set on the
    jrvs-works org. The deploy runs in the `kith` environment and checks
    `https://kith.town/healthz`, fixed in `deploy-kith.yml`, which runs the shared Deploy from
@@ -92,7 +92,7 @@ health URL is fixed in `deploy-kith.yml`.
    and `KITH_DISCORD_GUILD_ID` itself, and after `wrangler deploy` runs
    `scripts/register-commands.ts` with them, so a deploy that changes the slash
    commands registers them too; nobody runs `commands:register` by hand.
-3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `srd-town-ci`
+3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `kith-town-ci`
    Environment. A Discord channel works: create a webhook on it and append
    `/slack` to its URL. Until then the workflow warns and stays green.
 4. **Optional:** a tag ruleset on `kith-v*` (no update, no deletion) so a release
