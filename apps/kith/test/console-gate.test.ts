@@ -7,7 +7,12 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { SIGN_IN_TABLES, blankDiscordTokens, sessionFrom } from '../src/console/session.ts'
+import {
+  SIGN_IN_TABLES,
+  blankDiscordTokens,
+  endSession,
+  sessionFrom
+} from '../src/console/session.ts'
 import { issueLoginToken, issueSession } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
@@ -270,7 +275,16 @@ describe('the session', () => {
     // A browser that never kept that answer gets a session again in the grace
     // minute, and is not signed out.
     const again = (await api('/healthz', old)).headers.get('set-cookie') ?? ''
-    expect(again).toMatch(/kith_session=[0-9a-f]{64};/)
+    const token = /kith_session=([0-9a-f]{64});/.exec(again)?.[1]
+    expect(token).toBeDefined()
+    // One live session per old cookie: the first is closed for the second.
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
+    // Signing out of it ends the old cookie too, grace or not.
+    await endSession(consoleEnv(), `${SESSION_COOKIE}=${token}`)
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
+    expect(await sessionFrom(consoleEnv(), old, new Date())).toBeUndefined()
+    expect((await api('/healthz', old)).headers.get('set-cookie')).toBeNull()
+    expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
   })
 
   it('signing in again ends the session the browser held', async () => {

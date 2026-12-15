@@ -928,7 +928,9 @@ export const discordTokens = sqliteTable('discord_tokens', {
 export const retiredSessionCookies = sqliteTable('retired_session_cookies', {
   hash: text('hash').primaryKey(),
   retiredAt: integer('retired_at').notNull(),
-  expiresAt: integer('expires_at').notNull()
+  expiresAt: integer('expires_at').notNull(),
+  /** The kit session it was swapped for (its id), while that one stands; none once signed out. */
+  sessionId: text('session_id')
 })
 
 /**
