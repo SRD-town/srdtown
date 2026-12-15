@@ -200,6 +200,9 @@ describe("api.kith.town/v1, the token door", () => {
       // Spelled the way Hono reads it, so an escape can't walk past the check.
       ["GET", "/v1/me/%64ata", undefined],
       ["GET", "/v1/me/%74okens", undefined],
+      // A server's channels, roles and people are for the dashboard's pickers only.
+      ["GET", "/v1/circles/umbra-circle/server", undefined],
+      ["GET", "/v1/circles/umbra-circle/server/people?q=a", undefined],
     ] as const) {
       const res = await door(path, { method, token: made.token, ...(body === undefined ? {} : { body }) });
       expect(res.status, `${method} ${path}`).toBe(403);

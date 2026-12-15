@@ -4,6 +4,7 @@ import { Button } from "@kithtown/ui/react/button";
 import {
   ApiError,
   useCircleChanges,
+  useCircleOrganisers,
   useCircleDoor,
   useCircleSettingEdit,
   useCircleSettings,
@@ -16,6 +17,7 @@ import {
   type DoorEntry,
 } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
+import { PersonPick, ServerSelect } from "../components/ServerPick.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 import { onDay, stamp } from "../format.ts";
 import { CircleFrame } from "./CirclePage.tsx";
@@ -46,7 +48,7 @@ export function CircleSettingsTab() {
           </div>
           <div className="panel-body stack" style={{ gap: 20 }}>
             {settings.data.map((field) => (
-              <SettingRow key={`${id}:${field.key}`} field={field} busy={edit.isPending} save={(value) => edit.mutate({ key: field.key, value })} />
+              <SettingRow key={`${id}:${field.key}`} circleId={id} field={field} busy={edit.isPending} save={(value) => edit.mutate({ key: field.key, value })} />
             ))}
           </div>
         </section>
@@ -147,7 +149,30 @@ function TestCircle({ id }: { id: string }) {
 
 const shown = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : value === null || value === undefined ? "" : String(value));
 
-function SettingRow({ field, busy, save }: { field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+function SettingRow(props: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+  return props.field.kind === "person" && props.field.writable ? <PersonSettingRow {...props} /> : <FieldSettingRow {...props} />;
+}
+
+/** A person setting (the admin): who it is now, by name where Kith knows them, and a search to pick somebody else. */
+function PersonSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
+  const now = shown(field.value);
+  const people = useCircleOrganisers(circleId).data;
+  const known = [people?.owner, ...(people?.organisers ?? []), ...(people?.candidates ?? [])].find((p) => p?.id === now);
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <p>
+        <span className="label">{field.label}</span> {now ? (known?.name ?? `Discord id ${now}`) : "Not set"}
+      </p>
+      <PersonPick circleId={circleId} id={`setting-${field.key}`} label={now ? "Change to" : "Pick somebody"} action="Make admin" busy={busy} onPick={save} />
+      <p className="muted" style={{ fontSize: 13 }}>
+        {field.help}
+        {field.caveat ? ` ${field.caveat}` : ""}
+      </p>
+    </div>
+  );
+}
+
+function FieldSettingRow({ circleId, field, busy, save }: { circleId: string; field: CircleSetting; busy: boolean; save: (value: string) => void }) {
   const [draft, setDraft] = useState(shown(field.value));
   const changed = draft.trim() !== shown(field.value);
   const inputId = `setting-${field.key}`;
@@ -160,14 +185,18 @@ function SettingRow({ field, busy, save }: { field: CircleSetting; busy: boolean
       <div className="row" style={{ alignItems: "flex-end" }}>
         <div className="field" style={{ flex: "1 1 260px" }}>
           <label htmlFor={inputId}>{field.label}</label>
-          <input
-            id={inputId}
-            value={draft}
-            disabled={!field.writable}
-            placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : "Not set"}
-            {...(field.kind === "number" ? { type: "number", min: 1, ...(field.max ? { max: field.max } : {}) } : {})}
-            onChange={(e) => setDraft(e.target.value)}
-          />
+          {field.writable && (field.kind === "channel" || field.kind === "role") ? (
+            <ServerSelect circleId={circleId} id={inputId} what={field.kind} value={draft} onChange={setDraft} />
+          ) : (
+            <input
+              id={inputId}
+              value={draft}
+              disabled={!field.writable}
+              placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : "Not set"}
+              {...(field.kind === "number" ? { type: "number", min: 1, ...(field.max ? { max: field.max } : {}) } : {})}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          )}
         </div>
         {field.writable ? <SubmitButton disabled={busy || !changed || !draft.trim()}>Save</SubmitButton> : null}
       </div>

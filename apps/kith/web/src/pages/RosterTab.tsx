@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Button } from "@kithtown/ui/react/button";
 import { Confirm } from "@kithtown/ui/react/confirm";
-import { useMe, useRosterEdit, useRosterMembers, type RosterMember } from "../api.ts";
+import { useMe, useMyTables, useRosterEdit, useRosterMembers, type RosterMember } from "../api.ts";
+import { PersonPick } from "../components/ServerPick.tsx";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
 import { TableFrame } from "./TablePage.tsx";
@@ -16,6 +17,7 @@ export function RosterTab() {
   const { id } = useParams({ from: "/shell/dashboard/tables/$id/roster" });
   const members = useRosterMembers(id);
   const edit = useRosterEdit(id);
+  const circleId = (useMyTables().data ?? []).find((t) => t.id === id)?.circleId;
   const me = useMe().data;
   const myId = me?.signedIn ? me.user.id : undefined;
   const navigate = useNavigate();
@@ -51,7 +53,7 @@ export function RosterTab() {
             ) : (
               <p className="empty">Nobody is on it yet.</p>
             )}
-            <AddMember busy={edit.isPending} add={(userId, done) => edit.mutate({ userId, role: "player" }, { onSuccess: done })} />
+            <AddMember circleId={circleId} busy={edit.isPending} add={(userId) => edit.mutate({ userId, role: "player" })} />
           </div>
         </section>
       ) : null}
@@ -122,23 +124,7 @@ function Row({
   );
 }
 
-/** Anybody by their Discord id: they may not have signed in yet. */
-function AddMember({ busy, add }: { busy: boolean; add: (userId: string, done: () => void) => void }) {
-  const [typed, setTyped] = useState("");
-  return (
-    <form
-      className="row"
-      style={{ alignItems: "flex-end" }}
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        if (typed.trim()) add(typed.trim(), () => setTyped(""));
-      }}
-    >
-      <div className="field" style={{ flex: "1 1 220px" }}>
-        <label htmlFor="add-member-id">Add somebody by their Discord id</label>
-        <input id="add-member-id" inputMode="numeric" value={typed} placeholder="Copy User ID, in Discord" onChange={(e) => setTyped(e.target.value)} />
-      </div>
-      <SubmitButton disabled={busy || !typed.trim()}>Add as a player</SubmitButton>
-    </form>
-  );
+/** Anybody in the server, found by name; a pasted id still works for somebody the search can't see. */
+function AddMember({ circleId, busy, add }: { circleId: string | undefined; busy: boolean; add: (userId: string) => void }) {
+  return <PersonPick circleId={circleId} id="add-member" label="Add a player" action="Add as a player" busy={busy} onPick={add} />;
 }

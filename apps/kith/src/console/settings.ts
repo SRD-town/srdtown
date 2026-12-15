@@ -26,7 +26,8 @@ export class InvalidSetting extends Error {
   }
 }
 
-export type SettingKind = "text" | "number" | "list" | "zone";
+/** `channel`, `role` and `person` are Discord ids, picked from the circle's server on the page. */
+export type SettingKind = "text" | "number" | "list" | "zone" | "channel" | "role" | "person";
 
 export interface SettingField {
   key: string;
@@ -65,14 +66,14 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
   {
     key: SETTING_KEYS.schedulingChannelId,
     label: "Scheduling channel",
-    kind: "text",
+    kind: "channel",
     help: "Where Kith posts anything that isn't for one table's own channel.",
     writable: true,
   },
   {
     key: SETTING_KEYS.stagingChannelId,
     label: "Test channel",
-    kind: "text",
+    kind: "channel",
     help: "Where a test table posts instead of the scheduling channel. Mark a table as a test on its Campaign tab.",
     caveat: "While it is blank, a test table's posts wait. They never go to the real channel.",
     writable: true,
@@ -80,14 +81,14 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
   {
     key: SETTING_KEYS.approvalsChannelId,
     label: "Approvals channel",
-    kind: "text",
+    kind: "channel",
     help: "Where Kith asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.",
     writable: true,
   },
   {
     key: SETTING_KEYS.adminUserId,
     label: "Admin",
-    kind: "text",
+    kind: "person",
     help: "Who Kith DMs about anything with no GM to go to. Everything about a table goes to its GM.",
     caveat: "Blank posts those in the approvals channel instead.",
     writable: true,
@@ -95,7 +96,7 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
   {
     key: SETTING_KEYS.inviteChannelId,
     label: "Invite channel",
-    kind: "text",
+    kind: "channel",
     help: "The channel a new person's invite opens on. Blank uses the scheduling channel.",
     caveat: "The bot needs the Create Invite permission here, or letting somebody in fails and says so.",
     writable: true,
@@ -103,7 +104,7 @@ const FIELDS: Omit<SettingField, "value" | "fallback">[] = [
   {
     key: SETTING_KEYS.organiserRoleId,
     label: "Organiser role",
-    kind: "text",
+    kind: "role",
     help: "Anyone with this role can run the circle, as its organisers can.",
     caveat: "A change takes effect at once.",
     writable: true,
@@ -221,7 +222,10 @@ export async function putSetting(
 
 function parse(field: Omit<SettingField, "value" | "fallback">, value: unknown): unknown {
   switch (field.kind) {
-    case "text": {
+    case "text":
+    case "channel":
+    case "role":
+    case "person": {
       if (typeof value !== "string" || value.trim() === "") {
         throw new InvalidSetting(`${field.label} needs a value`);
       }

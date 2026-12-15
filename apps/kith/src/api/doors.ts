@@ -22,6 +22,7 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
 const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/me\/tokens(\/|$)/, "Tokens are made and revoked on kith.town."],
   [/^\/circles\/[^/]+\/connect$/, "A server is connected on kith.town."],
+  [/^\/circles\/[^/]+\/server(\/|$)/, "A server's channels, roles and people are picked on kith.town."],
   [/^\/me\/data$/, "Download your data on kith.town."],
 ];
 

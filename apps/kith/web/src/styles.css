@@ -741,3 +741,9 @@ a.month-session:hover { color: #fff; background: var(--border); }
 
 /* Primary buttons are white on a deeper orange (4.6:1, Jrvs 2026-12-12); #ff8a4c stays for accents. */
 st-button[variant="primary"] { --st-brand: #c25418; --st-on-brand: #fff; }
+
+/* Somebody found by name: a short list under the box, each with its button. */
+.person-pick-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.person-pick-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.person-pick-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.person-pick-name img { border-radius: 50%; }

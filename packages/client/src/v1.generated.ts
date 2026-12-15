@@ -4884,6 +4884,131 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/circles/{id}/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The channels and roles of a circle's Discord server, to pick from; kith.town only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its channels and roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServerParts"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a circle you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/circles/{id}/server/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People in a circle's server or at its tables whose name starts with what you typed; kith.town only */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Up to ten people */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            people: components["schemas"]["PickedPerson"][];
+                        };
+                    };
+                };
+                /** @description Nothing typed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a circle you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tokens": {
         parameters: {
             query?: never;
@@ -6771,7 +6896,7 @@ export type components = {
             key: string;
             label: string;
             /** @enum {string} */
-            kind: "text" | "number" | "list" | "zone";
+            kind: "text" | "number" | "list" | "zone" | "channel" | "role" | "person";
             help: string;
             caveat?: string;
             value?: unknown;
@@ -6891,6 +7016,24 @@ export type components = {
             candidates: components["schemas"]["Person"][];
             /** @description Whether its server's organiser role also lets its holders run it. */
             role: boolean;
+        };
+        ServerParts: {
+            /** @description False when the circle has no server yet, or Kith can't read it. */
+            connected: boolean;
+            channels: {
+                id: string;
+                name: string;
+                voice: boolean;
+            }[];
+            roles: {
+                id: string;
+                name: string;
+            }[];
+        };
+        PickedPerson: {
+            id: string;
+            name: string;
+            avatarUrl: string | null;
         };
         ApiTokens: {
             tokens: components["schemas"]["ApiToken"][];

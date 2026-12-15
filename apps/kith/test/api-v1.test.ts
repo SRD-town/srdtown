@@ -213,6 +213,8 @@ describe("GET /api/v1/openapi.json", () => {
       "/circles/{id}/games/{gameId}/catalog",
       "/circles/{id}/organisers",
       "/circles/{id}/organisers/{userId}",
+      "/circles/{id}/server",
+      "/circles/{id}/server/people",
       "/circles/{id}/settings",
       "/circles/{id}/settings/{key}",
       "/circles/{id}/signups",

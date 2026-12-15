@@ -22,6 +22,7 @@ import { circleFor, meFor } from "./me.ts";
 import { siteRoutes } from "./site.ts";
 import { inboxRoutes } from "./inbox-routes.ts";
 import { circleRoutes } from "./circle-routes.ts";
+import { discordPickRoutes } from "./discord-pick-routes.ts";
 import { tokenRoutes } from "./token-routes.ts";
 import { tableRoutes } from "./table-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
@@ -329,6 +330,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   sessionRoutes(v1);
   tableWritesRoutes(v1);
   circleRoutes(v1);
+  discordPickRoutes(v1);
   tokenRoutes(v1);
   siteRoutes(v1);
   siteWrites(v1);

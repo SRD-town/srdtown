@@ -912,7 +912,7 @@ export function useMakeTable(circleId: string) {
 export interface CircleSetting {
   key: string;
   label: string;
-  kind: "text" | "number" | "list" | "zone";
+  kind: "text" | "number" | "list" | "zone" | "channel" | "role" | "person";
   help: string;
   caveat?: string;
   value: unknown;
@@ -1211,3 +1211,33 @@ export const useCirclePublicPage = (slug: string) =>
     select: (data) => data.circle,
     retry: false,
   });
+
+/** A circle's server's channels and roles, for the pickers. `connected` false: no server yet, or Kith can't read it. */
+export interface ServerParts {
+  connected: boolean;
+  channels: { id: string; name: string; voice: boolean }[];
+  roles: { id: string; name: string }[];
+}
+
+export function useServerParts(circleId: string | undefined) {
+  return useQuery({
+    queryKey: ["server-parts", circleId],
+    queryFn: () => api<ServerParts>(`/api/v1/circles/${encodeURIComponent(circleId ?? "")}/server`),
+    enabled: Boolean(circleId),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** People in a circle's server or at its tables whose name starts with `q`. */
+export function useServerPeople(circleId: string | undefined, q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: ["server-people", circleId, query],
+    queryFn: () =>
+      api<{ people: Person[] }>(`/api/v1/circles/${encodeURIComponent(circleId ?? "")}/server/people?q=${encodeURIComponent(query)}`),
+    enabled: Boolean(circleId) && query.length >= 2 && !/^\d{15,22}$/.test(query),
+    staleTime: 60_000,
+    retry: false,
+  });
+}

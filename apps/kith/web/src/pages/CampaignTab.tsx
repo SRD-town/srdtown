@@ -5,6 +5,7 @@ import { Confirm } from "@kithtown/ui/react/confirm";
 import { useCampaignEdit, useCampaignPlan, useCampaignTransition, type CampaignEdit, type CampaignPlan, type CampaignState } from "../api.ts";
 import { GetJarvis } from "../components/GetJarvis.tsx";
 import { SubmitButton } from "../components/SubmitButton.tsx";
+import { ServerSelect } from "../components/ServerPick.tsx";
 import { TableFrame } from "./TablePage.tsx";
 
 const STATE: Record<CampaignState, string> = { FORMING: "Forming", RUNNING: "Running", HIATUS: "On hiatus", CONCLUDED: "Concluded" };
@@ -249,7 +250,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
       {input}
     </div>
   );
-  const text = (key: "name" | "discordChannelId" | "discordRoleId" | "discordVoiceChannelId", extra: Record<string, unknown> = {}) => (
+  const text = (key: "name", extra: Record<string, unknown> = {}) => (
     <input id={`cs-${key}`} value={draft[key]} onChange={(e) => set(key, e.target.value)} {...extra} />
   );
   const count = (key: "intervalWeeks" | "quorum" | "capacity" | "maxSessions" | "firstSessionNumber", min = 0) => (
@@ -323,9 +324,27 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           <fieldset className="stack" style={{ gap: 12 }}>
             <legend className="label">Its place in the server</legend>
             <div className="row">
-              {field("discordChannelId", "Channel id", text("discordChannelId", { inputMode: "numeric" }))}
-              {field("discordRoleId", "Role id", text("discordRoleId", { inputMode: "numeric" }))}
-              {field("discordVoiceChannelId", "Voice channel id", text("discordVoiceChannelId", { inputMode: "numeric" }))}
+              {field(
+                "discordChannelId",
+                "Its channel",
+                <ServerSelect circleId={plan.circleId} id="cs-discordChannelId" what="channel" value={draft.discordChannelId} onChange={(v) => set("discordChannelId", v)} />,
+              )}
+              {field(
+                "discordRoleId",
+                "Its role",
+                <ServerSelect circleId={plan.circleId} id="cs-discordRoleId" what="role" value={draft.discordRoleId} onChange={(v) => set("discordRoleId", v)} />,
+              )}
+              {field(
+                "discordVoiceChannelId",
+                "Where it plays (voice)",
+                <ServerSelect
+                  circleId={plan.circleId}
+                  id="cs-discordVoiceChannelId"
+                  what="voice"
+                  value={draft.discordVoiceChannelId}
+                  onChange={(v) => set("discordVoiceChannelId", v)}
+                />,
+              )}
             </div>
             <label className="check">
               <input type="checkbox" checked={draft.staging} onChange={(e) => set("staging", e.target.checked)} /> A test table: it posts only to the
