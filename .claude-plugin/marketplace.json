@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "The shared agent layer for JRVS.works repos: subagents, skills and hooks every repo enables",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "plugins": [
     {
