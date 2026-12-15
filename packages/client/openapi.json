@@ -1866,12 +1866,22 @@
                     "string",
                     "null"
                   ]
+                },
+                "ghost": {
+                  "type": "boolean",
+                  "description": "Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls."
+                },
+                "bot": {
+                  "type": "boolean",
+                  "description": "Whether Discord says this account is a bot."
                 }
               },
               "required": [
                 "person",
                 "role",
-                "characterName"
+                "characterName",
+                "ghost",
+                "bot"
               ]
             }
           }
@@ -2344,12 +2354,17 @@
                     "gm",
                     "player"
                   ]
+                },
+                "ghost": {
+                  "type": "boolean",
+                  "description": "Holds the seat but no longer plays there: left out of everything that reaches the table."
                 }
               },
               "required": [
                 "id",
                 "name",
-                "role"
+                "role",
+                "ghost"
               ]
             }
           },
@@ -2403,6 +2418,10 @@
             "type": "boolean",
             "description": "Whether they let the bot DM them about their tables (Account)."
           },
+          "bot": {
+            "type": "boolean",
+            "description": "Whether Discord says this account is a bot. A bot is made a ghost where it sits."
+          },
           "characters": {
             "type": "array",
             "items": {
@@ -2418,6 +2437,7 @@
           "lastOut",
           "dms",
           "botDms",
+          "bot",
           "characters"
         ]
       },
@@ -5762,7 +5782,7 @@
     },
     "/campaigns/{id}/members/{userId}": {
       "put": {
-        "summary": "Put somebody on a table, or change their role or character: anybody Kith knows, or any Discord id",
+        "summary": "Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id",
         "parameters": [
           {
             "schema": {
@@ -5806,6 +5826,10 @@
                     ],
                     "maxLength": 100,
                     "description": "Empty or null clears it."
+                  },
+                  "ghost": {
+                    "type": "boolean",
+                    "description": "A ghost keeps the seat but is left out of everything that reaches the table. Never a GM."
                   }
                 },
                 "additionalProperties": false

@@ -543,6 +543,10 @@ export const RosterMembers = z
         person: Person,
         role: z.enum(["gm", "player"]),
         characterName: z.string().nullable(),
+        ghost: z.boolean().openapi({
+          description: "Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls.",
+        }),
+        bot: z.boolean().openapi({ description: "Whether Discord says this account is a bot." }),
       }),
     ),
   })

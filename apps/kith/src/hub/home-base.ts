@@ -221,7 +221,8 @@ async function campaignRoster(
       characters.get(user.discordId) ?? (user.username ? characters.get(user.username.toLowerCase()) : undefined);
     return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null };
   };
-  const seats: Seat[] = members.map(({ member, user }) => ({
+  // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
+  const seats: Seat[] = members.filter(({ member }) => member.ghost === 0).map(({ member, user }) => ({
     person: showPeople || member.role === "gm" ? personFrom(user) : null,
     ...(member.characterSetAt !== null
       ? {

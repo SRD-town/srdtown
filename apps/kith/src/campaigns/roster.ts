@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { notGhost } from "./ghosts.ts";
 
 /**
  * Who a campaign is for.
@@ -46,7 +47,8 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
     })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
-    .where(eq(schema.campaignMembers.campaignId, campaignId))
+    // Ghosts hold a seat but no longer play: whatever asks "who is this for" never meets them.
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), notGhost))
     .orderBy(asc(schema.campaignMembers.joinedAt), asc(schema.campaignMembers.userId))
     .all();
 

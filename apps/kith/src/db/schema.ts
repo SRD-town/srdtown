@@ -41,6 +41,11 @@ export const users = sqliteTable("users", {
    * turned it off on Account. A survey of theirs still reaches them.
    */
   botDms: integer("bot_dms").notNull().default(1),
+  /**
+   * Whether Discord says this account is a bot: 1 or 0 once asked, null until
+   * then (`src/campaigns/ghosts.ts`). A bot put on a roster is made a ghost there.
+   */
+  bot: integer("bot"),
   /** Discord's avatar hash, a cache like the names. Null is Discord's default avatar. */
   avatar: text("avatar"),
   createdAt: integer("created_at").notNull().default(now),
@@ -664,6 +669,13 @@ export const campaignMembers = sqliteTable(
      * words win over a character kept in the words table; null, that one shows.
      */
     characterSetAt: integer("character_set_at"),
+    /**
+     * A ghost holds a seat but no longer plays: an old player still holding the
+     * table's role, or a bot. 1 leaves them out of everything that reaches the
+     * table (attendance, DMs, recaps, reminders, surveys, polls, counts) while the
+     * GM still sees them under Ghosts (`src/campaigns/ghosts.ts`).
+     */
+    ghost: integer("ghost").notNull().default(0),
     joinedAt: integer("joined_at").notNull().default(now),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.userId] })],

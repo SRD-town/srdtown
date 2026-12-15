@@ -1,6 +1,7 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { notGhost } from "./ghosts.ts";
 
 /**
  * What somebody's attendance has actually looked like.
@@ -127,7 +128,7 @@ export async function flakeForRoster(
   const members = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
-    .where(eq(schema.campaignMembers.campaignId, campaignId))
+    .where(and(eq(schema.campaignMembers.campaignId, campaignId), notGhost))
     .all();
 
   return Promise.all(members.map((member) => flakeFor(env, campaignId, member.userId)));
