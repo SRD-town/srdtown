@@ -3,7 +3,7 @@
 #
 # Only main's green head ships, one deploy at a time, and only when something
 # since Kith's last successful deploy touches Kith (apps/kith, the kit packages
-# its site builds from, packages/ui and packages/core, the lockfile, the Bun
+# it builds from, packages/ui, core, worker and bot, the lockfile, the Bun
 # version or this workflow); any other kit-only commit leaves Kith as it is. A red
 # CI deploys nothing. To redeploy, re-run the last green Deploy Kith run (a
 # re-run deploys whatever changed).
@@ -43,7 +43,7 @@ jobs:
     with:
       name: kith
       environment: kith
-      paths: '^(apps/kith/|packages/(ui|core)/|bun\.lock$|package\.json$|\.bun-version$|\.github/workflows/deploy-kith\.yml$)'
+      paths: '^(apps/kith/|packages/(ui|core|worker|bot)/|bun\.lock$|package\.json$|\.bun-version$|\.github/workflows/deploy-kith\.yml$)'
       # Kith's site builds from the workspace kit, so the packages build first.
       build: bun run build
       working-directory: apps/kith
