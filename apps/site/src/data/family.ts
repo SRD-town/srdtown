@@ -90,7 +90,7 @@ export const family: readonly FamilySite[] = [
     theme: 'randsum',
     kind: 'Dice',
     pitch:
-      "Dice notation and rollers; its UI extends Kith.town's, and the rules sites and dev.kith.town roll with it.",
+      'Dice notation and rollers. It stands on its own; Kith.town, the rules sites and dev.kith.town roll with it.',
     parts: ['ui']
   }
 ]
