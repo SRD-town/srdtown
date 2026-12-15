@@ -32,6 +32,12 @@ export interface RefuseOptions {
   uuidLinks?: boolean
   /** The home page must exist and link a stylesheet (and, with `script`, a module script). Default on. */
   home?: boolean | { stylesheet?: boolean; script?: boolean }
+  /**
+   * The build must have a 404 page, `404.html`: the file Static Assets'
+   * `404-page` handling and a Worker's miss (`@kithtown/worker`'s
+   * `notFoundPage`) serve. Off by default; `true` turns it on.
+   */
+  notFound?: boolean
   /** Fields every page's head must carry. Default `{ require: ['title'] }`. */
   head?: boolean | { require?: readonly HeadField[]; ignore?: readonly string[] }
   /**
@@ -382,6 +388,17 @@ export function uuidLinks(
   return problems
 }
 
+/**
+ * The 404 page's problem: the build has no `404.html`. A route the server
+ * renders at `/404` doesn't count: the asset server and `notFoundPage` read
+ * the file.
+ */
+export function notFoundProblems(facts: Pick<SiteFacts, 'files'>): string[] {
+  return facts.files.has('/404.html')
+    ? []
+    : ['the build has no 404 page (404.html): add src/pages/404.astro, prerendered']
+}
+
 /** The home page's problems: missing, or linking no stylesheet (or no module script, when asked). */
 export function homeProblems(
   pages: readonly BuiltPage[],
@@ -473,12 +490,19 @@ export function refusals(
   options: RefuseOptions = {}
 ): string[] {
   const problems: string[] = []
-  const { deadLinks: dead = true, uuidLinks: uuid = true, home = true, head = true } = options
+  const {
+    deadLinks: dead = true,
+    uuidLinks: uuid = true,
+    home = true,
+    head = true,
+    notFound = false
+  } = options
   const ignore = options.ignore ?? []
   // The home page is always read: the site has to have one.
   const pages = built.filter(page => page.route === '/' || !ignored(page.route, ignore))
   if (home !== false)
     problems.push(...homeProblems(pages, home === true ? {} : home, facts.onDemand))
+  if (notFound) problems.push(...notFoundProblems(facts))
   if (head !== false) {
     const { require = ['title'], ignore = [] } = head === true ? {} : head
     problems.push(...headProblems(pages, require, ignore))

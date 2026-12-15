@@ -4,7 +4,7 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 
 | Entry | What it is |
 | --- | --- |
-| `@kithtown/worker` | `json`, `errorJson`, `redirect`, `readCookie`, `setCookie`, `sameOrigin`, `sitePath`: answers every route gives the same way |
+| `@kithtown/worker` | `json`, `errorJson`, `redirect`, `readCookie`, `setCookie`, `sameOrigin`, `sitePath`: answers every route gives the same way; `notFoundPage(request, env.ASSETS)`: a miss the Worker answers, as the site's 404 page with a 404 status no cache keeps |
 | `@kithtown/worker/auth` | `createAuth`: Discord sign-in (OAuth with PKCE, through arctic), accounts and sessions in D1, the session in an HttpOnly cookie. `identityOf(request)` tells every other route who is calling (`Identity`). Opt-ins: `activity` (a Discord Activity's frame signs in, cookies partitioned), `callbackOrigin` + `previewSuffix` (preview builds on the site's own domain sign in through the one listed callback), `testSignIn` (email-and-password test accounts, never in production) |
 | `@kithtown/worker/backup` | Backup files (`backupFormat`: an envelope per site and kind, refused in words when it is the wrong kind or newer), `planImport` (merges without duplicates, renaming a taken id), and read-only share links in D1 (`createShares`, `sharesSql`) |
 | `@kithtown/worker/d1` | `Sql`, `d1Sql`, `D1Like`, `parseJson`, and `SIGN_IN_SQL`, the `accounts` and `sessions` tables for a site's migrations (`TEST_SIGN_IN_SQL` adds the test seam's columns) |
