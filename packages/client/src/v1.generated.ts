@@ -2605,6 +2605,11 @@ export type paths = {
                         kind?: "run" | "play" | "tracked";
                         /** @description One of the circle's games. */
                         gameId?: string | null;
+                        /**
+                         * @description A game site to make it on too, with your account there: salvageunion.io or Duality Town.
+                         * @enum {string}
+                         */
+                        alsoOn?: "salvageunion" | "duality-town";
                     };
                 };
             };
@@ -2618,6 +2623,16 @@ export type paths = {
                         "application/json": {
                             /** @description Its address: /tables/{id} in the dashboard. */
                             id: string;
+                            /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way). */
+                            also?: {
+                                /** @enum {string} */
+                                site: "salvageunion" | "duality-town";
+                                url: string;
+                            } | {
+                                /** @enum {string} */
+                                site: "salvageunion" | "duality-town";
+                                refusal: string;
+                            };
                         };
                     };
                 };

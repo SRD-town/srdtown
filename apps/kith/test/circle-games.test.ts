@@ -17,9 +17,15 @@ import { resetSettings } from './reset-settings.ts'
 const app = createApp()
 const realFetch = globalThis.fetch
 
+/** The game sites' doors (`src/sites.ts`), as a test sets them. */
+let sites: Partial<Pick<Env, 'SALVAGEUNION' | 'DUALITY_TOWN'>> = {}
+
 function testEnv() {
   return {
     ...env,
+    SALVAGEUNION: undefined,
+    DUALITY_TOWN: undefined,
+    ...sites,
     CONSOLE_SESSION_SECRET: 'a-secret',
     DISCORD_APPLICATION_ID: 'app-1',
     DISCORD_CLIENT_SECRET: 'shh',
@@ -116,6 +122,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   globalThis.fetch = realFetch
+  sites = {}
 })
 
 describe('making things in a circle you run', () => {
@@ -292,5 +299,159 @@ describe('making things in a circle you run', () => {
     const gone = await call('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, {})
     expect(gone.status).toBe(200)
     expect(((await gone.json()) as Games).games.map(g => g.id)).toEqual(['mothership'])
+  })
+})
+
+describe('a table made on a game site too (src/sites.ts)', () => {
+  const asked: unknown[] = []
+  const answering = (answer: () => Promise<unknown>) =>
+    ({
+      provision: (input: unknown) => {
+        asked.push(input)
+        return answer()
+      }
+    }) as never
+
+  beforeEach(async () => {
+    asked.length = 0
+    await env.DB.prepare('DELETE FROM links').run()
+    await env.DB.prepare(
+      "UPDATE users SET global_name = 'Owner One', avatar = NULL WHERE discord_id = 'owner-1'"
+    ).run()
+  })
+
+  it('asks the site for the GM, answers its page and keeps it as one of the table’s links', async () => {
+    sites = {
+      SALVAGEUNION: answering(async () => ({
+        ok: true,
+        gameId: 'g-1',
+        url: 'https://salvageunion.io/campaigns/g-1'
+      }))
+    }
+    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Union Crawl',
+      alsoOn: 'salvageunion'
+    })
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({
+      id: 'union-crawl',
+      also: { site: 'salvageunion', url: 'https://salvageunion.io/campaigns/g-1' }
+    })
+    expect(asked).toEqual([
+      {
+        discordId: 'owner-1',
+        username: 'uowner-1',
+        name: 'Owner One',
+        avatarUrl: null,
+        kithCampaignId: 'union-crawl',
+        campaignName: 'Union Crawl'
+      }
+    ])
+    const links = await db(env)
+      .select({ label: schema.links.label, url: schema.links.url, kind: schema.links.kind })
+      .from(schema.links)
+      .where(eq(schema.links.targetId, 'union-crawl'))
+      .all()
+    expect(links).toEqual([
+      { label: 'SalvageUnion.io', url: 'https://salvageunion.io/campaigns/g-1', kind: 'vtt' }
+    ])
+  })
+
+  it('makes the table on Kith whatever the site answers, and says why it isn’t made there', async () => {
+    sites = {
+      DUALITY_TOWN: answering(async () => ({
+        ok: false,
+        refusal: 'An account holds 100 campaigns at most'
+      }))
+    }
+    const refused = await call(
+      'POST',
+      `/circles/${FIRST_CIRCLE_ID}/campaigns`,
+      await as('owner-1'),
+      {
+        name: 'Refused There',
+        alsoOn: 'duality-town'
+      }
+    )
+    expect(refused.status).toBe(201)
+    expect(await refused.json()).toEqual({
+      id: 'refused-there',
+      also: {
+        site: 'duality-town',
+        refusal: 'Duality Town said: An account holds 100 campaigns at most'
+      }
+    })
+
+    sites = { DUALITY_TOWN: answering(async () => Promise.reject(new Error('provision_failed'))) }
+    const away = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Away There',
+      alsoOn: 'duality-town'
+    })
+    expect(await away.json()).toMatchObject({
+      also: {
+        site: 'duality-town',
+        refusal: 'Duality Town couldn’t be reached. The table is made on Kith.'
+      }
+    })
+
+    sites = {}
+    const unbound = await call(
+      'POST',
+      `/circles/${FIRST_CIRCLE_ID}/campaigns`,
+      await as('owner-1'),
+      {
+        name: 'Unbound There',
+        alsoOn: 'salvageunion'
+      }
+    )
+    expect(await unbound.json()).toMatchObject({ also: { site: 'salvageunion' } })
+    const made = await env.DB.prepare('SELECT count(*) AS n FROM campaigns WHERE id LIKE ?')
+      .bind('%-there')
+      .first<{ n: number }>()
+    expect(made?.n).toBe(3)
+  })
+
+  it('says a name too long for the sites is too long, before asking them', async () => {
+    sites = { SALVAGEUNION: answering(async () => ({ ok: true, url: 'https://x' })) }
+    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'a'.repeat(70),
+      alsoOn: 'salvageunion'
+    })
+    expect(res.status).toBe(201)
+    expect(await res.json()).toMatchObject({
+      also: { site: 'salvageunion', refusal: expect.stringContaining('too long') }
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('never makes a test table on a live game site, nor answers a page that is not https', async () => {
+    sites = { SALVAGEUNION: answering(async () => ({ ok: true, url: 'http://plain.example/' })) }
+    await db(env)
+      .insert(schema.games)
+      .values({ id: 'trial', name: 'Trial', circleId: FIRST_CIRCLE_ID, staging: 1 })
+    const test = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Trial Run',
+      gameId: 'trial',
+      alsoOn: 'salvageunion'
+    })
+    expect(await test.json()).toMatchObject({
+      also: { site: 'salvageunion', refusal: 'A test table is made on Kith only.' }
+    })
+    expect(asked).toEqual([])
+    const plain = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Plain There',
+      alsoOn: 'salvageunion'
+    })
+    expect(await plain.json()).toMatchObject({
+      also: { refusal: expect.stringContaining('made the table, but its page') }
+    })
+  })
+
+  it('refuses a site it does not know', async () => {
+    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Nowhere',
+      alsoOn: 'elsewhere.example'
+    })
+    expect(res.status).toBe(400)
   })
 })
