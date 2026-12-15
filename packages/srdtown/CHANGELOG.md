@@ -1,5 +1,21 @@
 # srdtown
 
+## 1.3.0
+
+### Patch Changes
+
+- [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
+- Updated dependencies [[`21bfa60`](https://github.com/SRD-town/srdtown/commit/21bfa6019ddff761a4f26a783d667d4c1509dcb2), [`38d3eb4`](https://github.com/SRD-town/srdtown/commit/38d3eb4073f6c3f141bd16b5a9527524be76f956), [`54c93cd`](https://github.com/SRD-town/srdtown/commit/54c93cd08c2e186092c2ff50ba8bf4cb9061a399), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`b40895d`](https://github.com/SRD-town/srdtown/commit/b40895d9813c111eb5ac5884bd7b9267d2477e1b), [`a77108b`](https://github.com/SRD-town/srdtown/commit/a77108bc693d757c154ce840aac6de19862f74da), [`be546bc`](https://github.com/SRD-town/srdtown/commit/be546bccb36594c4c61e8636c54e80caf43c310a), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`a24f96c`](https://github.com/SRD-town/srdtown/commit/a24f96c812acc3b23c672f0eccc799c8ec738aae), [`4ec7af6`](https://github.com/SRD-town/srdtown/commit/4ec7af6675b7cc753f1139b09c06b61d3db8b06f), [`57f67ea`](https://github.com/SRD-town/srdtown/commit/57f67eaa8788be64f5f5a10aa89a2f3efc115e0a), [`f064e0a`](https://github.com/SRD-town/srdtown/commit/f064e0afd229b293d61f6c43a3b5d24f4356419b), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`8aa6e4c`](https://github.com/SRD-town/srdtown/commit/8aa6e4c09e174f3546cb0ac1cfd19edd4fbba897), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`3415d84`](https://github.com/SRD-town/srdtown/commit/3415d840683d4eb507206fb479bd163b9b53f33e), [`1cd986b`](https://github.com/SRD-town/srdtown/commit/1cd986b1bf5c09027cb07066defe4023444a3472), [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0), [`e889798`](https://github.com/SRD-town/srdtown/commit/e8897987023512aba4c0e64baeb814de8a75c450), [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed)]:
+  - @srdtown/bot@1.3.0
+  - @srdtown/kith@1.3.0
+  - @srdtown/ui@1.3.0
+  - @srdtown/api@1.3.0
+  - @srdtown/astro@1.3.0
+  - @srdtown/core@1.3.0
+  - @srdtown/gates@1.3.0
+  - @srdtown/rules@1.3.0
+  - @srdtown/worker@1.3.0
+
 ## 1.2.0
 
 ### Minor Changes

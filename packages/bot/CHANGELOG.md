@@ -1,5 +1,15 @@
 # @srdtown/bot
 
+## 1.3.0
+
+### Minor Changes
+
+- [#141](https://github.com/SRD-town/srdtown/pull/141) [`21bfa60`](https://github.com/SRD-town/srdtown/commit/21bfa6019ddff761a4f26a783d667d4c1509dcb2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `deployCommands` and `deployCommandsFromEnv`: the one `commands:register` every site's deploy runs. One PUT of the whole set of Discord JSON, globally, signed in with a bot token or the OAuth client; `--guild` registers on one server, `--clear-guild` empties that server's own set after a global register, and `--clear` removes the global set.
+
+### Patch Changes
+
+- [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
+
 ## 1.2.0
 
 No changes in this release.

@@ -1,5 +1,57 @@
 # @srdtown/kith
 
+## 1.3.0
+
+### Minor Changes
+
+- [#151](https://github.com/SRD-town/srdtown/pull/151) [`38d3eb4`](https://github.com/SRD-town/srdtown/commit/38d3eb4073f6c3f141bd16b5a9527524be76f956) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /me/data` (`YourData`): everything Kith holds about you as one JSON file, less your credentials. kith.town only.
+
+- [#146](https://github.com/SRD-town/srdtown/pull/146) [`54c93cd`](https://github.com/SRD-town/srdtown/commit/54c93cd08c2e186092c2ff50ba8bf4cb9061a399) Thanks [@alxjrvs](https://github.com/alxjrvs)! - API tokens: `GET`/`POST /me/tokens` and `DELETE /me/tokens/{id}` (kith.town only), with `ApiToken`, `ApiTokens` and `MadeToken`. `api.kith.town/v1` takes them as `Authorization: Bearer`; `kithClient({ baseUrl: 'https://api.kith.town/v1', headers: { authorization: 'Bearer …' } })` calls it.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains a table's Campaign tab: `GET /campaigns/{id}/plan`, `PATCH /campaigns/{id}` and `POST /campaigns/{id}/transition`, with the `CampaignPlan` schema.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains a circle's own administration: `GET /circles/{id}/settings` and `PUT /circles/{id}/settings/{key}`, `GET /circles/{id}/changes`, `GET /circles/{id}/signups`, and `GET /circles/{id}/door`, with the `CircleSetting`, `CircleChange`, `DoorEntry` and `SignupFunnel` schemas.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains making things in a circle you run: `POST /circles/{id}/campaigns` (a new table), and its games at `GET`/`POST /circles/{id}/games` and `PUT`/`DELETE /circles/{id}/games/{gameId}`, with the `CircleGame` schema.
+
+- [#135](https://github.com/SRD-town/srdtown/pull/135) [`b40895d`](https://github.com/SRD-town/srdtown/commit/b40895d9813c111eb5ac5884bd7b9267d2477e1b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains the Circle page's routes: `GET /circles/{id}/organisers`, and `PUT` and `DELETE /circles/{id}/organisers/{userId}`, with the `CircleOrganisers` schema.
+
+- [#152](https://github.com/SRD-town/srdtown/pull/152) [`a77108b`](https://github.com/SRD-town/srdtown/commit/a77108bc693d757c154ce840aac6de19862f74da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /circle-pages/{slug}` (`CirclePage`): a circle's public page, with the games of it you may see and a count of the rest. A test circle has none.
+
+- [#143](https://github.com/SRD-town/srdtown/pull/143) [`be546bc`](https://github.com/SRD-town/srdtown/commit/be546bccb36594c4c61e8636c54e80caf43c310a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A circle can be a test circle: `Circle` gains `staging`, and `PUT /circles/{id}/staging` sets it before any of its tables has anything scheduled.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A table's record carries how its sessions have moved and confirmed (`schedule`), and an answer at the door names the tables that keep a turned-away place (`kept`).
+
+- [#144](https://github.com/SRD-town/srdtown/pull/144) [`a24f96c`](https://github.com/SRD-town/srdtown/commit/a24f96c812acc3b23c672f0eccc799c8ec738aae) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A door request per person and circle: `Listing` gains `invite` (the invite to that game's own server, while a request waits there), and `PUT /door/{id}` takes an optional `circleId`.
+
+- [#145](https://github.com/SRD-town/srdtown/pull/145) [`4ec7af6`](https://github.com/SRD-town/srdtown/commit/4ec7af6675b7cc753f1139b09c06b61d3db8b06f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithGateway(binding, viewer?)`: Kith's `/v1` through the KithGateway service binding, for a sister site's Worker, as the person it signed in with Discord. `KITH_VIEWER_HEADER` names the header it sends.
+
+- [#147](https://github.com/SRD-town/srdtown/pull/147) [`57f67ea`](https://github.com/SRD-town/srdtown/commit/57f67eaa8788be64f5f5a10aa89a2f3efc115e0a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Open sign-up: `POST /circles` starts a circle and `GET /circles/{id}/connect` is where to add Kith's bot to its server; `Circle` gains `connected`, and `Listing` gains `circle`, since the hub lists every circle's tables.
+
+- [#150](https://github.com/SRD-town/srdtown/pull/150) [`f064e0a`](https://github.com/SRD-town/srdtown/commit/f064e0afd229b293d61f6c43a3b5d24f4356419b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /me/people` (`PeopleAtYourTables`, `PersonAtYourTables`): everybody at the tables you run, with their tables, attendance, last "out", DM state and characters.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains a table's Record tab: `GET /campaigns/{id}/record`, with the `CampaignRecord` schema.
+
+- [#149](https://github.com/SRD-town/srdtown/pull/149) [`8aa6e4c`](https://github.com/SRD-town/srdtown/commit/8aa6e4c09e174f3546cb0ac1cfd19edd4fbba897) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Per-table reminders: `CampaignPlan` gains `dayOfHour`, `circleDayOfHour`, `playerDms` and `publicFeed`, and `CampaignEdit` takes `dayOfHour` and `playerDms`. `GET`/`PUT /me/dms` (`BotDms`) is whether the bot may DM you about the tables you play at.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains a table's Roster tab: `GET /campaigns/{id}/members`, and `PUT` and `DELETE /campaigns/{id}/members/{userId}`, with the `RosterMembers` schema.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains a session's own actions, for whoever runs its table: `GET /sessions/{id}/plan`, `POST /sessions/{id}/poll`, `POST /sessions/{id}/lock` and `POST /sessions/{id}/cancel`, with the `SessionPlan` schema.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An inbox stop sign carries whether its alert reached anybody (`delivery`: posted, unconfirmed, emailed, the last error), and `kept` names only the tables the person answering may see, counting the rest.
+
+- [#148](https://github.com/SRD-town/srdtown/pull/148) [`3415d84`](https://github.com/SRD-town/srdtown/commit/3415d840683d4eb507206fb479bd163b9b53f33e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Private surveys: `GET`/`POST /campaigns/{id}/surveys` and `POST /surveys/{id}/close` for whoever runs a table, `GET /surveys/{id}` and `PUT /surveys/{id}/answers` for its players, with `SurveyQuestion`, `SurveyResult`, `TableSurveys` and `MySurvey`. The Inbox gains a `survey` item.
+
+- [#134](https://github.com/SRD-town/srdtown/pull/134) [`1cd986b`](https://github.com/SRD-town/srdtown/commit/1cd986b1bf5c09027cb07066defe4023444a3472) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /me/tables`, the tables you may run; `GET` and `PUT /campaigns/{id}/words`, what a table's page says about it (tagline, system, pitch, image, crest, sound); and `POST /campaigns/{id}/media`, an upload for it. `/copy` now serves the site's own words from Kith's code.
+
+- [#139](https://github.com/SRD-town/srdtown/pull/139) [`0224663`](https://github.com/SRD-town/srdtown/commit/0224663eb2c59b6c596ee5cf4f6e4c8d841712e0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract gains the writes the console made for the site: `PUT /tables/{kind}/{id}/listing`, `POST /tables/{kind}/{id}/links` and `DELETE /tables/{kind}/{id}/links/{linkId}`, `PUT` and `DELETE /tables/{kind}/{id}/pages/{slug}`, `POST /campaigns/{id}/poll` (a forming table's date poll) and `PATCH /circles/{id}/games/{gameId}/catalog`. `CatalogEntry` gains `circleId`.
+
+- [#154](https://github.com/SRD-town/srdtown/pull/154) [`e889798`](https://github.com/SRD-town/srdtown/commit/e8897987023512aba4c0e64baeb814de8a75c450) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Managed tables, the kit's half: `<st-managed-by>` (where a game site's table is run on Kith, or an invitation to run it there) and `<st-managed-panel>` (the table on Kith: its name, when it next plays, a line of facts, the player's buttons), with React, Vue, Astro and Svelte wrappers; and in `@srdtown/kith`, `managedTable` (what the panel shows, read through KithGateway, `null` when Kith has no such table or can't be reached), `kithCampaignId` (a pasted kith.town table link to its id) and `kithCampaignUrl`.
+
+### Patch Changes
+
+- [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
+
 ## 1.2.0
 
 No changes in this release.
