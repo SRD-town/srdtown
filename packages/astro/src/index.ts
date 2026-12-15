@@ -8,8 +8,10 @@
  *   - link preview images, drawn after the build and on request in dev;
  *   - the sitemap, with error pages, previews and files kept out;
  *   - redirects, checked for chains and loops;
- *   - build refusals: no home page or no stylesheet, dead same-site links,
- *     UUIDs where slugs belong, pages with no title.
+ *   - the baseline response headers (`headers`), in front of the site's own
+ *     `_headers`, whose CSP stays the site's;
+ *   - build refusals: no home page or no stylesheet, no 404 page, dead
+ *     same-site links, UUIDs where slugs belong, pages with no title.
  *
  * No game text lives here: the site passes its own config, data and drawer.
  */
@@ -40,6 +42,13 @@ import {
   writeFiles,
   writePreviews
 } from './files'
+import {
+  type BaselineChanges,
+  MAX_HEADER_RULES,
+  ruleCount,
+  siteWideHeaders,
+  withBaseline
+} from './headers'
 import { type Redirect, redirectProblems } from './redirects'
 import {
   BuildRefusal,
@@ -53,6 +62,15 @@ import {
 import { type SitemapOptions, sitemapFilter } from './sitemap'
 
 export type { FileBody, FileSource, Previews, SiteFile } from './files'
+export type { BaselineChanges } from './headers'
+export {
+  BASELINE_HEADERS,
+  baselineWith,
+  MAX_HEADER_RULES,
+  ruleCount,
+  siteWideHeaders,
+  withBaseline
+} from './headers'
 export { contentType, pathProblem } from './files'
 export type { Redirect } from './redirects'
 export { redirectProblems } from './redirects'
@@ -72,6 +90,7 @@ export {
   linkFacts,
   linksIn,
   missingHead,
+  notFoundProblems,
   readBuild,
   redirectsFile,
   redirectTargetProblems,
@@ -136,6 +155,14 @@ export interface KithTownOptions<P = unknown> {
   sitemap?: SitemapOptions | false
   /** Build refusals; `false` turns them all off. */
   refuse?: RefuseOptions | false
+  /**
+   * The baseline response headers (`BASELINE_HEADERS`: HSTS, nosniff, frame
+   * DENY, referrer and permissions policies) in front of the site's own
+   * `_headers`, which keeps its CSP and everything else. `true` sends the
+   * baseline; an object changes it (`{ 'Permissions-Policy': false }` leaves
+   * one out). Default: off, the site's `_headers` as it is.
+   */
+  headers?: boolean | BaselineChanges
   /**
    * Files of the integration's that another integration also writes into the
    * build, and that the integration's replace: `/llms.txt`, which
@@ -421,6 +448,8 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         shadowable.length = 0
         redirectSources.clear()
         for (const route of routes) {
+          // Astro's own stand-in 404, there until the site has its own page: not the site's.
+          if (route.origin === 'internal' && route.pattern === '/404') continue
           // A redirect with params (`/old/[slug]`) has no file to stand for it.
           if (route.type !== 'redirect' && route.isPrerendered) continue
           if (route.type === 'redirect') {
@@ -587,6 +616,28 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         )
 
         logger.info(`${await writeFiles(out, files)} files`)
+        if (options.headers) {
+          const path = join(out, '_headers')
+          const own = await readFile(path, 'utf8').catch(() => '')
+          const changes = options.headers === true ? {} : options.headers
+          const siteWide = siteWideHeaders(own)
+          for (const name of Object.keys(changes))
+            if (siteWide.has(name.toLowerCase()))
+              logger.warn(
+                `headers: ${name} is set by the site's own /* rule in _headers, which wins`
+              )
+          const text = withBaseline(own, changes)
+          const rules = ruleCount(text)
+          refuseWith(
+            rules > MAX_HEADER_RULES
+              ? [
+                  `_headers has ${rules} rules with the baseline: Cloudflare reads the first ${MAX_HEADER_RULES} and drops the rest`
+                ]
+              : [],
+            logger
+          )
+          await writeFile(path, text)
+        }
         if (options.previews) {
           const started = performance.now()
           const drawn = await writePreviews(out, options.previews, previewList)

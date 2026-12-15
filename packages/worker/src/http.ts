@@ -74,3 +74,63 @@ export function sitePath(raw: string | null | undefined, fallback: string): stri
   if (parsed.origin !== here || /^\/[/\\]/.test(parsed.pathname)) return fallback
   return `${parsed.pathname}${parsed.search}${parsed.hash}`
 }
+
+/** The asset binding's `fetch`, as `env.ASSETS` has it. */
+export interface AssetFetcher {
+  fetch(request: Request): Promise<Response>
+}
+
+/**
+ * Where the 404 page may answer, in order: `/404` under the default
+ * `html_handling` ("auto-trailing-slash"), `/404/` under
+ * "force-trailing-slash", the file itself under "none". A path the asset
+ * server redirects is passed over for the next.
+ */
+const NOT_FOUND_PATHS = ['/404', '/404/', '/404.html'] as const
+
+/** Whether an asset answer is the 404 page: a file (200), or a dev server's render (an HTML 404). */
+const isNotFoundPage = (page: Response): boolean =>
+  page.ok ||
+  (page.status === 404 && (page.headers.get('content-type') ?? '').startsWith('text/html'))
+
+/**
+ * A miss the Worker answers: the site's own 404 page, read through the asset
+ * binding (so `_headers` gives it the site's CSP and the baseline), with a
+ * 404 status that no cache keeps. A site with no 404 page gets a bare line.
+ *
+ * `_headers` matches the path, never the status: a 404 that Static Assets
+ * serves for `/assets/missing.js` would carry that path's year-long cache. A
+ * Worker that answers misses itself (`not_found_handling: "none"`) avoids it.
+ * Not for `not_found_handling: "single-page-application"`, whose asset server
+ * answers every missing path, `/404` included, with the app's shell.
+ */
+export async function notFoundPage(request: Request, assets: AssetFetcher): Promise<Response> {
+  const head = request.method === 'HEAD'
+  // A file (200) at any of the paths beats a rendered HTML 404, which a dev
+  // server gives for the page and may give for a miss of its own.
+  let rendered: Response | undefined
+  let page: Response | undefined
+  for (const path of NOT_FOUND_PATHS) {
+    const answer = await assets.fetch(new Request(new URL(path, request.url), { method: 'GET' }))
+    if (answer.ok) {
+      page = answer
+      break
+    }
+    if (rendered === undefined && isNotFoundPage(answer)) rendered = answer
+    else await answer.body?.cancel()
+  }
+  if (page && rendered) await rendered.body?.cancel()
+  page ??= rendered
+  if (page) {
+    const headers = new Headers(page.headers)
+    headers.set('cache-control', 'no-store')
+    // The file's own validators describe /404, not this answer.
+    for (const name of ['etag', 'last-modified', 'age']) headers.delete(name)
+    if (head) await page.body?.cancel()
+    return new Response(head ? null : page.body, { status: 404, headers })
+  }
+  return new Response(head ? null : 'Not found', {
+    status: 404,
+    headers: { 'content-type': 'text/plain;charset=UTF-8', 'cache-control': 'no-store' }
+  })
+}
