@@ -10,6 +10,7 @@ Game-neutral contracts every Kith.town package and SRD site shares. No game text
 - Dataset checks, each reporting a `Diagnostic` (`check`, `file`, `path`, `message`): `findDuplicateIds`, `findSlugCollisions`, `findBrokenLinks`, `findSelfCitations`, `findDuplicateKeys` (a JSON key written twice, which `JSON.parse` hides) and `validateCollections` (any [Standard Schema](https://standardschema.dev): zod, valibot, arktype). `selectChecks` reads `--only=a,b`; `formatDiagnostics` prints the report.
 - Editions: freeze a past edition (`snapshotOf`, `fromSnapshot`), list them (`orderEditions`, `editionPairs`), and show what changed (`diffEditions`, `diffCollection`, `diffEntity`, `wordDiff`).
 - The errata ledger: which official corrections touch which entity, in the site's own words (`parseErrataLedger`, `errataFor`, `brokenErrata`).
+- Search ranking, so every matcher on a site ranks a hit the same way: `tokenizeSearchQuery` (a question cut back to its key words), `matchSearchTokens` (every word lands, with one-slip typo forgiveness on the name only), `scoreSearchMatch` (name-priority tiers, word forms, aliases), `suggestSearchQuery` ("did you mean"). A game passes its own data as `SearchRanking`: aliases (`searchAliasTable({ 'Hit Points': ['HP'] })`) and a boost for the kinds that are its rules.
 
 ```ts
 import { defineGame, formatCitation } from '@kithtown/core'

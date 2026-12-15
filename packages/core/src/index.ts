@@ -66,3 +66,22 @@ export {
   selectChecks,
   validateCollections
 } from './validate'
+export type {
+  SearchAliasTable,
+  SearchMatchFacts,
+  SearchQuery,
+  SearchRanking
+} from './search'
+export {
+  matchSearchTokens,
+  scoreSearchMatch,
+  searchAliases,
+  searchAliasTable,
+  searchNameWords,
+  searchOneSlipAway,
+  searchSquashedName,
+  searchWordForm,
+  searchWordStem,
+  suggestSearchQuery,
+  tokenizeSearchQuery
+} from './search'
