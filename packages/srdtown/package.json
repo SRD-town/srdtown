@@ -196,6 +196,18 @@
         "default": "./dist/ui/inbox-item/index.js"
       }
     },
+    "./ui/managed-by": {
+      "import": {
+        "types": "./dist/ui/managed-by/index.d.ts",
+        "default": "./dist/ui/managed-by/index.js"
+      }
+    },
+    "./ui/managed-panel": {
+      "import": {
+        "types": "./dist/ui/managed-panel/index.d.ts",
+        "default": "./dist/ui/managed-panel/index.js"
+      }
+    },
     "./ui/install-prompt": {
       "import": {
         "types": "./dist/ui/install-prompt/index.d.ts",
@@ -362,6 +374,18 @@
       "import": {
         "types": "./dist/ui/react/inbox-item/index.d.ts",
         "default": "./dist/ui/react/inbox-item/index.js"
+      }
+    },
+    "./ui/react/managed-by": {
+      "import": {
+        "types": "./dist/ui/react/managed-by/index.d.ts",
+        "default": "./dist/ui/react/managed-by/index.js"
+      }
+    },
+    "./ui/react/managed-panel": {
+      "import": {
+        "types": "./dist/ui/react/managed-panel/index.d.ts",
+        "default": "./dist/ui/react/managed-panel/index.js"
       }
     },
     "./ui/react/install-prompt": {
@@ -700,6 +724,18 @@
         "default": "./dist/ui/vue/inbox-item/index.js"
       }
     },
+    "./ui/vue/managed-by": {
+      "import": {
+        "types": "./dist/ui/vue/managed-by/index.d.ts",
+        "default": "./dist/ui/vue/managed-by/index.js"
+      }
+    },
+    "./ui/vue/managed-panel": {
+      "import": {
+        "types": "./dist/ui/vue/managed-panel/index.d.ts",
+        "default": "./dist/ui/vue/managed-panel/index.js"
+      }
+    },
     "./ui/vue/install-prompt": {
       "import": {
         "types": "./dist/ui/vue/install-prompt/index.d.ts",
@@ -853,6 +889,8 @@
     "./ui/astro/box": "./files/ui/astro/Box.astro",
     "./ui/astro/data-table": "./files/ui/astro/DataTable.astro",
     "./ui/astro/inbox-item": "./files/ui/astro/InboxItem.astro",
+    "./ui/astro/managed-by": "./files/ui/astro/ManagedBy.astro",
+    "./ui/astro/managed-panel": "./files/ui/astro/ManagedPanel.astro",
     "./ui/astro/month": "./files/ui/astro/Month.astro",
     "./ui/astro/stack": "./files/ui/astro/Stack.astro",
     "./ui/astro/cluster": "./files/ui/astro/Cluster.astro",

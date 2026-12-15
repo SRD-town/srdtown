@@ -202,3 +202,6 @@ function refusal(status: number, parsed: unknown): KithError {
     `Kith answered ${status}.`
   )
 }
+
+export type { ManagedTable } from './managed'
+export { kithCampaignId, kithCampaignUrl, managedTable } from './managed'

@@ -223,6 +223,18 @@ declare module 'svelte/elements' {
       readonly time?: string
       readonly datetime?: string
     }
+    'st-managed-by': Base & {
+      readonly name?: string
+      readonly href?: string
+      readonly target?: string
+    }
+    'st-managed-panel': Base & {
+      readonly heading?: string
+      readonly href?: string
+      readonly target?: string
+      readonly when?: string
+      readonly datetime?: string
+    }
     'st-month': Base & {
       readonly month?: string
       readonly today?: string
