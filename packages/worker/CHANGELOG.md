@@ -1,5 +1,13 @@
 # @srdtown/worker
 
+## 2.1.0
+
+### Minor Changes
+
+- [#165](https://github.com/kith-town/kith-town/pull/165) [`fa282f7`](https://github.com/kith-town/kith-town/commit/fa282f71bdc0d8e6919c8cc09a7bafb6d9e961ec) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Baseline response headers and the 404 page for every site. `kithtown({ headers: true })` puts the family's baseline (HSTS, nosniff, frame DENY, referrer and permissions policies) in front of the site's own `_headers`, whose CSP stays its own; `withBaseline` from `@kithtown/astro/headers` does the same for a build that isn't Astro's. `refuse: { notFound: true }` refuses a build with no `404.html`, and `@kithtown/worker`'s `notFoundPage` answers a Worker's miss with that page, a 404 status and no cache.
+
+- [#183](https://github.com/kith-town/kith-town/pull/183) [`eca0ba7`](https://github.com/kith-town/kith-town/commit/eca0ba75862b56e12c7c347ddada11fc842a783d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Two jobs both game sites did on their own: `@kithtown/worker/photos` (check, name, store, serve and clean up player pictures in R2) and `archiveRooms` in `@kithtown/worker/rooms` (the nightly backup of every room's dump to R2, with a manifest).
+
 ## 2.0.0
 
 ### Major Changes

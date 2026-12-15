@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 2.1.0
+
+### Minor Changes
+
+- [#165](https://github.com/kith-town/kith-town/pull/165) [`fa282f7`](https://github.com/kith-town/kith-town/commit/fa282f71bdc0d8e6919c8cc09a7bafb6d9e961ec) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Baseline response headers and the 404 page for every site. `kithtown({ headers: true })` puts the family's baseline (HSTS, nosniff, frame DENY, referrer and permissions policies) in front of the site's own `_headers`, whose CSP stays its own; `withBaseline` from `@kithtown/astro/headers` does the same for a build that isn't Astro's. `refuse: { notFound: true }` refuses a build with no `404.html`, and `@kithtown/worker`'s `notFoundPage` answers a Worker's miss with that page, a 404 status and no cache.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/api@2.1.0
+  - @kithtown/core@2.1.0
+
 ## 2.0.0
 
 ### Major Changes

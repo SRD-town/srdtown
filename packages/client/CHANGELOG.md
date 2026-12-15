@@ -1,5 +1,19 @@
 # @srdtown/kith
 
+## 2.1.0
+
+### Minor Changes
+
+- [#176](https://github.com/kith-town/kith-town/pull/176) [`8026591`](https://github.com/kith-town/kith-town/commit/8026591c58a2658d960b6b6c223c7a5a2ac76409) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `client.stop(slug)` presses a game's stop sign on Kith, so a game site's Worker can send its table's stop sign through KithGateway: Kith records it, posts the alert in the game's Discord channel and tells whoever runs it.
+
+- [#175](https://github.com/kith-town/kith-town/pull/175) [`cf51d1c`](https://github.com/kith-town/kith-town/commit/cf51d1c96448a3efb32ced17602d7a30c72be78a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's roster and People answers say who is a ghost (`ghost`) and who is a bot (`bot`), and a roster `PUT` takes `ghost` to set it.
+
+- [#171](https://github.com/kith-town/kith-town/pull/171) [`bfedb30`](https://github.com/kith-town/kith-town/commit/bfedb305b44f5a265e6ce2c59ae04e53c30be732) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The v1 contract gains a circle's Discord server parts (`GET /circles/{id}/server`) and a people search (`GET /circles/{id}/server/people`), and circle settings name their kind as `channel`, `role` or `person` where the value is a Discord id.
+
+### Patch Changes
+
+- [#174](https://github.com/kith-town/kith-town/pull/174) [`a342884`](https://github.com/kith-town/kith-town/commit/a34288470719ae74935a2ae050e8e05031fcbba8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The stop sign's route now says what Kith does: the alert in the game's Discord never names who pressed it; only the organiser is told.
+
 ## 2.0.0
 
 ### Major Changes

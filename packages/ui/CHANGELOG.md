@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 2.1.0
+
+### Patch Changes
+
+- [#167](https://github.com/kith-town/kith-town/pull/167) [`19cdafb`](https://github.com/kith-town/kith-town/commit/19cdafbc6f2ec74b92ffca992178c4f8ec4af887) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town stamp's mark now seats people at the table: six figures, each a head over shoulders, round the ring.
+- Updated dependencies []:
+  - @kithtown/core@2.1.0
+
 ## 2.0.0
 
 ### Major Changes
