@@ -66,7 +66,11 @@ export function Home() {
         </div>
         {/* Say there are none only once the answer is in: while loading, the space waits. */}
         {games.length === 0 ? (
-          homes.isSuccess ? <p className="empty">No games you can see yet.</p> : null
+          homes.isError ? (
+            <p className="notice error">{homes.error.message}</p>
+          ) : homes.isSuccess ? (
+            <p className="empty">No games you can see yet.</p>
+          ) : null
         ) : (
           <div className="grid">
             {shown.map((game) => (
