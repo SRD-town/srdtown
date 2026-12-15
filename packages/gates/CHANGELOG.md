@@ -1,5 +1,11 @@
 # @srdtown/gates
 
+## 1.3.0
+
+### Patch Changes
+
+- [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
+
 ## 1.2.0
 
 No changes in this release.
