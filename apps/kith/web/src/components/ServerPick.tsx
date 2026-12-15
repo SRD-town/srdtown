@@ -90,8 +90,9 @@ export function PersonPick({
   }, [typed]);
   const people = useServerPeople(circleId, asked);
   const pick = (who: string) => onPick(who, () => setQ(""));
-  const found: Person[] = typed === "" ? suggestions : (people.data?.people ?? []);
   const waiting = typed !== asked || people.isFetching;
+  // Never the last search's people under a name they don't match.
+  const found: Person[] = typed === "" ? suggestions : waiting ? [] : (people.data?.people ?? []);
   return (
     <div className="person-pick stack" style={{ gap: 6 }}>
       <div className="field">
