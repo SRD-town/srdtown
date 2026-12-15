@@ -14,6 +14,7 @@ import { roleJob } from "../../hub/game-role.ts";
 import { answerPoll } from "../../polls/respond.ts";
 import { pollAccess } from "./polls.ts";
 import { freshViewerIn } from "./viewer.ts";
+import { circleOfCampaign } from "../../circles/index.ts";
 
 /**
  * The writes a player makes with a button, as one set of functions every door
@@ -82,7 +83,7 @@ export async function signUpForming(
   if (!listing) return { refused: "unknown", message: "Kith has no listing here, or it is not public." };
   if (action !== "out") {
     if (!listing.open) return { refused: "closed", message: "That campaign has stopped taking signups." };
-    const refused = await doorRefusal(env, actor.id);
+    const refused = await doorRefusal(env, actor.id, await circleOfCampaign(env, campaignId));
     if (refused) return refused;
   }
   const outcome =
@@ -92,7 +93,7 @@ export async function signUpForming(
   const joined = outcome === "seated" || outcome === "waitlisted" || outcome === "interested";
   if (joined) {
     await track(env, "signup.made", { userId: actor.id, target: campaignTarget(campaignId), detail: outcome });
-    if (!(await isProvisional(env, actor.id))) await rearm(db(env), [roleJob(actor.id, campaignId)]);
+    if (!(await isProvisional(env, actor.id, await circleOfCampaign(env, campaignId)))) await rearm(db(env), [roleJob(actor.id, campaignId)]);
   }
   return { ok: true, outcome, listing: await listingFor(env, "campaign", campaignId, viewer) };
 }
@@ -120,15 +121,15 @@ export async function answerDates(
 }
 
 /** "Not this time" at the server door, or nothing; Discord failing asks again later rather than refusing. */
-export async function doorRefusal(env: Env, userId: string): Promise<Refused | undefined> {
+export async function doorRefusal(env: Env, userId: string, circleId: string): Promise<Refused | undefined> {
   let standing;
   try {
-    standing = await atTheDoor(env, userId);
+    standing = await atTheDoor(env, userId, circleId);
   } catch (error) {
     // Discord being slow must not cost a member their seat. The signup goes
     // ahead, and a job asks again in a minute.
     console.warn("server membership check failed; checking again later", error);
-    await checkLater(env, userId);
+    await checkLater(env, userId, circleId);
     return undefined;
   }
   if (standing === "declined") {

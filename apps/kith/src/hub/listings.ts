@@ -8,7 +8,7 @@ import { canSee, type Viewer } from "./visibility.ts";
 import { cmsGame } from "../cms/content.ts";
 import { campaignWordsOf } from "../cms/game-words.ts";
 import { siteVisibility } from "../projection/staging.ts";
-import { isProvisional } from "./server-door.ts";
+import { isProvisional, serverStatusFor } from "./server-door.ts";
 import { channelLink } from "./game-role.ts";
 
 /**
@@ -51,10 +51,16 @@ export interface Listing {
   /** Where the viewer stands: null is "not signed up", or not signed in. */
   mine: "in" | "waitlisted" | "interested" | null;
   /**
-   * The viewer's signup is held for them until they're let into the Kith
-   * server (src/hub/server-door.ts).
+   * The viewer's signup is held for them until they're let into the table's
+   * circle's server (src/hub/server-door.ts).
    */
   held: boolean;
+  /**
+   * The viewer's invite to the table's circle's server, when they signed up,
+   * were let in and haven't arrived yet. Read, never made here: the session's
+   * own status makes a fresh one for the first circle.
+   */
+  invite: string | null;
   /**
    * A campaign's own scheduling channel in Discord, for somebody signed up and
    * not held at the door: where the site points them next.
@@ -127,7 +133,7 @@ async function campaignListing(
 
   const mineClaim = claims.find((c) => c.userId === viewer.userId);
   // A held signup is a place, not membership: the same answer isMemberOf gives.
-  const held = mineClaim ? await isProvisional(env, viewer.userId) : false;
+  const held = mineClaim ? await isProvisional(env, viewer.userId, circleOf(campaign)) : false;
   const isMember =
     (mineClaim !== undefined && !held) || members.some((m) => m.member.userId === viewer.userId);
   if (!canSee(siteVisibility(campaign.visibility, campaign.staging), viewer, isMember)) return undefined;
@@ -161,6 +167,8 @@ async function campaignListing(
     where: campaign.locationType === "voice" ? "voice" : null,
     mine: mineClaim ? (mineClaim.state as Listing["mine"]) : null,
     held,
+    // Its own circle's invite, made afresh when the last one ran out.
+    invite: mineClaim && viewer.userId ? (await serverStatusFor(env, viewer.userId, circleOf(campaign))).invite : null,
     channelUrl: mineClaim && !held ? await channelLink(env, campaign.discordChannelId, circleOf(campaign)) : null,
   };
 }

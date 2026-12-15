@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
+import { FIRST_CIRCLE_ID } from "../db/schema.ts";
 
 /**
  * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, and nothing else.
@@ -140,8 +141,10 @@ function accepted(env: Env, campaignId: string) {
         // Somebody still waiting to be let into the server (or turned away)
         // holds a place, not a seat on the roster: a roster member who can't
         // see Discord would count as "in" every week under the unanimous rule.
+        // The door is the campaign's circle's (a campaign with no circle is the first's).
         sql`NOT EXISTS (SELECT 1 FROM ${schema.serverRequests}
           WHERE ${schema.serverRequests.userId} = ${schema.signups.userId}
+            AND ${schema.serverRequests.circleId} = (SELECT coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaignId})
             AND ${schema.serverRequests.state} IN ('pending', 'declined'))`,
       ),
     )

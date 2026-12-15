@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { isProvisional } from "./server-door.ts";
+import { circleOfCampaign } from "../circles/index.ts";
 
 /**
  * Who counts as "the people on it" for `members` visibility: a campaign's
@@ -30,7 +31,7 @@ export async function isMemberOf(
     .get();
   // A signup held for somebody still waiting to be let into the server is a
   // place, not membership: members-only pages wait until they're in.
-  if (claim && !(await isProvisional(env, userId))) return true;
+  if (claim && !(await isProvisional(env, userId, await circleOfCampaign(env, id)))) return true;
   return onRoster(env, id, userId);
 }
 
@@ -63,7 +64,7 @@ export async function isPlayingIn(
       ),
     )
     .get();
-  if (seat && !(await isProvisional(env, userId))) return true;
+  if (seat && !(await isProvisional(env, userId, await circleOfCampaign(env, id)))) return true;
   return onRoster(env, id, userId);
 }
 

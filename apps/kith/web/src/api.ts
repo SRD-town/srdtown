@@ -49,6 +49,8 @@ export interface Listing {
   mine: "in" | "waitlisted" | "interested" | null;
   /** The viewer's signup is held until they're let into the Kith server. */
   held: boolean;
+  /** Your invite to the table's server: signed up, let in, and not there yet. */
+  invite: string | null;
   /** The game's scheduling channel in Discord, once the viewer is signed up and not held. */
   channelUrl: string | null;
 }
@@ -518,10 +520,10 @@ export interface DoorAnswer {
 export function useDoor() {
   const refresh = useInboxRefresh();
   return useMutation({
-    mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
+    mutationFn: ({ userId, circleId, answer }: { userId: string; circleId: string; answer: "let-in" | "turn-away" }) =>
       api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
         method: "PUT",
-        body: { answer },
+        body: { answer, circleId },
       }),
     onSettled: refresh,
   });
@@ -998,7 +1000,7 @@ export function useDoorAnswer(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, answer }: { userId: string; answer: "let-in" | "turn-away" }) =>
-      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer } }),
+      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, { method: "PUT", body: { answer, circleId: id } }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ["circle-door", id] });
       void client.invalidateQueries({ queryKey: ["circle-signups", id] });

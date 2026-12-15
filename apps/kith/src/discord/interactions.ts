@@ -48,7 +48,7 @@ import {
   type Interaction,
 } from "./types.ts";
 import { isStaging, schedulingChannel } from "../projection/staging.ts";
-import { askPayload, decidersFor, letIn, requestOf, turnAway } from "../hub/server-door.ts";
+import { askPayload, decidersFor, fromDoorKey, letIn, requestOf, turnAway } from "../hub/server-door.ts";
 import { rememberUser } from "../db/users.ts";
 import { decide, decisionPayload, decisionWords, parseGmArg } from "../sessions/gm-call.ts";
 
@@ -546,25 +546,27 @@ async function handleDoor(
   interaction: Interaction,
   env: Env,
   arg: string | undefined,
-  userId: string | undefined,
+  target: string | undefined,
 ): Promise<Json> {
-  if (!userId || (arg !== "in" && arg !== "no")) return retiredPost();
+  if (!target || (arg !== "in" && arg !== "no")) return retiredPost();
+  // The person, and whose server's door: the first circle's on a post made before doors were per circle.
+  const { userId, circleId } = fromDoorKey(target);
   const actor = actorOf(interaction);
   if (!actor) return ephemeral("Kith could not tell who clicked that.");
-  // An organiser in the server, or (in a DM, where Discord sends no roles) the
-  // GM or host the ask was sent to.
+  // An organiser of that circle in its server, or (in a DM, where Discord
+  // sends no roles) the GM or host the ask was sent to.
   const allowed =
-    (await mayRunCircle(env, interaction, HOME_CIRCLE)) || (await decidersFor(env, userId)).includes(actor.id);
+    (await mayRunCircle(env, interaction, circleId)) || (await decidersFor(env, userId, circleId)).includes(actor.id);
   if (!allowed) return ephemeral("Only an organiser or the game's GM can answer this.");
 
   // Answered already, maybe by another GM whose DM had the same buttons. The
   // click shows what was decided rather than deciding again.
   // Kith letting somebody in as they signed up is not an answer: "Not this
   // time" on that post still turns them away.
-  const standing = await requestOf(env, userId);
+  const standing = await requestOf(env, userId, circleId);
   const kithLetIn = standing?.state === "approved" && standing.decidedBy === null && arg === "no";
   if (standing && standing.state !== "pending" && !kithLetIn) {
-    const current = await askPayload(env, userId);
+    const current = await askPayload(env, userId, circleId);
     if (current) return rewrite(current.content, current.components);
   }
 
@@ -573,11 +575,12 @@ async function handleDoor(
   // an approved request with a live invite answers `unchanged`.
   // The audit row names them, and `audit_log` references `users`.
   await rememberUser(env, actor);
-  const decision = arg === "in" ? await letIn(env, userId, actor.id) : await turnAway(env, userId, actor.id);
+  const decision =
+    arg === "in" ? await letIn(env, userId, circleId, actor.id) : await turnAway(env, userId, circleId, actor.id);
   if (decision.outcome === "no-invite") return ephemeral(decision.reason);
   if (decision.outcome === "no-such-request") return retiredPost();
 
-  const payload = await askPayload(env, userId);
+  const payload = await askPayload(env, userId, circleId);
   if (!payload) return retiredPost();
   return rewrite(payload.content, payload.components);
 }

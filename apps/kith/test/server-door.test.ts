@@ -15,6 +15,7 @@ import { InteractionResponseType, InteractionType, MessageFlags } from "../src/d
 import { fakeDiscord } from "./discord.ts";
 import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
 import { resetSettings } from "./reset-settings.ts";
+import { encodeCustomId } from "../src/discord/custom-id.ts";
 
 /**
  * Signing up from the site without being in the Kith server: the signup is
@@ -29,6 +30,8 @@ const later = Math.floor(Date.now() / 1000) + 7 * 86_400;
 
 /** People Discord says are not in the guild. */
 let outsiders = new Set<string>();
+/** People Discord says are not in the second circle's server (g2), whatever the first says. */
+let notInSecond = new Set<string>();
 let posted: Array<{ channel: string; body: { content: string; components: unknown[] } }> = [];
 let invites: string[] = [];
 let inviteRefusal: number | null = null;
@@ -105,6 +108,7 @@ function requestOf(userId: string) {
 
 beforeEach(async () => {
   outsiders = new Set(["2001"]);
+  notInSecond = new Set();
   posted = [];
   invites = [];
   inviteRefusal = null;
@@ -122,11 +126,14 @@ beforeEach(async () => {
       granted.push(`${role[1]}:${role[2]}`);
       return new Response(null, { status: 204 });
     }
-    const member = url.match(/\/members\/(\d+)$/);
+    const member = url.match(/\/guilds\/([^/]+)\/members\/(\d+)$/);
     if (member) {
       if (discordDown) return Response.json({ message: "oops" }, { status: 500 });
-      if (outsiders.has(member[1]!)) return Response.json({ code: 10007, message: "Unknown Member" }, { status: 404 });
-      return Response.json({ roles: member[1] === "1003" ? [ORGANISER_ROLE] : [] });
+      const [, guild, who] = member as unknown as [string, string, string];
+      if (guild === "g2" ? notInSecond.has(who) : outsiders.has(who)) {
+        return Response.json({ code: 10007, message: "Unknown Member" }, { status: 404 });
+      }
+      return Response.json({ roles: who === "1003" ? [ORGANISER_ROLE] : [] });
     }
     const invite = url.match(/\/channels\/([^/]+)\/invites$/);
     if (invite) {
@@ -253,8 +260,8 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
 
   it("posts the ask in the Staging channel, with both buttons", async () => {
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
     expect(posted).toHaveLength(1);
     expect(posted[0]!.channel).toBe("staging-1");
     expect(posted[0]!.body.content).toContain("Newcomer");
@@ -266,7 +273,7 @@ describe("somebody not in the server, when Kith can't make an invite at once", (
   it("uses the approvals channel when one is set", async () => {
     await setSetting(env, SETTING_KEYS.approvalsChannelId, "approvals-1", FIRST_CIRCLE_ID);
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
     expect(posted[0]!.channel).toBe("approvals-1");
   });
 
@@ -449,8 +456,8 @@ describe("asking the GM by DM", () => {
 
   it("DMs the game's GM instead of posting in a channel, once", async () => {
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1003"]);
     expect(JSON.stringify(posted[0]!.body.components)).toContain("o1:door:in:2001");
@@ -459,7 +466,7 @@ describe("asking the GM by DM", () => {
   it("DMs the GM of the table they signed up for", async () => {
     await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
     await call("PUT", "/api/v1/campaigns/ember/signup", await as("2001"), { action: "interested" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1001"]);
   });
@@ -468,7 +475,7 @@ describe("asking the GM by DM", () => {
     await env.DB.prepare("DELETE FROM campaign_members").run();
     await setSetting(env, SETTING_KEYS.adminUserId, "1001", FIRST_CIRCLE_ID);
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
 
     expect(posted.map((p) => p.channel)).toEqual(["dm-1001"]);
   });
@@ -476,7 +483,7 @@ describe("asking the GM by DM", () => {
   it("falls back to the approvals channel when the GM's DMs are closed", async () => {
     closed = true;
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
 
     expect(posted.map((p) => p.channel)).toEqual(["staging-1"]);
   });
@@ -592,17 +599,17 @@ describe("the game's role and channel", () => {
     expect((await jobsOf(WATCH_JOB)).map((j) => j.id)).toEqual([`${WATCH_JOB}:2001:0`]);
 
     // Not there yet: look again later.
-    expect(await watchForJoin(env, "2001", 0)).toBe("waiting");
+    expect(await watchForJoin(env, "2001", FIRST_CIRCLE_ID, 0)).toBe("waiting");
     expect((await jobsOf(WATCH_JOB)).map((j) => j.id)).toContain(`${WATCH_JOB}:2001:1`);
     expect(await jobsOf(ROLE_JOB)).toHaveLength(0);
 
     // They used the invite.
     outsiders.delete("2001");
-    expect(await watchForJoin(env, "2001", 1)).toBe("joined");
+    expect(await watchForJoin(env, "2001", FIRST_CIRCLE_ID, 1)).toBe("joined");
     expect((await jobsOf(ROLE_JOB)).map((j) => j.payload)).toEqual([{ userId: "2001", campaignId: "colossus" }]);
     expect(await giveGameRole(env, "2001", "colossus")).toBe("given");
     expect(granted).toEqual(["2001:role-colossus"]);
-    expect(await watchForJoin(env, "2001", 2)).toBe("done");
+    expect(await watchForJoin(env, "2001", FIRST_CIRCLE_ID, 2)).toBe("done");
   });
 
   it("DMs Kith's admin about somebody waiting, as well as the game's GM", async () => {
@@ -623,7 +630,7 @@ describe("the game's role and channel", () => {
     await setSetting(env, SETTING_KEYS.adminUserId, "1001", FIRST_CIRCLE_ID);
 
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "interested" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
 
     expect(dms).toBe(2);
     expect(posted.map((p) => p.channel).sort()).toEqual(["dm-1001", "dm-1003"]);
@@ -666,14 +673,14 @@ describe("the open door", () => {
   it("gives the game's role when they arrive", async () => {
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "interested" });
     outsiders.delete("2001");
-    expect(await watchForJoin(env, "2001", 0)).toBe("joined");
+    expect(await watchForJoin(env, "2001", FIRST_CIRCLE_ID, 0)).toBe("joined");
     expect(await giveGameRole(env, "2001", "colossus")).toBe("given");
     expect(granted).toEqual(["2001:role-colossus"]);
   });
 
   it("tells the GM, who can still say Not this time", async () => {
     await call("PUT", "/api/v1/campaigns/colossus/signup", await as("2001"), { action: "seat" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
     expect(posted.map((p) => p.channel)).toEqual(["dm-1003"]);
     expect(posted[0]!.body.content).toContain("let them straight in");
     expect(JSON.stringify(posted[0]!.body.components)).toContain("o1:door:no:2001");
@@ -736,12 +743,84 @@ describe("the open door", () => {
     await db(env).insert(schema.campaignMembers).values({ campaignId: "ember", userId: "1001", role: "gm", joinedAt: 1 });
     const cookie = await as("2001");
     await call("PUT", "/api/v1/campaigns/colossus/signup", cookie, { action: "seat" });
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
     await env.DB.prepare("UPDATE jobs SET state = 'done' WHERE kind = ?").bind(ASK_JOB).run();
     await call("PUT", "/api/v1/campaigns/ember/signup", cookie, { action: "seat" });
     const pending = await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, ASK_JOB)).all();
     expect(pending.map((j) => j.state)).toEqual(["pending"]);
-    await postAsk(env, "2001");
+    await postAsk(env, "2001", FIRST_CIRCLE_ID);
     expect(posted.map((p) => p.channel).sort()).toEqual(["dm-1001", "dm-1003"]);
+  });
+});
+
+describe("a door per circle", () => {
+  beforeEach(async () => {
+    // A second circle, on its own server, where the newcomer is in the first circle's server but not this one's.
+    await db(env).insert(schema.circles).values({ id: "second", name: "Second", slug: "second" }).onConflictDoNothing();
+    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = 'second'").run();
+    await setSetting(env, SETTING_KEYS.guildId, "g2", "second");
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, "sched-2", "second");
+    await setSetting(env, SETTING_KEYS.approvalsChannelId, "approvals-2", "second");
+    await db(env).insert(schema.campaigns).values({ id: "far", name: "Far Shore", kind: "run", visibility: "public", circleId: "second" });
+    outsiders.delete("2001");
+    notInSecond.add("2001");
+  });
+
+  afterEach(async () => {
+    await env.DB.prepare("UPDATE circles SET guild_id = NULL WHERE id = 'second'").run();
+  });
+
+  it("opens on the table's own circle's server, and leaves the first circle's alone", async () => {
+    const cookie = await as("2001");
+    const res = await call("PUT", "/api/v1/campaigns/far/signup", cookie, { action: "seat" });
+    const body = (await res.json()) as { listing: { held: boolean; invite: string | null } };
+    expect(invites).toEqual(["sched-2"]);
+    expect(body.listing).toMatchObject({ held: false, invite: "https://discord.gg/inv1" });
+    const rows = await db(env).select().from(schema.serverRequests).all();
+    expect(rows.map((r) => [r.userId, r.circleId, r.state])).toEqual([["2001", "second", "approved"]]);
+    // In the first circle's server already: the site's own status says so.
+    const me = (await (await call("GET", "/api/v1/session", cookie)).json()) as { server: string };
+    expect(me.server).toBe("member");
+  });
+
+  it("asks that circle's people, on that circle's channel, with buttons that name it", async () => {
+    shutDoor = true;
+    await call("PUT", "/api/v1/campaigns/far/signup", await as("2001"), { action: "seat" });
+    await postAsk(env, "2001", "second");
+    expect(posted.map((p) => p.channel)).toEqual(["approvals-2"]);
+    expect(JSON.stringify(posted[0]!.body.components)).toContain("o1:door:in:2001.second");
+
+    const first = (await (await call("GET", `/api/v1/circles/${FIRST_CIRCLE_ID}/door`, await as("1003"))).json()) as { rows: unknown[] };
+    expect(first.rows).toEqual([]);
+    const second = (await (await call("GET", "/api/v1/circles/second/door", await as("1001"))).json()) as { rows: Array<{ person: { id: string } }> };
+    expect(second.rows.map((r) => r.person.id)).toEqual(["2001"]);
+
+    // The first circle's organiser doesn't run the second circle's door.
+    expect((await call("PUT", "/api/v1/door/2001", await as("1003"), { answer: "let-in", circleId: "second" })).status).toBe(404);
+    const res = await call("PUT", "/api/v1/door/2001", await as("1001"), { answer: "let-in", circleId: "second" });
+    expect(res.status).toBe(200);
+    expect(invites).toEqual(["sched-2"]);
+    expect((await db(env).select().from(schema.serverRequests).get())).toMatchObject({ circleId: "second", state: "approved", decidedBy: "1001" });
+  });
+
+  it("answers a button on the second circle's ask for that circle", async () => {
+    shutDoor = true;
+    await call("PUT", "/api/v1/campaigns/far/signup", await as("2001"), { action: "seat" });
+    const res = await app.fetch(
+      await discord.request({
+        type: InteractionType.MESSAGE_COMPONENT,
+        guild_id: "g2",
+        data: { custom_id: encodeCustomId({ action: "door", arg: "no", target: "2001.second" }), component_type: 2 },
+        member: { user: { id: "1001", username: "ada", global_name: null }, roles: [] },
+        message: { id: "msg-1", channel_id: "approvals-2" },
+      }),
+      discord.env(env),
+    );
+    expect(((await res.json()) as { type: number }).type).toBe(InteractionResponseType.UPDATE_MESSAGE);
+    expect((await signupOf("campaign_forming", "far", "2001"))?.state).toBe("out");
+    // Turned away at the second circle's door is no answer at the first's.
+    const home = await call("PUT", "/api/v1/campaigns/ember/signup", await as("2001"), { action: "seat" });
+    expect(home.status).toBe(200);
+    expect((await signupOf("campaign_forming", "ember", "2001"))?.state).toBe("in");
   });
 });

@@ -721,9 +721,9 @@ export const signups = sqliteTable(
 /**
  * Somebody who signed up from the site but is not in the Kith Discord server.
  *
- * One row per person, not per signup: the question an organiser answers is
- * "may this person into the server", and every signup they hold waits on that
- * one answer. While the row is `pending` their signups are written and hold
+ * One row per person and circle, not per signup: the question an organiser
+ * answers is "may this person into this circle's server", and every signup
+ * they hold in that circle waits on that one answer. While the row is `pending` their signups are written and hold
  * their places, but they are provisional: `isProvisional` in
  * `src/hub/server-door.ts` is the only reader of that fact.
  *
@@ -734,8 +734,13 @@ export const signups = sqliteTable(
  */
 export const serverRequests = sqliteTable("server_requests", {
   userId: text("user_id")
-    .primaryKey()
+    .notNull()
     .references(() => users.discordId, { onDelete: "cascade" }),
+  /** Whose server the door opens on. Every request before phase 11 was the first circle's. */
+  circleId: text("circle_id")
+    .notNull()
+    .default(FIRST_CIRCLE_ID)
+    .references(() => circles.id, { onDelete: "cascade" }),
   state: text("state", { enum: ["pending", "approved", "declined"] })
     .notNull()
     .default("pending"),
@@ -752,7 +757,7 @@ export const serverRequests = sqliteTable("server_requests", {
   joinedAt: integer("joined_at"),
   createdAt: integer("created_at").notNull().default(now),
   updatedAt: integer("updated_at").notNull().default(now),
-});
+}, (t) => [primaryKey({ columns: [t.userId, t.circleId] })]);
 
 /**
  * "I'm interested", from somebody who didn't finish signing in with Discord.

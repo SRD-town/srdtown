@@ -568,6 +568,13 @@
             "type": "boolean",
             "description": "Your signup waits until you're let into the server."
           },
+          "invite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your invite to the table's server: signed up, let in, and not there yet."
+          },
           "channelUrl": {
             "type": [
               "string",
@@ -598,6 +605,7 @@
           "where",
           "mine",
           "held",
+          "invite",
           "channelUrl"
         ]
       },
@@ -4160,6 +4168,12 @@
                       "let-in",
                       "turn-away"
                     ]
+                  },
+                  "circleId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "Whose server's door: the first circle's when left out."
                   }
                 },
                 "required": [
@@ -6321,7 +6335,7 @@
             }
           },
           "404": {
-            "description": "Not a circle you run, or one with no door yet",
+            "description": "Not a circle you run, or one with no funnel yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -6395,7 +6409,7 @@
             }
           },
           "404": {
-            "description": "Not a circle you run, or one with no door yet",
+            "description": "Not a circle you run",
             "content": {
               "application/json": {
                 "schema": {

@@ -16,10 +16,10 @@ import { circleToRun } from "./circle-routes.ts";
  * changed in it, and its sign-ups (the funnel and the door). The console's
  * functions, told which circle; who may is `canAct` on it, asked afresh.
  *
- * The door and the funnel are `HOME_CIRCLE`'s server's until a door request
- * names its circle (`p11/s2-door-per-circle`): another circle has none yet, and
- * is told so rather than shown the first circle's. An answer at the door is
- * `PUT /door/{id}`, the inbox's, so there is one set of rules for it.
+ * The door is each circle's own: who has asked into its server. The funnel is
+ * still the first circle's, since what it counts names no circle yet; another
+ * circle is told so rather than shown the first circle's. An answer at the door
+ * is `PUT /door/{id}`, the inbox's, so there is one set of rules for it.
  */
 const Settings = z.object({ settings: z.array(CircleSetting) });
 const Door = z.object({ asOf: z.number().int(), rows: z.array(DoorEntry) });
@@ -73,7 +73,7 @@ const signupsRoute = createRoute({
   path: "/circles/{id}/signups",
   summary: "Where people get stuck on the way into a circle, over the last 30 days",
   request: { params: Id },
-  responses: { 200: json(SignupFunnel, "Its funnel"), 400: refusal("A malformed id"), 401: refusal("Not signed in"), 404: refusal("Not a circle you run, or one with no door yet") },
+  responses: { 200: json(SignupFunnel, "Its funnel"), 400: refusal("A malformed id"), 401: refusal("Not signed in"), 404: refusal("Not a circle you run, or one with no funnel yet") },
 });
 
 const doorRoute = createRoute({
@@ -81,11 +81,11 @@ const doorRoute = createRoute({
   path: "/circles/{id}/door",
   summary: "Who has asked into a circle's server and isn't in it yet",
   request: { params: Id },
-  responses: { 200: json(Door, "Its door"), 400: refusal("A malformed id"), 401: refusal("Not signed in"), 404: refusal("Not a circle you run, or one with no door yet") },
+  responses: { 200: json(Door, "Its door"), 400: refusal("A malformed id"), 401: refusal("Not signed in"), 404: refusal("Not a circle you run") },
 });
 
 const NOT_YOURS = "Kith has no circle here that you run.";
-const NO_DOOR = "This circle's sign-ups aren't kept apart yet, so it has no door of its own.";
+const NO_FUNNEL = "This circle's sign-ups aren't counted apart yet, so it has no funnel of its own.";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -132,7 +132,7 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
     const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
     if (!circleId) return refuse(c, "not_found", NOT_YOURS);
-    if (circleId !== HOME_CIRCLE) return refuse(c, "not_found", NO_DOOR);
+    if (circleId !== HOME_CIRCLE) return refuse(c, "not_found", NO_FUNNEL);
     return c.json(SignupFunnel.parse({ ...(await funnelView(c.env)), pages: await viewsByPage(c.env) }), 200);
   });
 
@@ -141,7 +141,6 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, "unauthenticated", "Sign in with Discord first.");
     const circleId = await circleToRun(c.env, c.req.valid("param").id, userId);
     if (!circleId) return refuse(c, "not_found", NOT_YOURS);
-    if (circleId !== HOME_CIRCLE) return refuse(c, "not_found", NO_DOOR);
-    return c.json({ asOf: now(), rows: await doorRows(c.env) }, 200);
+    return c.json({ asOf: now(), rows: await doorRows(c.env, circleId) }, 200);
   });
 }
