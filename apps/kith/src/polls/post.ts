@@ -1,15 +1,15 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { SETTING_KEYS, getSetting, requireGuildId } from "../db/settings.ts";
-import { escapeMarkdown } from "../discord/markdown.ts";
-import { dmPlayers, messageUrl } from "../attendance/player-dm.ts";
-import { circleOf } from "../circles/index.ts";
-import { throughGovernor } from "../discord/governor.ts";
-import { asDiscordFailure, postMessage } from "../discord/rest.ts";
-import { claim, record, recordFailure, release } from "../projection/publications.ts";
-import { pollClosedNotice, renderPollPost } from "./render.ts";
-import { pollView } from "./rows.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { escapeMarkdown } from '../discord/markdown.ts'
+import { dmPlayers, messageUrl } from '../attendance/player-dm.ts'
+import { circleOf } from '../circles/index.ts'
+import { throughGovernor } from '../discord/governor.ts'
+import { asDiscordFailure, postMessage } from '../discord/rest.ts'
+import { claim, record, recordFailure, release } from '../projection/publications.ts'
+import { pollClosedNotice, renderPollPost } from './render.ts'
+import { pollView } from './rows.ts'
 
 /**
  * Posting the poll post — once, and from a job.
@@ -32,75 +32,75 @@ export async function postPollPost(env: Env, pollId: string): Promise<string | u
     .select()
     .from(schema.datePolls)
     .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll) return undefined;
-  if (poll.discordMessageId) return poll.discordMessageId;
+    .get()
+  if (!poll) return undefined
+  if (poll.discordMessageId) return poll.discordMessageId
 
   // The channel comes from the poll rather than from a constant: a campaign's
   // poll belongs in the campaign's channel, and an untargeted one in the
   // scheduling channel. Whoever opened it decided that, and this does not
   // second-guess it.
-  const channelId = poll.discordChannelId;
-  if (!channelId) throw new Error(`poll ${pollId} has no channel to post in`);
+  const channelId = poll.discordChannelId
+  if (!channelId) throw new Error(`poll ${pollId} has no channel to post in`)
 
-  const ref = { surface: "discord", kind: "message", targetId: pollId, label: "poll" } as const;
+  const ref = { surface: 'discord', kind: 'message', targetId: pollId, label: 'poll' } as const
 
   // Everything that can fail locally happens before the claim. A claim is
   // expensive to hold — nothing else may post while it stands — so burning one
   // on an unseeded guild id or a render bug would suppress this post for good.
-  const view = await pollView(env, pollId, new Date());
-  if (!view) return undefined;
-  const payload = renderPollPost(view);
-  const guildId = await requireGuildId(env, circleOf(poll));
+  const view = await pollView(env, pollId, new Date())
+  if (!view) return undefined
+  const payload = renderPollPost(view)
+  const guildId = await requireGuildId(env, circleOf(poll))
 
-  const { mine, publication } = await claim(env, ref, channelId);
+  const { mine, publication } = await claim(env, ref, channelId)
 
   if (!mine) {
     // It went up and only the `date_polls` write was lost. Heal from the ledger.
     if (publication.remoteId) {
-      await rememberMessageId(env, pollId, channelId, publication.remoteId);
-      return publication.remoteId;
+      await rememberMessageId(env, pollId, channelId, publication.remoteId)
+      return publication.remoteId
     }
     // A claim with no id: an earlier attempt reached Discord and we never
     // learned the outcome. The failure this prefers is no post.
-    return undefined;
+    return undefined
   }
 
-  let message;
+  let message: Awaited<ReturnType<typeof postMessage>>
   try {
-    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload));
+    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload))
   } catch (error) {
-    if (refused(error)) await release(env, ref);
-    else await recordFailure(env, ref, String(error));
-    throw error;
+    if (refused(error)) await release(env, ref)
+    else await recordFailure(env, ref, String(error))
+    throw error
   }
 
-  await record(env, ref, message.id);
-  await rememberMessageId(env, pollId, channelId, message.id);
+  await record(env, ref, message.id)
+  await rememberMessageId(env, pollId, channelId, message.id)
 
-  return message.id;
+  return message.id
 }
 
 function rememberMessageId(
   env: Env,
   pollId: string,
   channelId: string,
-  messageId: string,
+  messageId: string
 ): Promise<unknown> {
   return db(env)
     .update(schema.datePolls)
     .set({
       discordChannelId: channelId,
       discordMessageId: messageId,
-      updatedAt: sql`(unixepoch())`,
+      updatedAt: sql`(unixepoch())`
     })
-    .where(eq(schema.datePolls.id, pollId));
+    .where(eq(schema.datePolls.id, pollId))
 }
 
 /** Discord read the request and declined it, so nothing was created. 5xx is not this. */
 function refused(error: unknown): boolean {
-  const failure = asDiscordFailure(error);
-  return failure !== undefined && failure.status >= 400 && failure.status < 500;
+  const failure = asDiscordFailure(error)
+  return failure !== undefined && failure.status >= 400 && failure.status < 500
 }
 
 /**
@@ -115,43 +115,42 @@ export async function postCloseNotice(env: Env, pollId: string): Promise<string 
     .select()
     .from(schema.datePolls)
     .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll || !poll.discordChannelId) return undefined;
+    .get()
+  if (!poll || !poll.discordChannelId) return undefined
 
   // A poll somebody already canonised does not need telling that answering has
   // stopped.
-  if (poll.status !== "open") return undefined;
+  if (poll.status !== 'open') return undefined
 
   const ref = {
-    surface: "discord",
-    kind: "message",
+    surface: 'discord',
+    kind: 'message',
     targetId: pollId,
-    label: "poll-closed",
-  } as const;
+    label: 'poll-closed'
+  } as const
 
-  const view = await pollView(env, pollId, new Date());
-  if (!view) return undefined;
-  const payload = pollClosedNotice(view);
-  const guildId = await requireGuildId(env, circleOf(poll));
+  const view = await pollView(env, pollId, new Date())
+  if (!view) return undefined
+  const payload = pollClosedNotice(view)
+  const guildId = await requireGuildId(env, circleOf(poll))
 
-  const { mine, publication } = await claim(env, ref, poll.discordChannelId);
-  if (!mine) return publication.remoteId ?? undefined;
+  const { mine, publication } = await claim(env, ref, poll.discordChannelId)
+  if (!mine) return publication.remoteId ?? undefined
 
-  let message;
+  let message: Awaited<ReturnType<typeof postMessage>>
   try {
     message = await throughGovernor(env, guildId, () =>
-      postMessage(env, poll.discordChannelId as string, payload),
-    );
+      postMessage(env, poll.discordChannelId as string, payload)
+    )
   } catch (error) {
-    if (refused(error)) await release(env, ref);
-    else await recordFailure(env, ref, String(error));
-    throw error;
+    if (refused(error)) await release(env, ref)
+    else await recordFailure(env, ref, String(error))
+    throw error
   }
 
-  await record(env, ref, message.id);
-  return message.id;
+  await record(env, ref, message.id)
+  return message.id
 }
-
 
 /**
  * A table's date poll, DMed to its players too when its GM asked for that
@@ -164,17 +163,19 @@ export async function dmPoll(env: Env, pollId: string, messageId: string): Promi
     .from(schema.datePolls)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.datePolls.campaignId))
     .where(eq(schema.datePolls.id, pollId))
-    .get();
-  if (!poll?.poll.campaignId || !poll.poll.discordChannelId) return;
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll.poll));
-  const where = guildId ? messageUrl(guildId, poll.poll.discordChannelId, messageId) : null;
+    .get()
+  if (!poll?.poll.campaignId || !poll.poll.discordChannelId) return
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll.poll))
+  const where = guildId ? messageUrl(guildId, poll.poll.discordChannelId, messageId) : null
   await dmPlayers(env, {
     campaignId: poll.poll.campaignId,
     targetId: pollId,
-    label: "poll-dm",
+    label: 'poll-dm',
     content: [
       `**${escapeMarkdown(poll.table)}** is looking for another date.`,
-      where ? `Pick the ones you can make: ${where}` : "Pick the ones you can make on its post in the table's channel.",
-    ].join("\n"),
-  });
+      where
+        ? `Pick the ones you can make: ${where}`
+        : "Pick the ones you can make on its post in the table's channel."
+    ].join('\n')
+  })
 }

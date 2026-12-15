@@ -1,7 +1,7 @@
-import type { Env } from "../env.ts";
-import { SETTING_KEYS, getSetting } from "../db/settings.ts";
-import { throughGovernor } from "../discord/governor.ts";
-import { getGuildMember, isUnknownMember } from "../discord/rest.ts";
+import type { Env } from '../env.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { throughGovernor } from '../discord/governor.ts'
+import { getGuildMember, isUnknownMember } from '../discord/rest.ts'
 
 /**
  * The organiser role, read from Discord with the **bot** token. One of the ways
@@ -20,8 +20,10 @@ import { getGuildMember, isUnknownMember } from "../discord/rest.ts";
  */
 export class NotConfigured extends Error {
   constructor(key: string) {
-    super(`setting ${key} is not seeded and the circle has no owner or organisers — nobody can administer until one is`);
-    this.name = "NotConfigured";
+    super(
+      `setting ${key} is not seeded and the circle has no owner or organisers — nobody can administer until one is`
+    )
+    this.name = 'NotConfigured'
   }
 }
 
@@ -31,30 +33,34 @@ export class NotConfigured extends Error {
  * grants nobody then, and `canAct` decides from what Kith stores. A member
  * who is not in the server does not hold it.
  */
-export async function holdsOrganiserRole(env: Env, circleId: string, userId: string): Promise<boolean | undefined> {
-  const roleId = await getSetting<string>(env, SETTING_KEYS.organiserRoleId, circleId);
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId);
-  if (!roleId || !guildId) return undefined;
+export async function holdsOrganiserRole(
+  env: Env,
+  circleId: string,
+  userId: string
+): Promise<boolean | undefined> {
+  const roleId = await getSetting<string>(env, SETTING_KEYS.organiserRoleId, circleId)
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
+  if (!roleId || !guildId) return undefined
 
-  let member: Awaited<ReturnType<typeof getGuildMember>>;
+  let member: Awaited<ReturnType<typeof getGuildMember>>
   try {
-    member = await throughGovernor(env, guildId, () => getGuildMember(env, guildId, userId));
+    member = await throughGovernor(env, guildId, () => getGuildMember(env, guildId, userId))
   } catch (error) {
     // Not in the guild is an answer, not a failure: they are not an organiser.
-    if (isUnknownMember(error)) return false;
+    if (isUnknownMember(error)) return false
     // Anything else is the request to Discord, or the governor in front of it,
     // failing: tagged, so a caller can tell "can't say" from Kith's own
     // failures. Only the request is in this `try`; what Kith does with the
     // answer is not, so a bug there stands as itself.
-    throw new RoleUnreadable(error);
+    throw new RoleUnreadable(error)
   }
-  return member.roles.includes(roleId);
+  return member.roles.includes(roleId)
 }
 
 /** Discord couldn't be asked whether somebody holds a circle's role. Its `cause` is why. */
 export class RoleUnreadable extends Error {
   constructor(cause: unknown) {
-    super("Discord couldn't say who holds the organiser role", { cause });
-    this.name = "RoleUnreadable";
+    super("Discord couldn't say who holds the organiser role", { cause })
+    this.name = 'RoleUnreadable'
   }
 }

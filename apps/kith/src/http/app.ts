@@ -1,13 +1,13 @@
-import { Hono } from "hono";
-import { legacyRedirect } from "./legacy-host.ts";
-import { API_HOSTS, tokenDoorFetch } from "../api/token-door.ts";
-import { connectServer, readConnectState, serverOfCode } from "../circles/connect.ts";
-import { noteVisit } from "../circles/visits.ts";
-import { circleToRun } from "../api/v1/circle-routes.ts";
-import type { Env } from "../env.ts";
-import { verifyDiscordRequest } from "../discord/verify.ts";
-import { handleInteraction } from "../discord/interactions.ts";
-import { actorOf, type Interaction } from "../discord/types.ts";
+import { Hono } from 'hono'
+import { legacyRedirect } from './legacy-host.ts'
+import { API_HOSTS, tokenDoorFetch } from '../api/token-door.ts'
+import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
+import { noteVisit } from '../circles/visits.ts'
+import { circleToRun } from '../api/v1/circle-routes.ts'
+import type { Env } from '../env.ts'
+import { verifyDiscordRequest } from '../discord/verify.ts'
+import { handleInteraction } from '../discord/interactions.ts'
+import { actorOf, type Interaction } from '../discord/types.ts'
 import {
   NEXT_COOKIE,
   SESSION_COOKIE,
@@ -23,58 +23,59 @@ import {
   issueSession,
   readLoginToken,
   readSessionClaim,
-  renewing,
-} from "../console/cookies.ts";
-import { authorizeUrl, exchangeCode, identify, storeTokens } from "../console/oauth.ts";
-import { sessionFrom } from "../console/session.ts";
-import { errorPage, loginLinkPage } from "../console/login-link-page.ts";
-import { getUser } from "../db/users.ts";
-import { confirmClaimsFor } from "../hub/interest-claims.ts";
-import { track } from "../obs/funnel.ts";
-import { deleteUserData, describeReceipt } from "../privacy/delete.ts";
-import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from "../ics/feed.ts";
-import { feedsPanel, rotateFeedToken } from "../ics/feeds-panel.ts";
-import { v1Routes } from "../api/v1/routes.ts";
-import { gameAppRoutes, squareIcon } from "./game-apps.ts";
-import { cardImage } from "./social-card.ts";
-import { media } from "../cms/client.ts";
-import { storedWatch } from "../google/watch.ts";
-import { armSync } from "../google/sync.ts";
-import { DIRECTORY_HEADERS, directory } from "../api/v1/site.ts";
+  renewing
+} from '../console/cookies.ts'
+import { authorizeUrl, exchangeCode, identify, storeTokens } from '../console/oauth.ts'
+import { sessionFrom } from '../console/session.ts'
+import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
+import { getUser } from '../db/users.ts'
+import { confirmClaimsFor } from '../hub/interest-claims.ts'
+import { track } from '../obs/funnel.ts'
+import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
+import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from '../ics/feed.ts'
+import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
+import { v1Routes } from '../api/v1/routes.ts'
+import { gameAppRoutes, squareIcon } from './game-apps.ts'
+import { cardImage } from './social-card.ts'
+import { media } from '../cms/client.ts'
+import { storedWatch } from '../google/watch.ts'
+import { armSync } from '../google/sync.ts'
+import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
-  const url = new URL(path, "https://kith.invalid");
-  url.searchParams.set(key, value);
-  return url.pathname + url.search;
+  const url = new URL(path, 'https://kith.invalid')
+  url.searchParams.set(key, value)
+  return url.pathname + url.search
 }
 
-const LEGACY_DIRECTORY = "/api/hub/campaigns";
+const LEGACY_DIRECTORY = '/api/hub/campaigns'
 
 /** The request's execution context, or none (a test's bare `app.fetch`). */
 function executionOf(c: { executionCtx: unknown }) {
   try {
-    return c.executionCtx as Parameters<typeof tokenDoorFetch>[2];
+    return c.executionCtx as Parameters<typeof tokenDoorFetch>[2]
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
 export function createApp() {
-  const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>();
+  const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>()
 
   // api.kith.town is the token door, and nothing else (src/api/token-door.ts).
-  app.use("*", async (c, next) => {
-    if (API_HOSTS.includes(new URL(c.req.url).hostname)) return tokenDoorFetch(c.req.raw, c.env, executionOf(c));
-    await next();
-    return undefined;
-  });
+  app.use('*', async (c, next) => {
+    if (API_HOSTS.includes(new URL(c.req.url).hostname))
+      return tokenDoorFetch(c.req.raw, c.env, executionOf(c))
+    await next()
+    return undefined
+  })
 
-  app.use("*", async (c, next) => {
-    const to = legacyRedirect(c.req.method, new URL(c.req.url));
-    if (to) return c.redirect(to, 301);
-    await next();
-  });
+  app.use('*', async (c, next) => {
+    const to = legacyRedirect(c.req.method, new URL(c.req.url))
+    if (to) return c.redirect(to, 301)
+    await next()
+  })
 
   /**
    * A session in use is renewed for another full term once it is a week old, so
@@ -82,79 +83,83 @@ export function createApp() {
    * the response already sets the session cookie (a sign-in, a sign-out, a
    * deletion), which always has the last word.
    */
-  app.use("*", async (c, next) => {
-    await next();
-    const raw = readCookie(c.req.header("cookie"), SESSION_COOKIE);
-    if (!raw || c.req.path.startsWith("/ics/") || c.req.path.startsWith("/media/")) return;
-    if ((c.res.headers.get("set-cookie") ?? "").includes(`${SESSION_COOKIE}=`)) return;
+  app.use('*', async (c, next) => {
+    await next()
+    const raw = readCookie(c.req.header('cookie'), SESSION_COOKIE)
+    if (!raw || c.req.path.startsWith('/ics/') || c.req.path.startsWith('/media/')) return
+    if ((c.res.headers.get('set-cookie') ?? '').includes(`${SESSION_COOKIE}=`)) return
     // A response any cache may keep (the public campaign directory) must never
     // carry somebody's session to the next caller.
-    if (/\bpublic\b/.test(c.res.headers.get("cache-control") ?? "")) return;
-    const claim = await readSessionClaim(c.env, raw, new Date());
-    if (!claim) return;
-    const fresh = await renewing(c.env, claim, new Date());
-    if (!fresh) return;
+    if (/\bpublic\b/.test(c.res.headers.get('cache-control') ?? '')) return
+    const claim = await readSessionClaim(c.env, raw, new Date())
+    if (!claim) return
+    const fresh = await renewing(c.env, claim, new Date())
+    if (!fresh) return
     // Only a session that still stands is renewed: a renewal must never revive
     // one that a deletion or a revoked Discord grant has ended.
-    if (!(await sessionFrom(c.env, c.req.header("cookie"), new Date()))) return;
+    if (!(await sessionFrom(c.env, c.req.header('cookie'), new Date()))) return
     // Asset responses come straight from ASSETS.fetch, whose headers are
     // immutable; a copy takes the cookie.
-    c.res = new Response(c.res.body, c.res);
-    c.res.headers.append("set-cookie", sessionCookie(fresh));
-  });
+    c.res = new Response(c.res.body, c.res)
+    c.res.headers.append('set-cookie', sessionCookie(fresh))
+  })
 
-  app.get("/healthz", (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
+  app.get('/healthz', c => c.json({ ok: true, environment: c.env.ENVIRONMENT }))
 
   // Uploaded media from the MEDIA bucket (a hero, a cover, a sound): the URLs
   // src/cms/content.ts's mediaUrl makes. An upload gets a fresh key, so a copy
   // never changes, and browsers may keep it.
   /** A game's app icon, cut square from its art (src/http/game-apps.ts). */
-  app.get("/media/:key/app-icon/:size", (c) => squareIcon(c.env, c.req.raw, c.req.param("key"), c.req.param("size")));
+  app.get('/media/:key/app-icon/:size', c =>
+    squareIcon(c.env, c.req.raw, c.req.param('key'), c.req.param('size'))
+  )
   // The path before the Kith table was drawn on: apps installed then still ask for it.
-  app.get("/media/:key/icon/:size", (c) => squareIcon(c.env, c.req.raw, c.req.param("key"), c.req.param("size")));
+  app.get('/media/:key/icon/:size', c =>
+    squareIcon(c.env, c.req.raw, c.req.param('key'), c.req.param('size'))
+  )
   /** A game's link preview image, cut to 1200x630 from its art (src/http/social-card.ts). */
-  app.get("/media/:key/card", (c) => cardImage(c.env, c.req.raw, c.req.param("key")));
+  app.get('/media/:key/card', c => cardImage(c.env, c.req.raw, c.req.param('key')))
 
   /** Each game is its own installable app: its manifest, and its pages loaded with it linked. */
-  app.route("/games", gameAppRoutes());
+  app.route('/games', gameAppRoutes())
 
-  app.get("/media/:key", async (c) => {
-    const file = await media(c.env, c.req.param("key"), c.req.raw);
-    if (!file) return c.text("Not found", 404);
-    const out = new Response(file.body, file);
-    out.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    out.headers.delete("Set-Cookie");
-    return out;
-  });
+  app.get('/media/:key', async c => {
+    const file = await media(c.env, c.req.param('key'), c.req.raw)
+    if (!file) return c.text('Not found', 404)
+    const out = new Response(file.body, file)
+    out.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+    out.headers.delete('Set-Cookie')
+    return out
+  })
 
   /**
    * Discord interactions. Signature first, always — Discord probes this
    * endpoint with a bad signature and requires a 401 before it will accept
    * the URL, which is why the Worker has to be deployed before cutover.
    */
-  app.post("/interactions", async (c) => {
-    const body = await c.req.text();
+  app.post('/interactions', async c => {
+    const body = await c.req.text()
     const valid = await verifyDiscordRequest(
       c.env.DISCORD_PUBLIC_KEY,
-      c.req.header("x-signature-ed25519") ?? null,
-      c.req.header("x-signature-timestamp") ?? null,
-      body,
-    );
-    if (!valid) return c.text("invalid request signature", 401);
+      c.req.header('x-signature-ed25519') ?? null,
+      c.req.header('x-signature-timestamp') ?? null,
+      body
+    )
+    if (!valid) return c.text('invalid request signature', 401)
 
-    const interaction = JSON.parse(body) as Interaction;
+    const interaction = JSON.parse(body) as Interaction
     const response = await handleInteraction(interaction, c.env, {
-      origin: new URL(c.req.url).origin,
-    });
+      origin: new URL(c.req.url).origin
+    })
     // Where they were seen, so their dashboard knows which servers to ask about roles (src/circles/visits.ts).
-    const seen = noteVisit(c.env, actorOf(interaction)?.id, interaction.guild_id, new Date()).catch((error: unknown) =>
-      console.warn("noteVisit failed", error),
-    );
-    const execution = executionOf(c);
-    if (execution) execution.waitUntil(seen);
-    else await seen;
-    return c.json(response);
-  });
+    const seen = noteVisit(c.env, actorOf(interaction)?.id, interaction.guild_id, new Date()).catch(
+      (error: unknown) => console.warn('noteVisit failed', error)
+    )
+    const execution = executionOf(c)
+    if (execution) execution.waitUntil(seen)
+    else await seen
+    return c.json(response)
+  })
 
   /**
    * The ICS feeds. **Registered above the console's session middleware on
@@ -168,8 +173,8 @@ export function createApp() {
    *
    * Nothing on this path writes anything, and nothing on it logs the token.
    */
-  app.get("/ics/:feedToken/all.ics", (c) => ics(c, c.req.param("feedToken")));
-  app.get("/ics/:feedToken/campaign/:file", (c) => {
+  app.get('/ics/:feedToken/all.ics', c => ics(c, c.req.param('feedToken')))
+  app.get('/ics/:feedToken/campaign/:file', c => {
     /**
      * The extension is stripped here rather than written into the pattern.
      *
@@ -179,28 +184,32 @@ export function createApp() {
      * bug; it never mattered, because it answered 501 without reading the
      * parameter.
      */
-    const file = c.req.param("file");
-    if (!file.endsWith(".ics")) return c.body(null, 404);
-    return ics(c, c.req.param("feedToken"), file.slice(0, -".ics".length));
-  });
+    const file = c.req.param('file')
+    if (!file.endsWith('.ics')) return c.body(null, 404)
+    return ics(c, c.req.param('feedToken'), file.slice(0, -'.ics'.length))
+  })
   /** Kept so calendars subscribed to a board game's days stay valid: see retiredGameFeedFor. */
-  app.get("/ics/:feedToken/game/:file", async (c) => {
-    const file = c.req.param("file");
-    if (!file.endsWith(".ics")) return c.body(null, 404);
-    const feed = await retiredGameFeedFor(c.env, c.req.param("feedToken"), file.slice(0, -".ics".length));
-    if (!feed) return c.body(null, 404);
-    const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
-    return c.text(body, 200, headers);
-  });
+  app.get('/ics/:feedToken/game/:file', async c => {
+    const file = c.req.param('file')
+    if (!file.endsWith('.ics')) return c.body(null, 404)
+    const feed = await retiredGameFeedFor(
+      c.env,
+      c.req.param('feedToken'),
+      file.slice(0, -'.ics'.length)
+    )
+    if (!feed) return c.body(null, 404)
+    const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000))
+    return c.text(body, 200, headers)
+  })
   /** A public table's own calendar, for anybody: no token, so it may be cached anywhere (`tableFeedFor`). */
-  app.get("/ics/table/:file", async (c) => {
-    const file = c.req.param("file");
-    if (!file.endsWith(".ics")) return c.body(null, 404);
-    const feed = await tableFeedFor(c.env, file.slice(0, -".ics".length));
-    if (!feed) return c.body(null, 404);
-    const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
-    return c.text(body, 200, { ...headers, "cache-control": "public, max-age=900" });
-  });
+  app.get('/ics/table/:file', async c => {
+    const file = c.req.param('file')
+    if (!file.endsWith('.ics')) return c.body(null, 404)
+    const feed = await tableFeedFor(c.env, file.slice(0, -'.ics'.length))
+    if (!feed) return c.body(null, 404)
+    const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000))
+    return c.text(body, 200, { ...headers, 'cache-control': 'public, max-age=900' })
+  })
   /**
    * Console login, Discord OAuth, `identify` scope and nothing else.
    *
@@ -209,64 +218,78 @@ export function createApp() {
    * hand somebody a callback URL carrying their own code and have the victim's
    * browser log in as them.
    */
-  app.get("/console/login", async (c) => {
+  app.get('/console/login', async c => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
     // what the callback checks before a code is worth anything.
-    const state = mintState();
-    c.header("set-cookie", stateCookie(state));
+    const state = mintState()
+    c.header('set-cookie', stateCookie(state))
     // The site passes the page it was on; the slash command's link passes
     // nothing and lands on the inbox (the old console address redirects there).
-    const next = safeNext(c.req.query("next"));
-    c.header("set-cookie", next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true });
-    await track(c.env, "signin.start", {
-      persist: false, detail: next?.includes("signup=") ? "from a signup button" : next ? "from the site" : "from /console" });
-    return c.redirect(authorizeUrl(c.env, new URL(c.req.url).origin, state), 302);
-  });
+    const next = safeNext(c.req.query('next'))
+    c.header('set-cookie', next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true })
+    await track(c.env, 'signin.start', {
+      persist: false,
+      detail: next?.includes('signup=')
+        ? 'from a signup button'
+        : next
+          ? 'from the site'
+          : 'from /console'
+    })
+    return c.redirect(authorizeUrl(c.env, new URL(c.req.url).origin, state), 302)
+  })
 
   /**
    * Sign in from Discord. `/console` replies, to that person only, with a link
    * carrying a ten-minute token Kith signed for the id Discord told it clicked.
    * Nobody logs in to anything: Discord already knows who they are.
    */
-  app.get("/console/login/discord", async (c) => {
-    const token = c.req.query("t");
-    const userId = await readLoginToken(c.env, token, new Date());
-    if (!userId || !token) return c.html(loginLinkPage(undefined), 400);
-    const who = await getUser(c.env, userId);
+  app.get('/console/login/discord', async c => {
+    const token = c.req.query('t')
+    const userId = await readLoginToken(c.env, token, new Date())
+    if (!userId || !token) return c.html(loginLinkPage(undefined), 400)
+    const who = await getUser(c.env, userId)
     return c.html(
-      loginLinkPage({ token, name: who?.globalName ?? who?.username ?? "you", next: safeNext(c.req.query("next")) }),
-    );
-  });
+      loginLinkPage({
+        token,
+        name: who?.globalName ?? who?.username ?? 'you',
+        next: safeNext(c.req.query('next'))
+      })
+    )
+  })
 
-  app.post("/console/login/discord", async (c) => {
+  app.post('/console/login/discord', async c => {
     // Only from Kith's own page: another site posting a token of its choosing
     // here would sign the visitor in as somebody else.
-    if (c.req.header("origin") !== new URL(c.req.url).origin) return c.text("Forbidden", 403);
-    const form = await c.req.parseBody();
-    const userId = await readLoginToken(c.env, typeof form.t === "string" ? form.t : undefined, new Date());
-    if (!userId) return c.html(loginLinkPage(undefined), 400);
-    c.header("set-cookie", sessionCookie(await issueSession(c.env, userId, new Date(), "discord")));
-    await track(c.env, "signin.done", { userId, detail: "/console link" });
-    const who = await getUser(c.env, userId);
+    if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
+    const form = await c.req.parseBody()
+    const userId = await readLoginToken(
+      c.env,
+      typeof form.t === 'string' ? form.t : undefined,
+      new Date()
+    )
+    if (!userId) return c.html(loginLinkPage(undefined), 400)
+    c.header('set-cookie', sessionCookie(await issueSession(c.env, userId, new Date(), 'discord')))
+    await track(c.env, 'signin.done', { userId, detail: '/console link' })
+    const who = await getUser(c.env, userId)
     if (who?.username) {
       try {
         await confirmClaimsFor(c.env, {
           id: userId,
           username: who.username,
           global_name: who.globalName,
-          avatar: who.avatar,
-        });
+          avatar: who.avatar
+        })
       } catch (error) {
-        console.warn("sign-in: could not confirm interest claims", userId, error);
+        console.warn('sign-in: could not confirm interest claims', userId, error)
       }
     }
-    return c.redirect(safeNext(typeof form.next === "string" ? form.next : undefined) ?? "/", 303);
-  });
+    return c.redirect(safeNext(typeof form.next === 'string' ? form.next : undefined) ?? '/', 303)
+  })
 
-  app.get("/console/callback", async (c) => {
-    const code = c.req.query("code");
-    const returned = c.req.query("state");
-    const expected = readCookie(c.req.header("cookie"), STATE_COOKIE);
+  app.get('/console/callback', async c => {
+    const code = c.req.query('code')
+    const returned = c.req.query('state')
+    const expected = readCookie(c.req.header('cookie'), STATE_COOKIE)
 
     // The state check comes first, before the code is worth anything. One
     // response for every way this can fail: saying which half was wrong tells
@@ -274,47 +297,56 @@ export function createApp() {
     // Pressed Cancel on Discord's page (or Discord refused): back to the page
     // they came from, which offers another way in. Only for this browser's own
     // state, so nobody can bounce somebody else around with a crafted link.
-    if (!code && returned && expected && returned === expected && c.req.query("error")) {
-      await track(c.env, "signin.cancelled", { detail: c.req.query("error") ?? null });
-      const next = nextFromCookie(readCookie(c.req.header("cookie"), NEXT_COOKIE)) ?? "/";
-      c.header("set-cookie", clear(STATE_COOKIE));
-      c.header("set-cookie", clear(NEXT_COOKIE), { append: true });
-      return c.redirect(withQuery(next, "signin", "cancelled"), 302);
+    if (!code && returned && expected && returned === expected && c.req.query('error')) {
+      await track(c.env, 'signin.cancelled', { detail: c.req.query('error') ?? null })
+      const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE)) ?? '/'
+      c.header('set-cookie', clear(STATE_COOKIE))
+      c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+      return c.redirect(withQuery(next, 'signin', 'cancelled'), 302)
     }
 
     if (!code || !returned || !expected || returned !== expected) {
-      c.header("set-cookie", clear(STATE_COOKIE));
-      return c.html(errorPage("That sign-in didn't check out", "It may have taken too long. Try signing in again."), 400);
+      c.header('set-cookie', clear(STATE_COOKIE))
+      return c.html(
+        errorPage(
+          "That sign-in didn't check out",
+          'It may have taken too long. Try signing in again.'
+        ),
+        400
+      )
     }
 
-    const origin = new URL(c.req.url).origin;
+    const origin = new URL(c.req.url).origin
     try {
-      const pair = await exchangeCode(c.env, origin, code);
-      const user = await identify(pair.accessToken);
-      await storeTokens(c.env, user, pair);
-      await track(c.env, "signin.done", { userId: user.id, detail: "discord" });
+      const pair = await exchangeCode(c.env, origin, code)
+      const user = await identify(pair.accessToken)
+      await storeTokens(c.env, user, pair)
+      await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
       // Names they left while signed out (an Interested by typed username)
       // are theirs now. Never in the way of the sign-in itself.
       try {
-        await confirmClaimsFor(c.env, user);
+        await confirmClaimsFor(c.env, user)
       } catch (error) {
-        console.warn("sign-in: could not confirm interest claims", user.id, error);
+        console.warn('sign-in: could not confirm interest claims', user.id, error)
       }
 
-      c.header("set-cookie", clear(STATE_COOKIE));
-      c.header("set-cookie", sessionCookie(await issueSession(c.env, user.id, new Date())), {
-        append: true,
-      });
-      const next = nextFromCookie(readCookie(c.req.header("cookie"), NEXT_COOKIE));
-      c.header("set-cookie", clear(NEXT_COOKIE), { append: true });
-      return c.redirect(next ?? "/inbox", 302);
+      c.header('set-cookie', clear(STATE_COOKIE))
+      c.header('set-cookie', sessionCookie(await issueSession(c.env, user.id, new Date())), {
+        append: true
+      })
+      const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
+      c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+      return c.redirect(next ?? '/inbox', 302)
     } catch (error) {
-      console.error("console login failed", error);
-      await track(c.env, "signin.failed", { detail: String(error).slice(0, 200) });
-      c.header("set-cookie", clear(STATE_COOKIE));
-      return c.html(errorPage("Discord didn't finish that sign-in", "Try signing in again in a moment."), 502);
+      console.error('console login failed', error)
+      await track(c.env, 'signin.failed', { detail: String(error).slice(0, 200) })
+      c.header('set-cookie', clear(STATE_COOKIE))
+      return c.html(
+        errorPage("Discord didn't finish that sign-in", 'Try signing in again in a moment.'),
+        502
+      )
     }
-  });
+  })
 
   /**
    * Kith's API (`src/api/v1`), the site's included. It answers everybody, for
@@ -322,24 +354,26 @@ export function createApp() {
    * may do is `canAct`, asked by every route that writes. There is no separate
    * organiser gate any more.
    */
-  app.route("/api/v1", v1Routes());
-  app.all("/api/v1", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
+  app.route('/api/v1', v1Routes())
+  app.all('/api/v1', c => c.json({ error: { code: 'not_found', message: 'No such route.' } }, 404))
   /**
    * The one address left of the old `/api/hub`: alxjrvs.com's Campaigns section
    * still reads the public list here. The same answer as `/api/v1/directory/campaigns`;
    * it goes once alxjrvs.com reads that instead.
    */
-  app.get(LEGACY_DIRECTORY, async (c) => c.json(await directory(c.env, new URL(c.req.url).origin), 200, DIRECTORY_HEADERS));
+  app.get(LEGACY_DIRECTORY, async c =>
+    c.json(await directory(c.env, new URL(c.req.url).origin), 200, DIRECTORY_HEADERS)
+  )
 
   /**
    * The organiser console is retired (phase 11): the dashboard does what it
    * did, under `/api/v1`, and its old pages land on the inbox. Nothing else
    * answers under `/api` now but `/api/v1` and the directory above.
    */
-  app.get("/console", (c) => c.redirect("/inbox", 302));
-  app.get("/console/", (c) => c.redirect("/inbox", 302));
-  app.get("/console/index.html", (c) => c.redirect("/inbox", 302));
-  app.all("/api/*", (c) => c.json({ error: { code: "not_found", message: "No such route." } }, 404));
+  app.get('/console', c => c.redirect('/inbox', 302))
+  app.get('/console/', c => c.redirect('/inbox', 302))
+  app.get('/console/index.html', c => c.redirect('/inbox', 302))
+  app.all('/api/*', c => c.json({ error: { code: 'not_found', message: 'No such route.' } }, 404))
 
   /** Logging out is forgetting the cookie. The token pair is dropped with it. */
   /**
@@ -359,16 +393,17 @@ export function createApp() {
    * and every phase that adds a user-keyed table adds its own delete and its own
    * count there. Phase 6 adds none.
    */
-  app.post("/console/me/delete", async (c) => {
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
+  app.post('/console/me/delete', async c => {
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
+    if (!session)
+      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
 
-    const receipt = await deleteUserData(c.env, session.userId);
+    const receipt = await deleteUserData(c.env, session.userId)
     // The cookie goes with the row it authenticated. Leaving it set would mean a
     // console that greets somebody it no longer holds anything about.
-    c.header("set-cookie", clear(SESSION_COOKIE));
-    return c.json({ receipt, said: describeReceipt(receipt) });
-  });
+    c.header('set-cookie', clear(SESSION_COOKIE))
+    return c.json({ receipt, said: describeReceipt(receipt) })
+  })
 
   /**
    * The holder's own feed URLs, and the rotate.
@@ -378,30 +413,32 @@ export function createApp() {
    * panel that took an id would be a panel that shows somebody else's
    * credentials.
    */
-  app.get("/console/me/feeds", async (c) => {
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
+  app.get('/console/me/feeds', async c => {
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
+    if (!session)
+      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
 
     // The request's own origin, so a copied URL works on the environment it was
     // copied from. A hardcoded host is wrong everywhere but one place, and the
     // person copying it has no way to tell.
-    const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin);
-    return panel ? c.json(panel) : c.json({ error: "Kith does not know you yet." }, 404);
-  });
+    const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin)
+    return panel ? c.json(panel) : c.json({ error: 'Kith does not know you yet.' }, 404)
+  })
 
-  app.post("/console/me/feeds/rotate", async (c) => {
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    if (!session) return c.json({ error: "Not signed in. Sign in with Discord on the front page." }, 401);
+  app.post('/console/me/feeds/rotate', async c => {
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
+    if (!session)
+      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
 
-    const rotated = await rotateFeedToken(c.env, session.userId);
-    if (!rotated) return c.json({ error: "Kith does not know you yet." }, 404);
+    const rotated = await rotateFeedToken(c.env, session.userId)
+    if (!rotated) return c.json({ error: 'Kith does not know you yet.' }, 404)
 
     // The panel is re-read rather than the new token returned on its own: what
     // somebody needs is the URLs, and handing back a bare credential invites it
     // into a paste buffer that outlives the tab.
-    const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin);
-    return c.json(panel);
-  });
+    const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin)
+    return c.json(panel)
+  })
 
   /**
    * Back from adding Kith's bot to a server (open sign-up, phase 14,
@@ -409,35 +446,37 @@ export function createApp() {
    * asked, and must be theirs; the server is learned only by exchanging the
    * code. Every outcome lands on the circle's Settings, saying how it went.
    */
-  app.get("/console/connect/callback", async (c) => {
-    const session = await sessionFrom(c.env, c.req.header("cookie"), new Date());
-    const asked = await readConnectState(c.env, c.req.query("state"), new Date());
-    if (!session || !asked || asked.userId !== session.userId) return c.redirect("/circles?connect=expired", 302);
-    const back = (outcome: string) => c.redirect(`/circles/${encodeURIComponent(asked.circleId)}/settings?connect=${outcome}`, 302);
-    const code = c.req.query("code");
+  app.get('/console/connect/callback', async c => {
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
+    const asked = await readConnectState(c.env, c.req.query('state'), new Date())
+    if (!session || !asked || asked.userId !== session.userId)
+      return c.redirect('/circles?connect=expired', 302)
+    const back = (outcome: string) =>
+      c.redirect(`/circles/${encodeURIComponent(asked.circleId)}/settings?connect=${outcome}`, 302)
+    const code = c.req.query('code')
     // Cancel on Discord's page comes back with an error and no code.
-    if (!code) return back("cancelled");
-    if (!(await circleToRun(c.env, asked.circleId, session.userId))) return c.redirect("/circles?connect=expired", 302);
-    const server = await serverOfCode(c.env, new URL(c.req.url).origin, code);
-    if (!server) return back("failed");
-    return back(await connectServer(c.env, asked.circleId, server.id, session.userId));
-  });
+    if (!code) return back('cancelled')
+    if (!(await circleToRun(c.env, asked.circleId, session.userId)))
+      return c.redirect('/circles?connect=expired', 302)
+    const server = await serverOfCode(c.env, new URL(c.req.url).origin, code)
+    if (!server) return back('failed')
+    return back(await connectServer(c.env, asked.circleId, server.id, session.userId))
+  })
 
-  app.post("/console/logout", (c) => {
-    c.header("set-cookie", clear(SESSION_COOKIE));
-    return c.redirect("/", 302);
-  });
+  app.post('/console/logout', c => {
+    c.header('set-cookie', clear(SESSION_COOKIE))
+    return c.redirect('/', 302)
+  })
 
   /**
    * Any other old console address (a bookmark, a deep link, its old script)
    * lands on the inbox rather than a 404. Registered after every `/console`
    * route that still answers, so it shadows none of them.
    */
-  app.get("/console/*", (c) => c.redirect("/inbox", 302));
+  app.get('/console/*', c => c.redirect('/inbox', 302))
 
   // Per-campaign ICS feeds. Calendar clients cannot do OAuth, so the token in
   // the path is the only credential — it must be unguessable.
-
 
   /**
    * Discord's terms require a stated privacy policy and a delete-my-data path.
@@ -446,10 +485,15 @@ export function createApp() {
    * Discord is the only identity Kith has — an unauthenticated HTTP DELETE
    * would be a way to erase someone else's data.
    */
-  app.get("/privacy", (c) => c.env.ASSETS.fetch(new Request(new URL("/privacy.html", c.req.url), c.req.raw)));
-  app.delete("/me", (c) =>
-    c.json({ error: "Choose “Delete my data” on your Account page, or run /console in Discord." }, 405),
-  );
+  app.get('/privacy', c =>
+    c.env.ASSETS.fetch(new Request(new URL('/privacy.html', c.req.url), c.req.raw))
+  )
+  app.delete('/me', c =>
+    c.json(
+      { error: 'Choose “Delete my data” on your Account page, or run /console in Discord.' },
+      405
+    )
+  )
 
   /**
    * Google's push. **Above the asset fallback**, or it would be a 404 served
@@ -468,28 +512,28 @@ export function createApp() {
    * cannot become a flood of API calls — the insert collapses by minute, so a
    * single drag in Google, which produces a burst, becomes one sync.
    */
-  app.post("/google/notifications", async (c) => {
-    const channelId = c.req.header("x-goog-channel-id");
-    const token = c.req.header("x-goog-channel-token");
-    const watch = await storedWatch(c.env);
+  app.post('/google/notifications', async c => {
+    const channelId = c.req.header('x-goog-channel-id')
+    const token = c.req.header('x-goog-channel-token')
+    const watch = await storedWatch(c.env)
 
     if (!watch || !channelId || channelId !== watch.channelId || token !== watch.token) {
-      return c.body(null, 404);
+      return c.body(null, 404)
     }
 
     // The handshake Google sends when a channel opens. Acked and ignored: there
     // is nothing to sync yet, and syncing on it would list the whole calendar
     // every time a channel is renewed.
-    if (c.req.header("x-goog-resource-state") === "sync") return c.body(null, 200);
+    if (c.req.header('x-goog-resource-state') === 'sync') return c.body(null, 200)
 
-    await armSync(c.env);
-    return c.body(null, 200);
-  });
+    await armSync(c.env)
+    return c.body(null, 200)
+  })
 
   // Console SPA and anything else static.
-  app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+  app.all('*', c => c.env.ASSETS.fetch(c.req.raw))
 
-  return app;
+  return app
 }
 
 /**
@@ -500,17 +544,16 @@ export function createApp() {
  */
 async function ics(
   c: {
-    env: Env;
-    body: (body: null, status: 404) => Response;
-    text: (text: string, status: 200, headers: Record<string, string>) => Response;
+    env: Env
+    body: (body: null, status: 404) => Response
+    text: (text: string, status: 200, headers: Record<string, string>) => Response
   },
   feedToken: string,
-  campaignId?: string,
+  campaignId?: string
 ): Promise<Response> {
-  const feed = await feedFor(c.env, feedToken, campaignId);
-  if (!feed) return c.body(null, 404);
+  const feed = await feedFor(c.env, feedToken, campaignId)
+  if (!feed) return c.body(null, 404)
 
-  const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000));
-  return c.text(body, 200, headers);
+  const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000))
+  return c.text(body, 200, headers)
 }
-

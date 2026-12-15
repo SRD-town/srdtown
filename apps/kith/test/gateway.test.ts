@@ -1,13 +1,13 @@
-import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { db, schema } from "../src/db/index.ts";
-import { SETTING_KEYS, setSetting } from "../src/db/settings.ts";
-import { forgetOrganisers } from "../src/hub/organiser-seen.ts";
-import { FIRST_CIRCLE_ID } from "../src/circles/index.ts";
-import { KITH_VIEWER_HEADER } from "../../../packages/client/src/index.ts";
-import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from "../src/gateway/index.ts";
-import { KithGateway } from "../src/index.ts";
-import { resetSettings } from "./reset-settings.ts";
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db, schema } from '../src/db/index.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
+import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gateway/index.ts'
+import { KithGateway } from '../src/index.ts'
+import { resetSettings } from './reset-settings.ts'
 
 /**
  * KithGateway, the sister sites' door. What matters: it answers the same
@@ -15,200 +15,270 @@ import { resetSettings } from "./reset-settings.ts";
  * site Kith knows gets in; and it takes a player's own answers but never
  * running a table.
  */
-const realFetch = globalThis.fetch;
-const ROWAN = "300000000000000003";
-const ADA = "300000000000000001";
-const STRANGER = "300000000000000009";
-const later = Math.floor(Date.now() / 1000) + 7 * 86_400;
+const realFetch = globalThis.fetch
+const ROWAN = '300000000000000003'
+const ADA = '300000000000000001'
+const STRANGER = '300000000000000009'
+const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
-const gwEnv = () => ({ ...env, DISCORD_BOT_TOKEN: "bot-token", PUBLIC_ORIGIN: "https://kith.town" });
+const gwEnv = () => ({ ...env, DISCORD_BOT_TOKEN: 'bot-token', PUBLIC_ORIGIN: 'https://kith.town' })
 
 async function call(path: string, init: RequestInit & { viewer?: string; props?: unknown } = {}) {
-  const props = "props" in init ? init.props : { site: "salvageunion" };
-  const headers = new Headers(init.headers);
-  if (init.viewer) headers.set(VIEWER_HEADER, init.viewer);
-  if (init.body) headers.set("content-type", "application/json");
-  const ctx = createExecutionContext();
-  const res = await gatewayFetch(new Request(`https://kith/v1${path}`, { ...init, headers }), gwEnv(), ctx, props);
-  await waitOnExecutionContext(ctx);
-  return res;
+  const props = 'props' in init ? init.props : { site: 'salvageunion' }
+  const headers = new Headers(init.headers)
+  if (init.viewer) headers.set(VIEWER_HEADER, init.viewer)
+  if (init.body) headers.set('content-type', 'application/json')
+  const ctx = createExecutionContext()
+  const res = await gatewayFetch(
+    new Request(`https://kith/v1${path}`, { ...init, headers }),
+    gwEnv(),
+    ctx,
+    props
+  )
+  await waitOnExecutionContext(ctx)
+  return res
 }
 
 async function wipe() {
-  for (const table of ["attendance", "sessions", "signups", "campaign_members", "campaigns", "users"]) {
-    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  for (const table of [
+    'attendance',
+    'sessions',
+    'signups',
+    'campaign_members',
+    'campaigns',
+    'users'
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await resetSettings();
+  await resetSettings()
 }
 
 beforeEach(async () => {
-  forgetOrganisers();
+  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] });
-    return new Response("unexpected", { status: 500 });
-  }) as typeof fetch;
-  await wipe();
-  await setSetting(env, SETTING_KEYS.guildId, "g1", FIRST_CIRCLE_ID);
-  await db(env).insert(schema.users).values([
-    { discordId: ADA, username: "ada", globalName: "Ada", feedToken: "t-ada" },
-    { discordId: ROWAN, username: "rowan", globalName: "Rowan", feedToken: "t-rowan" },
-  ]);
-  await db(env).insert(schema.campaigns).values([
-    { id: "umbra", name: "Umbra", kind: "run", state: "RUNNING", visibility: "public", circleId: FIRST_CIRCLE_ID },
-    { id: "quiet", name: "Quiet", kind: "run", state: "RUNNING", visibility: "members", circleId: FIRST_CIRCLE_ID },
-  ]);
-  await db(env).insert(schema.campaignMembers).values([
-    { campaignId: "umbra", userId: ADA, role: "gm" },
-    { campaignId: "umbra", userId: ROWAN, role: "player", characterName: "Wren" },
-    { campaignId: "quiet", userId: ROWAN, role: "player" },
-  ]);
-  await db(env).insert(schema.sessions).values([
-    { id: "u-next", kind: "campaign_session", campaignId: "umbra", startsAt: later, endsAt: later + 3600 },
-  ]);
-});
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] })
+    return new Response('unexpected', { status: 500 })
+  }) as typeof fetch
+  await wipe()
+  await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+  await db(env)
+    .insert(schema.users)
+    .values([
+      { discordId: ADA, username: 'ada', globalName: 'Ada', feedToken: 't-ada' },
+      { discordId: ROWAN, username: 'rowan', globalName: 'Rowan', feedToken: 't-rowan' }
+    ])
+  await db(env)
+    .insert(schema.campaigns)
+    .values([
+      {
+        id: 'umbra',
+        name: 'Umbra',
+        kind: 'run',
+        state: 'RUNNING',
+        visibility: 'public',
+        circleId: FIRST_CIRCLE_ID
+      },
+      {
+        id: 'quiet',
+        name: 'Quiet',
+        kind: 'run',
+        state: 'RUNNING',
+        visibility: 'members',
+        circleId: FIRST_CIRCLE_ID
+      }
+    ])
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: 'umbra', userId: ADA, role: 'gm' },
+      { campaignId: 'umbra', userId: ROWAN, role: 'player', characterName: 'Wren' },
+      { campaignId: 'quiet', userId: ROWAN, role: 'player' }
+    ])
+  await db(env)
+    .insert(schema.sessions)
+    .values([
+      {
+        id: 'u-next',
+        kind: 'campaign_session',
+        campaignId: 'umbra',
+        startsAt: later,
+        endsAt: later + 3600
+      }
+    ])
+})
 
 afterEach(async () => {
-  globalThis.fetch = realFetch;
-  await wipe();
-});
+  globalThis.fetch = realFetch
+  await wipe()
+})
 
-describe("who may come through", () => {
-  it("lets in only a site Kith knows", async () => {
-    expect(siteOf({ site: "salvageunion" })).toBe("salvageunion");
-    expect(siteOf({ site: "duality-town" })).toBe("duality-town");
-    for (const props of [undefined, {}, { site: "elsewhere" }, { site: 7 }]) {
-      const res = await call("/campaigns/umbra", { props });
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: { code: "forbidden", message: expect.any(String) } });
+describe('who may come through', () => {
+  it('lets in only a site Kith knows', async () => {
+    expect(siteOf({ site: 'salvageunion' })).toBe('salvageunion')
+    expect(siteOf({ site: 'duality-town' })).toBe('duality-town')
+    for (const props of [undefined, {}, { site: 'elsewhere' }, { site: 7 }]) {
+      const res = await call('/campaigns/umbra', { props })
+      expect(res.status).toBe(403)
+      expect(await res.json()).toEqual({
+        error: { code: 'forbidden', message: expect.any(String) }
+      })
     }
-  });
+  })
 
-  it("answers only under /v1", async () => {
-    const ctx = createExecutionContext();
-    const res = await gatewayFetch(new Request("https://kith/api/v1/campaigns/umbra"), gwEnv(), ctx, { site: "salvageunion" });
-    expect(res.status).toBe(404);
+  it('answers only under /v1', async () => {
+    const ctx = createExecutionContext()
+    const res = await gatewayFetch(
+      new Request('https://kith/api/v1/campaigns/umbra'),
+      gwEnv(),
+      ctx,
+      { site: 'salvageunion' }
+    )
+    expect(res.status).toBe(404)
     // Under /v1, only what a player reads gets through: anything else is refused before routing.
-    expect((await call("/no-such-route")).status).toBe(403);
-  });
+    expect((await call('/no-such-route')).status).toBe(403)
+  })
 
-  it("takes the viewer as a Discord id only", async () => {
-    const res = await call("/me", { viewer: "ada" });
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: { code: "invalid", message: expect.any(String) } });
-  });
+  it('takes the viewer as a Discord id only', async () => {
+    const res = await call('/me', { viewer: 'ada' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: { code: 'invalid', message: expect.any(String) } })
+  })
 
   it("is the Worker's KithGateway entrypoint", () => {
-    expect(typeof KithGateway).toBe("function");
-    expect(typeof KithGateway.prototype.fetch).toBe("function");
-  });
-});
+    expect(typeof KithGateway).toBe('function')
+    expect(typeof KithGateway.prototype.fetch).toBe('function')
+  })
+})
 
-describe("reads, as the person the site names", () => {
-  it("answers who they are", async () => {
-    const res = await call("/me", { viewer: ROWAN });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ user: { id: ROWAN, name: "Rowan" } });
-    expect((await call("/me")).status).toBe(401);
-    expect((await call("/me", { viewer: STRANGER })).status).toBe(401);
-  });
+describe('reads, as the person the site names', () => {
+  it('answers who they are', async () => {
+    const res = await call('/me', { viewer: ROWAN })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ user: { id: ROWAN, name: 'Rowan' } })
+    expect((await call('/me')).status).toBe(401)
+    expect((await call('/me', { viewer: STRANGER })).status).toBe(401)
+  })
 
-  it("keeps a members-only table to its members, as on kith.town", async () => {
-    expect((await call("/campaigns/umbra")).status).toBe(200);
-    expect((await call("/campaigns/quiet")).status).toBe(404);
-    expect((await call("/campaigns/quiet", { viewer: ADA })).status).toBe(404);
-    expect((await call("/campaigns/quiet", { viewer: ROWAN })).status).toBe(200);
-  });
+  it('keeps a members-only table to its members, as on kith.town', async () => {
+    expect((await call('/campaigns/umbra')).status).toBe(200)
+    expect((await call('/campaigns/quiet')).status).toBe(404)
+    expect((await call('/campaigns/quiet', { viewer: ADA })).status).toBe(404)
+    expect((await call('/campaigns/quiet', { viewer: ROWAN })).status).toBe(200)
+  })
 
-  it("links to kith.town, not to the binding", async () => {
-    const res = await call("/campaigns/umbra", { viewer: ROWAN });
-    expect(JSON.stringify(await res.json())).not.toContain("https://kith/");
-  });
-});
+  it('links to kith.town, not to the binding', async () => {
+    const res = await call('/campaigns/umbra', { viewer: ROWAN })
+    expect(JSON.stringify(await res.json())).not.toContain('https://kith/')
+  })
+})
 
-describe("writes", () => {
+describe('writes', () => {
   it("takes a player's answer, through the same lock as the buttons", async () => {
-    const res = await call("/sessions/u-next/rsvp", { method: "PUT", viewer: ROWAN, body: JSON.stringify({ intent: "out" }) });
-    expect(res.status).toBe(200);
-    const row = await env.DB.prepare(`SELECT intent FROM attendance WHERE session_id = 'u-next' AND user_id = '${ROWAN}'`).first<{ intent: string }>();
-    expect(row?.intent).toBe("out");
-  });
-
-  it("refuses an answer for somebody not at the table, or nobody", async () => {
-    expect((await call("/sessions/u-next/rsvp", { method: "PUT", viewer: STRANGER, body: JSON.stringify({ intent: "in" }) })).status).toBe(401);
-    expect((await call("/sessions/u-next/rsvp", { method: "PUT", body: JSON.stringify({ intent: "in" }) })).status).toBe(401);
-  });
-
-  it("still wants JSON, though no origin is asked", async () => {
-    const res = await call("/sessions/u-next/rsvp", {
-      method: "PUT",
+    const res = await call('/sessions/u-next/rsvp', {
+      method: 'PUT',
       viewer: ROWAN,
-      headers: { origin: "https://salvageunion.io" },
-      body: JSON.stringify({ intent: "in" }),
-    });
-    expect(res.status).toBe(200);
-    const ctx = createExecutionContext();
+      body: JSON.stringify({ intent: 'out' })
+    })
+    expect(res.status).toBe(200)
+    const row = await env.DB.prepare(
+      `SELECT intent FROM attendance WHERE session_id = 'u-next' AND user_id = '${ROWAN}'`
+    ).first<{ intent: string }>()
+    expect(row?.intent).toBe('out')
+  })
+
+  it('refuses an answer for somebody not at the table, or nobody', async () => {
+    expect(
+      (
+        await call('/sessions/u-next/rsvp', {
+          method: 'PUT',
+          viewer: STRANGER,
+          body: JSON.stringify({ intent: 'in' })
+        })
+      ).status
+    ).toBe(401)
+    expect(
+      (
+        await call('/sessions/u-next/rsvp', {
+          method: 'PUT',
+          body: JSON.stringify({ intent: 'in' })
+        })
+      ).status
+    ).toBe(401)
+  })
+
+  it('still wants JSON, though no origin is asked', async () => {
+    const res = await call('/sessions/u-next/rsvp', {
+      method: 'PUT',
+      viewer: ROWAN,
+      headers: { origin: 'https://salvageunion.io' },
+      body: JSON.stringify({ intent: 'in' })
+    })
+    expect(res.status).toBe(200)
+    const ctx = createExecutionContext()
     const form = await gatewayFetch(
-      new Request("https://kith/v1/sessions/u-next/rsvp", {
-        method: "PUT",
-        headers: { [VIEWER_HEADER]: ROWAN, "content-type": "application/x-www-form-urlencoded" },
-        body: "intent=in",
+      new Request('https://kith/v1/sessions/u-next/rsvp', {
+        method: 'PUT',
+        headers: { [VIEWER_HEADER]: ROWAN, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'intent=in'
       }),
       gwEnv(),
       ctx,
-      { site: "salvageunion" },
-    );
-    expect(form.status).toBe(415);
-  });
+      { site: 'salvageunion' }
+    )
+    expect(form.status).toBe(415)
+  })
 
-  it("never runs a table, even for its GM", async () => {
+  it('never runs a table, even for its GM', async () => {
     for (const [method, path, body] of [
-      ["PATCH", "/campaigns/umbra", { name: "Mine now" }],
-      ["POST", "/campaigns/umbra/transition", { to: "PAUSED" }],
-      ["PUT", `/campaigns/umbra/members/${STRANGER}`, { role: "player" }],
-      ["POST", "/sessions/u-next/cancel", {}],
-      ["PUT", "/circles/kith/settings/timezone", { value: "UTC" }],
+      ['PATCH', '/campaigns/umbra', { name: 'Mine now' }],
+      ['POST', '/campaigns/umbra/transition', { to: 'PAUSED' }],
+      ['PUT', `/campaigns/umbra/members/${STRANGER}`, { role: 'player' }],
+      ['POST', '/sessions/u-next/cancel', {}],
+      ['PUT', '/circles/kith/settings/timezone', { value: 'UTC' }]
     ] as const) {
-      const res = await call(path, { method, viewer: ADA, body: JSON.stringify(body) });
-      expect(res.status, `${method} ${path}`).toBe(403);
+      const res = await call(path, { method, viewer: ADA, body: JSON.stringify(body) })
+      expect(res.status, `${method} ${path}`).toBe(403)
     }
-    const umbra = await env.DB.prepare("SELECT name, state FROM campaigns WHERE id = 'umbra'").first();
-    expect(umbra).toEqual({ name: "Umbra", state: "RUNNING" });
-  });
+    const umbra = await env.DB.prepare(
+      "SELECT name, state FROM campaigns WHERE id = 'umbra'"
+    ).first()
+    expect(umbra).toEqual({ name: 'Umbra', state: 'RUNNING' })
+  })
 
-  it("shows nothing only whoever runs a table or circle reads, even to its GM", async () => {
+  it('shows nothing only whoever runs a table or circle reads, even to its GM', async () => {
     for (const path of [
-      "/campaigns/umbra/plan",
-      "/campaigns/umbra/members",
-      "/campaigns/umbra/record",
-      "/campaigns/umbra/words",
-      "/sessions/u-next/plan",
-      "/me/tables",
-      "/me/inbox",
-      "/circles/kith/settings",
-      "/circles/kith/changes",
-      "/circles/kith/door",
-      "/circles/kith/signups",
-      "/circles/kith/organisers",
+      '/campaigns/umbra/plan',
+      '/campaigns/umbra/members',
+      '/campaigns/umbra/record',
+      '/campaigns/umbra/words',
+      '/sessions/u-next/plan',
+      '/me/tables',
+      '/me/inbox',
+      '/circles/kith/settings',
+      '/circles/kith/changes',
+      '/circles/kith/door',
+      '/circles/kith/signups',
+      '/circles/kith/organisers'
     ]) {
-      expect((await call(path, { viewer: ADA })).status, path).toBe(403);
+      expect((await call(path, { viewer: ADA })).status, path).toBe(403)
     }
-  });
+  })
 
-  it("reads its person from the header @kithtown/client sends", () => {
-    expect(VIEWER_HEADER).toBe(KITH_VIEWER_HEADER);
-  });
+  it('reads its person from the header @kithtown/client sends', () => {
+    expect(VIEWER_HEADER).toBe(KITH_VIEWER_HEADER)
+  })
 
-  it("lists every write it takes", () => {
-    expect(gatewayAllows("GET", "/campaigns/c")).toBe(true);
-    expect(gatewayAllows("GET", "/circle-pages/thursday-mechs")).toBe(true);
-    expect(gatewayAllows("GET", "/anything")).toBe(false);
-    expect(gatewayAllows("PUT", "/polls/p/response")).toBe(true);
-    expect(gatewayAllows("PUT", "/campaigns/c/signup")).toBe(true);
-    expect(gatewayAllows("POST", "/homes/h/stop")).toBe(true);
-    expect(gatewayAllows("POST", "/views")).toBe(false);
-    expect(gatewayAllows("POST", "/campaigns/c/interest")).toBe(false);
-    expect(gatewayAllows("PUT", "/sessions/s/rsvp/extra")).toBe(false);
-    expect(gatewayAllows("DELETE", "/campaigns/c/members/u")).toBe(false);
-  });
-});
+  it('lists every write it takes', () => {
+    expect(gatewayAllows('GET', '/campaigns/c')).toBe(true)
+    expect(gatewayAllows('GET', '/circle-pages/thursday-mechs')).toBe(true)
+    expect(gatewayAllows('GET', '/anything')).toBe(false)
+    expect(gatewayAllows('PUT', '/polls/p/response')).toBe(true)
+    expect(gatewayAllows('PUT', '/campaigns/c/signup')).toBe(true)
+    expect(gatewayAllows('POST', '/homes/h/stop')).toBe(true)
+    expect(gatewayAllows('POST', '/views')).toBe(false)
+    expect(gatewayAllows('POST', '/campaigns/c/interest')).toBe(false)
+    expect(gatewayAllows('PUT', '/sessions/s/rsvp/extra')).toBe(false)
+    expect(gatewayAllows('DELETE', '/campaigns/c/members/u')).toBe(false)
+  })
+})

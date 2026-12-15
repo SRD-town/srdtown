@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID } from "../circles/index.ts";
-import { fingerprint } from "./fingerprint.ts";
+import { eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../circles/index.ts'
+import { fingerprint } from './fingerprint.ts'
 
 /**
  * What a projector needs to know: the session and its campaign. Loaded from D1 every time a queue message is handled — never carried in
@@ -17,44 +17,44 @@ import { fingerprint } from "./fingerprint.ts";
  * themselves (`campaignTarget`).
  */
 export interface ProjectionTarget {
-  session: typeof schema.sessions.$inferSelect;
-  campaign: typeof schema.campaigns.$inferSelect | null;
+  session: typeof schema.sessions.$inferSelect
+  campaign: typeof schema.campaigns.$inferSelect | null
 }
 
 export async function loadProjectionTarget(
   env: Env,
-  sessionId: string,
+  sessionId: string
 ): Promise<ProjectionTarget | undefined> {
   const row = await db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .where(eq(schema.sessions.id, sessionId))
-    .get();
+    .get()
 
   // A session with no campaign is a retired game day's: nothing posts,
   // reminds or projects for it any more.
-  return row?.campaign ? { session: row.session, campaign: row.campaign } : undefined;
+  return row?.campaign ? { session: row.session, campaign: row.campaign } : undefined
 }
 
 /**
  * A target for a row already known to be a campaign session.
  */
 export function campaignTarget(
-  session: ProjectionTarget["session"],
-  campaign: ProjectionTarget["campaign"],
+  session: ProjectionTarget['session'],
+  campaign: ProjectionTarget['campaign']
 ): ProjectionTarget {
-  return { session, campaign };
+  return { session, campaign }
 }
 
 /** `Age of Umbra — Session 12`. */
 export function sessionTitle(target: ProjectionTarget): string {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   if (campaign) {
-    return session.number == null ? campaign.name : `${campaign.name} — Session ${session.number}`;
+    return session.number == null ? campaign.name : `${campaign.name} — Session ${session.number}`
   }
   // A session with no campaign: a title is not worth throwing over.
-  return session.location ? `Session — ${session.location}` : "Session";
+  return session.location ? `Session — ${session.location}` : 'Session'
 }
 
 /**
@@ -62,7 +62,7 @@ export function sessionTitle(target: ProjectionTarget): string {
  * moving it moves the Discord event and the Google event together.
  */
 export function locationOf({ session }: ProjectionTarget): string | null {
-  return session.location ?? null;
+  return session.location ?? null
 }
 
 /**
@@ -73,7 +73,7 @@ export function locationOf({ session }: ProjectionTarget): string | null {
  * one thing phase 7's return path must not have to explain.
  */
 export function discordProjectedContent(target: ProjectionTarget) {
-  const { session, campaign } = target;
+  const { session, campaign } = target
   return {
     ...googleProjectedContent(target),
     /**
@@ -91,9 +91,9 @@ export function discordProjectedContent(target: ProjectionTarget) {
     // The link back to the game, which the description also carries.
     link: sessionLink(target),
     // Decides EXTERNAL vs VOICE, and which of the two fields the event carries.
-    locationType: campaign?.locationType ?? "external",
-    voiceChannelId: campaign?.discordVoiceChannelId ?? null,
-  };
+    locationType: campaign?.locationType ?? 'external',
+    voiceChannelId: campaign?.discordVoiceChannelId ?? null
+  }
 }
 
 /**
@@ -102,29 +102,29 @@ export function discordProjectedContent(target: ProjectionTarget) {
  * the place things are decided.
  */
 export function sessionLink({ campaign }: ProjectionTarget): string | null {
-  return campaign ? `${SITE}/games/${encodeURIComponent(campaign.id)}` : null;
+  return campaign ? `${SITE}/games/${encodeURIComponent(campaign.id)}` : null
 }
 
 /** The site people use. Not PUBLIC_ORIGIN, which is where Google pushes to. */
-const SITE = "https://kith.town";
+const SITE = 'https://kith.town'
 
 export function googleProjectedContent(target: ProjectionTarget) {
-  const { session } = target;
+  const { session } = target
   return {
     title: sessionTitle(target),
     startsAt: session.startsAt,
     endsAt: session.endsAt,
     location: locationOf(target),
-    state: session.state,
-  };
+    state: session.state
+  }
 }
 
 export function discordFingerprint(target: ProjectionTarget): Promise<string> {
-  return fingerprint(discordProjectedContent(target));
+  return fingerprint(discordProjectedContent(target))
 }
 
 export function googleFingerprint(target: ProjectionTarget): Promise<string> {
-  return fingerprint(googleProjectedContent(target));
+  return fingerprint(googleProjectedContent(target))
 }
 
 /**
@@ -138,7 +138,7 @@ export function googleFingerprint(target: ProjectionTarget): Promise<string> {
  * nothing.
  */
 export function isProjectable({ campaign }: ProjectionTarget): boolean {
-  return campaign?.state === "RUNNING";
+  return campaign?.state === 'RUNNING'
 }
 
 /**
@@ -146,5 +146,5 @@ export function isProjectable({ campaign }: ProjectionTarget): boolean {
  * server are that circle's settings.
  */
 export function targetCircle(target: ProjectionTarget): string {
-  return target.campaign?.circleId ?? FIRST_CIRCLE_ID;
+  return target.campaign?.circleId ?? FIRST_CIRCLE_ID
 }

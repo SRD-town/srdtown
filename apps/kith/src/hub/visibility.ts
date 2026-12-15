@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { FIRST_CIRCLE_ID, type Visibility } from "../db/schema.ts";
-import { SETTING_KEYS, getSetting } from "../db/settings.ts";
-import { holdsOrganiserRole } from "../console/roles.ts";
+import { and, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID, type Visibility } from '../db/schema.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { holdsOrganiserRole } from '../console/roles.ts'
 
 /**
  * Who is looking. `userId` is absent for somebody who has not signed in;
@@ -12,51 +12,56 @@ import { holdsOrganiserRole } from "../console/roles.ts";
  * they run; without it a viewer runs the site's circle or nothing.
  */
 export interface Viewer {
-  userId: string | undefined;
-  organiser: boolean;
-  runs?: ReadonlySet<string>;
+  userId: string | undefined
+  organiser: boolean
+  runs?: ReadonlySet<string>
 }
 
 /** Whether the viewer runs this circle, as far as this view knows. */
 export function runsCircle(viewer: Viewer, circleId: string): boolean {
-  return viewer.runs ? viewer.runs.has(circleId) : viewer.organiser && circleId === FIRST_CIRCLE_ID;
+  return viewer.runs ? viewer.runs.has(circleId) : viewer.organiser && circleId === FIRST_CIRCLE_ID
 }
 
-export const ANONYMOUS: Viewer = { userId: undefined, organiser: false };
+export const ANONYMOUS: Viewer = { userId: undefined, organiser: false }
 
 /**
  * The one rule for the whole site, like `quorum.ts` is for attendance:
  * public is anybody, members is the people on the thing (and organisers),
  * organisers is organisers. Nothing else decides it a second way.
  */
-export function canSee(visibility: Visibility, viewer: Viewer, isMember: boolean, circleId: string = FIRST_CIRCLE_ID): boolean {
+export function canSee(
+  visibility: Visibility,
+  viewer: Viewer,
+  isMember: boolean,
+  circleId: string = FIRST_CIRCLE_ID
+): boolean {
   // Whoever runs the row's circle sees it all; running another circle is nobody special here.
-  if (runsCircle(viewer, circleId)) return true;
+  if (runsCircle(viewer, circleId)) return true
   switch (visibility) {
-    case "public":
-      return true;
-    case "members":
-      return viewer.userId !== undefined && isMember;
+    case 'public':
+      return true
+    case 'members':
+      return viewer.userId !== undefined && isMember
     default:
-      return false;
+      return false
   }
 }
 
 export function isVisibility(value: unknown): value is Visibility {
-  return value === "public" || value === "members" || value === "organisers";
+  return value === 'public' || value === 'members' || value === 'organisers'
 }
 
 /** Where somebody is acting: a circle, and the campaign in it when there is one. */
 export interface ActScope {
-  circleId: string;
+  circleId: string
   /** A campaign's GMs may act on that campaign, and only that one. */
-  campaignId?: string;
+  campaignId?: string
   /**
    * The roles Discord signed into an interaction's payload. Given, they are
    * read instead of asking Discord, so a button costs no REST call; an
    * interaction with no member (a DM) passes none and holds no role.
    */
-  memberRoles?: readonly string[];
+  memberRoles?: readonly string[]
 }
 
 /**
@@ -72,40 +77,54 @@ export interface ActScope {
  * Fails closed: a circle that names no role grants it to nobody, and a
  * Discord failure while asking for the role is thrown, not read as "no".
  */
-export async function canAct(env: Env, userId: string | undefined, scope: ActScope): Promise<boolean> {
-  if (!userId) return false;
-  const d = db(env);
+export async function canAct(
+  env: Env,
+  userId: string | undefined,
+  scope: ActScope
+): Promise<boolean> {
+  if (!userId) return false
+  const d = db(env)
 
   const circle = await d
     .select({ ownerUserId: schema.circles.ownerUserId })
     .from(schema.circles)
     .where(eq(schema.circles.id, scope.circleId))
-    .get();
-  if (circle?.ownerUserId === userId) return true;
+    .get()
+  if (circle?.ownerUserId === userId) return true
 
   const organiser = await d
     .select({ userId: schema.circleOrganisers.userId })
     .from(schema.circleOrganisers)
-    .where(and(eq(schema.circleOrganisers.circleId, scope.circleId), eq(schema.circleOrganisers.userId, userId)))
-    .get();
-  if (organiser) return true;
+    .where(
+      and(
+        eq(schema.circleOrganisers.circleId, scope.circleId),
+        eq(schema.circleOrganisers.userId, userId)
+      )
+    )
+    .get()
+  if (organiser) return true
 
   if (scope.campaignId) {
     const member = await d
       .select({ role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
-      .where(and(eq(schema.campaignMembers.campaignId, scope.campaignId), eq(schema.campaignMembers.userId, userId)))
-      .get();
-    if (member?.role === "gm") return true;
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, scope.campaignId),
+          eq(schema.campaignMembers.userId, userId)
+        )
+      )
+      .get()
+    if (member?.role === 'gm') return true
   }
 
   if (scope.memberRoles) {
     // No roles at all holds no role: nothing to look up.
-    if (scope.memberRoles.length === 0) return false;
-    const roleId = await getSetting<string>(env, SETTING_KEYS.organiserRoleId, scope.circleId);
-    return roleId ? scope.memberRoles.includes(roleId) : false;
+    if (scope.memberRoles.length === 0) return false
+    const roleId = await getSetting<string>(env, SETTING_KEYS.organiserRoleId, scope.circleId)
+    return roleId ? scope.memberRoles.includes(roleId) : false
   }
-  return (await holdsCircleRole(env, scope.circleId, userId)) ?? false;
+  return (await holdsCircleRole(env, scope.circleId, userId)) ?? false
 }
 
 /**
@@ -115,8 +134,12 @@ export async function canAct(env: Env, userId: string | undefined, scope: ActSco
  * (`organiserSeenIn`), which asks `canAct` with no roles first and only then
  * this, so it can remember the Discord answer without remembering Kith's own.
  */
-export function holdsCircleRole(env: Env, circleId: string, userId: string): Promise<boolean | undefined> {
-  return holdsOrganiserRole(env, circleId, userId);
+export function holdsCircleRole(
+  env: Env,
+  circleId: string,
+  userId: string
+): Promise<boolean | undefined> {
+  return holdsOrganiserRole(env, circleId, userId)
 }
 
 /**
@@ -126,21 +149,21 @@ export function holdsCircleRole(env: Env, circleId: string, userId: string): Pro
  * the key.
  */
 export async function isAdministered(env: Env, circleId: string): Promise<boolean> {
-  const d = db(env);
+  const d = db(env)
   const circle = await d
     .select({ ownerUserId: schema.circles.ownerUserId })
     .from(schema.circles)
     .where(eq(schema.circles.id, circleId))
-    .get();
-  if (circle?.ownerUserId) return true;
+    .get()
+  if (circle?.ownerUserId) return true
   const organiser = await d
     .select({ userId: schema.circleOrganisers.userId })
     .from(schema.circleOrganisers)
     .where(eq(schema.circleOrganisers.circleId, circleId))
-    .get();
-  if (organiser) return true;
+    .get()
+  if (organiser) return true
   return (
     Boolean(await getSetting<string>(env, SETTING_KEYS.organiserRoleId, circleId)) &&
     Boolean(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))
-  );
+  )
 }

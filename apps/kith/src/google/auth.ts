@@ -8,100 +8,100 @@
  * There is no refresh token, so there is nothing to expire or re-consent.
  */
 
-const TOKEN_URI = "https://oauth2.googleapis.com/token";
-export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
+const TOKEN_URI = 'https://oauth2.googleapis.com/token'
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar'
 
 export interface ServiceAccount {
-  clientEmail: string;
+  clientEmail: string
   /** PKCS#8 PEM. A key pasted through an env var may carry literal `\n`. */
-  privateKey: string;
+  privateKey: string
 }
 
 export interface AccessToken {
-  accessToken: string;
+  accessToken: string
   /** Unix seconds. */
-  expiresAt: number;
+  expiresAt: number
 }
 
 export async function serviceAccountToken(
   account: ServiceAccount,
   scopes: string[] = [CALENDAR_SCOPE],
-  now: number = Math.floor(Date.now() / 1000),
+  now: number = Math.floor(Date.now() / 1000)
 ): Promise<AccessToken> {
-  const assertion = await signJwt(account, scopes, now);
+  const assertion = await signJwt(account, scopes, now)
 
   const response = await fetch(TOKEN_URI, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion,
-    }),
-  });
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    })
+  })
   if (!response.ok) {
-    throw new Error(`token exchange failed: ${response.status} ${await response.text()}`);
+    throw new Error(`token exchange failed: ${response.status} ${await response.text()}`)
   }
-  const body = (await response.json()) as { access_token: string; expires_in: number };
-  return { accessToken: body.access_token, expiresAt: now + body.expires_in };
+  const body = (await response.json()) as { access_token: string; expires_in: number }
+  return { accessToken: body.access_token, expiresAt: now + body.expires_in }
 }
 
 /** RS256 JWT, the shape Google's token endpoint accepts as an assertion. */
 export async function signJwt(
   account: ServiceAccount,
   scopes: string[],
-  now: number,
+  now: number
 ): Promise<string> {
-  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
   const claims = base64url(
     JSON.stringify({
       iss: account.clientEmail,
-      scope: scopes.join(" "),
+      scope: scopes.join(' '),
       aud: TOKEN_URI,
       iat: now,
-      exp: now + 3600,
-    }),
-  );
-  const signingInput = `${header}.${claims}`;
-  const key = await importPrivateKey(account.privateKey);
+      exp: now + 3600
+    })
+  )
+  const signingInput = `${header}.${claims}`
+  const key = await importPrivateKey(account.privateKey)
   const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
+    'RSASSA-PKCS1-v1_5',
     key,
-    new TextEncoder().encode(signingInput),
-  );
-  return `${signingInput}.${base64url(signature)}`;
+    new TextEncoder().encode(signingInput)
+  )
+  return `${signingInput}.${base64url(signature)}`
 }
 
 export function importPrivateKey(pem: string): Promise<CryptoKey> {
-  const der = pemToDer(pem);
+  const der = pemToDer(pem)
   return crypto.subtle.importKey(
-    "pkcs8",
+    'pkcs8',
     der,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
-    ["sign"],
-  );
+    ['sign']
+  )
 }
 
 function pemToDer(pem: string): Uint8Array {
   const body = pem
-    .replaceAll("\\n", "\n")
-    .replace(/-----BEGIN [A-Z ]+-----/, "")
-    .replace(/-----END [A-Z ]+-----/, "")
-    .replace(/\s+/g, "");
-  const binary = atob(body);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+    .replaceAll('\\n', '\n')
+    .replace(/-----BEGIN [A-Z ]+-----/, '')
+    .replace(/-----END [A-Z ]+-----/, '')
+    .replace(/\s+/g, '')
+  const binary = atob(body)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 export function base64url(input: string | ArrayBuffer | Uint8Array): string {
   const bytes =
-    typeof input === "string"
+    typeof input === 'string'
       ? new TextEncoder().encode(input)
       : input instanceof Uint8Array
         ? input
-        : new Uint8Array(input);
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+        : new Uint8Array(input)
+  let binary = ''
+  for (const b of bytes) binary += String.fromCharCode(b)
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }

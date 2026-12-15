@@ -8,56 +8,56 @@
  * overwrite is also what made Hermuz's commands (/task, /meal, …) cease to exist.
  */
 
-const CHAT_INPUT = 1;
-const STRING = 3;
+const CHAT_INPUT = 1
+const STRING = 3
 /** Installed to a server (Discord's `GUILD_INSTALL`), never to a person's account. */
-const GUILD_INSTALL = 0;
+const GUILD_INSTALL = 0
 /** Used in a server, or in a DM with the bot. */
-const IN_SERVER = 0;
-const IN_BOT_DM = 1;
-const WHERE = { integration_types: [GUILD_INSTALL], contexts: [IN_SERVER, IN_BOT_DM] } as const;
+const IN_SERVER = 0
+const IN_BOT_DM = 1
+const WHERE = { integration_types: [GUILD_INSTALL], contexts: [IN_SERVER, IN_BOT_DM] } as const
 
 export const commands = [
   {
-    name: "upcoming",
-    description: "Everything on the calendar, for you, right now.",
+    name: 'upcoming',
+    description: 'Everything on the calendar, for you, right now.',
     type: CHAT_INPUT,
-    ...WHERE,
+    ...WHERE
   },
   {
-    name: "reschedule",
-    description: "Suggest another day for an upcoming session.",
+    name: 'reschedule',
+    description: 'Suggest another day for an upcoming session.',
     type: CHAT_INPUT,
     ...WHERE,
     options: [
       {
-        name: "event",
-        description: "Which event?",
+        name: 'event',
+        description: 'Which event?',
         type: STRING,
         required: true,
-        autocomplete: true,
-      },
-    ],
+        autocomplete: true
+      }
+    ]
   },
   {
-    name: "whos-in",
-    description: "Who is in, out and unheard-from — authoritative, not a snapshot.",
+    name: 'whos-in',
+    description: 'Who is in, out and unheard-from — authoritative, not a snapshot.',
     type: CHAT_INPUT,
     ...WHERE,
     options: [
       {
-        name: "event",
-        description: "Which event? Defaults to the next one you are on the roster for.",
+        name: 'event',
+        description: 'Which event? Defaults to the next one you are on the roster for.',
         type: STRING,
         required: false,
-        autocomplete: true,
-      },
-    ],
+        autocomplete: true
+      }
+    ]
   },
   {
-    name: "console",
-    description: "A sign-in link for Kith.",
+    name: 'console',
+    description: 'A sign-in link for Kith.',
     type: CHAT_INPUT,
-    ...WHERE,
-  },
-] as const;
+    ...WHERE
+  }
+] as const

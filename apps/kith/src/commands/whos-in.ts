@@ -1,11 +1,11 @@
-import { and, asc, eq, gte, ne, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { rosterOf } from "../campaigns/roster.ts";
-import { flakeFor, flakeLine } from "../campaigns/flake.ts";
-import { campaignTarget, sessionTitle } from "../projection/target.ts";
-import { escapeMarkdown } from "../attendance/render.ts";
-import { loadProjectionTarget } from "../projection/target.ts";
+import { and, asc, eq, gte, ne, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { rosterOf } from '../campaigns/roster.ts'
+import { flakeFor, flakeLine } from '../campaigns/flake.ts'
+import { campaignTarget, sessionTitle } from '../projection/target.ts'
+import { escapeMarkdown } from '../attendance/render.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
 
 /**
  * Who is in, out and unheard-from — authoritative, not a snapshot.
@@ -20,25 +20,25 @@ import { loadProjectionTarget } from "../projection/target.ts";
  */
 
 /** Discord's ceiling on an autocomplete response. */
-export const MAX_CHOICES = 25;
+export const MAX_CHOICES = 25
 
 export interface WhosInRow {
-  userId: string;
-  name: string;
-  characterName: string | null;
-  role: "gm" | "player" | null;
-  intent: "in" | "out" | "maybe" | null;
-  note: string | null;
+  userId: string
+  name: string
+  characterName: string | null
+  role: 'gm' | 'player' | null
+  intent: 'in' | 'out' | 'maybe' | null
+  note: string | null
   /** Only where there is enough history to mean anything. */
-  flake?: string | undefined;
+  flake?: string | undefined
 }
 
 export interface WhosIn {
-  sessionId: string;
-  title: string;
-  startsAt: number;
-  state: string;
-  rows: WhosInRow[];
+  sessionId: string
+  title: string
+  startsAt: number
+  state: string
+  rows: WhosInRow[]
 }
 
 /**
@@ -53,31 +53,31 @@ export async function whosIn(
   env: Env,
   userId: string,
   sessionId: string | undefined,
-  asOf: Date,
-): Promise<WhosIn | "no-session" | "not-yours"> {
-  const chosen = sessionId ?? (await nextSessionFor(env, userId, asOf))?.id;
-  if (!chosen) return "no-session";
+  asOf: Date
+): Promise<WhosIn | 'no-session' | 'not-yours'> {
+  const chosen = sessionId ?? (await nextSessionFor(env, userId, asOf))?.id
+  if (!chosen) return 'no-session'
 
-  const target = await loadProjectionTarget(env, chosen);
-  if (!target) return "no-session";
+  const target = await loadProjectionTarget(env, chosen)
+  if (!target) return 'no-session'
 
-  const campaignId = target.session.campaignId;
-  if (!campaignId || !(await isOnRoster(env, campaignId, userId))) return "not-yours";
+  const campaignId = target.session.campaignId
+  if (!campaignId || !(await isOnRoster(env, campaignId, userId))) return 'not-yours'
 
-  const roster = await rosterOf(env, campaignId);
+  const roster = await rosterOf(env, campaignId)
   const register = await db(env)
     .select({
       userId: schema.attendance.userId,
       intent: schema.attendance.intent,
-      note: schema.attendance.note,
+      note: schema.attendance.note
     })
     .from(schema.attendance)
     .where(eq(schema.attendance.sessionId, chosen))
-    .all();
+    .all()
 
-  const rows: WhosInRow[] = [];
+  const rows: WhosInRow[] = []
   for (const member of roster) {
-    const said = register.find((row) => row.userId === member.userId);
+    const said = register.find(row => row.userId === member.userId)
     rows.push({
       userId: member.userId,
       name: member.name,
@@ -85,8 +85,8 @@ export async function whosIn(
       role: member.role,
       intent: said?.intent ?? null,
       note: said?.note ?? null,
-      flake: flakeLine(await flakeFor(env, campaignId, member.userId)),
-    });
+      flake: flakeLine(await flakeFor(env, campaignId, member.userId))
+    })
   }
 
   return {
@@ -94,8 +94,8 @@ export async function whosIn(
     title: sessionTitle(target),
     startsAt: target.session.startsAt,
     state: target.session.state,
-    rows,
-  };
+    rows
+  }
 }
 
 /**
@@ -107,34 +107,37 @@ export async function sessionChoices(
   env: Env,
   userId: string,
   query: string,
-  asOf: Date,
+  asOf: Date
 ): Promise<{ name: string; value: string }[]> {
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim().toLowerCase()
 
   // The needle has to reach the *database*, not a page of twenty-five rows.
   // Filtering after the LIMIT means the twenty-sixth-soonest session can never
   // be picked however precisely somebody types its name — which is exactly when
   // they would be typing.
-  const rows = await callerSessions(env, userId, asOf, needle);
+  const rows = await callerSessions(env, userId, asOf, needle)
 
   return rows
-    .map((row) => ({
-      name: `${sessionTitle(campaignTarget(row.session, row.campaign))} — ${stamp(row.session.startsAt)}`.slice(0, 100),
-      value: row.session.id,
+    .map(row => ({
+      name: `${sessionTitle(campaignTarget(row.session, row.campaign))} — ${stamp(row.session.startsAt)}`.slice(
+        0,
+        100
+      ),
+      value: row.session.id
     }))
-    .slice(0, MAX_CHOICES);
+    .slice(0, MAX_CHOICES)
 }
 
 /** What the caller reads. */
 export function renderWhosIn(answer: WhosIn, asOf: Date): string {
-  const groups: [string, WhosInRow["intent"]][] = [
-    ["In", "in"],
-    ["Maybe", "maybe"],
-    ["Out", "out"],
-    ["Not heard from", null],
-  ];
+  const groups: [string, WhosInRow['intent']][] = [
+    ['In', 'in'],
+    ['Maybe', 'maybe'],
+    ['Out', 'out'],
+    ['Not heard from', null]
+  ]
 
-  const asOfLine = `-# Read from Kith as of <t:${Math.floor(asOf.getTime() / 1000)}:t>, not from any post.`;
+  const asOfLine = `-# Read from Kith as of <t:${Math.floor(asOf.getTime() / 1000)}:t>, not from any post.`
 
   // Longest first: the whole table with notes, then without, then counts only.
   // An interaction response over Discord's ceiling is not a shortened answer, it
@@ -143,32 +146,32 @@ export function renderWhosIn(answer: WhosIn, asOf: Date): string {
   for (const detail of [
     { notes: true, names: true },
     { notes: false, names: true },
-    { notes: false, names: false },
+    { notes: false, names: false }
   ]) {
-    const lines = [`**${escapeMarkdown(answer.title)}** — <t:${answer.startsAt}:F>`];
-    if (answer.state !== "SCHEDULED") lines.push(`-# ${answer.state.toLowerCase()}`);
+    const lines = [`**${escapeMarkdown(answer.title)}** — <t:${answer.startsAt}:F>`]
+    if (answer.state !== 'SCHEDULED') lines.push(`-# ${answer.state.toLowerCase()}`)
 
     for (const [label, intent] of groups) {
-      const members = answer.rows.filter((row) => row.intent === intent);
-      if (members.length === 0) continue;
-      lines.push("", `**${label}** — ${members.length}`);
+      const members = answer.rows.filter(row => row.intent === intent)
+      if (members.length === 0) continue
+      lines.push('', `**${label}** — ${members.length}`)
       // The counts are the part that must survive: a roster answer that says how
       // many are in is worth something; one that has been cut off mid-name is
       // not.
-      if (detail.names) for (const member of members) lines.push(`- ${describe(member, detail)}`);
+      if (detail.names) for (const member of members) lines.push(`- ${describe(member, detail)}`)
     }
 
-    lines.push("", asOfLine);
-    const content = lines.join("\n");
-    if (content.length <= LIMIT) return content;
+    lines.push('', asOfLine)
+    const content = lines.join('\n')
+    if (content.length <= LIMIT) return content
   }
 
   // Nothing left to drop. The header and the as-of line are the answer.
-  return [`**${escapeMarkdown(answer.title)}** — <t:${answer.startsAt}:F>`, "", asOfLine].join("\n");
+  return [`**${escapeMarkdown(answer.title)}** — <t:${answer.startsAt}:F>`, '', asOfLine].join('\n')
 }
 
 /** Discord's ceiling is 2000; the margin is for the mention expansion. */
-const LIMIT = 1900;
+const LIMIT = 1900
 
 /**
  * A name, a character name and a note are all somebody else's text, on a message
@@ -178,14 +181,14 @@ const LIMIT = 1900;
  * the repo for it.
  */
 function describe(row: WhosInRow, detail: { notes: boolean }): string {
-  const name = escapeMarkdown(row.name);
-  const parts = [row.role === "gm" ? `**${name}** (GM)` : name];
-  if (row.characterName) parts.push(`as ${escapeMarkdown(row.characterName)}`);
-  if (detail.notes && row.note) parts.push(`— ${escapeMarkdown(row.note)}`);
+  const name = escapeMarkdown(row.name)
+  const parts = [row.role === 'gm' ? `**${name}** (GM)` : name]
+  if (row.characterName) parts.push(`as ${escapeMarkdown(row.characterName)}`)
+  if (detail.notes && row.note) parts.push(`— ${escapeMarkdown(row.note)}`)
   // Information for the organiser, never a consequence: it sits after the name
   // and changes nothing about where the person is grouped.
-  if (row.flake) parts.push(`-# (${row.flake})`);
-  return parts.join(" ");
+  if (row.flake) parts.push(`-# (${row.flake})`)
+  return parts.join(' ')
 }
 
 /**
@@ -203,14 +206,14 @@ export async function isOnRoster(env: Env, campaignId: string, userId: string): 
     .where(
       and(
         eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.userId, userId),
-      ),
+        eq(schema.campaignMembers.userId, userId)
+      )
     )
-    .get();
-  return row !== undefined;
+    .get()
+  return row !== undefined
 }
 
-async function callerSessions(env: Env, userId: string, asOf: Date, needle = "") {
+async function callerSessions(env: Env, userId: string, asOf: Date, needle = '') {
   return db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.campaignMembers)
@@ -220,27 +223,27 @@ async function callerSessions(env: Env, userId: string, asOf: Date, needle = "")
       and(
         eq(schema.campaignMembers.userId, userId),
         gte(schema.sessions.startsAt, Math.floor(asOf.getTime() / 1000)),
-        ne(schema.sessions.state, "CANCELLED"),
-        ne(schema.sessions.state, "PLAYED"),
+        ne(schema.sessions.state, 'CANCELLED'),
+        ne(schema.sessions.state, 'PLAYED'),
         ...(needle
-          ? [sql`lower(${schema.campaigns.name}) LIKE ${`%${needle.replaceAll("%", "")}%`}`]
-          : []),
-      ),
+          ? [sql`lower(${schema.campaigns.name}) LIKE ${`%${needle.replaceAll('%', '')}%`}`]
+          : [])
+      )
     )
     .orderBy(asc(schema.sessions.startsAt), asc(schema.sessions.id))
     .limit(MAX_CHOICES)
-    .all();
+    .all()
 }
 
 async function nextSessionFor(env: Env, userId: string, asOf: Date) {
-  const [first] = await callerSessions(env, userId, asOf);
-  return first?.session;
+  const [first] = await callerSessions(env, userId, asOf)
+  return first?.session
 }
 
 function stamp(startsAt: number): string {
-  return new Date(startsAt * 1000).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  return new Date(startsAt * 1000).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC'
+  })
 }

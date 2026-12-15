@@ -1,7 +1,7 @@
-import { eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { forget } from "../projection/publications.ts";
+import { eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { forget } from '../projection/publications.ts'
 
 /**
  * The available players, onto the new date.
@@ -22,33 +22,33 @@ import { forget } from "../projection/publications.ts";
 export async function carryOver(
   env: Env,
   sessionId: string,
-  winningPollDateId: string,
+  winningPollDateId: string
 ): Promise<string[]> {
   const available = await db(env)
     .select({ userId: schema.pollResponses.userId })
     .from(schema.pollResponses)
     .where(eq(schema.pollResponses.pollDateId, winningPollDateId))
-    .all();
+    .all()
 
-  const d = db(env);
+  const d = db(env)
   // Every intent on this session, gone. An "out" about the old date goes too,
   // because it was about the old date.
   const clear = d
     .update(schema.attendance)
     .set({ intent: null, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.attendance.sessionId, sessionId));
+    .where(eq(schema.attendance.sessionId, sessionId))
 
-  const written = available.map((row) =>
+  const written = available.map(row =>
     d
       .insert(schema.attendance)
-      .values({ sessionId, userId: row.userId, intent: "in" })
+      .values({ sessionId, userId: row.userId, intent: 'in' })
       .onConflictDoUpdate({
         target: [schema.attendance.sessionId, schema.attendance.userId],
         // `intent` only. `attended` is the register's and nothing here may touch
         // it — a session that has not happened has nobody who came.
-        set: { intent: "in", updatedAt: sql`(unixepoch())` },
-      }),
-  );
+        set: { intent: 'in', updatedAt: sql`(unixepoch())` }
+      })
+  )
 
   /**
    * And forget the old post.
@@ -62,31 +62,31 @@ export async function carryOver(
   const dropPostId = d
     .update(schema.sessions)
     .set({ discordMessageId: null, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.sessions.id, sessionId));
+    .where(eq(schema.sessions.id, sessionId))
 
   // One batch. Cleared intents without the answers written back is everybody
   // reading as "not heard from" on a date they already said yes to.
-  await d.batch([clear, ...written, dropPostId]);
+  await d.batch([clear, ...written, dropPostId])
 
   // The ledger row has to go with the id, or the fresh post is refused by the
   // guard that exists to stop a *duplicate* post — which this is not. `forget`
   // rather than `retract`: the old post stays up and stays clickable, and Kith
   // is deliberately no longer the thing that tracks it.
-  await forget(env, { surface: "discord", kind: "message", targetId: sessionId });
+  await forget(env, { surface: 'discord', kind: 'message', targetId: sessionId })
 
   await db(env)
     .insert(schema.jobs)
     .values({
       id: `session.post-attendance:${sessionId}`,
-      kind: "session.post-attendance",
+      kind: 'session.post-attendance',
       payload: { sessionId },
       idempotencyKey: `session.post-attendance:${sessionId}`,
-      runAt: sql`(unixepoch())`,
+      runAt: sql`(unixepoch())`
     })
     .onConflictDoUpdate({
       target: schema.jobs.id,
-      set: { runAt: sql`(unixepoch())`, state: "pending", attempts: 0, lastError: null },
-    });
+      set: { runAt: sql`(unixepoch())`, state: 'pending', attempts: 0, lastError: null }
+    })
 
-  return available.map((row) => row.userId);
+  return available.map(row => row.userId)
 }

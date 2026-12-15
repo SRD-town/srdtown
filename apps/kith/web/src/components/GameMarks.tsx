@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { soundCloudPlayer, soundCloudTrack, type Player } from "../soundcloud.ts";
-import { youTubeVideo } from "../sound-link.ts";
-import { youTubePlayer } from "../youtube.ts";
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { soundCloudPlayer, soundCloudTrack, type Player } from '../soundcloud.ts'
+import { youTubeVideo } from '../sound-link.ts'
+import { youTubePlayer } from '../youtube.ts'
 
 /**
  * A game's chips, in one row, the same everywhere the game is shown big: what
@@ -15,17 +15,17 @@ export function GameMarks({
   system,
   lead = null,
   soundUrl = null,
-  children,
+  children
 }: {
-  kind?: string | null;
-  system: string | null;
-  lead?: string | null;
-  soundUrl?: string | null;
-  children?: ReactNode;
+  kind?: string | null
+  system: string | null
+  lead?: string | null
+  soundUrl?: string | null
+  children?: ReactNode
 }) {
   // A board game's system is "Board game" already: say it once.
-  const what = kind && kind !== system ? kind : null;
-  if (!what && !system && !lead && !soundUrl && !children) return null;
+  const what = kind && kind !== system ? kind : null
+  if (!what && !system && !lead && !soundUrl && !children) return null
   return (
     <div className="game-marks">
       {what ? <span className="chip">{what}</span> : null}
@@ -34,7 +34,7 @@ export function GameMarks({
       <SoundButton url={soundUrl} />
       {children}
     </div>
-  );
+  )
 }
 
 /**
@@ -43,35 +43,41 @@ export function GameMarks({
  * sound is easy to find without ever playing by itself.
  */
 function SoundButton({ url }: { url: string | null }) {
-  const player = useRef<Player | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [pressed, setPressed] = useState(false);
+  const player = useRef<Player | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [pressed, setPressed] = useState(false)
 
   useEffect(() => {
-    if (!url) return;
-    const made = linkedPlayer(url, setPlaying) ?? audioPlayer(url, setPlaying);
-    player.current = made;
+    if (!url) return
+    const made = linkedPlayer(url, setPlaying) ?? audioPlayer(url, setPlaying)
+    player.current = made
     return () => {
-      made.destroy();
-      player.current = null;
-      setPlaying(false);
-    };
-  }, [url]);
+      made.destroy()
+      player.current = null
+      setPlaying(false)
+    }
+  }, [url])
 
   const toggle = () => {
-    setPressed(true);
-    if (playing) player.current?.pause();
-    else player.current?.play();
-  };
+    setPressed(true)
+    if (playing) player.current?.pause()
+    else player.current?.play()
+  }
 
-  if (!url) return null;
+  if (!url) return null
   return (
-    <button type="button" className="btn sound" aria-pressed={playing} data-unheard={pressed ? undefined : ""} onClick={toggle}>
+    <button
+      type="button"
+      className="btn sound"
+      aria-pressed={playing}
+      data-unheard={pressed ? undefined : ''}
+      onClick={toggle}
+    >
       {playing ? (
         <>
-          <span aria-hidden="true" style={{ display: "inline-flex", gap: 3 }}>
-            <span style={{ width: 4, height: 12, background: "var(--in)" }} />
-            <span style={{ width: 4, height: 12, background: "var(--in)" }} />
+          <span aria-hidden="true" style={{ display: 'inline-flex', gap: 3 }}>
+            <span style={{ width: 4, height: 12, background: 'var(--in)' }} />
+            <span style={{ width: 4, height: 12, background: 'var(--in)' }} />
           </span>
           Mute
         </>
@@ -79,40 +85,46 @@ function SoundButton({ url }: { url: string | null }) {
         <>
           <span
             aria-hidden="true"
-            style={{ width: 0, height: 0, borderLeft: "10px solid var(--text)", borderTop: "6px solid transparent", borderBottom: "6px solid transparent" }}
+            style={{
+              width: 0,
+              height: 0,
+              borderLeft: '10px solid var(--text)',
+              borderTop: '6px solid transparent',
+              borderBottom: '6px solid transparent'
+            }}
           />
           Hear the theme
         </>
       )}
     </button>
-  );
+  )
 }
 
 /** A SoundCloud track or a YouTube video, played through its own hidden player. */
 function linkedPlayer(url: string, onPlaying: (playing: boolean) => void): Player | null {
-  const track = soundCloudTrack(url);
-  if (track) return soundCloudPlayer(track, onPlaying);
-  const video = youTubeVideo(url);
-  if (video) return youTubePlayer(video, onPlaying);
-  return null;
+  const track = soundCloudTrack(url)
+  if (track) return soundCloudPlayer(track, onPlaying)
+  const video = youTubeVideo(url)
+  if (video) return youTubePlayer(video, onPlaying)
+  return null
 }
 
 /** An uploaded file (or any audio URL), looping. */
 function audioPlayer(url: string, onPlaying: (playing: boolean) => void): Player {
-  const element = new Audio(url);
-  element.loop = true;
-  element.preload = "none";
-  element.addEventListener("pause", () => onPlaying(false));
-  element.addEventListener("play", () => onPlaying(true));
+  const element = new Audio(url)
+  element.loop = true
+  element.preload = 'none'
+  element.addEventListener('pause', () => onPlaying(false))
+  element.addEventListener('play', () => onPlaying(true))
   return {
     play() {
-      if (element.paused) void element.play().catch(() => onPlaying(false));
+      if (element.paused) void element.play().catch(() => onPlaying(false))
     },
     pause() {
-      element.pause();
+      element.pause()
     },
     destroy() {
-      element.pause();
-    },
-  };
+      element.pause()
+    }
+  }
 }

@@ -1,6 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
+import { and, eq, sql } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
 
 /**
  * The ledger of what Kith has put into the world — #73.
@@ -23,9 +23,9 @@ import { db, schema } from "../db/index.ts";
  * can still say what to take down.
  */
 export interface PublicationRef {
-  surface: "discord" | "google";
-  kind: "event" | "message" | "thread";
-  targetId: string;
+  surface: 'discord' | 'google'
+  kind: 'event' | 'message' | 'thread'
+  targetId: string
   /**
    * Which message about this target. A session has one attendance post but many
    * notices — confirmed, jeopardy, reminders — and each is published once, so
@@ -34,15 +34,15 @@ export interface PublicationRef {
    * Absent for everything that existed before notices did, so their ids are
    * unchanged: the attendance post is still `discord:message:<sessionId>`.
    */
-  label?: string;
+  label?: string
 }
 
-export type Publication = typeof schema.publications.$inferSelect;
+export type Publication = typeof schema.publications.$inferSelect
 
 /** Derived, never random: two claims for the same thing collide on the key. */
 export function publicationId({ surface, kind, targetId, label }: PublicationRef): string {
-  const base = `${surface}:${kind}:${targetId}`;
-  return label ? `${base}:${label}` : base;
+  const base = `${surface}:${kind}:${targetId}`
+  return label ? `${base}:${label}` : base
 }
 
 /**
@@ -53,12 +53,12 @@ export function publicationId({ surface, kind, targetId, label }: PublicationRef
  * gets `false` and the row as it stands, and must not publish.
  */
 export interface Claim {
-  mine: boolean;
-  publication: Publication;
+  mine: boolean
+  publication: Publication
 }
 
 export async function claim(env: Env, ref: PublicationRef, channelId?: string): Promise<Claim> {
-  const id = publicationId(ref);
+  const id = publicationId(ref)
 
   // `do nothing` rather than `do update`: the whole value of the claim is that
   // the second caller does not get to overwrite the first one's.
@@ -69,20 +69,20 @@ export async function claim(env: Env, ref: PublicationRef, channelId?: string): 
       surface: ref.surface,
       kind: ref.kind,
       targetId: ref.targetId,
-      ...(channelId === undefined ? {} : { channelId }),
+      ...(channelId === undefined ? {} : { channelId })
     })
     .onConflictDoNothing()
-    .returning();
+    .returning()
 
-  if (inserted.length > 0) return { mine: true, publication: inserted[0] as Publication };
+  if (inserted.length > 0) return { mine: true, publication: inserted[0] as Publication }
 
-  const existing = await find(env, ref);
+  const existing = await find(env, ref)
   if (!existing) {
     // Inserted by someone else and deleted again between the two statements.
     // Vanishingly unlikely, and a lie if we reported it as our claim.
-    throw new Error(`publication ${id} was claimed and then vanished`);
+    throw new Error(`publication ${id} was claimed and then vanished`)
   }
-  return { mine: false, publication: existing };
+  return { mine: false, publication: existing }
 }
 
 /**
@@ -97,11 +97,11 @@ export async function claim(env: Env, ref: PublicationRef, channelId?: string): 
 export async function record(env: Env, ref: PublicationRef, remoteId: string): Promise<void> {
   const published = {
     remoteId,
-    state: "published",
+    state: 'published',
     publishedAt: sql`(unixepoch())`,
     retractedAt: null,
-    lastError: null,
-  } as const;
+    lastError: null
+  } as const
 
   await db(env)
     .insert(schema.publications)
@@ -110,9 +110,9 @@ export async function record(env: Env, ref: PublicationRef, remoteId: string): P
       surface: ref.surface,
       kind: ref.kind,
       targetId: ref.targetId,
-      ...published,
+      ...published
     })
-    .onConflictDoUpdate({ target: schema.publications.id, set: published });
+    .onConflictDoUpdate({ target: schema.publications.id, set: published })
 }
 
 /**
@@ -123,8 +123,8 @@ export async function record(env: Env, ref: PublicationRef, remoteId: string): P
 export async function retract(env: Env, ref: PublicationRef): Promise<void> {
   await db(env)
     .update(schema.publications)
-    .set({ state: "retracted", retractedAt: sql`(unixepoch())`, lastError: null })
-    .where(eq(schema.publications.id, publicationId(ref)));
+    .set({ state: 'retracted', retractedAt: sql`(unixepoch())`, lastError: null })
+    .where(eq(schema.publications.id, publicationId(ref)))
 }
 
 /**
@@ -138,11 +138,8 @@ export async function release(env: Env, ref: PublicationRef): Promise<void> {
   await db(env)
     .delete(schema.publications)
     .where(
-      and(
-        eq(schema.publications.id, publicationId(ref)),
-        eq(schema.publications.state, "claimed"),
-      ),
-    );
+      and(eq(schema.publications.id, publicationId(ref)), eq(schema.publications.state, 'claimed'))
+    )
 }
 
 /**
@@ -156,18 +153,16 @@ export async function release(env: Env, ref: PublicationRef): Promise<void> {
  * else that clears a claim is `release`, which only touches unpublished ones.
  */
 export async function forget(env: Env, ref: PublicationRef): Promise<void> {
-  await db(env).delete(schema.publications).where(eq(schema.publications.id, publicationId(ref)));
+  await db(env)
+    .delete(schema.publications)
+    .where(eq(schema.publications.id, publicationId(ref)))
 }
 
-export async function recordFailure(
-  env: Env,
-  ref: PublicationRef,
-  message: string,
-): Promise<void> {
+export async function recordFailure(env: Env, ref: PublicationRef, message: string): Promise<void> {
   await db(env)
     .update(schema.publications)
     .set({ lastError: message })
-    .where(eq(schema.publications.id, publicationId(ref)));
+    .where(eq(schema.publications.id, publicationId(ref)))
 }
 
 export function find(env: Env, ref: PublicationRef): Promise<Publication | undefined> {
@@ -175,7 +170,7 @@ export function find(env: Env, ref: PublicationRef): Promise<Publication | undef
     .select()
     .from(schema.publications)
     .where(eq(schema.publications.id, publicationId(ref)))
-    .get();
+    .get()
 }
 
 /**
@@ -189,10 +184,7 @@ export function standing(env: Env, targetId: string): Promise<Publication[]> {
     .select()
     .from(schema.publications)
     .where(
-      and(
-        eq(schema.publications.targetId, targetId),
-        eq(schema.publications.state, "published"),
-      ),
+      and(eq(schema.publications.targetId, targetId), eq(schema.publications.state, 'published'))
     )
-    .all();
+    .all()
 }

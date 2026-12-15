@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from 'drizzle-orm'
 
 /**
  * The one place `sessions.ics_sequence` rises.
@@ -13,4 +13,4 @@ import { sql } from "drizzle-orm";
  * the event — when it is and whether it is on — and a client re-prompting every
  * attendee because somebody clicked Maybe is a client nobody keeps subscribed.
  */
-export const bumpIcsSequence = { icsSequence: sql`ics_sequence + 1` } as const;
+export const bumpIcsSequence = { icsSequence: sql`ics_sequence + 1` } as const

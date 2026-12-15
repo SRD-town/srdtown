@@ -9,39 +9,39 @@
  * tokens, stay on kith.town behind Kith's own sign-in.
  */
 const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
-  ["PUT", /^\/sessions\/[^/]+\/rsvp$/],
-  ["PUT", /^\/polls\/[^/]+\/response$/],
-  ["PUT", /^\/campaigns\/[^/]+\/signup$/],
-  ["PUT", /^\/homes\/[^/]+\/character$/],
-  ["POST", /^\/homes\/[^/]+\/stop$/],
-  ["POST", /^\/homes\/[^/]+\/suggestions$/],
-  ["PUT", /^\/surveys\/[^/]+\/answers$/],
-];
+  ['PUT', /^\/sessions\/[^/]+\/rsvp$/],
+  ['PUT', /^\/polls\/[^/]+\/response$/],
+  ['PUT', /^\/campaigns\/[^/]+\/signup$/],
+  ['PUT', /^\/homes\/[^/]+\/character$/],
+  ['POST', /^\/homes\/[^/]+\/stop$/],
+  ['POST', /^\/homes\/[^/]+\/suggestions$/],
+  ['PUT', /^\/surveys\/[^/]+\/answers$/]
+]
 
 /** Routes no other door reads either, and why: how you sign in to Kith, and everything it holds about you. */
 const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^\/me\/tokens(\/|$)/, "Tokens are made and revoked on kith.town."],
-  [/^\/circles\/[^/]+\/connect$/, "A server is connected on kith.town."],
-  [/^\/me\/data$/, "Download your data on kith.town."],
-];
+  [/^\/me\/tokens(\/|$)/, 'Tokens are made and revoked on kith.town.'],
+  [/^\/circles\/[^/]+\/connect$/, 'A server is connected on kith.town.'],
+  [/^\/me\/data$/, 'Download your data on kith.town.']
+]
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
 export function otherDoorAllows(method: string, path: string): boolean {
-  return otherDoorRefusal(method, path) === undefined;
+  return otherDoorRefusal(method, path) === undefined
 }
 
 /** Why another door won't carry this request, or nothing when it will. `path` is under `/v1`. */
 export function otherDoorRefusal(method: string, raw: string): string | undefined {
   // Read as Hono routes it: it decodes the path first, so `/me/%64ata` is `/me/data`.
-  let path: string;
+  let path: string
   try {
-    path = decodeURI(raw);
+    path = decodeURI(raw)
   } catch {
-    return "Not a path Kith reads.";
+    return 'Not a path Kith reads.'
   }
-  const siteOnly = SITE_ONLY_READS.find(([pattern]) => pattern.test(path));
-  if (siteOnly) return siteOnly[1];
-  if (method === "GET" || method === "HEAD") return undefined;
-  if (PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path))) return undefined;
-  return "This door takes a player's own answers only. Run a table on kith.town.";
+  const siteOnly = SITE_ONLY_READS.find(([pattern]) => pattern.test(path))
+  if (siteOnly) return siteOnly[1]
+  if (method === 'GET' || method === 'HEAD') return undefined
+  if (PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path))) return undefined
+  return "This door takes a player's own answers only. Run a table on kith.town."
 }

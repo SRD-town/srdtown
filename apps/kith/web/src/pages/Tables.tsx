@@ -1,16 +1,16 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useCircleGames, useMakeTable, useMyTables, type Circle, type TableToRun } from "../api.ts";
-import { GetJarvis } from "../components/GetJarvis.tsx";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { useCirclesIRun } from "./CirclePage.tsx";
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useCircleGames, useMakeTable, useMyTables, type Circle, type TableToRun } from '../api.ts'
+import { GetJarvis } from '../components/GetJarvis.tsx'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useCirclesIRun } from './CirclePage.tsx'
 
-const STATE: Record<TableToRun["state"], string> = {
-  RUNNING: "Running",
-  FORMING: "Forming",
-  HIATUS: "On hiatus",
-  CONCLUDED: "Concluded",
-};
+const STATE: Record<TableToRun['state'], string> = {
+  RUNNING: 'Running',
+  FORMING: 'Forming',
+  HIATUS: 'On hiatus',
+  CONCLUDED: 'Concluded'
+}
 
 /**
  * The dashboard's Tables: every table you may run, the ones you GM and every
@@ -18,9 +18,9 @@ const STATE: Record<TableToRun["state"], string> = {
  * page says about it.
  */
 export function Tables() {
-  const tables = useMyTables();
-  const rows = tables.data ?? [];
-  const { circles } = useCirclesIRun();
+  const tables = useMyTables()
+  const rows = tables.data ?? []
+  const { circles } = useCirclesIRun()
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -39,12 +39,12 @@ export function Tables() {
       ) : null}
       {rows.length ? (
         <ul className="table-list">
-          {rows.map((table) => (
+          {rows.map(table => (
             <li key={table.id}>
               <Link to="/tables/$id" params={{ id: table.id }}>
                 <span className="table-list-name">{table.name}</span>
                 <span className="muted">
-                  {STATE[table.state]} · {table.role === "gm" ? "You run it" : "Your circle's"}
+                  {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : "Your circle's"}
                 </span>
               </Link>
             </li>
@@ -53,7 +53,7 @@ export function Tables() {
       ) : null}
       {circles.length ? <MakeTable circles={circles} /> : null}
     </main>
-  );
+  )
 }
 
 /**
@@ -61,26 +61,26 @@ export function Tables() {
  * opens on its Campaign tab, where the rest of how it runs is set.
  */
 function MakeTable({ circles }: { circles: Circle[] }) {
-  const [picked, setCircleId] = useState(circles[0]!.id);
+  const [picked, setCircleId] = useState(circles[0]!.id)
   // The list can change under the form (a refetch, a circle no longer yours):
   // a pick that has gone falls back to the first circle still on it.
-  const circleId = circles.some((c) => c.id === picked) ? picked : circles[0]!.id;
-  const [name, setName] = useState("");
-  const [pickedGame, setGameId] = useState("");
-  const games = useCircleGames(circleId);
+  const circleId = circles.some(c => c.id === picked) ? picked : circles[0]!.id
+  const [name, setName] = useState('')
+  const [pickedGame, setGameId] = useState('')
+  const games = useCircleGames(circleId)
   // A game is kept only while it is one of the shown circle's games, so one
   // picked in a circle that has since left the list goes with it.
-  const gameId = (games.data ?? []).some((g) => g.id === pickedGame) ? pickedGame : "";
-  const make = useMakeTable(circleId);
-  const navigate = useNavigate();
+  const gameId = (games.data ?? []).some(g => g.id === pickedGame) ? pickedGame : ''
+  const make = useMakeTable(circleId)
+  const navigate = useNavigate()
   const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
+    event.preventDefault()
+    if (!name.trim()) return
     make.mutate(
       { name: name.trim(), ...(gameId ? { gameId } : {}) },
-      { onSuccess: ({ id }) => void navigate({ to: "/tables/$id/campaign", params: { id } }) },
-    );
-  };
+      { onSuccess: ({ id }) => void navigate({ to: '/tables/$id/campaign', params: { id } }) }
+    )
+  }
   return (
     <section className="panel">
       <div className="panel-head label">
@@ -92,16 +92,19 @@ function MakeTable({ circles }: { circles: Circle[] }) {
             {make.error.message}
           </p>
         ) : null}
-        <div className="row" style={{ alignItems: "flex-end" }}>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
           {circles.length > 1 ? (
-            <div className="field" style={{ flex: "1 1 160px" }}>
+            <div className="field" style={{ flex: '1 1 160px' }}>
               <label htmlFor="make-circle">Circle</label>
-              <select id="make-circle" value={circleId} onChange={(e) => {
-                  setCircleId(e.target.value);
-                  setGameId("");
+              <select
+                id="make-circle"
+                value={circleId}
+                onChange={e => {
+                  setCircleId(e.target.value)
+                  setGameId('')
                 }}
               >
-                {circles.map((c) => (
+                {circles.map(c => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -109,15 +112,20 @@ function MakeTable({ circles }: { circles: Circle[] }) {
               </select>
             </div>
           ) : null}
-          <div className="field" style={{ flex: "2 1 220px" }}>
+          <div className="field" style={{ flex: '2 1 220px' }}>
             <label htmlFor="make-name">Name</label>
-            <input id="make-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+            <input
+              id="make-name"
+              value={name}
+              maxLength={100}
+              onChange={e => setName(e.target.value)}
+            />
           </div>
-          <div className="field" style={{ flex: "1 1 160px" }}>
+          <div className="field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="make-game">Game</label>
-            <select id="make-game" value={gameId} onChange={(e) => setGameId(e.target.value)}>
+            <select id="make-game" value={gameId} onChange={e => setGameId(e.target.value)}>
               <option value="">Not yet</option>
-              {(games.data ?? []).map((g) => (
+              {(games.data ?? []).map(g => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
@@ -131,5 +139,5 @@ function MakeTable({ circles }: { circles: Circle[] }) {
         </p>
       </form>
     </section>
-  );
+  )
 }

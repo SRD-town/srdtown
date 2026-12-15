@@ -1,6 +1,6 @@
-import { and, asc, eq } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
+import { and, asc, eq } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
 
 /**
  * Who a campaign is for.
@@ -16,12 +16,12 @@ import { db, schema } from "../db/index.ts";
  * members and this function stops looking at signups at all.
  */
 export interface RosterMember {
-  userId: string;
+  userId: string
   /** The cache in `users`, never the identity. Falls back to a mention. */
-  name: string;
+  name: string
   /** Null for a signup: nobody is GM of a campaign that has not started. */
-  role: "gm" | "player" | null;
-  characterName: string | null;
+  role: 'gm' | 'player' | null
+  characterName: string | null
 }
 
 export async function rosterOf(env: Env, campaignId: string): Promise<RosterMember[]> {
@@ -29,10 +29,10 @@ export async function rosterOf(env: Env, campaignId: string): Promise<RosterMemb
     .select({ state: schema.campaigns.state })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
+    .get()
 
-  if (!campaign) return [];
-  return campaign.state === "FORMING" ? claimants(env, campaignId) : members(env, campaignId);
+  if (!campaign) return []
+  return campaign.state === 'FORMING' ? claimants(env, campaignId) : members(env, campaignId)
 }
 
 async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
@@ -42,20 +42,20 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
       role: schema.campaignMembers.role,
       characterName: schema.campaignMembers.characterName,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(asc(schema.campaignMembers.joinedAt), asc(schema.campaignMembers.userId))
-    .all();
+    .all()
 
-  return rows.map((row) => ({
+  return rows.map(row => ({
     userId: row.userId,
     name: displayName(row),
     role: row.role,
-    characterName: row.characterName,
-  }));
+    characterName: row.characterName
+  }))
 }
 
 async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> {
@@ -64,35 +64,35 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
       userId: schema.signups.userId,
       characterName: schema.signups.characterName,
       username: schema.users.username,
-      globalName: schema.users.globalName,
+      globalName: schema.users.globalName
     })
     .from(schema.signups)
     .leftJoin(schema.users, eq(schema.signups.userId, schema.users.discordId))
     .where(
       and(
-        eq(schema.signups.targetType, "campaign_forming"),
+        eq(schema.signups.targetType, 'campaign_forming'),
         eq(schema.signups.targetId, campaignId),
         // The waitlist is not the roster. It is the queue behind it.
-        eq(schema.signups.state, "in"),
-      ),
+        eq(schema.signups.state, 'in')
+      )
     )
     .orderBy(asc(schema.signups.createdAt), asc(schema.signups.userId))
-    .all();
+    .all()
 
-  return rows.map((row) => ({
+  return rows.map(row => ({
     userId: row.userId,
     name: displayName(row),
     role: null,
-    characterName: row.characterName,
-  }));
+    characterName: row.characterName
+  }))
 }
 
 function displayName(row: {
-  userId: string;
-  username: string | null;
-  globalName: string | null;
+  userId: string
+  username: string | null
+  globalName: string | null
 }): string {
-  return row.globalName ?? row.username ?? `<@${row.userId}>`;
+  return row.globalName ?? row.username ?? `<@${row.userId}>`
 }
 
 /**
@@ -106,18 +106,18 @@ function displayName(row: {
  */
 export function remainingSessions(
   campaign: { maxSessions: number | null },
-  materialised: number,
+  materialised: number
 ): number | null {
-  if (campaign.maxSessions === null) return null;
-  return Math.max(0, campaign.maxSessions - materialised);
+  if (campaign.maxSessions === null) return null
+  return Math.max(0, campaign.maxSessions - materialised)
 }
 
 /** Whether the campaign has produced everything it was ever going to. */
 export function isExhausted(
   campaign: { maxSessions: number | null },
-  materialised: number,
+  materialised: number
 ): boolean {
-  return remainingSessions(campaign, materialised) === 0;
+  return remainingSessions(campaign, materialised) === 0
 }
 
 /**
@@ -133,18 +133,15 @@ export async function gmOf(env: Env, campaignId: string): Promise<string | undef
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
     .where(
-      and(
-        eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.role, "gm"),
-      ),
+      and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, 'gm'))
     )
     .orderBy(asc(schema.campaignMembers.joinedAt))
-    .get();
+    .get()
 
-  return row?.userId;
+  return row?.userId
 }
 
 /** Whether this person is the one who decides for this campaign. */
 export async function isGm(env: Env, campaignId: string, userId: string): Promise<boolean> {
-  return (await gmOf(env, campaignId)) === userId;
+  return (await gmOf(env, campaignId)) === userId
 }

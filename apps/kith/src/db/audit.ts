@@ -14,7 +14,7 @@
  */
 
 /** A session's date changed. Written wherever a session moves, by anybody. */
-export const SESSION_MOVED = "session.move";
+export const SESSION_MOVED = 'session.move'
 
 /**
  * A session reached its quorum and confirmed itself.
@@ -22,7 +22,7 @@ export const SESSION_MOVED = "session.move";
  * Written by the clock rather than by a person, so its `actor_user_id` is null:
  * nobody decided this, the count did.
  */
-export const SESSION_CONFIRMED = "session.confirm";
+export const SESSION_CONFIRMED = 'session.confirm'
 
 /**
  * Somebody assigned to a session said they cannot make it, under a rule where
@@ -33,4 +33,4 @@ export const SESSION_CONFIRMED = "session.confirm";
  * that explains a JEOPARDY nothing counted its way into, which is otherwise the
  * one state change in this repo with no visible cause.
  */
-export const SESSION_VETOED = "session.veto";
+export const SESSION_VETOED = 'session.veto'

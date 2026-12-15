@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
-import type { Env } from "../env.ts";
-import { db, schema } from "../db/index.ts";
-import { SETTING_KEYS, getSetting } from "../db/settings.ts";
-import { gmOf, rosterOf } from "../campaigns/roster.ts";
-import { decide, type WinRule } from "../polls/win-rule.ts";
-import { circleOf } from "../circles/index.ts";
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { gmOf, rosterOf } from '../campaigns/roster.ts'
+import { decide, type WinRule } from '../polls/win-rule.ts'
+import { circleOf } from '../circles/index.ts'
 
 /**
  * A campaign's open date polls, listed and linked — and nothing else.
@@ -23,19 +23,19 @@ import { circleOf } from "../circles/index.ts";
  * polls, and a page load must never be the thing that decides a date.
  */
 export interface PollDateRow {
-  pollDateId: string;
-  startsAt: number;
-  endsAt: number;
+  pollDateId: string
+  startsAt: number
+  endsAt: number
   /** How many said this one works. Only yeses are stored; silence is not a no. */
-  yes: number;
+  yes: number
   /**
    * Whether the GM marked this date available.
    *
    * Null when the campaign has no GM — which is a real state, not a missing
    * value, and reads differently from "the GM said no": nobody was asked.
    */
-  gmAvailable: boolean | null;
-  outcome: "open" | "won" | "lost" | "withdrawn";
+  gmAvailable: boolean | null
+  outcome: 'open' | 'won' | 'lost' | 'withdrawn'
 }
 
 /**
@@ -47,25 +47,25 @@ export interface PollDateRow {
  * hand. The page says which of the three it is rather than showing a row that
  * looks stuck.
  */
-export type WaitingOn = "responses" | "gm" | "organiser";
+export type WaitingOn = 'responses' | 'gm' | 'organiser'
 
 export interface OpenPoll {
-  pollId: string;
-  winRule: WinRule;
-  winThreshold: number | null;
+  pollId: string
+  winRule: WinRule
+  winThreshold: number | null
   /** What the rule needs, where it needs a number. Null when the rule has no bar. */
-  required: number | null;
-  closesAt: number | null;
-  targetSessionId: string | null;
-  gameId: string | null;
-  gameDayKind: "single" | "multi" | null;
+  required: number | null
+  closesAt: number | null
+  targetSessionId: string | null
+  gameId: string | null
+  gameDayKind: 'single' | 'multi' | null
   /** The post, assembled from ids. The only action this page offers. */
-  postUrl: string | null;
-  rosterSize: number;
-  dates: PollDateRow[];
+  postUrl: string | null
+  rosterSize: number
+  dates: PollDateRow[]
   /** The dates the rule proposes right now. Ties are returned whole. */
-  proposed: string[];
-  waitingOn: WaitingOn;
+  proposed: string[]
+  waitingOn: WaitingOn
 }
 
 export interface CampaignPolls {
@@ -74,40 +74,43 @@ export interface CampaignPolls {
    * like every other campaign field, so the toggle lands in `audit_log` with
    * everything else and there is no second write path to review.
    */
-  autoResolvePolls: boolean;
-  polls: OpenPoll[];
+  autoResolvePolls: boolean
+  polls: OpenPoll[]
 }
 
 export async function campaignPolls(env: Env, campaignId: string): Promise<CampaignPolls> {
   const campaign = await db(env)
-    .select({ autoResolvePolls: schema.campaigns.autoResolvePolls, circleId: schema.campaigns.circleId })
+    .select({
+      autoResolvePolls: schema.campaigns.autoResolvePolls,
+      circleId: schema.campaigns.circleId
+    })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
-    .get();
-  if (!campaign) return { autoResolvePolls: false, polls: [] };
+    .get()
+  if (!campaign) return { autoResolvePolls: false, polls: [] }
 
   const polls = await db(env)
     .select()
     .from(schema.datePolls)
-    .where(and(eq(schema.datePolls.campaignId, campaignId), eq(schema.datePolls.status, "open")))
+    .where(and(eq(schema.datePolls.campaignId, campaignId), eq(schema.datePolls.status, 'open')))
     .orderBy(asc(schema.datePolls.createdAt))
-    .all();
+    .all()
 
   if (polls.length === 0) {
-    return { autoResolvePolls: campaign.autoResolvePolls === 1, polls: [] };
+    return { autoResolvePolls: campaign.autoResolvePolls === 1, polls: [] }
   }
 
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign));
-  const rosterSize = (await rosterOf(env, campaignId)).length;
-  const gm = await gmOf(env, campaignId);
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
+  const rosterSize = (await rosterOf(env, campaignId)).length
+  const gm = await gmOf(env, campaignId)
 
-  const ids = polls.map((poll) => poll.id);
+  const ids = polls.map(poll => poll.id)
   const dates = await db(env)
     .select()
     .from(schema.pollDates)
     .where(inArray(schema.pollDates.pollId, ids))
     .orderBy(asc(schema.pollDates.startsAt))
-    .all();
+    .all()
 
   // Every yes on every date of every open poll, in one query rather than one a
   // date. A campaign with three open polls of six dates each is eighteen round
@@ -121,39 +124,39 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
           .where(
             inArray(
               schema.pollResponses.pollDateId,
-              dates.map((date) => date.id),
-            ),
+              dates.map(date => date.id)
+            )
           )
-          .all();
+          .all()
 
-  const yesBy = new Map<string, number>();
-  const gmSaid = new Set<string>();
+  const yesBy = new Map<string, number>()
+  const gmSaid = new Set<string>()
   for (const response of responses) {
-    if (response.available !== 1) continue;
-    yesBy.set(response.pollDateId, (yesBy.get(response.pollDateId) ?? 0) + 1);
-    if (gm && response.userId === gm) gmSaid.add(response.pollDateId);
+    if (response.available !== 1) continue
+    yesBy.set(response.pollDateId, (yesBy.get(response.pollDateId) ?? 0) + 1)
+    if (gm && response.userId === gm) gmSaid.add(response.pollDateId)
   }
 
   return {
     autoResolvePolls: campaign.autoResolvePolls === 1,
-    polls: polls.map((poll) => {
-      const mine = dates.filter((date) => date.pollId === poll.id);
-      const rows: PollDateRow[] = mine.map((date) => ({
+    polls: polls.map(poll => {
+      const mine = dates.filter(date => date.pollId === poll.id)
+      const rows: PollDateRow[] = mine.map(date => ({
         pollDateId: date.id,
         startsAt: date.startsAt,
         endsAt: date.endsAt,
         yes: yesBy.get(date.id) ?? 0,
         // Null and not false when nobody is GM: the question was never put.
         gmAvailable: gm ? gmSaid.has(date.id) : null,
-        outcome: date.outcome,
-      }));
+        outcome: date.outcome
+      }))
 
       const decision = decide({
         rule: poll.winRule,
         threshold: poll.winThreshold,
         rosterSize,
-        tallies: rows.map((row) => ({ pollDateId: row.pollDateId, yes: row.yes })),
-      });
+        tallies: rows.map(row => ({ pollDateId: row.pollDateId, yes: row.yes }))
+      })
 
       return {
         pollId: poll.id,
@@ -171,10 +174,10 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
         rosterSize,
         dates: rows,
         proposed: decision.won,
-        waitingOn: waitingOn(decision.won, rows),
-      };
-    }),
-  };
+        waitingOn: waitingOn(decision.won, rows)
+      }
+    })
+  }
 }
 
 /**
@@ -186,7 +189,7 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
  * because nothing on this page is that click.
  */
 function waitingOn(proposed: string[], rows: PollDateRow[]): WaitingOn {
-  if (proposed.length === 0) return "responses";
-  const byId = new Map(rows.map((row) => [row.pollDateId, row]));
-  return proposed.some((id) => byId.get(id)?.gmAvailable === true) ? "organiser" : "gm";
+  if (proposed.length === 0) return 'responses'
+  const byId = new Map(rows.map(row => [row.pollDateId, row]))
+  return proposed.some(id => byId.get(id)?.gmAvailable === true) ? 'organiser' : 'gm'
 }

@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, useBotDms, useMe, useSetBotDms } from "../api.ts";
-import { initials } from "../format.ts";
-import { signInHref } from "../signin.ts";
-import { Button } from "@kithtown/ui/react/button";
-import { Confirm } from "@kithtown/ui/react/confirm";
-import { SubmitButton } from "../components/SubmitButton.tsx";
-import { leaveFarewell } from "../farewell.ts";
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, useBotDms, useMe, useSetBotDms } from '../api.ts'
+import { initials } from '../format.ts'
+import { signInHref } from '../signin.ts'
+import { Button } from '@kithtown/ui/react/button'
+import { Confirm } from '@kithtown/ui/react/confirm'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { leaveFarewell } from '../farewell.ts'
 
 /**
  * The dashboard's Account: who you are signed in as, your calendar feeds,
@@ -14,20 +14,20 @@ import { leaveFarewell } from "../farewell.ts";
  * `/profile` address redirects here.
  */
 export function Account() {
-  const me = useMe();
-  const client = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
+  const me = useMe()
+  const client = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
   const remove = useMutation({
-    mutationFn: () => api<{ said: string }>("/console/me/delete", { method: "POST" }),
+    mutationFn: () => api<{ said: string }>('/console/me/delete', { method: 'POST' }),
     // The front page shows the receipt: once `me` reads signed out, the shell
     // sends this page away to "/".
-    onSuccess: (data) => {
-      leaveFarewell(data.said);
-      void client.invalidateQueries();
-    },
-  });
+    onSuccess: data => {
+      leaveFarewell(data.said)
+      void client.invalidateQueries()
+    }
+  })
 
-  if (me.isPending) return <main className="page dash-page" aria-busy="true" />;
+  if (me.isPending) return <main className="page dash-page" aria-busy="true" />
   if (!me.data?.signedIn) {
     return (
       <main className="page dash-page">
@@ -39,10 +39,10 @@ export function Account() {
           </Button>
         </div>
       </main>
-    );
+    )
   }
 
-  const user = me.data.user;
+  const user = me.data.user
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -67,44 +67,40 @@ export function Account() {
         <h2 className="panel-head label">You and Kith</h2>
         <div className="panel-body">
           <p className="muted">
-            Kith keeps your Discord id, name and avatar, your answers and seats, your feed token, and the hashes of your API tokens.{" "}
-            <a href="/privacy">What Kith knows about you</a>
+            Kith keeps your Discord id, name and avatar, your answers and seats, your feed token,
+            and the hashes of your API tokens. <a href="/privacy">What Kith knows about you</a>
           </p>
           <div className="row">
-            <Button href="/api/v1/me/data">
-              Download my data
-            </Button>
+            <Button href="/api/v1/me/data">Download my data</Button>
             <form method="post" action="/console/logout">
-              <SubmitButton>
-                Sign out
-              </SubmitButton>
+              <SubmitButton>Sign out</SubmitButton>
             </form>
             {confirming ? (
               <>
-                <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                <Button
+                  variant="danger"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate()}
+                >
                   Yes, delete everything Kith holds about me
                 </Button>
-                <Button onClick={() => setConfirming(false)}>
-                  Keep it
-                </Button>
+                <Button onClick={() => setConfirming(false)}>Keep it</Button>
               </>
             ) : (
-              <Button onClick={() => setConfirming(true)}>
-                Delete my data
-              </Button>
+              <Button onClick={() => setConfirming(true)}>Delete my data</Button>
             )}
           </div>
           {remove.error ? <p className="notice error">{remove.error.message}</p> : null}
         </div>
       </section>
     </main>
-  );
+  )
 }
 
 /** Your calendar feeds, from `/console/me/feeds`: one for everything, one per table. */
 interface FeedsPanel {
-  links: { label: string; url: string }[];
-  lag: string;
+  links: { label: string; url: string }[]
+  lag: string
 }
 
 /**
@@ -113,43 +109,50 @@ interface FeedsPanel {
  * ever read off the session cookie, and new links stop the old ones at once.
  */
 function Feeds() {
-  const client = useQueryClient();
-  const feeds = useQuery({ queryKey: ["feeds"], queryFn: () => api<FeedsPanel>("/console/me/feeds"), retry: false });
+  const client = useQueryClient()
+  const feeds = useQuery({
+    queryKey: ['feeds'],
+    queryFn: () => api<FeedsPanel>('/console/me/feeds'),
+    retry: false
+  })
   const rotate = useMutation({
-    mutationFn: () => api<FeedsPanel>("/console/me/feeds/rotate", { method: "POST", body: {} }),
-    onSuccess: (panel) => client.setQueryData(["feeds"], panel),
-  });
-  const [confirming, setConfirming] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
+    mutationFn: () => api<FeedsPanel>('/console/me/feeds/rotate', { method: 'POST', body: {} }),
+    onSuccess: panel => client.setQueryData(['feeds'], panel)
+  })
+  const [confirming, setConfirming] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
   const copy = async (url: string) => {
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(url);
-      setTimeout(() => setCopied((now) => (now === url ? null : now)), 2000);
+      await navigator.clipboard.writeText(url)
+      setCopied(url)
+      setTimeout(() => setCopied(now => (now === url ? null : now)), 2000)
     } catch {
       // No clipboard: the address is in the box beside the button, selectable.
     }
-  };
-  if (!feeds.data) return feeds.isError ? <p className="notice error">{feeds.error.message}</p> : null;
+  }
+  if (!feeds.data)
+    return feeds.isError ? <p className="notice error">{feeds.error.message}</p> : null
   return (
     <section className="panel">
       <h2 className="panel-head label">Calendar feeds</h2>
       <div className="panel-body stack" style={{ gap: 12 }}>
-        <p className="muted">Subscribe a calendar app to one of these to see your sessions in it.</p>
+        <p className="muted">
+          Subscribe a calendar app to one of these to see your sessions in it.
+        </p>
         <ul className="plan-list">
-          {feeds.data.links.map((link) => (
+          {feeds.data.links.map(link => (
             <li key={link.url}>
               <strong>{link.label}</strong>
-              <span className="row" style={{ gap: 8, flex: 1, justifyContent: "flex-end" }}>
+              <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
                 <input
                   className="feed-url"
                   readOnly
                   value={link.url}
                   aria-label={`${link.label} feed address`}
-                  onFocus={(e) => e.currentTarget.select()}
+                  onFocus={e => e.currentTarget.select()}
                 />
                 <Button onClick={() => void copy(link.url)}>
-                  {copied === link.url ? "Copied" : "Copy"}
+                  {copied === link.url ? 'Copied' : 'Copy'}
                 </Button>
               </span>
             </li>
@@ -171,13 +174,13 @@ function Feeds() {
         cancelLabel="Keep these"
         danger
         onStConfirm={() => {
-          setConfirming(false);
-          rotate.mutate();
+          setConfirming(false)
+          rotate.mutate()
         }}
         onStCancel={() => setConfirming(false)}
       />
     </section>
-  );
+  )
 }
 
 /**
@@ -185,16 +188,21 @@ function Feeds() {
  * those DMs on; this turns them off for you, whatever any GM chose.
  */
 function BotDms() {
-  const dms = useBotDms();
-  const set = useSetBotDms();
-  if (!dms.data) return dms.isError ? <p className="notice error">{dms.error.message}</p> : null;
+  const dms = useBotDms()
+  const set = useSetBotDms()
+  if (!dms.data) return dms.isError ? <p className="notice error">{dms.error.message}</p> : null
   return (
     <section className="panel">
       <h2 className="panel-head label">Bot DMs</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <label className="check">
-          <input type="checkbox" checked={dms.data.botDms} disabled={set.isPending} onChange={(e) => set.mutate(e.target.checked)} /> DM me a
-          table's reminders, date polls and recaps, when its GM sends them
+          <input
+            type="checkbox"
+            checked={dms.data.botDms}
+            disabled={set.isPending}
+            onChange={e => set.mutate(e.target.checked)}
+          />{' '}
+          DM me a table's reminders, date polls and recaps, when its GM sends them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
           A survey your GM sends you still comes by DM: only you can answer it.
@@ -202,17 +210,18 @@ function BotDms() {
         {set.error ? <p className="notice error">{set.error.message}</p> : null}
       </div>
     </section>
-  );
+  )
 }
 
 interface ApiToken {
-  id: string;
-  name: string;
-  createdAt: number;
-  lastUsedAt: number | null;
+  id: string
+  name: string
+  createdAt: number
+  lastUsedAt: number | null
 }
 
-const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+const day = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 /**
  * Your API tokens, for a program of your own to read `api.kith.town/v1` as
@@ -220,36 +229,55 @@ const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(und
  * shown once, here; Kith keeps only its hash.
  */
 function Tokens() {
-  const client = useQueryClient();
-  const tokens = useQuery({ queryKey: ["tokens"], queryFn: () => api<{ tokens: ApiToken[] }>("/api/v1/me/tokens"), retry: false });
-  const [name, setName] = useState("");
-  const [made, setMade] = useState<string | null>(null);
-  const [revoking, setRevoking] = useState<ApiToken | null>(null);
+  const client = useQueryClient()
+  const tokens = useQuery({
+    queryKey: ['tokens'],
+    queryFn: () => api<{ tokens: ApiToken[] }>('/api/v1/me/tokens'),
+    retry: false
+  })
+  const [name, setName] = useState('')
+  const [made, setMade] = useState<string | null>(null)
+  const [revoking, setRevoking] = useState<ApiToken | null>(null)
   const make = useMutation({
-    mutationFn: (tokenName: string) => api<ApiToken & { token: string }>("/api/v1/me/tokens", { method: "POST", body: { name: tokenName } }),
-    onSuccess: (token) => {
-      setMade(token.token);
-      setName("");
-      void client.invalidateQueries({ queryKey: ["tokens"] });
-    },
-  });
+    mutationFn: (tokenName: string) =>
+      api<ApiToken & { token: string }>('/api/v1/me/tokens', {
+        method: 'POST',
+        body: { name: tokenName }
+      }),
+    onSuccess: token => {
+      setMade(token.token)
+      setName('')
+      void client.invalidateQueries({ queryKey: ['tokens'] })
+    }
+  })
   const revoke = useMutation({
-    mutationFn: (id: string) => api<{ tokens: ApiToken[] }>(`/api/v1/me/tokens/${encodeURIComponent(id)}`, { method: "DELETE", body: {} }),
-    onSuccess: (answer) => client.setQueryData(["tokens"], answer),
-  });
-  if (!tokens.data) return tokens.isError ? <p className="notice error">{tokens.error.message}</p> : null;
+    mutationFn: (id: string) =>
+      api<{ tokens: ApiToken[] }>(`/api/v1/me/tokens/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        body: {}
+      }),
+    onSuccess: answer => client.setQueryData(['tokens'], answer)
+  })
+  if (!tokens.data)
+    return tokens.isError ? <p className="notice error">{tokens.error.message}</p> : null
   return (
     <section className="panel">
       <h2 className="panel-head label">API tokens</h2>
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p className="muted">
-          A token lets a program of yours read your games, sessions and polls at <code>api.kith.town/v1</code>, and answer
-          them as you. It can't run a table.
+          A token lets a program of yours read your games, sessions and polls at{' '}
+          <code>api.kith.town/v1</code>, and answer them as you. It can't run a table.
         </p>
         {made ? (
           <div className="notice stack" style={{ gap: 8 }}>
             <span>Your new token. Copy it now: Kith won't show it again.</span>
-            <input className="feed-url" readOnly value={made} aria-label="Your new token" onFocus={(e) => e.currentTarget.select()} />
+            <input
+              className="feed-url"
+              readOnly
+              value={made}
+              aria-label="Your new token"
+              onFocus={e => e.currentTarget.select()}
+            />
             <div className="row">
               <Button variant="quiet" onClick={() => setMade(null)}>
                 Done
@@ -259,15 +287,19 @@ function Tokens() {
         ) : null}
         {tokens.data.tokens.length > 0 ? (
           <ul className="plan-list">
-            {tokens.data.tokens.map((token) => (
+            {tokens.data.tokens.map(token => (
               <li key={token.id}>
                 <strong>{token.name}</strong>
-                <span className="row" style={{ gap: 8, flex: 1, justifyContent: "flex-end" }}>
+                <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
                   <span className="muted">
                     Made {day(token.createdAt)}
-                    {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ", never used"}
+                    {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ', never used'}
                   </span>
-                  <Button variant="quiet" disabled={revoke.isPending} onClick={() => setRevoking(token)}>
+                  <Button
+                    variant="quiet"
+                    disabled={revoke.isPending}
+                    onClick={() => setRevoking(token)}
+                  >
                     Revoke
                   </Button>
                 </span>
@@ -277,9 +309,9 @@ function Tokens() {
         ) : null}
         <form
           className="row form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) make.mutate(name.trim());
+          onSubmit={e => {
+            e.preventDefault()
+            if (name.trim()) make.mutate(name.trim())
           }}
         >
           <input
@@ -288,7 +320,7 @@ function Tokens() {
             maxLength={60}
             placeholder="What it's for"
             aria-label="Token name"
-            onChange={(e) => setName(e.currentTarget.value)}
+            onChange={e => setName(e.currentTarget.value)}
           />
           <SubmitButton variant="secondary" disabled={make.isPending || !name.trim()}>
             Make a token
@@ -300,16 +332,16 @@ function Tokens() {
       <Confirm
         open={revoking !== null}
         heading="Revoke this token?"
-        message={`Anything using "${revoking?.name ?? ""}" stops getting in at once.`}
+        message={`Anything using "${revoking?.name ?? ''}" stops getting in at once.`}
         confirmLabel="Revoke"
         cancelLabel="Keep it"
         danger
         onStConfirm={() => {
-          if (revoking) revoke.mutate(revoking.id);
-          setRevoking(null);
+          if (revoking) revoke.mutate(revoking.id)
+          setRevoking(null)
         }}
         onStCancel={() => setRevoking(null)}
       />
     </section>
-  );
+  )
 }
