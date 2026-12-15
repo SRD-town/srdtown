@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 2.7.0
+
+### Minor Changes
+
+- [#201](https://github.com/kith-town/kith-town/pull/201) [`bfc54e0`](https://github.com/kith-town/kith-town/commit/bfc54e000c34ef2665a800a144d12208338e43d4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/astro/sw`: a site's offline service worker (Duality Town's, made general). `serviceWorkerSource({ site, config, strategyFor })` writes `/sw.js`: pages network-first with the last-seen copy offline, hashed files cache-first, data refreshed behind the cache, every cache named for the site's `prefix`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/api@2.7.0
+  - @kithtown/core@2.7.0
+
 ## 2.6.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @srdtown/worker
 
+## 2.7.0
+
+### Minor Changes
+
+- [#200](https://github.com/kith-town/kith-town/pull/200) [`947dc32`](https://github.com/kith-town/kith-town/commit/947dc32f0b160a2c09c929d35a6286b0faa83564) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/worker/feedback`: a site's feedback desk (SalvageUnion.io's, made general). `feedbackDesk({ repo, userAgent, sources })` accepts a player's suggestion or report into D1 (`FEEDBACK_SQL`), sweeps waiting notes into labelled GitHub issues with no name on them, and drops an account's notes when it goes.
+
 ## 2.6.0
 
 No changes in this release.
