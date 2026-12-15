@@ -21,7 +21,7 @@ Kith.town holds code only: never game text, art or rules. Each site brings its o
 | Package | What it is | Status |
 | --- | --- | --- |
 | [`kithtown`](packages/kithtown) | The whole framework in one install: every package below as a subpath (`kithtown/ui/button`), plus the `kithtown` command | new |
-| [`@kithtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata | 0.1 |
+| [`@kithtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata, search ranking | 0.1 |
 | [`@kithtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
 | [`@kithtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |
 | [`@kithtown/gates`](packages/gates) | The check runner: one registry for `check`, pre-push and CI, scan floors, rule sets, and the kit's hygiene gates | new |
