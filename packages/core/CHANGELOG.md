@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 2.8.0
+
+### Minor Changes
+
+- [#203](https://github.com/kith-town/kith-town/pull/203) [`89ff35a`](https://github.com/kith-town/kith-town/commit/89ff35ad1e50aae0dd68b084fa687550f517f8e7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Search ranking: `tokenizeSearchQuery`, `matchSearchTokens`, `scoreSearchMatch` and `suggestSearchQuery`, so every matcher on a site (a browser index, a server walk) ranks a hit the same way. A game passes its aliases and kind boosts as `SearchRanking`.
+
 ## 2.7.0
 
 No changes in this release.

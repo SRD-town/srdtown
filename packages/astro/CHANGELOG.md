@@ -1,5 +1,13 @@
 # @srdtown/astro
 
+## 2.8.0
+
+### Patch Changes
+
+- Updated dependencies [[`89ff35a`](https://github.com/kith-town/kith-town/commit/89ff35ad1e50aae0dd68b084fa687550f517f8e7)]:
+  - @kithtown/core@2.8.0
+  - @kithtown/api@2.8.0
+
 ## 2.7.0
 
 ### Minor Changes
