@@ -66,6 +66,7 @@
         "@fontsource/league-spartan": "^5.3.0",
         "@fontsource/montserrat": "^5.3.0",
         "@fontsource/schibsted-grotesk": "^5.3.0",
+        "@kithtown/astro": "workspace:*",
         "@kithtown/ui": "workspace:*",
         "@lit-labs/ssr": "4.1.0",
         "@randsum/ui": "0.6.0",
