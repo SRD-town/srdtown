@@ -24,6 +24,12 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       }
+    },
+    "./stop-sign": {
+      "import": {
+        "types": "./dist/stop-sign.d.ts",
+        "default": "./dist/stop-sign.js"
+      }
     }
   },
   "dependencies": {

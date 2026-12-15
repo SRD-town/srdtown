@@ -1,0 +1,29 @@
+import { describe, expect, test } from 'bun:test'
+import { stopSignContent, stopSignWords } from '../src/index'
+
+describe('stopSignWords', () => {
+  test('names the game, never who pressed it, and asks no reason', () => {
+    const words = stopSignWords('The Age of Umbra')
+    expect(words.title).toBe('Stop sign: the game is paused')
+    expect(words.body).toContain('Someone at The Age of Umbra pressed the stop sign.')
+    expect(words.body).toContain('Nobody needs to say why.')
+    expect(words.note).toBe('Play resumes when the table is ready.')
+  })
+
+  test('says "the table" with no game, or a blank one', () => {
+    expect(stopSignWords().body).toContain('Someone at the table pressed')
+    expect(stopSignWords('  ').body).toContain('Someone at the table pressed')
+  })
+
+  test("escapes a game's name so it can't format the alert", () => {
+    expect(stopSignWords('*Big* _Game_').body).toContain('Someone at \\*Big\\* \\_Game\\_ pressed')
+  })
+})
+
+describe('stopSignContent', () => {
+  test('is one message: bold title, the body, the note as subtext', () => {
+    expect(stopSignContent('Arcs')).toBe(
+      '🛑 **Stop sign: the game is paused**\nSomeone at Arcs pressed the stop sign. Step out of character and check in with each other. Nobody needs to say why.\n-# Play resumes when the table is ready.'
+    )
+  })
+})

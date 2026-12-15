@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { stopSignContent } from "@kithtown/bot/stop-sign";
 import type { Env } from "../env.ts";
 import { db, schema } from "../db/index.ts";
 import { FIRST_CIRCLE_ID, circleOf } from "../circles/index.ts";
@@ -289,13 +290,14 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
 }
 
 /**
- * The alert itself: which game, and nothing about who or why. The table never
- * learns who pressed it (Jrvs, 2026-12-15); only whoever runs the game does, in
- * the email, the DM and their inbox.
+ * The alert itself: the family's stop-sign words (`@kithtown/bot`), naming the
+ * game and nothing about who or why. The table never learns who pressed it
+ * (Jrvs, 2026-12-15); only whoever runs the game does, in the email, the DM
+ * and their inbox.
  */
 export function alertPayload(game: string) {
   return {
-    content: `🛑 **Stop sign.** Someone at ${escapeMarkdown(game)} pressed the stop sign. Let's pause the game and check in with each other. Nobody needs to say why.`,
+    content: stopSignContent(game),
     allowed_mentions: { parse: [], roles: [] },
   };
 }

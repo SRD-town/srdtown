@@ -132,7 +132,7 @@ describe("the stop sign", () => {
 
     expect(posted).toHaveLength(1);
     expect(posted[0]!.channel).toBe("umbra-chan");
-    expect(posted[0]!.body.content).toContain("Someone at The Age of Umbra pressed the stop sign");
+    expect(posted[0]!.body.content).toContain("Someone at The Age of Umbra pressed the stop sign.");
     expect(posted[0]!.body.content).not.toContain("Ada");
     expect(posted[0]!.body.allowed_mentions).toEqual({ parse: [], roles: [] });
 

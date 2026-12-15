@@ -69,6 +69,12 @@
         "default": "./dist/bot/index.js"
       }
     },
+    "./bot/stop-sign": {
+      "import": {
+        "types": "./dist/bot/stop-sign/index.d.ts",
+        "default": "./dist/bot/stop-sign/index.js"
+      }
+    },
     "./client": {
       "import": {
         "types": "./dist/client/index.d.ts",
