@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm'
+import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
@@ -106,7 +106,10 @@ export async function exportUserData(
       .from(schema.signInAccounts)
       .leftJoin(
         schema.signInSessions,
-        eq(schema.signInSessions.accountId, schema.signInAccounts.accountId)
+        and(
+          eq(schema.signInSessions.accountId, schema.signInAccounts.accountId),
+          gt(schema.signInSessions.expiresAt, now.getTime())
+        )
       )
       .where(eq(schema.signInAccounts.discordId, discordId))
       .all()

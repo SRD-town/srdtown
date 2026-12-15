@@ -202,7 +202,9 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
 export async function blankDiscordTokens(env: Env): Promise<void> {
   await db(env)
     .update(schema.discordTokens)
-    .set({ accessToken: '', refreshToken: '' })
+    // Past any refresh, as 0042 set them: the Worker before this one, while it
+    // still serves, never asks Discord with a blank token and drops the row.
+    .set({ accessToken: '', refreshToken: '', expiresAt: 4102444800 })
     .where(ne(schema.discordTokens.refreshToken, ''))
 }
 
