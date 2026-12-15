@@ -20,7 +20,8 @@ function siteDomain(site: string): string {
  */
 export function botFooter(site: string): string {
   const domain = siteDomain(site)
-  return `[${domain}](https://${domain}) || ${ROLLS_BY_RANDSUM}`
+  // `||` is escaped: bare, Discord would read it as a spoiler mark.
+  return `[${domain}](https://${domain}) \\|\\| ${ROLLS_BY_RANDSUM}`
 }
 
 /**
