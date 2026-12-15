@@ -294,9 +294,14 @@ async function swap(env: Env, raw: string, now: Date): Promise<string | undefine
   const hash = await sha256Hex(raw)
   try {
     const cookie = await openSwapped(env, userId, token, id, hash, accountId, at)
-    if (cookie) return cookie
+    if (cookie) {
+      // Again once it stands: a failed swap beside this one (another isolate)
+      // may have taken the row away before this session went in.
+      await retire(env, raw, now, Math.floor(at / 1000) + SWAP_GRACE_SECONDS, id)
+      return cookie
+    }
   } catch (error) {
-    await unretire(env, hash, id)
+    await unretire(env, hash, id).catch(() => undefined)
     throw error
   }
   await unretire(env, hash, id)
