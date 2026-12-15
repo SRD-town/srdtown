@@ -9,8 +9,9 @@
 # re-run deploys whatever changed).
 #
 # The deploy is apps/kith/bin/deploy (build the site, apply D1
-# migrations, wrangler deploy). CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-# come from the srd-town-ci 1Password Environment (org secret
+# migrations, wrangler deploy, register the Discord slash commands).
+# CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and the three KITH_DISCORD_ keys
+# the commands need come from the srd-town-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID), and every key named
 # KITH_<NAME> there becomes the Worker secret <NAME>. It verifies
 # https://kith.town/healthz. A missing credential is a red deploy, never a
@@ -47,6 +48,7 @@ jobs:
       build: bun run build
       working-directory: apps/kith
       run: ./bin/deploy "$TARGET"
+      keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID KITH_DISCORD_APPLICATION_ID KITH_DISCORD_BOT_TOKEN KITH_DISCORD_GUILD_ID
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
       worker-secrets: KITH_ --name kith
       url: https://kith.town

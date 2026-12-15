@@ -88,6 +88,10 @@ health URL is fixed in `deploy-kith.yml`.
    `DISCORD_BOT_TOKEN`); each deploy pushes them with
    the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with
    `wrangler secret put`, or the next deploy overwrites the change.
+   The deploy also loads `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN`
+   and `KITH_DISCORD_GUILD_ID` itself, and after `wrangler deploy` runs
+   `scripts/register-commands.ts` with them, so a deploy that changes the slash
+   commands registers them too; nobody runs `commands:register` by hand.
 3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `srd-town-ci`
    Environment. A Discord channel works: create a webhook on it and append
    `/slack` to its URL. Until then the workflow warns and stays green.
