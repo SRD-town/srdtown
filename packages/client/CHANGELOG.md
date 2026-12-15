@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.4.0
+
+### Minor Changes
+
+- [#192](https://github.com/kith-town/kith-town/pull/192) [`6120a9a`](https://github.com/kith-town/kith-town/commit/6120a9a3ca2672e44a7e2aac20f236061a5aae57) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `KithClient.character(slug, { name, sheetUrl?, description? })` puts the person's own character on a campaign whose roster they play on (`PUT /homes/{slug}/character`), so a linked game site can show a seated player's character on Kith.
+
 ## 2.3.0
 
 No changes in this release.
