@@ -2,6 +2,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { notGhost } from './ghosts.ts'
+import { unnamed } from '../people.ts'
 
 /**
  * Who a campaign is for.
@@ -94,7 +95,7 @@ function displayName(row: {
   username: string | null
   globalName: string | null
 }): string {
-  return row.globalName ?? row.username ?? `<@${row.userId}>`
+  return row.globalName ?? row.username ?? unnamed(row.userId)
 }
 
 /**

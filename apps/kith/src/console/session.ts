@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { eq } from 'drizzle-orm'
+import { eq, type SQL, sql } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
@@ -12,6 +12,8 @@ import {
 } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
+import { mintFeedToken } from '../db/users.ts'
+import { isStandIn, STAND_IN } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -41,15 +43,53 @@ async function standing(
 ): Promise<{ id: string; discordId: string; expiresAt: number } | undefined> {
   const { accounts, sessions } = SIGN_IN_TABLES
   const id = await sha256Hex(token)
-  const row = await sqlOf(env).first<{ discord_id: string; expires_at: number }>(
-    `select ${accounts}.discord_id, ${sessions}.expires_at from ${sessions}
+  const row = await sqlOf(env).first<{ person: string; expires_at: number }>(
+    `select users.discord_id as person, ${sessions}.expires_at from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
-     join users on users.discord_id = ${accounts}.discord_id
+     join users on users.discord_id = ${personOf(accounts)}
      where ${sessions}.id = ? and ${sessions}.expires_at > ?`,
     id,
     now.getTime()
   )
-  return row ? { id, discordId: row.discord_id, expiresAt: row.expires_at } : undefined
+  return row ? { id, discordId: row.person, expiresAt: row.expires_at } : undefined
+}
+
+/** The sign-in account of a person: by its Discord id, or a stand-in's by its own id. */
+export const signInAccountOf = (person: string): SQL =>
+  isStandIn(person)
+    ? eq(schema.signInAccounts.accountId, person.slice(STAND_IN.length))
+    : eq(schema.signInAccounts.discordId, person)
+
+/** The person a sign-in account is, as SQL: its Discord id, or its stand-in. */
+export const personOfSignIn: SQL = sql`coalesce(${schema.signInAccounts.discordId}, ${STAND_IN} || ${schema.signInAccounts.accountId})`
+
+/** SQL for the person an account row is: its Discord id, or its stand-in. */
+const personOf = (accounts: string): string =>
+  `coalesce(${accounts}.discord_id, '${STAND_IN}' || ${accounts}.account_id)`
+
+/**
+ * The users row for a person born by email or Google, made on their first
+ * visit with the name they signed up with, once their address is confirmed
+ * (anyone can sign up with an address they do not own). One statement reads
+ * the session and writes the row, so a Delete my data that runs meanwhile
+ * cannot be undone by it: with the sign-in gone, no row comes back.
+ */
+async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void> {
+  const { accounts, sessions } = SIGN_IN_TABLES
+  // Nobody to DM (dm_state closed: their Inbox is where Kith reaches them),
+  // and not a Discord bot (bot 0: Discord is never asked about them).
+  await sqlOf(env).run(
+    `insert into users (discord_id, username, global_name, feed_token, dm_state, bot)
+     select '${STAND_IN}' || ${accounts}.account_id, null, ${accounts}.name, ?, 'closed', 0
+     from ${sessions}
+     join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
+     where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null
+       and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)
+     on conflict do nothing`,
+    mintFeedToken(),
+    await sha256Hex(token),
+    now.getTime()
+  )
 }
 
 /**
@@ -127,7 +167,9 @@ export async function sessionFrom(
   if (!raw || !KIT_TOKEN.test(raw)) return undefined
   // Never renews: only the middleware, which sets the cookie again, may. And
   // only while Kith still holds the person: their row, as well as the session.
-  const found = await standing(env, raw, now)
+  const found =
+    (await standing(env, raw, now)) ??
+    (await welcomeStandIn(env, raw, now).then(() => standing(env, raw, now)))
   return found ? { userId: found.discordId } : undefined
 }
 

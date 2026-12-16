@@ -24,6 +24,7 @@ import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
 import type { Env } from './env.ts'
+import { personOfSignIn, signInAccountOf } from './console/session.ts'
 import {
   type AdoptInput,
   isHttps,
@@ -76,7 +77,7 @@ async function hasSignedIn(env: Env, userId: string): Promise<boolean> {
   const row = await db(env)
     .select({ id: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)
-    .where(eq(schema.signInAccounts.discordId, userId))
+    .where(signInAccountOf(userId))
     .get()
   return row !== undefined
 }
@@ -252,10 +253,8 @@ export async function sweepBackports(env: Env, now: Date = new Date()): Promise<
   const gms = await db(env)
     .selectDistinct({ userId: schema.siteBackports.gmUserId })
     .from(schema.siteBackports)
-    .innerJoin(
-      schema.signInAccounts,
-      eq(schema.signInAccounts.discordId, schema.siteBackports.gmUserId)
-    )
+    // A GM born by email or Google is their stand-in (`account:<id>`).
+    .innerJoin(schema.signInAccounts, eq(personOfSignIn, schema.siteBackports.gmUserId))
     .where(eq(schema.siteBackports.state, 'waiting'))
     // In no fixed order, so a site away for the first few never starves the rest.
     .orderBy(sql`random()`)

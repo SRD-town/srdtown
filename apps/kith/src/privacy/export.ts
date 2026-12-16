@@ -1,6 +1,7 @@
 import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { signInAccountOf } from '../console/session.ts'
 
 /**
  * Everything Kith holds about one person, as they would read it back
@@ -113,7 +114,7 @@ export async function exportUserData(
           gt(schema.signInSessions.expiresAt, now.getTime())
         )
       )
-      .where(eq(schema.signInAccounts.discordId, discordId))
+      .where(signInAccountOf(discordId))
       .all(),
     // Their campaigns on the game sites, brought onto Kith (src/backport.ts).
     d

@@ -2,6 +2,9 @@ import { AUTH_PATHS, type Auth, cloudflareMailer, createAuth } from '@kithtown/w
 import { d1Sql } from '@kithtown/worker/d1'
 import type { Env } from '../env.ts'
 import { HAND_OFF_SITES } from '../hand-off-sites.ts'
+import { deleteUserData } from '../privacy/delete.ts'
+import { exportUserData } from '../privacy/export.ts'
+import { STAND_IN } from '../people.ts'
 import { SIGN_IN_TABLES } from './session.ts'
 
 /**
@@ -87,22 +90,26 @@ export function kithAuth(env: Env): Auth {
     handOff: { self: 'kith', sites: HAND_OFF_SITES, signInPage: SIGN_IN_PAGE },
     // A sign-in by email or Google with nowhere to go lands on its account's page.
     frontDoor: SIGNED_IN_PAGE,
-    removeAccount: async who =>
-      (await bornByDiscord(env, who.accountId))
-        ? Response.json(
-            { errorMessage: 'Delete this account from your Account page: Delete my data.' },
-            { status: 409 }
-          )
-        : null,
-    // Kith keeps nothing else for an account born by email or Google; one born
-    // by Discord downloads its data from its Account page.
+    // One born by Discord deletes and downloads from its Account page. One born
+    // by email or Google is a stand-in person on Kith (`account:<id>`): Delete
+    // this account forgets everything Kith holds for them first, and Download
+    // carries it.
+    removeAccount: async who => {
+      if (await bornByDiscord(env, who.accountId))
+        return Response.json(
+          { errorMessage: 'Delete this account from your Account page: Delete my data.' },
+          { status: 409 }
+        )
+      await deleteUserData(env, `${STAND_IN}${who.accountId}`)
+      return null
+    },
     exportAccount: async who =>
       (await bornByDiscord(env, who.accountId))
         ? Response.json(
             { errorMessage: 'Download your data from your Account page.' },
             { status: 409 }
           )
-        : {},
+        : ((await exportUserData(env, `${STAND_IN}${who.accountId}`, new Date())) ?? {}),
     password: {
       site: 'Kith.town',
       ...(env.EMAIL

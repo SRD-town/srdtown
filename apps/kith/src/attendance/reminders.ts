@@ -10,6 +10,7 @@ import { postNoticeOnce } from './notice.ts'
 import { claim, record } from '../projection/publications.ts'
 import { remindDm, remindInThread } from './render.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
+import { isStandIn } from '../people.ts'
 
 /**
  * The ladder. Three nudges before a session, at hours taken from `settings`.
@@ -123,8 +124,9 @@ export async function sendReminder(
     const { mine, publication } = await claim(env, ref)
     if (!mine) {
       // Settled on an earlier run of this rung.
-      if (publication.remoteId === CLOSED) mentioned.push(row.userId)
-      else if (publication.remoteId) dmed.push(row.userId)
+      if (publication.remoteId === CLOSED) {
+        if (!isStandIn(row.userId)) mentioned.push(row.userId)
+      } else if (publication.remoteId) dmed.push(row.userId)
       // A claim with no outcome is a run that died mid-DM. Whether it landed is
       // unknowable, and a duplicate DM is the thing this whole structure exists
       // to prevent — so this person is neither asked again nor named in the
@@ -150,7 +152,8 @@ export async function sendReminder(
     await record(env, ref, outcome === 'sent' ? SENT : CLOSED)
 
     if (outcome === 'sent') dmed.push(row.userId)
-    else mentioned.push(row.userId)
+    // Somebody without Discord isn't in the thread: Kith.town reaches them itself.
+    else if (!isStandIn(row.userId)) mentioned.push(row.userId)
   }
 
   // One message for everybody unreachable, not one each: the thread is shared,

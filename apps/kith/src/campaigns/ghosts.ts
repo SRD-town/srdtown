@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { discordFetch } from '../discord/rest.ts'
+import { type DiscordUser, getUser } from '../discord/rest.ts'
 
 /**
  * Ghosts: people who hold a seat at a table, and usually its Discord role, but
@@ -19,11 +19,6 @@ export const notGhost = eq(schema.campaignMembers.ghost, 0)
 
 /** How many unknown accounts one call asks Discord about, so a big roster can't stall a page. */
 const ASK_AT_MOST = 10
-
-interface DiscordUser {
-  id: string
-  bot?: boolean
-}
 
 /**
  * Asks Discord whether any of these people is a bot, for those Kith has never
@@ -45,7 +40,7 @@ export async function learnBots(env: Env, userIds: string[]): Promise<void> {
   for (const { id } of unknown) {
     let user: DiscordUser
     try {
-      user = await discordFetch<DiscordUser>(env, `/users/${id}`)
+      user = await getUser(env, id)
     } catch (error) {
       console.warn("Kith.town couldn't ask Discord whether this account is a bot", id, error)
       continue
