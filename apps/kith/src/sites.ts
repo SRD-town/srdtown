@@ -19,13 +19,13 @@ import { avatarUrl } from './hub/people.ts'
 import { takesInvites } from './campaigns/invites.ts'
 import { canAct } from './hub/visibility.ts'
 import { circleOf } from './circles/index.ts'
-import { kithPersonOf, siteAliasesOf } from './site-names.ts'
+import { kithPersonOf, siteNamesOf } from './site-names.ts'
 
 /** What a site's `KithSite.provision` is given. */
 export interface ProvisionInput {
-  /** The person, as Kith names them: a Discord id, or `account:<id>` without Discord. */
+  /** The person, as their hand-off lands on the site (`siteNamesOf`): a Discord id, or `account:<id>`. */
   discordId: string
-  /** The older names a site may know them by (`site-names.ts`, `siteAliasesOf`). */
+  /** Their other names there (`site-names.ts`, `siteNamesOf`). */
   aliases: string[]
   username?: string
   name: string
@@ -152,8 +152,7 @@ export async function alsoMakeOn(
     // The site's work and keeping its page here, as one: finished after the answer if slow.
     const work = (async (): Promise<AlsoMade> => {
       const answer = await bound.provision({
-        discordId: actor,
-        aliases: await siteAliasesOf(env, actor),
+        ...(await siteNamesOf(env, actor)),
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(actor, user?.avatar ?? null),
@@ -239,10 +238,9 @@ export function seatOnSites(
         .from(schema.users)
         .where(eq(schema.users.discordId, userId))
         .get()
-      const aliases = await siteAliasesOf(env, userId)
+      const names = await siteNamesOf(env, userId)
       const input = {
-        discordId: userId,
-        aliases,
+        ...names,
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(userId, user?.avatar ?? null),
@@ -255,7 +253,7 @@ export function seatOnSites(
             const binding = SITES[site].binding(env)!
             // Only into a campaign whose GM there still runs this table here.
             const there = await withTimeout(
-              binding.seated({ discordId: userId, aliases, kithCampaignId: campaignId })
+              binding.seated({ ...names, kithCampaignId: campaignId })
             )
             if (there.seated) return
             // The GM as the site names them, read as whoever that is here now.
@@ -309,11 +307,7 @@ export async function siteVouches(
   if (bound === undefined || !KITH_ID.test(campaignId)) return false
   try {
     const answer = await withTimeout(
-      bound.seated({
-        discordId,
-        aliases: await siteAliasesOf(env, discordId),
-        kithCampaignId: campaignId
-      })
+      bound.seated({ ...(await siteNamesOf(env, discordId)), kithCampaignId: campaignId })
     )
     if (answer?.seated !== true || typeof answer.gm !== 'string') return false
     const gm = await kithPersonOf(env, answer.gm)
@@ -356,9 +350,9 @@ const ACCOUNT_TIMEOUT_MS = 3_000
 
 /** Every game site's answer for the person `discordId` (a Discord id or `account:<id>`), in `SITES` order. Never throws. */
 export async function siteAccounts(env: Env, discordId: string): Promise<SiteAccount[]> {
-  const aliases = await siteAliasesOf(env, discordId).catch((error: unknown) => {
-    console.error('older names not read', error)
-    return []
+  const names = await siteNamesOf(env, discordId).catch((error: unknown) => {
+    console.error('site names not read', error)
+    return { discordId, aliases: [] }
   })
   return Promise.all(
     SITE_IDS.map(async (site): Promise<SiteAccount> => {
@@ -367,7 +361,7 @@ export async function siteAccounts(env: Env, discordId: string): Promise<SiteAcc
       const bound = binding(env)
       if (bound === undefined) return unreachable
       try {
-        const answer = await withTimeout(bound.account({ discordId, aliases }), ACCOUNT_TIMEOUT_MS)
+        const answer = await withTimeout(bound.account(names), ACCOUNT_TIMEOUT_MS)
         if (typeof answer?.held !== 'boolean' || !isHttps(answer.url)) return unreachable
         return { site, name, held: answer.held, url: answer.url }
       } catch (error) {

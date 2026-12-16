@@ -1841,8 +1841,9 @@ export function createAuth(config: AuthConfig): Auth {
    * The account here tied to the sibling's: the account its Discord id signs in
    * to here, tied now if it was not; else the one already tied; else a new one.
    * A blank name or avatar from the sibling never wipes a saved one, and a
-   * Discord id is never added to an account that has none, so its name to the
-   * rooms (`account:<id>`) never changes under it.
+   * Discord id is never added to an account that has none, and a tie that
+   * names one (`account:<the central site's id>`) never moves, so its name to
+   * the rooms never changes under it.
    * `discord` where a first visit must sign in with Discord (`claimWaiting`).
    */
   /**
@@ -1863,6 +1864,16 @@ export function createAuth(config: AuthConfig): Auth {
     return (await linkedAccountIdOf(config.sql, discordId, tables).catch(missingColumn)) !== null
   }
 
+  /**
+   * Whether the account is named to the rooms by its tie (`account:<the
+   * central site's id>`): no Discord, not a test account. Such a tie never
+   * moves, so nothing it saved loses its owner.
+   */
+  async function namedByTie(accountId: string): Promise<boolean> {
+    const held = await accountById(config.sql, accountId, tables)
+    return held !== null && held.discordId === null && !held.testEmail
+  }
+
   async function tiedAccount(
     centralId: string,
     profile: HandOffProfile,
@@ -1873,7 +1884,7 @@ export function createAuth(config: AuthConfig): Auth {
       profile.discordId === null
         ? null
         : await accountIdOf(config.sql, profile.discordId, undefined, tables)
-    if (tied !== null && (byDiscord === null || byDiscord === tied)) {
+    if (tied !== null && (byDiscord === null || byDiscord === tied || (await namedByTie(tied)))) {
       await refreshProfile(config.sql, tied, profile, at, tables)
       return tied
     }

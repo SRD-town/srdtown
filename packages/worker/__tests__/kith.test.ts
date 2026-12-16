@@ -165,8 +165,12 @@ describe('provisionInput', () => {
 
   it('reads the older names Kith sends, its own first', () => {
     expect(
-      provisionInput({ ...good, aliases: ['account:k1', 'nope', VIEWER, 'account:k2'] }).aliases
+      provisionInput(
+        { ...good, aliases: ['account:k1', 'nope', VIEWER, 'account:k2'] },
+        { withoutDiscord: true }
+      ).aliases
     ).toEqual(['account:k1', 'account:k2'])
+    expect(provisionInput({ ...good, aliases: ['account:k1'] }).aliases).toEqual([])
     expect(kithNames({ discordId: VIEWER, aliases: 'account:k1' })).toEqual([VIEWER])
     expect(kithNames({ discordId: 'x', aliases: ['account:k1'] })).toEqual([])
     expect(kithNames(null)).toEqual([])
@@ -179,7 +183,10 @@ describe('provisionInput', () => {
   })
 
   it('takes a person without Discord, as both products name them', () => {
-    const made = provisionInput({ ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' })
+    const made = provisionInput(
+      { ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' },
+      { withoutDiscord: true }
+    )
     expect(made.discordId).toBe('account:5f0c-a1')
     expect(made.avatarUrl).toBeNull()
     expect(isKithPerson('account:5f0c-a1')).toBe(true)
@@ -189,12 +196,17 @@ describe('provisionInput', () => {
   })
 
   it('refuses in words', () => {
-    expect(() => provisionInput(null)).toThrow('Not a Kith.town account')
-    expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Kith.town account')
-    expect(() => provisionInput({ ...good, discordId: 'account:' })).toThrow(
+    expect(() => provisionInput(null)).toThrow('Not a Discord account')
+    expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Discord account')
+    // Only a site that makes their account as a person, not a Discord id, takes one without Discord.
+    expect(() => provisionInput({ ...good, discordId: 'account:k1' })).toThrow(
+      'Not a Discord account'
+    )
+    const opted = { withoutDiscord: true }
+    expect(() => provisionInput({ ...good, discordId: 'account:' }, opted)).toThrow(
       'Not a Kith.town account'
     )
-    expect(() => provisionInput({ ...good, discordId: 'account:a/b' })).toThrow(
+    expect(() => provisionInput({ ...good, discordId: 'account:a/b' }, opted)).toThrow(
       'Not a Kith.town account'
     )
     expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(

@@ -114,6 +114,12 @@ export interface ProvisionInput {
 export interface ProvisionWords {
   /** As in "A Game needs a name". Default `campaign`. */
   game?: string
+  /**
+   * Take a person without Discord (`account:<id>`, {@link KITH_PERSON}) too:
+   * for a site that finds and makes their account with `accountForPerson`
+   * (`kithtown/worker/auth`), never as a Discord id. Unset, only a Discord id.
+   */
+  withoutDiscord?: boolean
 }
 
 /** A Discord avatar, as sign-in keeps one: theirs, or Discord's default. */
@@ -124,9 +130,12 @@ const avatarOf = (discordId: string, url: unknown): string | null =>
     ? url
     : null
 
-/** The person Kith sent, or a refusal. */
-function personOf(raw: unknown): string {
-  if (!isKithPerson(raw)) throw new ProvisionRefusal('Not a Kith.town account')
+/** The person Kith sent, or a refusal: a Discord id, or with `withoutDiscord` anybody Kith names. */
+function personOf(raw: unknown, withoutDiscord = false): string {
+  if (withoutDiscord) {
+    if (!isKithPerson(raw)) throw new ProvisionRefusal('Not a Kith.town account')
+  } else if (typeof raw !== 'string' || !DISCORD_ID.test(raw))
+    throw new ProvisionRefusal('Not a Discord account')
   return raw
 }
 
@@ -140,14 +149,14 @@ function campaignIdOf(raw: unknown): string {
 /** `provision`'s input, checked, or a {@link ProvisionRefusal}. */
 export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = personOf(input.discordId)
+  const discordId = personOf(input.discordId, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const { campaignName, username, name } = input
   if (typeof campaignName !== 'string' || campaignName.trim() === '')
     throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
   return {
     discordId,
-    aliases: kithNames(input).slice(1),
+    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
     kithCampaignId,
     campaignName,
     ...(typeof username === 'string' && DISCORD_USERNAME.test(username) ? { username } : {}),
@@ -176,12 +185,17 @@ export function adoptInput(
   words: ProvisionWords & { idKey?: string } = {}
 ): AdoptInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = personOf(input.discordId)
+  const discordId = personOf(input.discordId, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const gameId = input[words.idKey ?? 'gameId']
   if (typeof gameId !== 'string' || gameId === '')
     throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
-  return { discordId, aliases: kithNames(input).slice(1), gameId, kithCampaignId }
+  return {
+    discordId,
+    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
+    gameId,
+    kithCampaignId
+  }
 }
 
 /** How long a call to Kith may take before Kith counts as away. */

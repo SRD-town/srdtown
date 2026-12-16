@@ -117,12 +117,14 @@ export async function gatewayFetch(
   if (named !== undefined && !PERSON.test(named))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
   // A site names somebody without Discord by their Kith sign-in account: read
-  // as whoever that is now (the Discord they attached since, say); a name Kith
-  // has no sign-in account for is nobody it knows, and makes nothing here.
-  const viewer = named === undefined ? undefined : await kithPersonOf(env, named)
-  if (viewer === null) return refuse('forbidden', 'Kith.town has no such account.')
+  // as whoever that is now (the Discord they attached since, say). A name Kith
+  // has no sign-in account for (an account born on the site alone) is nobody
+  // here: it reads what anybody may, and makes nothing.
+  const known = named === undefined ? undefined : await kithPersonOf(env, named)
+  const viewer = known ?? undefined
   if (path === SITE_CAMPAIGNS) {
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }
 

@@ -200,9 +200,10 @@ describe('reads, as the person the site names', () => {
     expect(await res.json()).toMatchObject({ user: { id: ROWAN } })
   })
 
-  it('refuses a name Kith has no sign-in account for', async () => {
-    const res = await call('/me', { viewer: 'account:nobody' })
-    expect(res.status).toBe(403)
+  it('reads a name Kith has no sign-in account for as nobody', async () => {
+    expect((await call('/me', { viewer: 'account:nobody' })).status).toBe(401)
+    expect((await call('/campaigns/umbra', { viewer: 'account:nobody' })).status).toBe(200)
+    expect((await call('/campaigns/quiet', { viewer: 'account:nobody' })).status).toBe(404)
   })
 
   it('keeps a members-only table to its members, as on kith.town', async () => {

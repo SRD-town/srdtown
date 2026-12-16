@@ -620,7 +620,7 @@ describe('tying accounts', () => {
     expect(await accountIdOfPerson(suDb(), [])).toBeNull()
   })
 
-  test('when Kith gains the Discord id an older account here has, the tie moves to it', async () => {
+  test('a tie that names an account without Discord stays, though Kith gains a Discord another account here has', async () => {
     seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
       accountId: 'kith-mail',
       discordId: ''
@@ -632,9 +632,11 @@ describe('tying accounts', () => {
     seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN })
     kithDb.sqlite.run(`update accounts set discord_id = '${WREN}' where account_id = 'kith-mail'`)
     const later = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
-    expect(later?.account).toBe('su-wren')
-    expect(central('su-wren')?.central_id).toBe('kith:kith-mail')
-    expect(central(first?.account ?? '')?.central_id).toBeNull()
+    // What the first account saved, under account:kith-mail, keeps its owner.
+    expect(later?.account).toBe(first?.account ?? 'missing')
+    expect(later?.person).toBe('account:kith-mail')
+    expect(central(first?.account ?? '')?.central_id).toBe('kith:kith-mail')
+    expect(central('su-wren')?.central_id).toBeNull()
   })
 })
 

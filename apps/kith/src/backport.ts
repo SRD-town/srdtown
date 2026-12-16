@@ -25,7 +25,7 @@ import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
-import { siteAliasesOf } from './site-names.ts'
+import { siteNamesOf } from './site-names.ts'
 import {
   type AdoptInput,
   isHttps,
@@ -55,8 +55,7 @@ export const SIGN_IN_BUDGET_MS = 10_000
 /** The site's own name for its campaign, as `KithSite.adopt` takes it. */
 function adoptInput(
   site: Site,
-  discordId: string,
-  aliases: string[],
+  { discordId, aliases }: { discordId: string; aliases: string[] },
   siteCampaignId: string,
   kithCampaignId: string
 ): AdoptInput {
@@ -195,13 +194,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     // Never past the budget: the time left, or the sites' own timeout if sooner.
     answer = await withTimeout(
       bound.adopt(
-        adoptInput(
-          site,
-          row.gmUserId,
-          await siteAliasesOf(env, row.gmUserId),
-          row.siteCampaignId,
-          row.campaignId
-        )
+        adoptInput(site, await siteNamesOf(env, row.gmUserId), row.siteCampaignId, row.campaignId)
       ),
       Math.max(1000, Math.min(SITE_ASK_MS, until - Date.now()))
     )

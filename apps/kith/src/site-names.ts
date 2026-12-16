@@ -4,10 +4,10 @@
  * id, `kithtown/worker/auth` `personOfAccount`). Kith moves a person who
  * attaches Discord here onto the Discord id (`console/attach.ts`), but a site
  * keeps the name it knew them by. So Kith reads a site's name for somebody as
- * whoever that sign-in account is now, and tells a site a person's older names
- * with Kith's own.
+ * whoever that sign-in account is now (`kithPersonOf`), and names a person to a
+ * site as their own hand-off lands there, with their other names (`siteNamesOf`).
  */
-import { and, eq, isNull } from 'drizzle-orm'
+import { asc, eq, or } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import type { Env } from './env.ts'
 import { isStandIn, STAND_IN } from './people.ts'
@@ -34,21 +34,36 @@ export async function kithPersonOf(env: Env, name: string): Promise<string | nul
 }
 
 /**
- * The older names a site may know a person by: the stand-in of each account
- * born by email or Google that has since attached their Discord here.
+ * How Kith names a person to a site (`discordId`), and their other names
+ * there (`aliases`), for the site to find their account by any of them and to
+ * make one ahead under the first: the name their own Sign in with Kith lands
+ * as there. That is their Discord id when a Kith sign-in account was born
+ * with it (or none was: Discord sign-in from before the kit), and otherwise
+ * the stand-in of the account born by email or Google that attached it.
  */
-export async function siteAliasesOf(env: Env, person: string): Promise<string[]> {
-  if (isStandIn(person)) return []
+export async function siteNamesOf(
+  env: Env,
+  person: string
+): Promise<{ discordId: string; aliases: string[] }> {
+  if (isStandIn(person)) return { discordId: person, aliases: [] }
   const rows = await db(env)
-    .select({ accountId: schema.signInAccounts.accountId })
+    .select({
+      accountId: schema.signInAccounts.accountId,
+      born: schema.signInAccounts.discordId
+    })
     .from(schema.signInAccounts)
     .where(
-      and(
-        eq(schema.signInAccounts.linkedDiscordId, person),
-        isNull(schema.signInAccounts.discordId)
+      or(
+        eq(schema.signInAccounts.discordId, person),
+        eq(schema.signInAccounts.linkedDiscordId, person)
       )
     )
-    .limit(ALIASES_MAX)
+    .orderBy(asc(schema.signInAccounts.createdAt), asc(schema.signInAccounts.accountId))
+    .limit(ALIASES_MAX + 1)
     .all()
-  return rows.map(row => `${STAND_IN}${row.accountId}`)
+  const standIns = rows.filter(row => row.born === null).map(row => `${STAND_IN}${row.accountId}`)
+  const first = standIns[0]
+  if (first === undefined || rows.some(row => row.born === person))
+    return { discordId: person, aliases: standIns.slice(0, ALIASES_MAX) }
+  return { discordId: first, aliases: [person, ...standIns.slice(1)].slice(0, ALIASES_MAX) }
 }
