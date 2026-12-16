@@ -39,9 +39,13 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
 /**
  * Moves everything Kith holds for one person onto another, in one batch:
  * somebody who signed up by email (`account:<id>`) attaching their Discord.
- * When `to` is nobody yet, `from`'s row becomes theirs. When `to` is somebody
- * already (they also signed in with Discord before), the two are merged: `to`
- * keeps their own row and, where both had one, their own seat or answer.
+ * Not merging, `to` is nobody yet and `from`'s row becomes theirs. Merging,
+ * `to` is somebody already (they also signed in with Discord before) and the
+ * two become one: `to` keeps their own row and, where both had one, their own
+ * seat or answer. The caller says which, as the person agreed to it: should
+ * Kith know better by the time the batch runs, it fails rather than turn one
+ * into the other (the row clashes on its key, or a merged-away row is left
+ * named by nobody).
  *
  * Foreign keys are checked when the batch commits, so the person's row and
  * every row naming them move together. `first` runs in the same batch, ahead
@@ -51,14 +55,12 @@ export async function movePerson(
   env: Env,
   from: string,
   to: string,
+  merge: boolean,
   first: readonly D1PreparedStatement[] = []
 ): Promise<void> {
   if (from === to) return
-  const target = await env.DB.prepare('SELECT 1 AS n FROM users WHERE discord_id = ?')
-    .bind(to)
-    .first()
   const statements = [env.DB.prepare('PRAGMA defer_foreign_keys = on'), ...first]
-  if (!target)
+  if (!merge)
     // Somebody to DM now: the stand-in's row said nobody (`welcomeStandIn`).
     statements.push(
       env.DB.prepare(
@@ -89,7 +91,13 @@ export async function movePerson(
   )
   // Merged: what could not move (a seat or answer `to` already had) goes
   // with `from`'s own row.
-  if (target) {
+  if (merge) {
+    // Still somebody: else the batch fails here (the key cannot be null).
+    statements.push(
+      env.DB.prepare(
+        'INSERT INTO users (discord_id) SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE discord_id = ?)'
+      ).bind(to)
+    )
     for (const [table, column] of PERSON_COLUMNS)
       statements.push(env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(from))
     statements.push(env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(from))

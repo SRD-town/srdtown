@@ -56,7 +56,13 @@ async function signUp(): Promise<{ cookie: string; person: string }> {
     body: { name: 'Bea', email: 'bea@example.com', password: 'a long enough password' }
   })
   expect(made.status).toBe(200)
-  const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+  // The session and the kit's proof of a sign-in just now, which attaching asks for.
+  const cookie = made.headers
+    .getSetCookie()
+    .map(line => line.split(';')[0])
+    .filter(pair => pair?.startsWith('kith_session=') || pair?.startsWith('kith_fresh='))
+    .join('; ')
+  expect(cookie).toContain('kith_fresh=')
   await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = ?').bind(Date.now()).run()
   return { cookie, person: await personOf(cookie) }
 }
@@ -121,10 +127,26 @@ afterEach(() => {
 })
 
 describe('attaching Discord to an account born by email', () => {
-  it('starts Discord sign-in marked to attach', async () => {
-    const response = await call('/console/login?attach=1&to=/account')
+  it('starts Discord sign-in marked to attach, for somebody who signed in just now', async () => {
+    const bea = await signUp()
+    const response = await call('/console/login?attach=1&to=/account', { cookie: bea.cookie })
     expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toContain('discord.com')
     expect(pairOf(response, ATTACH_COOKIE)).toBe(`${ATTACH_COOKIE}=1`)
+  })
+
+  it('asks for a sign-in first, without one just now', async () => {
+    const bea = await signUp()
+    const stale = bea.cookie.replace(/; ?kith_fresh=[^;]*/, '')
+    const response = await call('/console/login?attach=1&to=/account', { cookie: stale })
+    const to = new URL(response.headers.get('location') ?? '', 'https://kith.test')
+    expect(to.pathname).toBe('/sign-in/')
+    expect(to.searchParams.get('to')).toBe('/console/login?attach=1&to=%2Faccount')
+    expect(pairOf(response, ATTACH_COOKIE)).toBeUndefined()
+    // And the callback will not attach on a session alone.
+    const back = await callback(stale)
+    expect(back.status).toBe(409)
+    expect(await personOf(bea.cookie)).toBe(bea.person)
   })
 
   it('moves everything they had onto the Discord, in the same session', async () => {

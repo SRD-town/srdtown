@@ -23,7 +23,10 @@ const cookie = (pair: string, maxAge: number) =>
 /** Set by `/console/login?attach=1`: the Discord sign-in that follows attaches. */
 export const attachCookie = (): string => cookie(`${ATTACH_COOKIE}=1`, SECONDS)
 
-/** The account of the cookie's live session, when it has no Discord of its own or attached. */
+/**
+ * The account of the cookie's live session, when it is somebody on Kith (its
+ * address confirmed) with no Discord of its own or attached.
+ */
 export async function standInAccountOf(
   env: Env,
   cookieHeader: string | undefined,
@@ -36,11 +39,36 @@ export async function standInAccountOf(
     `select ${accounts}.account_id as id from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
      where ${sessions}.id = ? and ${sessions}.expires_at > ?
-       and ${accounts}.discord_id is null and ${accounts}.linked_discord_id is null`
+       and ${accounts}.discord_id is null and ${accounts}.linked_discord_id is null
+       and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)`
   )
     .bind(await sha256Hex(raw), now.getTime())
     .first<{ id: string }>()
   return row?.id
+}
+
+/** The kit's proof that this browser signed in within ten minutes (`freshSet`, cookie prefix `kith`). */
+const FRESH_COOKIE = 'kith_fresh'
+
+/**
+ * Whether this browser signed in to the account within the last ten minutes:
+ * attaching asks for it, as the kit's own attach does, so a copied session
+ * cookie alone cannot hand an account's things to somebody else's Discord.
+ */
+export async function signedInJustNow(
+  env: Env,
+  cookieHeader: string | undefined,
+  accountId: string,
+  now: Date
+): Promise<boolean> {
+  const fresh = readCookie(cookieHeader, FRESH_COOKIE)
+  if (!fresh || !/^[0-9a-f]{64}$/.test(fresh)) return false
+  const row = await env.DB.prepare(
+    "select 1 as n from sign_in_tokens where id = ? and kind = 'fresh' and account_id = ? and expires_at > ?"
+  )
+    .bind(await sha256Hex(fresh), accountId, now.getTime())
+    .first()
+  return row !== null
 }
 
 export type Attached = 'attached' | 'merge' | 'taken'
@@ -56,11 +84,8 @@ export async function attachDiscord(
   discordId: string
 ): Promise<Attached> {
   if (await takenElsewhere(env, accountId, discordId)) return 'taken'
-  const known = await env.DB.prepare('select 1 as n from users where discord_id = ?')
-    .bind(discordId)
-    .first()
-  if (known) return 'merge'
-  return (await join(env, accountId, discordId)) ? 'attached' : 'taken'
+  if (await known(env, discordId)) return 'merge'
+  return join(env, accountId, discordId, false)
 }
 
 const takenElsewhere = async (env: Env, accountId: string, discordId: string) =>
@@ -70,26 +95,44 @@ const takenElsewhere = async (env: Env, accountId: string, discordId: string) =>
     .bind(discordId, accountId)
     .first()) !== null
 
+const known = async (env: Env, discordId: string) =>
+  (await env.DB.prepare('select 1 as n from users where discord_id = ?')
+    .bind(discordId)
+    .first()) !== null
+
 /**
  * Attaches and moves, in one batch: the account then signs in as the
- * Discord, with everything its stand-in held. False, and nothing changed,
- * when another account attached that Discord first (its unique index).
+ * Discord, with everything its stand-in held, merged into who Kith knew that
+ * Discord as when `merge` (they said yes). Nothing changes when the account
+ * got a Discord meanwhile (another tab), when another account attached that
+ * Discord first (`taken`), or when Kith came to know that Discord as somebody
+ * on the way (`merge`: offered, never done unasked).
  *
  * A new password later takes the attachment off again (the kit's `shutOut`:
  * whoever attached it may be who is being shut out). What moved stays with
  * the Discord; the account starts again as a stand-in, and attaching once
  * more offers to merge.
  */
-export async function join(env: Env, accountId: string, discordId: string): Promise<boolean> {
+export async function join(
+  env: Env,
+  accountId: string,
+  discordId: string,
+  merge: boolean
+): Promise<Attached> {
   try {
-    await movePerson(env, `${STAND_IN}${accountId}`, discordId, [
+    await movePerson(env, `${STAND_IN}${accountId}`, discordId, merge, [
       env.DB.prepare(
-        `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ? where account_id = ?`
-      ).bind(discordId, accountId)
+        `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ?
+         where account_id = ? and discord_id is null and linked_discord_id is null`
+      ).bind(discordId, accountId),
+      // No row changed (a Discord came meanwhile): the batch fails here, as
+      // the key cannot be null.
+      env.DB.prepare('INSERT INTO users (discord_id) SELECT NULL WHERE changes() = 0')
     ])
-    return true
+    return 'attached'
   } catch (error) {
-    if (await takenElsewhere(env, accountId, discordId)) return false
+    if (await takenElsewhere(env, accountId, discordId)) return 'taken'
+    if (!merge && (await known(env, discordId))) return 'merge'
     throw error
   }
 }

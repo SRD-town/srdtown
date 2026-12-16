@@ -31,6 +31,7 @@ import {
   join,
   mergeCookie,
   readMergeCookie,
+  signedInJustNow,
   standInAccountOf
 } from '../console/attach.ts'
 import {
@@ -374,6 +375,19 @@ export function createApp() {
     const next = safeNext(c.req.query('next') ?? c.req.query('to'))
     c.header('set-cookie', next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true })
     // Account's "Attach Discord": the sign-in that follows attaches, not switches.
+    // Only for somebody who signed in just now; anybody else signs in first
+    // and comes back here, or (attached already) goes back to Account.
+    if (c.req.query('attach')) {
+      const now = new Date()
+      const cookies = c.req.header('cookie')
+      const account = await standInAccountOf(c.env, cookies, now)
+      if (!account && (await sessionFrom(c.env, cookies, now)))
+        return c.redirect(next ?? '/account', 302)
+      if (!account || !(await signedInJustNow(c.env, cookies, account, now))) {
+        const back = `/console/login?${new URLSearchParams({ attach: '1', to: next ?? '/account' })}`
+        return c.redirect(`/sign-in/?${new URLSearchParams({ to: back })}`, 302)
+      }
+    }
     c.header('set-cookie', c.req.query('attach') ? attachCookie() : clear(ATTACH_COOKIE), {
       append: true
     })
@@ -490,9 +504,14 @@ export function createApp() {
       const user = await identify(pair.accessToken)
       const cookies = c.req.header('cookie')
       if (readCookie(cookies, ATTACH_COOKIE)) {
-        const attaching = await standInAccountOf(c.env, cookies, new Date())
-        // Signed out on the way (or attached already): never quietly sign them
-        // in as a Discord person apart from the account they meant.
+        const account = await standInAccountOf(c.env, cookies, new Date())
+        const attaching =
+          account && (await signedInJustNow(c.env, cookies, account, new Date()))
+            ? account
+            : undefined
+        // Signed out on the way (or attached already, or not signed in just
+        // now): never quietly sign them in as a Discord person apart from the
+        // account they meant.
         if (!attaching) {
           c.header('set-cookie', clear(STATE_COOKIE))
           c.header('set-cookie', clear(ATTACH_COOKIE), { append: true })
@@ -701,7 +720,7 @@ export function createApp() {
     if (answer.merge !== true) return c.json({ merged: false })
     if (!(await getUser(c.env, offer.discordId)))
       return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
-    if (!(await join(c.env, offer.accountId, offer.discordId)))
+    if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
       return c.json({ error: 'Another account attached that Discord first.' }, 409)
     await track(c.env, 'signin.done', { userId: offer.discordId, detail: 'attach:merged' })
     return c.json({ merged: true })
