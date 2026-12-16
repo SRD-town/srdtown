@@ -39,7 +39,7 @@ export interface GameApp {
 }
 
 /** Ember Table's page colour (web/src/styles.css `--page`), which the splash also wears. */
-export const APP_BACKGROUND = '#211d1b'
+export const APP_BACKGROUND = '#160f0b'
 
 export const ICON_SIZES = [180, 192, 512] as const
 export type IconSize = (typeof ICON_SIZES)[number]
