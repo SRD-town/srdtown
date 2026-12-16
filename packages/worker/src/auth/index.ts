@@ -15,8 +15,12 @@ export { activityOrigin, AUTH_PATHS, createAuth, discordAvatar, isDiscordId } fr
 export { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
 export type { Account, Pass, Session, SignIn, SignInTables } from './store'
 export {
+  ACCOUNT_SUBJECT,
   accountById,
+  accountForPerson,
   accountIdOf,
+  accountIdOfPerson,
+  centralPersonOf,
   accountIdOfCentral,
   refreshProfile,
   saveTiedAccount,

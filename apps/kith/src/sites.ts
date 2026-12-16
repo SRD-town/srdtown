@@ -3,7 +3,8 @@
  * Duality Town). Each site exports a `KithSite` entrypoint; Kith binds it by
  * service binding (`wrangler.jsonc` `services`, props `{ caller: 'kith' }`)
  * and asks it to `provision` the table: the site finds or makes the GM's
- * account there by Discord id, makes its own campaign (a Game on
+ * account there by the name both products give them (their Discord id, or
+ * `account:<id>` without Discord, `KITH_PERSON` in `kithtown/worker/kith`), makes its own campaign (a Game on
  * salvageunion.io), already linked back to this table, and answers its page.
  *
  * Kith keeps that page as one of the table's links, so its members find it.
@@ -76,7 +77,12 @@ export interface KithSiteBinding {
     discordId: string
     kithCampaignId: string
   }): Promise<{ seated: boolean; gm: string | null }>
-  /** Whether this Discord id has an account there, and the page where its owner manages it. Reads only. */
+  /**
+   * Whether this person has an account there, and the page where its owner
+   * manages it. Reads only. `discordId` names the person as Kith does: a
+   * Discord id, or `account:<id>` for one without Discord, whose account there
+   * is tied to Kith's (Sign in with Kith) and named the same.
+   */
   account(input: { discordId: string }): Promise<{ held: boolean; url: string }>
 }
 
@@ -327,7 +333,7 @@ export type SiteAccount =
 /** How long the Account page waits on a site before saying it could not be reached. */
 const ACCOUNT_TIMEOUT_MS = 3_000
 
-/** Every game site's answer for `discordId`, in `SITES` order. Never throws. */
+/** Every game site's answer for the person `discordId` (a Discord id or `account:<id>`), in `SITES` order. Never throws. */
 export function siteAccounts(env: Env, discordId: string): Promise<SiteAccount[]> {
   return Promise.all(
     SITE_IDS.map(async (site): Promise<SiteAccount> => {

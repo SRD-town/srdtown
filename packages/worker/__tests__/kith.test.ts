@@ -8,6 +8,7 @@ import {
   linkKithTable,
   ProvisionRefusal,
   pressKithStop,
+  isKithPerson,
   provisionInput,
   siteGateway,
   syncKithSeat
@@ -157,9 +158,25 @@ describe('provisionInput', () => {
     ).toBe('https://cdn.discordapp.com/embed/avatars/2.png')
   })
 
+  it('takes a person without Discord, as both products name them', () => {
+    const made = provisionInput({ ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' })
+    expect(made.discordId).toBe('account:5f0c-a1')
+    expect(made.avatarUrl).toBeNull()
+    expect(isKithPerson('account:5f0c-a1')).toBe(true)
+    expect(isKithPerson(VIEWER)).toBe(true)
+    expect(isKithPerson('test:abc')).toBe(false)
+    expect(isKithPerson(7)).toBe(false)
+  })
+
   it('refuses in words', () => {
-    expect(() => provisionInput(null)).toThrow('Not a Discord account')
-    expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Discord account')
+    expect(() => provisionInput(null)).toThrow('Not a Kith.town account')
+    expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Kith.town account')
+    expect(() => provisionInput({ ...good, discordId: 'account:' })).toThrow(
+      'Not a Kith.town account'
+    )
+    expect(() => provisionInput({ ...good, discordId: 'account:a/b' })).toThrow(
+      'Not a Kith.town account'
+    )
     expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(
       'Not a Kith.town table'
     )

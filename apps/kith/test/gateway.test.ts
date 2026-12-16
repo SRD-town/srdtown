@@ -18,6 +18,7 @@ const realFetch = globalThis.fetch
 const ROWAN = '300000000000000003'
 const ADA = '300000000000000001'
 const STRANGER = '300000000000000009'
+const MAIL = 'account:5f0c9e2a-0000-4000-8000-00000000000a'
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 const gwEnv = () => ({ ...env, DISCORD_BOT_TOKEN: 'bot-token', PUBLIC_ORIGIN: 'https://kith.town' })
@@ -137,10 +138,12 @@ describe('who may come through', () => {
     expect((await call('/no-such-route')).status).toBe(403)
   })
 
-  it('takes the viewer as a Discord id only', async () => {
-    const res = await call('/me', { viewer: 'ada' })
-    expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: { code: 'invalid', message: expect.any(String) } })
+  it('takes the viewer as a Discord id or a Kith.town account only', async () => {
+    for (const viewer of ['ada', 'account:', 'account:a/b', 'test:abc']) {
+      const res = await call('/me', { viewer })
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: { code: 'invalid', message: expect.any(String) } })
+    }
   })
 
   it("is the Worker's KithGateway entrypoint", () => {
@@ -156,6 +159,23 @@ describe('reads, as the person the site names', () => {
     expect(await res.json()).toMatchObject({ user: { id: ROWAN, name: 'Rowan' } })
     expect((await call('/me')).status).toBe(401)
     expect((await call('/me', { viewer: STRANGER })).status).toBe(401)
+  })
+
+  it('answers somebody without Discord, as the site names them', async () => {
+    await db(env).insert(schema.users).values({
+      discordId: MAIL,
+      globalName: 'Mail',
+      feedToken: 't-mail',
+      dmState: 'closed',
+      bot: 0
+    })
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'quiet', userId: MAIL, role: 'player' })
+    const res = await call('/me', { viewer: MAIL })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ user: { id: MAIL, name: 'Mail' } })
+    expect((await call('/campaigns/quiet', { viewer: MAIL })).status).toBe(200)
   })
 
   it('keeps a members-only table to its members, as on kith.town', async () => {

@@ -11,8 +11,8 @@ import type { Site } from '../sites.ts'
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
  * Worker binds to it as a service (`services: [{ binding: "KITH", service:
  * "kith", entrypoint: "KithGateway", props: { site: "<name>" } }]`) and calls
- * `/v1` through it with `@kithtown/client`'s client, as a person it signed in with
- * Discord. Nothing on the internet reaches it: only a Worker in Kith's own
+ * `/v1` through it with `@kithtown/client`'s client, as the person it signed in
+ * (through Kith, by Discord, Google or email). Nothing on the internet reaches it: only a Worker in Kith's own
  * Cloudflare account that names it in its bindings.
  *
  * It answers the same `/v1` as kith.town, through the same functions, for the
@@ -26,7 +26,8 @@ import type { Site } from '../sites.ts'
 export const GATEWAY_SITES: ReadonlySet<string> = new Set(['salvageunion', 'duality-town'])
 
 /**
- * The header a site names its signed-in person in: their Discord id. The same
+ * The header a site names its signed-in person in: their Discord id, or
+ * `account:<id>` without Discord. The same
  * as `KITH_VIEWER_HEADER` in @kithtown/client (test/gateway.test.ts holds them together).
  */
 export const VIEWER_HEADER = 'kith-viewer'
@@ -61,7 +62,12 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/directory\/campaigns$/
 ]
 
-const SNOWFLAKE = /^\d{17,20}$/
+/**
+ * A person a site may name: a Discord id, or `account:<id>` for one who
+ * signed up by email or Google. A site's account tied to Kith's is named the
+ * same there (`kithtown/worker/auth`), so the site passes on who signed in.
+ */
+const PERSON = /^(?:\d{17,20}|account:[A-Za-z0-9_-]{1,64})$/
 
 type Code = 'invalid' | 'forbidden' | 'not_found' | 'conflict'
 const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 }
@@ -107,8 +113,8 @@ export async function gatewayFetch(
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
   const path = url.pathname.slice('/v1'.length)
   const viewer = request.headers.get(VIEWER_HEADER) ?? undefined
-  if (viewer !== undefined && !SNOWFLAKE.test(viewer))
-    return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
+  if (viewer !== undefined && !PERSON.test(viewer))
+    return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
   if (path === SITE_CAMPAIGNS) {
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     return siteCampaignFetch(request, env, ctx, site, viewer)

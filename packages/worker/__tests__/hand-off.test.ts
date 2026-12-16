@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, SessionAnswer } from '../src/auth'
-import { AUTH_PATHS, createAuth, openSession, PASS_MS, waitingFor } from '../src/auth'
+import {
+  accountForPerson,
+  accountIdOfPerson,
+  AUTH_PATHS,
+  createAuth,
+  openSession,
+  PASS_MS,
+  waitingFor
+} from '../src/auth'
 import { markVerified, openLink } from '../src/auth/password'
 import {
   HAND_OFF_SQL,
@@ -541,11 +549,48 @@ describe('tying accounts', () => {
     kithDb.sqlite.run("update accounts set discord_id = null where account_id = 'kith-mail'")
     const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
     const first = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
-    expect(first?.person).toBe(`account:${first?.account}`)
+    // Kith's own name for the person, so they are one and the same on both.
+    expect(first?.person).toBe('account:kith-mail')
     kithDb.sqlite.run(`update accounts set discord_id = '${WREN}' where account_id = 'kith-mail'`)
     const later = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
     expect(later?.account).toBe(first?.account ?? 'missing')
-    expect(later?.person).toBe(`account:${first?.account}`)
+    expect(later?.person).toBe('account:kith-mail')
+  })
+
+  test('an account made ahead for a person without Discord is the one their first hand-off signs in to', async () => {
+    const kithDb = kith.sql as ReturnType<typeof testDatabase>
+    seedAccounts(kithDb, { accountId: 'kith-mail', discordId: '' })
+    kithDb.sqlite.run("update accounts set discord_id = null where account_id = 'kith-mail'")
+    const ahead = await accountForPerson(
+      suDb(),
+      'account:kith-mail',
+      { name: 'Mail', avatarUrl: null },
+      clock
+    )
+    expect(central(ahead)?.central_id).toBe('kith:kith-mail')
+    expect(
+      await accountForPerson(suDb(), 'account:kith-mail', { name: null, avatarUrl: null }, clock)
+    ).toBe(ahead)
+    const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
+    const who = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(who?.account).toBe(ahead)
+    expect(who?.person).toBe('account:kith-mail')
+  })
+
+  test('a person is found by the name the rooms know them by', async () => {
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN })
+    seedAccounts(suDb(), { accountId: 'su-tied', discordId: 'x1' })
+    seedAccounts(suDb(), { accountId: 'su-own', discordId: 'x2' })
+    suDb().sqlite.run(
+      "update accounts set discord_id = null, central_id = case account_id when 'su-tied' then 'kith:k1' end where account_id <> 'su-wren'"
+    )
+    expect(await accountIdOfPerson(suDb(), WREN)).toBe('su-wren')
+    expect(await accountIdOfPerson(suDb(), 'account:k1')).toBe('su-tied')
+    expect(await accountIdOfPerson(suDb(), 'account:su-own')).toBe('su-own')
+    // A tied account is named by Kith's id, never its own.
+    expect(await accountIdOfPerson(suDb(), 'account:su-tied')).toBeNull()
+    expect(await accountIdOfPerson(suDb(), 'account:')).toBeNull()
+    expect(await accountIdOfPerson(suDb(), 'account:nobody')).toBeNull()
   })
 
   test('when Kith gains the Discord id an older account here has, the tie moves to it', async () => {

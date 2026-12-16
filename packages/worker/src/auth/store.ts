@@ -29,6 +29,8 @@ export interface Account extends SignIn {
   linkedDiscordId?: string | null | undefined
   /** Whether it has a password, where the site has `PASSWORD_SIGN_IN_SQL`'s columns. */
   hasPassword?: boolean | undefined
+  /** The sibling account it is tied to (`<sibling>:<its account id>`), where the site has `HAND_OFF_TIE_SQL`'s column and one is tied. */
+  centralId?: string | null | undefined
 }
 
 interface AccountRow {
@@ -44,6 +46,8 @@ interface AccountRow {
   google_id?: string | null
   /** Only where the site added `LINKED_DISCORD_SQL`'s column. */
   linked_discord_id?: string | null
+  /** Only where the site added `HAND_OFF_TIE_SQL`'s column. */
+  central_id?: string | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -59,6 +63,7 @@ function accountOf(row: AccountRow): Account {
     ...(row.google_id ? { googleId: row.google_id } : {}),
     ...(row.linked_discord_id ? { linkedDiscordId: row.linked_discord_id } : {}),
     ...(row.password_hash !== undefined ? { hasPassword: row.password_hash !== null } : {}),
+    ...(row.central_id ? { centralId: row.central_id } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
     email: row.email
@@ -434,6 +439,94 @@ export async function saveTiedAccount(
     now,
     now
   )
+}
+
+/** How an account with no Discord is named to the rooms: `account:` and an id. */
+export const ACCOUNT_SUBJECT = 'account:'
+
+/**
+ * The person the rooms name an account with no Discord, tied to the central
+ * site's account `centralId` (`<central>:<its account id>`): the central
+ * site's own name for it, `account:<its account id>`, so a person is one and
+ * the same on both. `null` for a tie to any other site.
+ */
+export function centralPersonOf(centralId: string, central: string): string | null {
+  return centralId.startsWith(`${central}:`)
+    ? `${ACCOUNT_SUBJECT}${centralId.slice(central.length + 1)}`
+    : null
+}
+
+/**
+ * The id of the account here that the rooms name `person`, or `null`: a
+ * Discord id's account; for `account:<id>`, the account tied to the central
+ * site's account `<id>`, else one born here without Discord under that id.
+ * The inverse of how sign-in names an account (`Identity.discordId`), on a
+ * site that takes hand-offs from `central` (Sign in with Kith: `kith`).
+ */
+export async function accountIdOfPerson(
+  sql: Sql,
+  person: string,
+  central = 'kith',
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  if (!person.startsWith(ACCOUNT_SUBJECT)) return accountIdOf(sql, person, undefined, tables)
+  const id = person.slice(ACCOUNT_SUBJECT.length)
+  if (id === '') return null
+  const tied = await accountIdOfCentral(sql, `${central}:${id}`, tables)
+  if (tied !== null) return tied
+  const own = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts}
+     where account_id = ? and discord_id is null and central_id is null`,
+    id
+  )
+  return own?.account_id ?? null
+}
+
+/**
+ * The account here for a person the central site names, found, or made ahead
+ * as their first visit would make it (before they ever sign in here): by
+ * Discord id, or for `account:<id>`, tied to the central site's account `<id>`,
+ * which their first hand-off then signs in to. Two made at once: the first stands.
+ */
+export async function accountForPerson(
+  sql: Sql,
+  person: string,
+  profile: { name: string | null; avatarUrl: string | null },
+  now: number,
+  central = 'kith',
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string> {
+  const known = await accountIdOfPerson(sql, person, central, tables)
+  if (known !== null) return known
+  const accountId = crypto.randomUUID()
+  const standIn = person.startsWith(ACCOUNT_SUBJECT)
+  try {
+    if (standIn)
+      await saveTiedAccount(
+        sql,
+        {
+          accountId,
+          centralId: `${central}:${person.slice(ACCOUNT_SUBJECT.length)}`,
+          discordId: null,
+          ...profile
+        },
+        now,
+        tables
+      )
+    else
+      await saveAccount(
+        sql,
+        { accountId, discordId: person, email: null, ...profile },
+        now,
+        false,
+        tables
+      )
+    return accountId
+  } catch (error) {
+    const made = await accountIdOfPerson(sql, person, central, tables)
+    if (made === null) throw error
+    return made
+  }
 }
 
 /** The sign-in a provider brings, attached to an account: a column of `accounts`. */
