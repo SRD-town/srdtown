@@ -935,6 +935,22 @@ export function useSetBotDms() {
   })
 }
 
+/** Move a table to another circle you run; its channels, role and game are the new circle's to pick. */
+export function useCampaignMove(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (circleId: string) =>
+      api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}/circle`, {
+        method: 'PUT',
+        body: { circleId }
+      }),
+    onSuccess: plan => {
+      afterCampaignChange(client, id, plan)
+      void client.invalidateQueries({ queryKey: ['circle-games'] })
+    }
+  })
+}
+
 export function useCampaignTransition(id: string) {
   const client = useQueryClient()
   return useMutation({

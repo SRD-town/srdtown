@@ -159,7 +159,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           {circle && !circle.staging ? (
             <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
           ) : null}
-          {/* Up to five circles each: /circles?new is where another one starts. */}
+          {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /circles?new is where another one starts. */}
           <Button href="/circles?new">Start a circle</Button>
         </div>
       </div>
