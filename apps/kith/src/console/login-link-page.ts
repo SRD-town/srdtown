@@ -49,14 +49,14 @@ function shell(body: string): string {
 <meta name="referrer" content="same-origin">
 <title>Sign in to Kith</title>
 <style>
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #211d1b; color: #f4eee8;
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #160f0b; color: #fff6ec;
     font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 26rem; padding: 2rem 1.5rem; text-align: center; }
   h1 { font-size: 1.6rem; margin: 0 0 .75rem; }
   .muted { color: #c4b8ad; font-size: .9rem; }
-  a { color: #ffb38a; }
+  a { color: #ff9a66; }
   button { margin: 1rem 0; font: inherit; font-weight: 600; padding: .8rem 2.2rem; border: 0; border-radius: 8px;
-    background: #ff8a4c; color: #1c1714; cursor: pointer; }
+    background: #ff6a2b; color: #160f0b; cursor: pointer; }
 </style>
 </head>
 <body><main>${body}</main></body>

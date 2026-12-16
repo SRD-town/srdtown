@@ -30,8 +30,11 @@ export function Front() {
     <>
       <Header />
       <div className="front-stage seats-ground">
-        <img className="lit-seat" src="/brand/kith-mark-auto.svg" alt="" aria-hidden="true" />
-        {campaigns.length > 0 ? <Drift campaigns={campaigns} /> : null}
+        {campaigns.length > 0 ? (
+          <Drift campaigns={campaigns} />
+        ) : (
+          <img className="lit-seat" src="/brand/kith-mark-auto.svg" alt="" aria-hidden="true" />
+        )}
         <main className="page front">
           <div className="front-words">
             {said ? (

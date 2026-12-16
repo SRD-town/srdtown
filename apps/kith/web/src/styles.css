@@ -140,7 +140,7 @@ a {
   color: var(--link);
 }
 a:hover {
-  color: #fff;
+  color: var(--text);
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -397,7 +397,7 @@ img {
 }
 .btn.danger:hover {
   border-color: var(--out);
-  color: #fff;
+  color: var(--text);
 }
 /*
  * The kit's button (<st-button>) in Lantern: the same face as .btn. .btn stays
@@ -431,7 +431,7 @@ st-button[variant="danger"]::part(control) {
 }
 st-button:not([disabled])[variant="danger"]::part(control):hover {
   border-color: var(--out);
-  color: #fff;
+  color: var(--text);
 }
 /* The one red fill on the site: stopping the game. */
 st-button.stop-confirm::part(control) {
@@ -542,10 +542,8 @@ st-segmented::part(option) {
   background: var(--raised);
 }
 .empty {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
+  position: relative;
+  padding: 16px 16px 16px 52px;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
   color: var(--muted);
@@ -553,9 +551,12 @@ st-segmented::part(option) {
 /* An empty table: the mark's small cut with nobody lit, in the lattice's grey. */
 .empty::before {
   content: "";
-  flex: none;
+  position: absolute;
+  left: 16px;
+  top: 50%;
   width: 24px;
   height: 24px;
+  transform: translateY(-50%);
   background: var(--border-strong);
   mask: url("/brand/kith-mark-small-currentcolor.svg") center / contain no-repeat;
 }
@@ -1998,7 +1999,7 @@ st-inbox-item {
   color: var(--muted);
 }
 a.month-session:hover {
-  color: #fff;
+  color: var(--text);
   background: var(--border);
 }
 .month-session.in {
@@ -2339,8 +2340,8 @@ a.month-session:hover {
 .lit-seat {
   position: absolute;
   z-index: 0;
-  left: round(nearest, 74%, var(--seat-w));
-  top: round(nearest, 42%, var(--seat-h));
+  left: 74%;
+  top: 42%;
   width: calc(var(--seat-h) * 1.28);
   height: auto;
   transform: translate(-50%, -50%);
@@ -2348,8 +2349,21 @@ a.month-session:hover {
 }
 @media (max-width: 760px) {
   .lit-seat {
-    left: round(nearest, 80%, var(--seat-w));
-    top: round(nearest, 12%, var(--seat-h));
+    left: 80%;
+    top: 12%;
+  }
+}
+/* Snapped to the lattice where round() is known; elsewhere near enough. */
+@supports (left: round(nearest, 1px, 1px)) {
+  .lit-seat {
+    left: round(nearest, 74%, var(--seat-w));
+    top: round(nearest, 42%, var(--seat-h));
+  }
+  @media (max-width: 760px) {
+    .lit-seat {
+      left: round(nearest, 80%, var(--seat-w));
+      top: round(nearest, 12%, var(--seat-h));
+    }
   }
 }
 /* The town stands in front of the cards: both rows painted solid here. */
