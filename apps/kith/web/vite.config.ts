@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { readChangelog } from '@kithtown/astro/changelog'
+import { loadAbout } from '@kithtown/core'
 import type { Plugin } from 'vite'
 
 /**
@@ -32,6 +33,38 @@ function changelog(): Plugin {
 }
 
 /**
+ * About (`/about`): Jrvs's one "About the dev" bio, read at build from
+ * jrvs-works/about by the kit's loadAbout (its own copy when offline) and
+ * shipped as `/about.json`, heading and paragraphs of text and link runs.
+ */
+function about(): Plugin {
+  const read = async () => {
+    const { heading, paragraphs } = await loadAbout()
+    return JSON.stringify({ heading, paragraphs })
+  }
+  return {
+    name: 'kith-about',
+    configureServer(server) {
+      server.middlewares.use('/about.json', (_req, res) => {
+        void read().then(
+          json => {
+            res.setHeader('content-type', 'application/json')
+            res.end(json)
+          },
+          (error: unknown) => {
+            res.statusCode = 500
+            res.end(String(error))
+          }
+        )
+      })
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'about.json', source: await read() })
+    }
+  }
+}
+
+/**
  * The site is the Worker's static assets, so it builds into the folder
  * wrangler.jsonc points `assets.directory` at.
  *
@@ -45,7 +78,7 @@ function changelog(): Plugin {
 const worker = 'http://127.0.0.1:8787'
 
 export default defineConfig({
-  plugins: [react(), changelog()],
+  plugins: [react(), changelog(), about()],
   publicDir: '../public',
   build: {
     outDir: '../dist',
