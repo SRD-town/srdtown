@@ -49,7 +49,7 @@ Every package shares one version, so a site never mixes them. A site that uses m
 
 ```bash
 bun install
-bun run check      # Biome, build, typecheck, tests, the dev.kith.town build
+bun run check      # every gate in gates.config.ts: Biome, build, typecheck, tests, dev.kith.town, Kith
 bun run changeset  # describe a change to a published package
 ```
 

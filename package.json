@@ -30,7 +30,7 @@
     "typecheck": "bun run --filter '@kithtown/*' --filter kithtown typecheck && bun run --filter dev.kith.town typecheck && tsc --noEmit -p scripts",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome ci . && bun run build && bun run typecheck && bun run test && bun run test:plugin && bun run site:build",
+    "check": "bun packages/gates/src/bin.ts --jobs=1",
     "changeset": "changeset",
     "version:packages": "changeset version",
     "publish:packages": "bun scripts/publish.ts",
