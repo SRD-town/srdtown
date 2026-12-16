@@ -130,7 +130,8 @@ export interface Identity {
   /**
    * The Discord id. For an account with none, a stable stand-in no Discord id
    * can equal: a test account's is `test:` and the SHA-256 of its email; an
-   * email-and-password account's is `account:` and its account id.
+   * email-and-password account's is `account:` and its account id. Only
+   * {@link isDiscordId} ones may go to Discord or Kith.
    */
   discordId: string
   name: string | null
@@ -285,6 +286,12 @@ const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 const TEST_SUBJECT = 'test:'
 /** How an email-and-password account with no Discord is named to the rooms. */
 const ACCOUNT_SUBJECT = 'account:'
+
+/**
+ * Whether an {@link Identity.discordId} is a real Discord id, not the stand-in
+ * of an account with no Discord. Check it before sending one to Discord or Kith.
+ */
+export const isDiscordId = (id: string): boolean => /^\d{15,25}$/.test(id)
 
 /** The Discord Activity's frame origin for this application. */
 export const activityOrigin = (clientId: string): string => `https://${clientId}.discordsays.com`

@@ -5,6 +5,7 @@ import {
   checkPassword,
   createAuth,
   hashPassword,
+  isDiscordId,
   LIMITS,
   normalEmail,
   passwordProblem
@@ -139,6 +140,8 @@ describe('creating an account', () => {
     expect(me?.emailVerified).toBe(false)
     expect(me?.name).toBe('Player')
     expect(me?.person).toBe(`account:${me?.account}`)
+    expect(isDiscordId(me?.person ?? '')).toBe(false)
+    expect(isDiscordId('80351110224678912')).toBe(true)
     expect(sent).toHaveLength(1)
     expect(sent[0]?.to).toBe('wren@example.com')
     expect(sent[0]?.subject).toBe('Confirm your email for Test Town')
