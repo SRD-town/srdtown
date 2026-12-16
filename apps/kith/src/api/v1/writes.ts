@@ -60,7 +60,7 @@ export async function answerSession(
   note?: string
 ): Promise<{ ok: true } | Refused> {
   const target = await loadProjectionTarget(env, sessionId)
-  if (!target) return { refused: 'unknown', message: "Kith doesn't know that session." }
+  if (!target) return { refused: 'unknown', message: "Kith.town doesn't know that session." }
   if (!(await atTable(env, target, actor.id))) {
     return { refused: 'not-yours', message: 'That is for the people at that table.' }
   }
@@ -99,7 +99,7 @@ export async function signUpForming(
   // Visibility first: a campaign you cannot see is not one you can join.
   const listing = await listingFor(env, 'campaign', campaignId, viewer)
   if (!listing)
-    return { refused: 'unknown', message: 'Kith has no listing here, or it is not public.' }
+    return { refused: 'unknown', message: 'Kith.town has no listing here, or it is not public.' }
   if (action !== 'out') {
     if (!listing.open)
       return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
@@ -113,7 +113,7 @@ export async function signUpForming(
   if (outcome === 'not-forming')
     return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
   if (outcome === 'no-such-campaign')
-    return { refused: 'unknown', message: 'Kith has no listing here, or it is not public.' }
+    return { refused: 'unknown', message: 'Kith.town has no listing here, or it is not public.' }
   const joined = outcome === 'seated' || outcome === 'waitlisted' || outcome === 'interested'
   if (joined) {
     await track(env, 'signup.made', {
@@ -139,12 +139,12 @@ export async function answerDates(
   pollDateIds: string[]
 ): Promise<{ ok: true } | Refused> {
   const access = await pollAccess(env, pollId, actor.id, freshViewerIn)
-  if (!access?.answers) return { refused: 'unknown', message: 'Kith does not know that poll.' }
+  if (!access?.answers) return { refused: 'unknown', message: 'Kith.town does not know that poll.' }
   const answer = await answerPoll(env, pollId, actor, pollDateIds)
   if (!answer.ok) {
     return answer.reason === 'closed'
       ? { refused: 'closed', message: 'That poll has stopped taking answers.' }
-      : { refused: 'unknown', message: 'Kith does not know that poll.' }
+      : { refused: 'unknown', message: 'Kith.town does not know that poll.' }
   }
   return { ok: true }
 }
@@ -168,7 +168,8 @@ export async function doorRefusal(
   if (standing === 'declined') {
     return {
       refused: 'door',
-      message: "Kith can't sign you up here, because you haven't been let into the Kith server."
+      message:
+        "Kith.town can't sign you up here, because you haven't been let into the Kith.town server."
     }
   }
   return undefined

@@ -31,7 +31,7 @@ const ASK: Record<
   },
   cancel: {
     heading: 'Call it off?',
-    message: "Kith posts that it's off and takes it off everyone's calendar.",
+    message: "Kith.town posts that it's off and takes it off everyone's calendar.",
     label: 'Call it off',
     danger: true
   },

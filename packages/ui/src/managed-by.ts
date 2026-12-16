@@ -72,7 +72,7 @@ export class StManagedBy extends StElement {
           rel=${relFor(undefined, this.target || undefined) ?? nothing}
           >${words}</a
         >`
-    return html`<p part="line">${name === undefined ? nothing : 'Run on Kith: '}${target}</p>`
+    return html`<p part="line">${name === undefined ? nothing : 'Run on Kith.town: '}${target}</p>`
   }
 }
 

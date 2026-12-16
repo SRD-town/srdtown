@@ -72,13 +72,13 @@ export async function alsoMakeOn(
   const { name, binding } = SITES[site]
   const away: AlsoMade = {
     site,
-    refusal: `${name} couldn’t be reached. The table is made on Kith.`
+    refusal: `${name} couldn’t be reached. The table is made on Kith.town.`
   }
   // The sites read a Kith table's id as `kithtown/client` does: 64 characters at most.
   if (!KITH_ID.test(campaignId))
     return {
       site,
-      refusal: `Its name is too long for ${name}. The table is made on Kith; a shorter name can be linked there by hand.`
+      refusal: `Its name is too long for ${name}. The table is made on Kith.town; a shorter name can be linked there by hand.`
     }
   const bound = binding(env)
   if (bound === undefined) return away

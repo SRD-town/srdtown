@@ -107,10 +107,10 @@ const editRoute = createRoute({
   request: { params: Id, ...body(CampaignEdit) },
   responses: {
     200: json(CampaignPlan, 'Its plan, changed'),
-    400: refusal('Not a setting Kith keeps, or not one that fits'),
+    400: refusal('Not a setting Kith.town keeps, or not one that fits'),
     401: refusal('Not signed in'),
     403: refusal(
-      'Not sent from Kith, or a Discord setting only whoever runs its circle may change'
+      'Not sent from Kith.town, or a Discord setting only whoever runs its circle may change'
     ),
     404: refusal('Not a table you run'),
     415: refusal('Not JSON')
@@ -131,14 +131,14 @@ const transitionRoute = createRoute({
     ),
     400: refusal('Not a state'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("It can't go there from where it is"),
     415: refusal('Not JSON')
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean> {

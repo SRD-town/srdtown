@@ -9,7 +9,7 @@ import { json, refusal, refuse, type V1Env } from './http.ts'
 const dataRoute = createRoute({
   method: 'get',
   path: '/me/data',
-  summary: 'Everything Kith holds about you, as one JSON file',
+  summary: 'Everything Kith.town holds about you, as one JSON file',
   description:
     'Every row keyed to you, less your feed token, your Discord sign-in and the hashes of your API tokens.',
   responses: {

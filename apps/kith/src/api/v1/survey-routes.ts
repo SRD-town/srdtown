@@ -118,7 +118,7 @@ const sendRoute = createRoute({
     201: json(TableSurveys, 'Sent; its surveys now'),
     400: refusal('No title, no question, or a choice question without two choices'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     415: refusal('Not JSON')
   }
@@ -133,7 +133,7 @@ const closeRoute = createRoute({
   responses: {
     200: json(TableSurveys, "Its table's surveys now"),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a survey of a table you run')
   }
 })
@@ -166,15 +166,15 @@ const answerRoute = createRoute({
     200: json(MySurvey, 'Your answers now'),
     400: refusal('Not one of its questions or choices, or nothing answered'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal("Not a survey you're asked"),
     409: refusal("It's closed"),
     415: refusal('Not JSON')
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
-const NOT_ASKED = 'Kith has no survey here for you.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
+const NOT_ASKED = 'Kith.town has no survey here for you.'
 
 async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
   const { surveys, players } = await surveysOf(env, campaignId)
@@ -242,7 +242,7 @@ export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
       .get()
     const campaign = survey ? await campaignToRun(c.env, survey.campaignId, actor) : undefined
     if (!survey || !campaign)
-      return refuse(c, 'not_found', 'Kith has no survey here of a table you run.')
+      return refuse(c, 'not_found', 'Kith.town has no survey here of a table you run.')
     await closeSurvey(c.env, survey.id, actor)
     return c.json(await tableSurveys(c.env, campaign.id), 200)
   })

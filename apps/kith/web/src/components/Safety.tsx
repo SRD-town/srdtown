@@ -42,11 +42,11 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
               {sent.posted
                 ? 'The table has been told in Discord.'
                 : sent.unconfirmed
-                  ? "Kith sent the alert to Discord but couldn't confirm it went up."
-                  : "Kith couldn't reach Discord just now and will keep trying. Please tell the table yourself too."}{' '}
+                  ? "Kith.town sent the alert to Discord but couldn't confirm it went up."
+                  : "Kith.town couldn't reach Discord just now and will keep trying. Please tell the table yourself too."}{' '}
               {sent.emailed
                 ? 'The organiser has been emailed.'
-                : 'The organiser will be emailed as soon as Kith can.'}
+                : 'The organiser will be emailed as soon as Kith.town can.'}
             </p>
             <p className="muted">Take whatever time you need. Nobody needs a reason.</p>
             <div className="row">
@@ -59,7 +59,7 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
           <div className="stack">
             <h2 id="stop-title">Press the stop sign?</h2>
             <p>
-              Kith posts an alert in {game}'s Discord channel without your name, and lets the
+              Kith.town posts an alert in {game}'s Discord channel without your name, and lets the
               organiser know it was you. You don't have to say why.
             </p>
             {stop.error ? <p className="notice error">{stop.error.message}</p> : null}
@@ -132,7 +132,7 @@ export function SuggestionBox({ slug }: { slug: string }) {
         </label>
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           {anonymous
-            ? 'Kith keeps no name with it, only the day, so nobody can tell it was you.'
+            ? 'Kith.town keeps no name with it, only the day, so nobody can tell it was you.'
             : 'Your name goes with it.'}
         </p>
         {suggest.error ? <p className="notice error">{suggest.error.message}</p> : null}

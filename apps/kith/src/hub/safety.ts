@@ -200,7 +200,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   let unconfirmed = !posted && row.channelId !== null
   if (!posted && !unconfirmed && age > POST_WITHIN_SECONDS) {
     gaveUpPost = true
-    errors.push('Discord: too late to post the alert now, so Kith stopped trying')
+    errors.push('Discord: too late to post the alert now, so Kith.town stopped trying')
   } else if (!posted && !unconfirmed) {
     try {
       const channelId =
@@ -249,7 +249,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   let emailed = row.emailedAt !== null
   if (!emailed && age > EMAIL_WITHIN_SECONDS) {
     gaveUpEmail = true
-    errors.push('Email: too late to send now, so Kith stopped trying')
+    errors.push('Email: too late to send now, so Kith.town stopped trying')
   } else if (!emailed) {
     try {
       const to = env.STOP_SIGN_EMAIL_TO
@@ -265,17 +265,17 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
       if (claimed.length > 0) {
         try {
           await env.EMAIL.send({
-            from: { name: 'Kith', email: env.EMAIL_FROM ?? DEFAULT_FROM },
+            from: { name: 'Kith.town', email: env.EMAIL_FROM ?? DEFAULT_FROM },
             to,
             subject: `Stop sign pressed: ${game.name}`,
             text: [
               `${who}${handle} pressed the stop sign for ${game.name} at ${at}.`,
               '',
               posted
-                ? "Kith posted the alert in the game's Discord channel, without their name."
+                ? "Kith.town posted the alert in the game's Discord channel, without their name."
                 : unconfirmed
-                  ? "Kith tried to post the alert in Discord but couldn't confirm it went up. Check the channel."
-                  : "Kith couldn't post the alert in Discord yet. It will keep trying for half an hour.",
+                  ? "Kith.town tried to post the alert in Discord but couldn't confirm it went up. Check the channel."
+                  : "Kith.town couldn't post the alert in Discord yet. It will keep trying for half an hour.",
               '',
               `The game: ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n')
@@ -314,7 +314,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
               `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)}${escapeMarkdown(handle)} pressed it.`,
               posted || unconfirmed
                 ? "The alert is up in the game's channel."
-                : "Kith is still trying to post the alert in the game's channel.",
+                : "Kith.town is still trying to post the alert in the game's channel.",
               '',
               `-# ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n'),

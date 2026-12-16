@@ -7,7 +7,7 @@
       // Kith moved from orrey.alxjrvs.com and kith.alxjrvs.com. Static pages never reach the Worker, so they hop here.
       if (location.hostname === "orrey.alxjrvs.com" || location.hostname === "kith.alxjrvs.com") location.replace("https://kith.town" + location.pathname + location.search + location.hash);
     </script>
-    <title>Kith — privacy</title>
+    <title>Kith.town — privacy</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
       :root { color-scheme: light dark; }
@@ -31,46 +31,46 @@
   </head>
   <body>
     <main>
-      <h1>What Kith knows about you</h1>
+      <h1>What Kith.town knows about you</h1>
       <p class="as-of">Last updated 13 September 2026.</p>
 
       <p>
-        Kith schedules games for one Discord server. It is run by the server's own
+        Kith.town schedules games for one Discord server. It is run by the server's own
         organiser, for that server, and for nothing else. There is no analytics, no
         advertising, and nothing is sold or shared.
       </p>
 
       <h2>What it stores</h2>
       <ul>
-        <li><strong>Your Discord user id.</strong> This is how Kith knows who you are. It is the only identity Kith uses.</li>
-        <li><strong>Your username, display name and avatar</strong> (the avatar as Discord's short id for the picture, not the image), cached so posts can name you without asking Discord every time. Kith treats these as a copy, never as the truth.</li>
+        <li><strong>Your Discord user id.</strong> This is how Kith.town knows who you are. It is the only identity Kith.town uses.</li>
+        <li><strong>Your username, display name and avatar</strong> (the avatar as Discord's short id for the picture, not the image), cached so posts can name you without asking Discord every time. Kith.town treats these as a copy, never as the truth.</li>
         <li><strong>What you said about sessions</strong> — in, out, maybe, any note you attached, and afterwards whether you came.</li>
-        <li><strong>Your sign-in</strong>: for each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith), with your Discord name and avatar beside them. Signing out ends that browser's; deleting your data ends them all.</li>
+        <li><strong>Your sign-in</strong>: for each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith.town), with your Discord name and avatar beside them. Signing out ends that browser's; deleting your data ends them all.</li>
         <li><strong>A calendar feed token</strong>, a random string that lets a calendar app subscribe to your games. Anyone holding it can read that feed, which is why it is not shown publicly.</li>
-        <li><strong>API tokens you make</strong>, if you make any: each one's name, when it was made and last used, and a one-way hash of it. Kith never keeps the token itself, so it can't show it again.</li>
+        <li><strong>API tokens you make</strong>, if you make any: each one's name, when it was made and last used, and a one-way hash of it. Kith.town never keeps the token itself, so it can't show it again.</li>
         <li><strong>When you press a game's stop sign</strong>: that you pressed it, for which game, and when. The alert in Discord never names you; the organiser is told it was you, by email, Discord message and their inbox.</li>
         <li><strong>Your answers to a survey your GM sends you</strong>, and when you last changed them. Only whoever runs that table reads them; deleting your data deletes them.</li>
         <li><strong>Whether the bot may DM you</strong> about the tables you play at. You choose it on your Account.</li>
-        <li><strong>Suggestions you leave with your name on them.</strong> One you leave anonymously is stored with no name and only the day it was left, so Kith can't tell anybody, the organiser included, who wrote it.</li>
-        <li><strong>Your campaigns on SalvageUnion.io and Duality Town</strong>, if you run any: each game site's own id for the campaign, the Kith table that stands for it in your own circle, and whether it is linked yet or why the site said no. A table made this way stays out of sight until you first sign in to Kith. Download my data shows them; Delete my data removes them, and any such table still out of sight.</li>
+        <li><strong>Suggestions you leave with your name on them.</strong> One you leave anonymously is stored with no name and only the day it was left, so Kith.town can't tell anybody, the organiser included, who wrote it.</li>
+        <li><strong>Your campaigns on SalvageUnion.io and Duality Town</strong>, if you run any: each game site's own id for the campaign, the Kith.town table that stands for it in your own circle, and whether it is linked yet or why the site said no. A table made this way stays out of sight until you first sign in to Kith. Download my data shows them; Delete my data removes them, and any such table still out of sight.</li>
         <li><strong>Which servers it has seen you in</strong>, to the day: a server where you used a command or a button, so your dashboard knows where to ask whether you run things.</li>
-        <li><strong>Whether Kith can DM you.</strong> Discord only reveals this by refusing, so Kith records the refusal and uses the channel instead.</li>
-        <li><strong>Errors your browser hits on Kith's pages</strong>: the error's message and where in Kith's code it happened, the page's address without anything after a <code>?</code> or <code>#</code>, and your browser's user-agent (its name, version and system), kept in Cloudflare's logs so the bug can be fixed, not in the database. An error's message can quote what a page was handling when it broke. These logs are not part of <strong>Download my data</strong>, and <strong>Delete my data</strong> cannot reach them; Cloudflare drops them within a week.</li>
+        <li><strong>Whether Kith.town can DM you.</strong> Discord only reveals this by refusing, so Kith.town records the refusal and uses the channel instead.</li>
+        <li><strong>Errors your browser hits on Kith.town's pages</strong>: the error's message and where in Kith.town's code it happened, the page's address without anything after a <code>?</code> or <code>#</code>, and your browser's user-agent (its name, version and system), kept in Cloudflare's logs so the bug can be fixed, not in the database. An error's message can quote what a page was handling when it broke. These logs are not part of <strong>Download my data</strong>, and <strong>Delete my data</strong> cannot reach them; Cloudflare drops them within a week.</li>
       </ul>
 
       <h2>What it does not store</h2>
       <ul>
-        <li>No message content, beyond what you type into Kith's own buttons and forms.</li>
-        <li>No email address, no password. Sign-in is Discord's <code>identify</code> scope alone — Kith never asks Discord for the list of servers you are in.</li>
-        <li>No Discord token. Discord's answer to your sign-in is used once, to ask who you are, and not kept, so Kith can't act as you on Discord.</li>
-        <li>No payment details. Kith takes no money.</li>
+        <li>No message content, beyond what you type into Kith.town's own buttons and forms.</li>
+        <li>No email address, no password. Sign-in is Discord's <code>identify</code> scope alone — Kith.town never asks Discord for the list of servers you are in.</li>
+        <li>No Discord token. Discord's answer to your sign-in is used once, to ask who you are, and not kept, so Kith.town can't act as you on Discord.</li>
+        <li>No payment details. Kith.town takes no money.</li>
       </ul>
 
       <h2>Where it lives</h2>
       <p>
-        In a Cloudflare D1 database owned by the server's organiser. Kith's database is the
+        In a Cloudflare D1 database owned by the server's organiser. Kith.town's database is the
         source of truth for scheduling: what you see in Discord and in Google Calendar are
-        copies Kith writes outward. Kith writes to its own Google calendar only, never to
+        copies Kith.town writes outward. Kith.town writes to its own Google calendar only, never to
         a personal one.
       </p>
 
@@ -86,13 +86,13 @@
       </p>
       <p>
         Deleting your data does not remove you from the Discord server, and it does not undo
-        posts Kith already sent — those are ordinary Discord messages and can be deleted by
-        a moderator. If you use Kith again afterwards, it starts over knowing nothing.
+        posts Kith.town already sent — those are ordinary Discord messages and can be deleted by
+        a moderator. If you use Kith.town again afterwards, it starts over knowing nothing.
       </p>
 
       <h2>Asking a person</h2>
       <p>
-        Kith is small enough that the answer to anything not covered here is: ask the server's
+        Kith.town is small enough that the answer to anything not covered here is: ask the server's
         organiser. They run it and hold the database.
       </p>
     </main>

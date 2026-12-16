@@ -61,9 +61,9 @@ export const Circle = z
       description:
         'A test circle: everything made in it is a test, kept off the site, Google and the real server.'
     }),
-    connected: z
-      .boolean()
-      .openapi({ description: "Whether its Discord server is connected (Kith's bot added there)." })
+    connected: z.boolean().openapi({
+      description: "Whether its Discord server is connected (Kith.town's bot added there)."
+    })
   })
   .openapi('Circle')
 
@@ -235,7 +235,7 @@ export const InboxItem = z
             .openapi({ description: "The alert is up in the game's Discord channel." }),
           unconfirmed: z
             .boolean()
-            .openapi({ description: 'Kith asked Discord to post it and never heard back.' }),
+            .openapi({ description: 'Kith.town asked Discord to post it and never heard back.' }),
           emailed: z.boolean().openapi({ description: 'The stop-sign email went out.' }),
           lastError: orNull(z.string()).openapi({
             description: 'The last thing that went wrong delivering it.'
@@ -545,7 +545,7 @@ export const GameWords = z
       .openapi({ description: 'The game it plays, as its page names it: "Daggerheart".' }),
     pitch: z.string().nullable().openapi({ description: 'Markdown.' }),
     heroUrl: wordLink.openapi({
-      description: "Its page's image: `/media/<key>` on Kith, or an https link."
+      description: "Its page's image: `/media/<key>` on Kith.town, or an https link."
     }),
     logoUrl: wordLink.openapi({ description: 'Its crest, beside its name.' }),
     soundUrl: wordLink.openapi({
@@ -562,7 +562,7 @@ export const CircleOrganisers = z
     owner: orNull(Person).openapi({ description: 'Who connected its server.' }),
     organisers: z
       .array(Person)
-      .openapi({ description: 'The people Kith lets run it beside its owner.' }),
+      .openapi({ description: 'The people Kith.town lets run it beside its owner.' }),
     candidates: z
       .array(Person)
       .openapi({ description: "People at its tables who don't run it yet." }),
@@ -605,7 +605,7 @@ export const CampaignPlan = z
       intervalWeeks: z.number().int().nullable(),
       stated: z
         .boolean()
-        .openapi({ description: 'Both halves are set, so Kith makes its sessions.' })
+        .openapi({ description: 'Both halves are set, so Kith.town makes its sessions.' })
     }),
     autoResolvePolls: z.boolean(),
     dayOfHour: z
@@ -789,7 +789,10 @@ export const CircleSetting = z
 export const CircleChange = z
   .object({
     id: z.string(),
-    actorUserId: z.string().nullable().openapi({ description: 'Null is Kith itself: the clock.' }),
+    actorUserId: z
+      .string()
+      .nullable()
+      .openapi({ description: 'Null is Kith.town itself: the clock.' }),
     actorName: z.string().nullable(),
     action: z.string(),
     targetType: z.string(),
@@ -921,5 +924,5 @@ export const ApiTokens = z.object({ tokens: z.array(ApiToken) }).openapi('ApiTok
 export const MadeToken = ApiToken.extend({
   token: z
     .string()
-    .openapi({ description: 'The token itself, shown this once. Kith keeps only its hash.' })
+    .openapi({ description: 'The token itself, shown this once. Kith.town keeps only its hash.' })
 }).openapi('MadeToken')

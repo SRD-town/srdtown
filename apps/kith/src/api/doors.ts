@@ -41,7 +41,7 @@ export function otherDoorRefusal(method: string, raw: string): string | undefine
   try {
     path = decodeURI(raw)
   } catch {
-    return 'Not a path Kith reads.'
+    return 'Not a path Kith.town reads.'
   }
   const siteOnly = SITE_ONLY_READS.find(([pattern]) => pattern.test(path))
   if (siteOnly) return siteOnly[1]

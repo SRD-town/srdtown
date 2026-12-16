@@ -86,7 +86,7 @@ const interestRoute = createRoute({
     404: refusal('Not a public listing'),
     409: refusal('It has stopped taking signups'),
     415: refusal('Not JSON'),
-    429: refusal('Kith is not taking names for this right now')
+    429: refusal('Kith.town is not taking names for this right now')
   }
 })
 
@@ -242,7 +242,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(interestRoute, async c => {
     const { id } = c.req.valid('param')
     const listing = await listingFor(c.env, 'campaign', id, ANONYMOUS)
-    if (!listing) return refuse(c, 'not_found', 'Kith has no listing here, or it is not public.')
+    if (!listing)
+      return refuse(c, 'not_found', 'Kith.town has no listing here, or it is not public.')
     if (!listing.open) return refuse(c, 'conflict', 'That has stopped taking signups.')
     const username = normaliseUsername(c.req.valid('json').username)
     if (!username) {
@@ -263,7 +264,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       return refuse(
         c,
         'rate_limited',
-        "Kith can't take a name for this right now. Sign in with Discord instead."
+        "Kith.town can't take a name for this right now. Sign in with Discord instead."
       )
     }
     return c.json({ ok: true as const, username }, 200)
@@ -279,7 +280,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       case 'named':
         return c.json({ ok: true as const }, 200)
       case 'not-found':
-        return refuse(c, 'not_found', "Kith doesn't know that session.")
+        return refuse(c, 'not_found', "Kith.town doesn't know that session.")
       case 'not-yours':
         return refuse(c, 'forbidden', 'Naming a session is for its GM or an organiser.')
       case 'not-yet':
@@ -299,7 +300,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.req.valid('param').slug,
       await writerAt(c.env, actor.id, c.req.valid('param').slug, 'cached')
     )
-    if (!game) return refuse(c, 'not_found', 'Kith has no game here, or it is not yours to see.')
+    if (!game)
+      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
     return c.json(await pressStopSign(c.env, game, actor.id), 200)
   })
 
@@ -311,7 +313,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.req.valid('param').slug,
       await writerAt(c.env, actor.id, c.req.valid('param').slug)
     )
-    if (!game) return refuse(c, 'not_found', 'Kith has no game here, or it is not yours to see.')
+    if (!game)
+      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
     const input = c.req.valid('json')
     const text = typeof input.body === 'string' ? input.body.trim() : ''
     if (!text) return refuse(c, 'invalid', 'Write something first.')
@@ -330,7 +333,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.req.valid('param').slug,
       await writerAt(c.env, actor.id, c.req.valid('param').slug)
     )
-    if (!listing) return refuse(c, 'not_found', 'Kith has no game here, or it is not yours to see.')
+    if (!listing)
+      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
     let input: ReturnType<typeof characterFrom>
     try {
       input = characterFrom(c.req.valid('json') as Record<string, unknown>)

@@ -113,7 +113,7 @@ export async function handleInteraction(
       return handleModal(interaction, env)
 
     default:
-      return ephemeral('Kith has no idea what to do with that.')
+      return ephemeral('Kith.town has no idea what to do with that.')
   }
 }
 
@@ -132,7 +132,7 @@ async function handleCommand(
     case 'console':
       return console_(interaction, env, ctx)
     default:
-      return ephemeral("Kith doesn't know that one.")
+      return ephemeral("Kith.town doesn't know that one.")
   }
 }
 
@@ -146,7 +146,7 @@ async function handleCommand(
  */
 async function whosInCommand(interaction: Interaction, env: Env): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who asked.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who asked.")
 
   const asOf = new Date()
   const answer = await whosIn(env, actor.id, optionOf(interaction, 'event'), asOf)
@@ -177,10 +177,10 @@ async function reschedule(interaction: Interaction, env: Env): Promise<Json> {
   if (!sessionId) return ephemeral('Name the session you want to move.')
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who asked.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who asked.")
 
   const target = await loadProjectionTarget(env, sessionId)
-  if (!target) return ephemeral("Kith doesn't know that session.")
+  if (!target) return ephemeral("Kith.town doesn't know that session.")
 
   // The autocomplete only ever offers the caller's own campaigns, and that is a
   // convenience rather than an access check — `/whos-in` says so in as many
@@ -212,7 +212,7 @@ async function handleSuggest(
   if (!sessionId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return retiredPost()
@@ -267,7 +267,7 @@ function datesModal(sessionId: string, title: string): Json {
  */
 async function openDatePoll(interaction: Interaction, env: Env, sessionId: string): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who submitted that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who submitted that.")
 
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return retiredPost()
@@ -299,7 +299,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
       parsed.tooMany
         ? `That's ${parsed.tooMany} dates, and a poll takes ten. Trim it and try again.`
         : [
-            "Kith couldn't make sense of these lines, so nothing changed:",
+            "Kith.town couldn't make sense of these lines, so nothing changed:",
             ...parsed.unreadable.map(line => `- \`${line}\``),
             '',
             'Try `2026-10-01 19:00`, `Thu 8 Oct 7pm`, or `15 Oct 19:00`.'
@@ -323,7 +323,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     return ephemeral(
       opened.reason === 'already-open'
         ? "There's already a poll open for that session. Settle that one first."
-        : "Kith has nowhere to post that: the campaign has no channel, and neither do the circle's settings."
+        : "Kith.town has nowhere to post that: the campaign has no channel, and neither do the circle's settings."
     )
   }
 
@@ -392,7 +392,7 @@ function optionOf(interaction: Interaction, name: string): string | undefined {
  */
 async function upcoming(interaction: Interaction, env: Env): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who asked.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who asked.")
 
   const asOf = new Date()
   const { entries, total } = await upcomingWithTotal(env, actor.id, asOf)
@@ -416,7 +416,7 @@ async function console_(
   ctx: InteractionContext
 ): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who asked.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who asked.")
 
   // Discord has just told Kith who this is, so the link signs them in without a
   // trip through Discord's authorize page. Only they see it (ephemeral), and it
@@ -428,17 +428,17 @@ async function console_(
 
   return ephemeral(
     [
-      "**Sign in to Kith** with the button below. It's good for ten minutes, and only for you.",
+      "**Sign in to Kith.town** with the button below. It's good for ten minutes, and only for you.",
       '',
       `**Or through Discord's own sign-in page** — <${loginLink(ctx.origin)}>`,
-      `**What Kith knows about you** — <${ctx.origin}/privacy>`
+      `**What Kith.town knows about you** — <${ctx.origin}/privacy>`
     ].join('\n'),
     [
       row(
         {
           type: ComponentType.BUTTON,
           style: ButtonStyle.LINK,
-          label: 'Sign in to Kith',
+          label: 'Sign in to Kith.town',
           url: signIn
         },
         button(
@@ -505,7 +505,7 @@ async function handleNoGame(
 ): Promise<Json> {
   if (!sessionId) return retiredPost()
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return retiredPost()
 
@@ -545,7 +545,7 @@ async function handleGmCall(
   const parsed = parseGmArg(arg)
   if (!sessionId || !parsed) return retiredPost()
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   // The cancel's audit row names them, and `audit_log` references `users`.
   await rememberUser(env, actor)
@@ -573,7 +573,7 @@ async function handleDoor(
   // The person, and whose server's door: the first circle's on a post made before doors were per circle.
   const { userId, circleId } = fromDoorKey(target)
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
   // An organiser of that circle in its server, or (in a DM, where Discord
   // sends no roles) the GM or host the ask was sent to.
   const allowed =
@@ -625,7 +625,7 @@ async function handleAttend(
   if (!sessionId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   // The session is gone, so the post in front of them is about nothing.
   const target = await loadProjectionTarget(env, sessionId)
@@ -720,7 +720,7 @@ async function handleAttended(
   if (!userId || !sessionId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return retiredPost()
@@ -792,7 +792,7 @@ async function handlePoll(
   if (!pollId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   const values = interaction.data?.values ?? []
   const answer =
@@ -883,7 +883,7 @@ async function handleRecap(
   if (!sessionId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   // Asked before the modal opens, so somebody who may not write one is told so
   // rather than typing a recap into a box that will refuse it. It is asked
@@ -933,7 +933,7 @@ async function submitRecap(
   if (!sessionId) return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who submitted that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who submitted that.")
 
   const body =
     interaction.data?.components
@@ -967,7 +967,7 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
   if (id.action !== 'attend-note') return retiredPost()
 
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who submitted that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who submitted that.")
 
   const target = await loadProjectionTarget(env, id.target)
   if (!target) return retiredPost()
@@ -998,7 +998,7 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
  */
 async function handlePing(interaction: Interaction, env: Env, target: string): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(target))
   const tally = await lock.click(target, actor)
@@ -1024,13 +1024,13 @@ async function handlePrivacy(
   arg: string | undefined
 ): Promise<Json> {
   const actor = actorOf(interaction)
-  if (!actor) return ephemeral("Kith couldn't tell who clicked that.")
+  if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   switch (arg) {
     case 'delete':
       return rewrite(
         [
-          '**Delete everything Kith holds about you?**',
+          '**Delete everything Kith.town holds about you?**',
           '',
           "That's your account, your attendance history and your calendar feed token,",
           "so your feed stops working right away. It doesn't remove you from the server,",

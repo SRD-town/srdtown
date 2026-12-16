@@ -41,7 +41,7 @@ const putRoute = createRoute({
   path: '/campaigns/{id}/members/{userId}',
   middleware: [writeGuard] as const,
   summary:
-    'Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id',
+    'Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id',
   request: {
     params: MemberParams,
     ...body(
@@ -67,7 +67,7 @@ const putRoute = createRoute({
     200: json(RosterMembers, 'Its roster now'),
     400: refusal('Not a Discord id, or not a role'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("You'd stop being able to run it"),
     415: refusal('Not JSON')
@@ -84,13 +84,13 @@ const removeRoute = createRoute({
     200: json(RosterMembers, 'Its roster now'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("You'd stop being able to run it")
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 const LOCKED_OUT =
   'That would take away your own say over this table. Ask whoever runs its circle, or make somebody else its GM first.'
 

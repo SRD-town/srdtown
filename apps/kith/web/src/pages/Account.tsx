@@ -32,7 +32,7 @@ export function Account() {
     return (
       <main className="page dash-page">
         <h1>Account</h1>
-        <p className="muted">Sign in to see your games and what Kith keeps about you.</p>
+        <p className="muted">Sign in to see your games and what Kith.town keeps about you.</p>
         <div className="row">
           <Button variant="primary" href={signInHref()}>
             Sign in with Discord
@@ -64,11 +64,12 @@ export function Account() {
       <Tokens />
 
       <section className="panel">
-        <h2 className="panel-head label">You and Kith</h2>
+        <h2 className="panel-head label">You and Kith.town</h2>
         <div className="panel-body">
           <p className="muted">
-            Kith keeps your Discord id, name and avatar, your answers and seats, your feed token,
-            and the hashes of your API tokens. <a href="/privacy">What Kith knows about you</a>
+            Kith.town keeps your Discord id, name and avatar, your answers and seats, your feed
+            token, and the hashes of your API tokens.{' '}
+            <a href="/privacy">What Kith.town knows about you</a>
           </p>
           <div className="row">
             <Button href="/api/v1/me/data">Download my data</Button>
@@ -82,7 +83,7 @@ export function Account() {
                   disabled={remove.isPending}
                   onClick={() => remove.mutate()}
                 >
-                  Yes, delete everything Kith holds about me
+                  Yes, delete everything Kith.town holds about me
                 </Button>
                 <Button onClick={() => setConfirming(false)}>Keep it</Button>
               </>
@@ -270,7 +271,7 @@ function Tokens() {
         </p>
         {made ? (
           <div className="notice stack" style={{ gap: 8 }}>
-            <span>Your new token. Copy it now, because Kith won't show it again.</span>
+            <span>Your new token. Copy it now, because Kith.town won't show it again.</span>
             <input
               className="feed-url"
               readOnly

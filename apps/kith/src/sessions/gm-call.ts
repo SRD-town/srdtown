@@ -399,7 +399,7 @@ export function decisionWords(
     case 'locked':
       return `${title} is locked, so there's no moving it now. You can still call it off.`
     case 'no-dates':
-      return `Kith's out of evenings to offer for ${title}. Use \`/reschedule\` to suggest dates, or call it off.`
+      return `Kith.town's out of evenings to offer for ${title}. Use \`/reschedule\` to suggest dates, or call it off.`
     case 'gone':
       return "That session's gone."
     case 'not-gm':

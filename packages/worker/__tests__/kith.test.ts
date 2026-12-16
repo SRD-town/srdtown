@@ -106,9 +106,9 @@ describe('kithSiteAnswer', () => {
   it('answers a refusal in words, and keeps anything else back', async () => {
     expect(
       await kithSiteAnswer({ caller: 'kith' }, 'adopt', async () => {
-        throw new ProvisionRefusal('Not a Kith table')
+        throw new ProvisionRefusal('Not a Kith.town table')
       })
-    ).toEqual({ ok: false, refusal: 'Not a Kith table' })
+    ).toEqual({ ok: false, refusal: 'Not a Kith.town table' })
     const logged = console.error
     console.error = () => undefined
     try {
@@ -160,7 +160,9 @@ describe('provisionInput', () => {
   it('refuses in words', () => {
     expect(() => provisionInput(null)).toThrow('Not a Discord account')
     expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Discord account')
-    expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow('Not a Kith table')
+    expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(
+      'Not a Kith.town table'
+    )
     expect(() => provisionInput({ ...good, campaignName: ' ' })).toThrow('A campaign needs a name')
     expect(() => provisionInput({ ...good, campaignName: 3 }, { game: 'Game' })).toThrow(
       'A Game needs a name'
@@ -188,7 +190,7 @@ describe('adoptInput', () => {
       'Not a Game'
     )
     expect(() => adoptInput({ discordId: VIEWER, gameId: 'g', kithCampaignId: '' })).toThrow(
-      'Not a Kith table'
+      'Not a Kith.town table'
     )
   })
 })
@@ -203,7 +205,7 @@ describe('siteGateway', () => {
   it('gives up on a Kith that does not answer in time', async () => {
     const binding: KithBinding = { fetch: () => new Promise(() => undefined) }
     await expect(siteGateway(binding, VIEWER, 5).campaign('c1')).rejects.toThrow(
-      'Kith did not answer in time'
+      'Kith.town did not answer in time'
     )
   })
 })
@@ -215,7 +217,7 @@ describe('siteGateway, a body that stalls', () => {
         new Response(new ReadableStream({ start: () => undefined }), { status: 200 })
     }
     await expect(siteGateway(binding, VIEWER, 5).campaign('c1')).rejects.toThrow(
-      'Kith did not answer in time'
+      'Kith.town did not answer in time'
     )
   })
 })

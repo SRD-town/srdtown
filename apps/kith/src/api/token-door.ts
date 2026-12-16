@@ -47,7 +47,7 @@ export async function tokenDoorFetch(request: Request, env: Env, ctx: Ctx): Prom
   if (url.pathname === '/' || url.pathname === '/v1' || url.pathname === '/v1/') {
     return Response.json(
       {
-        api: 'Kith /v1',
+        api: 'Kith.town /v1',
         contract: `${url.origin}/v1/openapi.json`,
         tokens: `${CURRENT_ORIGIN}/account`
       },
@@ -66,7 +66,7 @@ export async function tokenDoorFetch(request: Request, env: Env, ctx: Ctx): Prom
     // A token that is wrong is refused, never read as nobody: a program would
     // otherwise get public answers and think its token works.
     if (!viewer) {
-      return refuse('unauthenticated', 'That is not a Kith token, or it was revoked.', {
+      return refuse('unauthenticated', 'That is not a Kith.town token, or it was revoked.', {
         'www-authenticate': 'Bearer realm="kith"'
       })
     }

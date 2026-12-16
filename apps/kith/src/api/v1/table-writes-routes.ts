@@ -24,9 +24,9 @@ const PageParams = TableParams.extend({ slug: z.string().min(1).max(60) })
 const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) })
 
 const writeRefusals = {
-  400: refusal('Not something Kith can keep'),
+  400: refusal('Not something Kith.town can keep'),
   401: refusal('Not signed in'),
-  403: refusal('Not sent from Kith'),
+  403: refusal('Not sent from Kith.town'),
   404: refusal('Not a table you run'),
   415: refusal('Not JSON')
 }
@@ -132,7 +132,7 @@ const formingPollRoute = createRoute({
     201: json(z.object({ id: z.string() }), 'Opened'),
     ...writeRefusals,
     409: refusal('A poll is open for it already'),
-    500: refusal('Kith has nowhere to post it yet')
+    500: refusal('Kith.town has nowhere to post it yet')
   }
 })
 
@@ -160,7 +160,7 @@ const catalogRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 function invalid(c: Context<V1Env>, error: unknown) {
   if (error instanceof InvalidKnowledge || error instanceof InvalidListing)
@@ -259,7 +259,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const { id, gameId } = c.req.valid('param')
     const circleId = await circleToRun(c.env, id, userId)
-    if (!circleId) return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+    if (!circleId) return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const game = await db(c.env)
       .select({ circleId: schema.games.circleId })
       .from(schema.games)

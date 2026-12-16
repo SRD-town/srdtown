@@ -8,7 +8,7 @@ export function NotFound() {
     <main className="page">
       <h1>Well, there's nothing here</h1>
       <p className="muted">
-        Kith doesn't have a page at this address. <Link to="/">Back to the front page</Link>
+        Kith.town doesn't have a page at this address. <Link to="/">Back to the front page</Link>
       </p>
       <GetJarvis />
     </main>
