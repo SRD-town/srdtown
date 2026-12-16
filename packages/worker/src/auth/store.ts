@@ -484,10 +484,11 @@ export async function accountIdOfPerson(
   sql: Sql,
   person: string | readonly string[],
   central = 'kith',
-  tables: SignInTables = SIGN_IN_TABLES
+  tables: SignInTables = SIGN_IN_TABLES,
+  now: number = Date.now()
 ): Promise<string | null> {
   for (const name of typeof person === 'string' ? [person] : person) {
-    const found = await accountIdOfName(sql, name, central, tables)
+    const found = await accountIdOfName(sql, name, central, tables, now)
     if (found !== null) return found
   }
   return null
@@ -497,7 +498,8 @@ async function accountIdOfName(
   sql: Sql,
   person: string,
   central: string,
-  tables: SignInTables
+  tables: SignInTables,
+  now: number
 ): Promise<string | null> {
   if (!person.startsWith(ACCOUNT_SUBJECT)) {
     if (person === '' || person.startsWith(TEST_SUBJECT)) return null
@@ -506,7 +508,19 @@ async function accountIdOfName(
       if (/no such column/i.test(String(error))) return null
       throw error
     })
-    return linked ?? (await accountIdOf(sql, person, undefined, tables))
+    if (linked !== null) return linked
+    // Lately taken off one by a new password: still that account's (its sign-in asks them to attach it again).
+    const takenOff = await sql
+      .first<{ account_id: string }>(
+        "select account_id from sign_in_tokens where id = ? and kind = 'taken-off' and expires_at > ?",
+        await sha256Hex(`taken-off:linked_discord_id:${person}`),
+        now
+      )
+      .catch((error: unknown) => {
+        if (/no such table/i.test(String(error))) return null
+        throw error
+      })
+    return takenOff?.account_id ?? (await accountIdOf(sql, person, undefined, tables))
   }
   const id = person.slice(ACCOUNT_SUBJECT.length)
   if (id === '') return null
@@ -539,7 +553,7 @@ export async function accountForPerson(
 ): Promise<{ accountId: string; person: string }> {
   const all = typeof names === 'string' ? [names] : names
   const found = async (): Promise<{ accountId: string; person: string } | null> => {
-    const accountId = await accountIdOfPerson(sql, all, central, tables)
+    const accountId = await accountIdOfPerson(sql, all, central, tables, now)
     if (accountId === null) return null
     const account = await accountById(sql, accountId, tables)
     return account === null ? null : { accountId, person: await personOfAccount(account, central) }

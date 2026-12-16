@@ -23,7 +23,7 @@ import { kithPersonOf, siteNamesOf } from './site-names.ts'
 
 /** What a site's `KithSite.provision` is given. */
 export interface ProvisionInput {
-  /** The person, as their hand-off lands on the site (`siteNamesOf`): a Discord id, or `account:<id>`. */
+  /** The person, as Kith names them: a Discord id, or `account:<id>` without Discord. */
   discordId: string
   /** Their other names there (`site-names.ts`, `siteNamesOf`). */
   aliases: string[]

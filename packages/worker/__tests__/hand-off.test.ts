@@ -842,4 +842,32 @@ describe('a new password on a site that takes hand-offs', () => {
     const count = db.sqlite.query('select count(*) as n from accounts').get() as { n: number }
     expect(count.n).toBe(1)
   })
+
+  test('an account made ahead finds the account a Discord is attached to, or lately was', async () => {
+    su = site('su', SU, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'SU' }
+    }).config
+    const db = su.sql as ReturnType<typeof testDatabase>
+    seedAccounts(db, { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
+    db.sqlite.run(
+      "update accounts set discord_id = null, password_email = 'wren@example.com', linked_discord_id = ? where account_id = 'su-mail'",
+      [WREN]
+    )
+    const none = { name: null, avatarUrl: null }
+    expect((await accountForPerson(db, WREN, none, clock)).accountId).toBe('su-mail')
+    const token = await openLink(su.sql, 'su-mail', 'reset', clock)
+    await createAuth(su).handle(
+      new Request(`${SU}${AUTH_PATHS.resetPassword}`, {
+        method: 'POST',
+        headers: { origin: SU, 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password: 'a whole new one' })
+      })
+    )
+    expect((await accountForPerson(db, WREN, none, clock)).accountId).toBe('su-mail')
+    const count = db.sqlite.query('select count(*) as n from accounts').get() as { n: number }
+    expect(count.n).toBe(1)
+  })
 })
