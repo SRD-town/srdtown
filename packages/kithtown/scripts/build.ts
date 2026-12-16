@@ -1,6 +1,7 @@
 // Builds `kithtown`, the whole Kith.town framework in one install, out of the
 // @kithtown/* packages beside it. Each block's export becomes a subpath here
-// (`@kithtown/ui/button` is `kithtown/ui/button`; `@kithtown/core` is `kithtown`)
+// (`@kithtown/ui/button` is `kithtown/ui/button`; `@kithtown/core` is `kithtown`,
+// and its subpaths `kithtown/core/<name>`)
 // whose module re-exports the block's, so a site that also installs a block
 // directly still gets one copy of it. Files a block serves as they are (.astro,
 // .css, .json) are copied, with an Astro wrapper's `../dist/x.js` pointed at the
@@ -45,11 +46,9 @@ async function readBlocks(): Promise<Block[]> {
 
 /** `kithtown`'s subpath for a block's export key. */
 function subpathOf(block: Block, key: string): string {
-  if (block.area === 'core') {
-    if (key !== '.')
-      throw new Error(`@kithtown/core${key.slice(1)}: core subpaths have no place in kithtown yet`)
-    return '.'
-  }
+  // Core is the root; its own subpaths sit under ./core (`@kithtown/core/privacy`
+  // is `kithtown/core/privacy`), where no block's area can land.
+  if (block.area === 'core') return key === '.' ? '.' : `./core/${key.slice(2)}`
   return key === '.' ? `./${block.area}` : `./${block.area}/${key.slice(2)}`
 }
 

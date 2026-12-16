@@ -3,7 +3,7 @@
 // site says the same way (kithtown's privacyBasics). Keep "What it handles" true
 // to the site: add accounts, cookies and storage here as the site grows, and
 // switch signIn to 'kith' once it signs in through Kith.town.
-import { privacyBasics } from 'kithtown'
+import { privacyBasics } from 'kithtown/core/privacy'
 import Base from '../layouts/Base.astro'
 
 const basics = privacyBasics({ site: '{{name}}', contact: 'privacy@{{domain}}', signIn: 'none' })

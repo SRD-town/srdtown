@@ -142,6 +142,12 @@
         "default": "./dist/index.js"
       }
     },
+    "./core/privacy": {
+      "import": {
+        "types": "./dist/core/privacy/index.d.ts",
+        "default": "./dist/core/privacy/index.js"
+      }
+    },
     "./gates": {
       "import": {
         "types": "./dist/gates/index.d.ts",
