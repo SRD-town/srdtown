@@ -54,6 +54,7 @@ import {
   testAccountIdOf,
   testSecret
 } from './store'
+import { activityOrigin } from '../activity/mappings'
 
 /** The sign-in's addresses. Matched with or without a closing slash. */
 export interface AuthPaths {
@@ -213,8 +214,7 @@ function sameText(a: string, b: string): boolean {
 /** How a test account (no Discord) is named to the rooms. */
 const TEST_SUBJECT = 'test:'
 
-/** The Discord Activity's frame origin for this application. */
-export const activityOrigin = (clientId: string): string => `https://${clientId}.discordsays.com`
+export { activityOrigin }
 
 /**
  * A cookie for the Activity's frame. Discord shows it on discord.com, so the
