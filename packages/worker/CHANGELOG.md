@@ -1,5 +1,16 @@
 # @srdtown/worker
 
+## 2.19.0
+
+### Patch Changes
+
+- [#283](https://github.com/kith-town/kith-town/pull/283) [`9bda02b`](https://github.com/kith-town/kith-town/commit/9bda02b08a149152fd7a2a59a627e5664f139a2f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/worker/auth` hand-off: a "Sign in with" button that comes back signed out (the sibling refused, timed out or answered none, or the hand-off cookie was lost) now sets `failedMark`, as a failed Discord sign-in does, so the page can say so. A plain link stays quiet whatever went wrong. The giver echoes the button's `sign-in=1` on the way back (so a lost cookie still knows), and a hand-off that signs in clears the mark.
+
+- [#286](https://github.com/kith-town/kith-town/pull/286) [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - User-facing words say "Kith.town", never bare "Kith".
+- Updated dependencies [[`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da), [`46fe614`](https://github.com/kith-town/kith-town/commit/46fe614f8fc517834aae6cd1839a7111a9abce6a)]:
+  - @kithtown/client@2.19.0
+  - @kithtown/core@2.19.0
+
 ## 2.18.0
 
 ### Patch Changes
