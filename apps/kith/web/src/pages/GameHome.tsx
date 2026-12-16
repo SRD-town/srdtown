@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from '@tanstack/react-router'
+import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import {
   ApiError,
   useCancelSession,
@@ -518,7 +519,11 @@ function RosterRows({
                 ) : (
                   <>
                     {seat.character && seat.sheetUrl ? (
-                      <a href={seat.sheetUrl} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={throughHandOff(seat.sheetUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
                         {seat.character}
                       </a>
                     ) : (
