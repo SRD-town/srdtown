@@ -32,7 +32,31 @@ export function blobId(text: string): string {
   return createHash('sha1').update(`blob ${body.byteLength}\0`).update(body).digest('hex')
 }
 
-const withoutComments = (sql: string): string => sql.replace(/--[^\n]*/g, '')
+/** The SQL a statement scan reads: line and block comments removed, quoted text kept whole. */
+export function withoutComments(sql: string): string {
+  let out = ''
+  let i = 0
+  while (i < sql.length) {
+    const ch = sql[i] ?? ''
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const end = sql.indexOf(ch, i + 1)
+      const stop = end < 0 ? sql.length : end + 1
+      out += sql.slice(i, stop)
+      i = stop
+    } else if (sql.startsWith('--', i)) {
+      const end = sql.indexOf('\n', i)
+      i = end < 0 ? sql.length : end
+    } else if (sql.startsWith('/*', i)) {
+      const end = sql.indexOf('*/', i + 2)
+      out += ' '
+      i = end < 0 ? sql.length : end + 2
+    } else {
+      out += ch
+      i += 1
+    }
+  }
+  return out
+}
 
 /**
  * Every problem with `head` (name to text) against `base` (name to blob id on the production
@@ -43,17 +67,24 @@ const withoutComments = (sql: string): string => sql.replace(/--[^\n]*/g, '')
 export function migrationProblems(
   base: ReadonlyMap<string, string>,
   head: ReadonlyMap<string, string>,
-  branch = 'main'
+  branch = 'main',
+  blobOf: (name: string, text: string) => string = (_name, text) => blobId(text)
 ): string[] {
   const problems: string[] = []
   for (const [name, blob] of base) {
     const text = head.get(name)
     if (text === undefined) problems.push(`${name} is on ${branch} and was deleted`)
-    else if (blobId(text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
+    else if (blobOf(name, text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
   }
   const highest = Math.max(0, ...[...base.keys()].map(n => Number(n.match(NAME)?.[1] ?? 0)))
   const numbers = new Map<string, string>()
+  // Merged migrations only claim their numbers: they can't be renamed, so they are never judged.
+  for (const name of head.keys()) {
+    const number = name.match(NAME)?.[1]
+    if (base.has(name) && number !== undefined && !numbers.has(number)) numbers.set(number, name)
+  }
   for (const [name, text] of head) {
+    if (base.has(name)) continue
     const number = name.match(NAME)?.[1]
     if (number === undefined) {
       problems.push(`${name} is not named NNNN_snake_case.sql`)
@@ -62,7 +93,6 @@ export function migrationProblems(
     const taken = numbers.get(number)
     if (taken) problems.push(`${name} reuses ${taken}'s number ${number}`)
     numbers.set(number, name)
-    if (base.has(name)) continue
     if (Number(number) <= highest) {
       problems.push(`${name} is new but numbered at or below ${branch}'s highest (${highest})`)
     }
@@ -136,7 +166,15 @@ export function runMigrations(
     error(`migrations: found no migration in ${options.dir}: is the folder right?`)
     return 1
   }
-  const problems = migrationProblems(base, head, branch)
+  // A checkout's bytes can differ from the blob (autocrlf, eol attributes): ask git before
+  // calling a merged migration changed.
+  const blobOf = (name: string, text: string): string => {
+    const id = blobId(text)
+    if (base.get(name) === id) return id
+    const hashed = git(['hash-object', `--path=${options.dir}/${name}`, join(full, name)])
+    return hashed.ok && hashed.out !== '' ? hashed.out : id
+  }
+  const problems = migrationProblems(base, head, branch, blobOf)
   if (problems.length > 0) {
     error(`migrations: ${problems.length} problem(s) in ${options.dir}:`)
     for (const problem of problems) error(`  ${problem}`)

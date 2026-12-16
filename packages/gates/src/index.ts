@@ -54,7 +54,13 @@ export type { Git } from './checks/git'
 export { gitIn, listedPaths } from './checks/git'
 export type { BuiltinIo } from './checks/io'
 export type { MigrationsOptions } from './checks/migrations'
-export { baseMigrations, blobId, migrationProblems, runMigrations } from './checks/migrations'
+export {
+  baseMigrations,
+  blobId,
+  migrationProblems,
+  runMigrations,
+  withoutComments
+} from './checks/migrations'
 export type { TestLayoutOptions } from './checks/test-layout'
 export { runTestLayout, scriptDrift, siblingTests, strayTests } from './checks/test-layout'
 export type { Manifest } from './checks/workspaces'

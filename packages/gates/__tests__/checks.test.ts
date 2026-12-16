@@ -22,6 +22,7 @@ import {
   siblingTests,
   sizeProblems,
   strayTests,
+  withoutComments,
   workspaceDirs
 } from '../src/index'
 
@@ -88,14 +89,47 @@ describe('migrations', () => {
           ['0003_c.sql', 'select 1;'],
           ['0006_f.sql', 'select 1;'],
           ['0006_g.sql', 'select 1;'],
+          ['0005_h.sql', 'select 1;'],
           ['b.sql', 'select 1;']
         ])
       )
     ).toEqual([
       "0003_c.sql is new but numbered at or below main's highest (5)",
       "0006_g.sql reuses 0006_f.sql's number 0006",
+      "0005_h.sql reuses 0005_e.sql's number 0005",
+      "0005_h.sql is new but numbered at or below main's highest (5)",
       'b.sql is not named NNNN_snake_case.sql'
     ])
+  })
+
+  test('merged migrations are never judged by name or number', () => {
+    const merged = new Map([
+      ['init.sql', blobId('select 1;')],
+      ['0007_a.sql', blobId('select 2;')],
+      ['0007_b.sql', blobId('select 3;')]
+    ])
+    const same = new Map([
+      ['init.sql', 'select 1;'],
+      ['0007_a.sql', 'select 2;'],
+      ['0007_b.sql', 'select 3;']
+    ])
+    expect(migrationProblems(merged, same)).toEqual([])
+  })
+
+  test('comments are read as SQL reads them', () => {
+    expect(withoutComments("insert into t values ('a--b'); drop table u;")).toContain(
+      'drop table u'
+    )
+    expect(withoutComments('/* we used to drop table x */ select 1;')).not.toContain('drop')
+    expect(
+      migrationProblems(base, head({ '0002_b.sql': "select 'a--b'; drop table u;" }))
+    ).toHaveLength(1)
+  })
+
+  test('a merged migration whose bytes git filters is asked of git, not called changed', () => {
+    const crlf = CREATE.replace('\n', '\r\n')
+    const filtered = (_name: string, text: string): string => blobId(text.replace(/\r\n/g, '\n'))
+    expect(migrationProblems(base, new Map([['0001_a.sql', crlf]]), 'main', filtered)).toEqual([])
   })
 
   test.each([
