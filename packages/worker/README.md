@@ -34,7 +34,7 @@ const auth = createAuth({
   },
   // GET /auth/export-account/: the sign-in plus these sections, as one JSON download
   exportAccount: async who => ({ characters: await listCharacters(who.accountId) }),
-  // Email and password (migration: PASSWORD_SIGN_IN_SQL); EMAIL is a `send_email` binding
+  // Email and password (migrations: PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL); EMAIL is a `send_email` binding
   password: {
     site: 'Duality Town',
     mail: env.EMAIL ? cloudflareMailer(env.EMAIL, 'sign-in@duality.town', 'Duality Town') : undefined

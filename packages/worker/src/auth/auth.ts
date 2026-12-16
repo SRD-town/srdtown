@@ -69,6 +69,7 @@ import type { Account, Attached, LinkColumn, SignInTables } from './store'
 import {
   accountIdOf,
   attachSignIn,
+  detachSignIn,
   googleAccountIdOf,
   linkedAccountIdOf,
   saveGoogleAccount,
@@ -108,6 +109,8 @@ export interface AuthPaths {
   /** Google sign-in (`AuthConfig.google`); unnamed, `AUTH_PATHS`'s. */
   googleSignIn?: string | undefined
   googleCallback?: string | undefined
+  /** Taking an attached sign-in off (with `password` or `google`); unnamed, `AUTH_PATHS.detach`. */
+  detach?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -127,7 +130,8 @@ export const AUTH_PATHS: AuthPaths = {
   verifyEmail: '/auth/email/verify/',
   changePassword: '/auth/password/change/',
   googleSignIn: '/auth/google/sign-in/',
-  googleCallback: '/auth/google/callback/'
+  googleCallback: '/auth/google/callback/',
+  detach: '/auth/detach/'
 }
 
 /** Who issues Google's ID tokens. */
@@ -295,12 +299,13 @@ export interface AuthConfig {
   /**
    * Email-and-password sign-in: create account, sign in, forgot and reset
    * password, confirm email, change password. Needs `PASSWORD_SIGN_IN_SQL`'s
-   * columns and tables. Every route is rate-limited per caller and per address.
+   * columns and tables, and `LINKED_DISCORD_SQL`'s column. Every route is
+   * rate-limited per caller and per address.
    */
   password?: PasswordConfig | undefined
   /**
    * Google sign-in (OpenID Connect with PKCE): `GET google/sign-in?to=`, back
-   * through `google/callback`. Needs `GOOGLE_SIGN_IN_SQL`'s column. Its
+   * through `google/callback`. Needs `GOOGLE_SIGN_IN_SQL`'s and `LINKED_DISCORD_SQL`'s columns. Its
    * redirect URI is this origin's `paths.googleCallback`, listed in the Google
    * client. Unset, the routes are not answered.
    */
@@ -389,9 +394,13 @@ interface OAuthCookie {
 /**
  * The cookie a page reads after `?link=1` (not HttpOnly, a minute): `attached`,
  * `already`, `taken` (another account signs in with it), `has-other` (this
- * account has a different one), `signed-out` or `failed`.
+ * account has a different one), `waiting`, `signed-out`, `stale` (signed in
+ * too long ago: sign in again first) or `failed`.
  */
 const LINKED_COOKIE = 'linked'
+
+/** How long after signing in a browser may attach or detach a sign-in. */
+const FRESH_S = 10 * 60
 
 /** Discord sign-in for one site. */
 export function createAuth(config: AuthConfig): Auth {
@@ -409,6 +418,7 @@ export function createAuth(config: AuthConfig): Auth {
         given[name] ?? (config.password ? AUTH_PATHS[name] : undefined)
       ])
     ),
+    detach: given.detach ?? (config.password || config.google ? AUTH_PATHS.detach : undefined),
     ...Object.fromEntries(
       GOOGLE_ROUTES.map(name => [
         name,
@@ -426,6 +436,22 @@ export function createAuth(config: AuthConfig): Auth {
     (paths.googleCallback ?? AUTH_PATHS.googleCallback ?? '/').replace(/[^/]+\/?$/, '')
   )
   const linkedCookie = `${config.cookiePrefix}_${LINKED_COOKIE}`
+  const freshCookie = `${config.cookiePrefix}_fresh`
+
+  /**
+   * Set beside every new session: proof, for {@link FRESH_S}, that this browser
+   * just signed in, which attaching or detaching a sign-in asks for. A stolen
+   * session cookie alone cannot add a way back in.
+   */
+  const freshSet = async (url: URL, token: string): Promise<string> =>
+    setCookie(url, freshCookie, await sha256Hex(`fresh:${token}`), FRESH_S)
+
+  /** Whether this browser signed in to its current session within {@link FRESH_S}. */
+  async function isFresh(request: Request): Promise<boolean> {
+    const token = readCookie(request, sessionCookie)
+    const fresh = readCookie(request, freshCookie)
+    return !!token && !!fresh && sameText(fresh, await sha256Hex(`fresh:${token}`))
+  }
   const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
@@ -581,7 +607,7 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   /** The link outcome cookie a page reads once. */
-  const linked = (url: URL, outcome: Attached | 'signed-out' | 'failed'): string =>
+  const linked = (url: URL, outcome: Attached | 'signed-out' | 'stale'): string =>
     setCookie(url, linkedCookie, outcome, FAILED_TTL_S, { httpOnly: false })
 
   /**
@@ -593,10 +619,11 @@ export function createAuth(config: AuthConfig): Auth {
     column: LinkColumn,
     id: string,
     username?: string
-  ): Promise<Attached | 'signed-out'> {
+  ): Promise<Attached | 'signed-out' | 'stale'> {
     const raw = readCookie(request, sessionCookie)
     const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
     if (found === null) return 'signed-out'
+    if (!(await isFresh(request))) return 'stale'
     const { accountId, discordId } = found.account
     // An account born with Discord has one already; a pending stand-in is not one.
     if (column === 'linked_discord_id' && discordId !== null && !discordId.startsWith('pending:'))
@@ -630,7 +657,11 @@ export function createAuth(config: AuthConfig): Auth {
     const at = now()
     // Discord attached to an account born by email or Google signs in there, as it is.
     if (config.password || config.google) {
-      const linked = await linkedAccountIdOf(config.sql, user.id, tables)
+      const linked = await linkedAccountIdOf(config.sql, user.id, tables).catch(err => {
+        // Without LINKED_DISCORD_SQL nothing can be attached: Discord sign-in still works.
+        reportError(err, { step: 'linked-discord', message: 'Run LINKED_DISCORD_SQL' })
+        return null
+      })
       if (linked !== null) return openFresh(request, linked, at)
     }
     const username = config.claimWaiting ? user.username : undefined
@@ -705,6 +736,7 @@ export function createAuth(config: AuthConfig): Auth {
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
+        await freshSet(url, token),
         ...failed(url, false)
       ])
     } catch (err) {
@@ -904,7 +936,10 @@ export function createAuth(config: AuthConfig): Auth {
     const token = await openFresh(request, accountId, at)
     return new Response(null, {
       status: 204,
-      headers: { 'set-cookie': sessionSet(request, url, token, SESSION_MS / 1000) }
+      headers: [
+        ['set-cookie', sessionSet(request, url, token, SESSION_MS / 1000)],
+        ['set-cookie', await freshSet(url, token)]
+      ]
     })
   }
 
@@ -956,9 +991,15 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   /** A signed-in answer: the new session in its cookie, and where to go next. */
-  const signedInAs = (request: Request, url: URL, token: string, to: unknown): Response =>
+  const signedInAs = async (
+    request: Request,
+    url: URL,
+    token: string,
+    to: unknown
+  ): Promise<Response> =>
     json({ to: sitePath(typeof to === 'string' ? to : null, frontDoor) }, 200, [
-      sessionSet(request, url, token, SESSION_MS / 1000)
+      sessionSet(request, url, token, SESSION_MS / 1000),
+      await freshSet(url, token)
     ])
 
   /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
@@ -1292,6 +1333,7 @@ export function createAuth(config: AuthConfig): Auth {
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
+        await freshSet(url, token),
         ...failed(url, false)
       ])
     } catch (err) {
@@ -1300,6 +1342,32 @@ export function createAuth(config: AuthConfig): Auth {
       reportError(err, { step: 'google-sign-in', message: `Google sign-in failed${reason}` })
       return fail()
     }
+  }
+
+  /**
+   * `POST detach {method: 'discord' | 'google'}`, signed in within the last
+   * few minutes: an attached sign-in taken off, unless it is the account's
+   * only way in (409). Discord the account was born with never comes off.
+   */
+  async function detach(request: Request): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null) return json({ errorMessage: 'Not signed in' }, 401)
+    if (!(await isFresh(request)))
+      return json({ errorMessage: 'Sign in again to change how you sign in' }, 403)
+    const method = (await bodyOf(request)).method
+    const column: LinkColumn | null =
+      method === 'discord'
+        ? 'linked_discord_id'
+        : method === 'google' && config.google
+          ? 'google_id'
+          : null
+    if (column === null) return json({ errorMessage: 'Nothing to take off' }, 400)
+    const outcome = await detachSignIn(config.sql, column, found.account.accountId, now(), tables)
+    if (outcome === 'last')
+      return json({ errorMessage: 'This is the only way you sign in. Add another first.' }, 409)
+    if (outcome === 'none') return json({ errorMessage: 'Nothing to take off' }, 404)
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 
   return {
@@ -1352,6 +1420,9 @@ export function createAuth(config: AuthConfig): Auth {
         case 'verifyEmail':
           if (!config.password) return null
           return post ? guarded(() => verifyEmail(request)) : postOnly()
+        case 'detach':
+          if (!config.password && !config.google) return null
+          return post ? guarded(() => detach(request)) : postOnly()
         case 'googleSignIn':
           if (!config.google) return null
           return get ? googleSignIn(url) : null

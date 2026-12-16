@@ -340,13 +340,19 @@ export async function attachSignIn(
   let written: { account_id: string } | null
   try {
     // Only while the column is still empty: a second tab cannot replace the first's.
+    // Nor while an account born with this Discord appeared since the check above.
     written = await sql.first<{ account_id: string }>(
       `update ${accounts} set ${column} = ?, updated_at = ?
-       where account_id = ? and ${column} is null
+       where account_id = ? and ${column} is null${
+         column === 'linked_discord_id'
+           ? ` and not exists (select 1 from ${accounts} where discord_id = ?)`
+           : ''
+       }
        returning account_id`,
       id,
       now,
-      accountId
+      accountId,
+      ...(column === 'linked_discord_id' ? [id] : [])
     )
   } catch (error) {
     // Another account took it in the meantime: the unique index refused. Anything else is real.
@@ -402,4 +408,39 @@ export async function saveGoogleAccount(
     now,
     now
   )
+}
+
+/** What detaching a sign-in came to. `last`: it is the only way the account signs in. */
+export type Detached = 'detached' | 'none' | 'last'
+
+/**
+ * Takes an attached sign-in off the account, unless the account would then
+ * have no way to sign in. Discord the account was born with never comes off.
+ */
+export async function detachSignIn(
+  sql: Sql,
+  column: LinkColumn,
+  accountId: string,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<Detached> {
+  const { accounts } = signInTables(tables)
+  const row = await sql.first<AccountRow>(
+    `select * from ${accounts} where account_id = ?`,
+    accountId
+  )
+  if (row === null || !row[column]) return 'none'
+  const others = [
+    row.discord_id && !row.discord_id.startsWith('pending:'),
+    column !== 'linked_discord_id' && row.linked_discord_id,
+    column !== 'google_id' && row.google_id,
+    row.password_hash
+  ]
+  if (!others.some(Boolean)) return 'last'
+  await sql.run(
+    `update ${accounts} set ${column} = null, updated_at = ? where account_id = ?`,
+    now,
+    accountId
+  )
+  return 'detached'
 }

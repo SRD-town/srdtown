@@ -72,6 +72,8 @@ const get = (path: string, cookie = '') => new Request(`${ORIGIN}${path}`, { hea
 const cookiesOf = (res: Response) => res.headers.getSetCookie().map(c => c.split(';')[0] ?? '')
 const cookie = (res: Response, name: string) =>
   cookiesOf(res).find(x => x.startsWith(`${name}=`)) ?? ''
+/** The cookies a sign-in leaves: the session and its freshness. */
+const jar = (res: Response) => [cookie(res, 'tt_session'), cookie(res, 'tt_fresh')].join('; ')
 
 async function answer(request: Request, c: AuthConfig): Promise<Response> {
   const res = await createAuth(c).handle(request, { waitUntil: () => undefined })
@@ -118,7 +120,7 @@ async function emailAccount(c: AuthConfig): Promise<string> {
     }),
     c
   )
-  return cookie(res, 'tt_session')
+  return jar(res)
 }
 
 describe('Google sign-in', () => {
@@ -140,7 +142,7 @@ describe('Google sign-in', () => {
     expect(me?.name).toBe('Wren G')
     expect(me?.person).toBe(`account:${me?.account}`)
     expect(me?.methods).toEqual({ discord: false, google: true, password: false })
-    const again = await who(c, cookie(await google(c), 'tt_session'))
+    const again = await who(c, jar(await google(c)))
     expect(again?.account).toBe(me?.account ?? 'none')
     expect(tokenCalls[0]).toContain('code_verifier=')
   })
@@ -157,7 +159,7 @@ describe('Google sign-in', () => {
   test('never joins a password account by a matching email', async () => {
     const c = config()
     const mine = await who(c, await emailAccount(c))
-    const viaGoogle = await who(c, cookie(await google(c), 'tt_session'))
+    const viaGoogle = await who(c, jar(await google(c)))
     expect(viaGoogle?.account).not.toBe(mine?.account ?? 'none')
   })
 
@@ -197,27 +199,25 @@ describe('attaching a sign-in to the account', () => {
     expect(identity?.discord).toBe('80351110224678912')
     expect(identity?.discordId).toBe(`account:${before?.account}`)
     // Signing in with that Discord now reaches the same account, still itself.
-    const viaDiscord = await who(c, cookie(await discord(c), 'tt_session'))
+    const viaDiscord = await who(c, jar(await discord(c)))
     expect(viaDiscord?.account).toBe(before?.account ?? 'none')
     expect(viaDiscord?.name).toBe('Wren')
   })
 
   test('refuses a Discord another account signs in with, joining nothing', async () => {
     const c = config()
-    const other = await who(c, cookie(await discord(c), 'tt_session'))
+    const other = await who(c, jar(await discord(c)))
     const session = await emailAccount(c)
     const res = await discord(c, '?link=1', session)
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=taken')
     expect((await who(c, session))?.methods?.discord).toBe(false)
-    expect((await who(c, cookie(await discord(c), 'tt_session')))?.account).toBe(
-      other?.account ?? 'none'
-    )
+    expect((await who(c, jar(await discord(c))))?.account).toBe(other?.account ?? 'none')
   })
 
   test('refuses a Discord attached to another email account', async () => {
     const c = config()
     await discord(c, '?link=1', await emailAccount(c))
-    const second = cookie(
+    const second = jar(
       await answer(
         new Request(`${ORIGIN}${AUTH_PATHS.signUp}`, {
           method: 'POST',
@@ -225,15 +225,14 @@ describe('attaching a sign-in to the account', () => {
           body: JSON.stringify({ email: 'two@example.com', password: 'correct horse' })
         }),
         c
-      ),
-      'tt_session'
+      )
     )
     expect(cookie(await discord(c, '?link=1', second), 'tt_linked')).toBe('tt_linked=taken')
   })
 
   test('refuses a second Discord on an account that has one', async () => {
     const c = config()
-    const session = cookie(await discord(c), 'tt_session')
+    const session = jar(await discord(c))
     discordUser = { ...discordUser, id: '90000000000000001' }
     const res = await discord(c, '?link=1', session)
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=has-other')
@@ -241,10 +240,10 @@ describe('attaching a sign-in to the account', () => {
 
   test('attaches Google to a Discord account', async () => {
     const c = config()
-    const session = cookie(await discord(c), 'tt_session')
+    const session = jar(await discord(c))
     const res = await google(c, '?link=1', session)
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=attached')
-    const viaGoogle = await who(c, cookie(await google(c), 'tt_session'))
+    const viaGoogle = await who(c, jar(await google(c)))
     expect(viaGoogle?.person).toBe('80351110224678912')
   })
 
@@ -266,6 +265,38 @@ describe('attaching a sign-in to the account', () => {
     const session = await emailAccount(c)
     const res = await discord(c, '?link=1', session)
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=waiting')
+  })
+
+  test('asks for a fresh sign-in before attaching', async () => {
+    const c = config()
+    const session = (await emailAccount(c)).split('; ')[0] ?? ''
+    const res = await discord(c, '?link=1', session)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=stale')
+    expect((await who(c, session))?.methods?.discord).toBe(false)
+  })
+
+  test('detaches an attached sign-in, never the last way in', async () => {
+    const c = config()
+    const session = jar(await google(c))
+    const detach = (method: string, cookies = session) =>
+      answer(
+        new Request(`${ORIGIN}${AUTH_PATHS.detach}`, {
+          method: 'POST',
+          headers: { origin: ORIGIN, cookie: cookies, 'content-type': 'application/json' },
+          body: JSON.stringify({ method })
+        }),
+        c
+      )
+    expect((await detach('google')).status).toBe(409)
+    await discord(c, '?link=1', session)
+    expect((await detach('google', session.split('; ')[0])).status).toBe(403)
+    expect((await detach('google')).status).toBe(204)
+    expect((await who(c, session))?.methods).toEqual({
+      discord: true,
+      google: false,
+      password: false
+    })
+    expect((await detach('discord')).status).toBe(409)
   })
 
   test('signed out, it attaches nothing and says so', async () => {
