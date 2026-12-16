@@ -132,7 +132,10 @@ export async function api<T>(
   const text = await response.text()
   const parsed = text ? (JSON.parse(text) as unknown) : {}
   if (!response.ok) {
-    throw new ApiError(response.status, errorMessage(parsed) ?? `Kith answered ${response.status}.`)
+    throw new ApiError(
+      response.status,
+      errorMessage(parsed) ?? `Kith.town answered ${response.status}.`
+    )
   }
   return parsed as T
 }
@@ -773,12 +776,14 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
     throw new ApiError(
       response.status,
       errorMessage(parsed) ??
-        (response.status === 413 ? 'That file is too big.' : `Kith answered ${response.status}.`)
+        (response.status === 413
+          ? 'That file is too big.'
+          : `Kith.town answered ${response.status}.`)
     )
   }
   const url = (parsed as { url?: unknown }).url
   if (typeof url !== 'string')
-    throw new ApiError(response.status, "Kith didn't say where it kept that file.")
+    throw new ApiError(response.status, "Kith.town didn't say where it kept that file.")
   return url
 }
 

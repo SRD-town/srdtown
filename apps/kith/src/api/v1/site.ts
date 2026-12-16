@@ -102,7 +102,7 @@ const gamesRoute = createRoute({
 const copyRoute = createRoute({
   method: 'get',
   path: '/copy',
-  summary: "The site's own words, by slug, as kept in Kith's code",
+  summary: "The site's own words, by slug, as kept in Kith.town's code",
   responses: { 200: json(z.object({ copy: z.record(z.string(), Copy) }), 'The copy') }
 })
 
@@ -221,7 +221,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const { kind, id } = c.req.valid('param')
     const listing = await listingFor(c.env, kind, id, await viewer(c))
     // Not there and not yours to see are the same answer, so a guess learns nothing.
-    if (!listing) return refuse(c, 'not_found', 'Kith has no listing here, or it is not public.')
+    if (!listing)
+      return refuse(c, 'not_found', 'Kith.town has no listing here, or it is not public.')
     return c.json({ asOf: unixNow(), listing: Listing.parse(listing) }, 200)
   })
 
@@ -230,7 +231,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const v = await viewer(c)
     const listing = await listingFor(c.env, kind, id, v)
     if (!listing)
-      return refuse(c, 'not_found', 'Kith has no table here, or it is not yours to see.')
+      return refuse(c, 'not_found', 'Kith.town has no table here, or it is not yours to see.')
     const member = await isMemberOf(c.env, kind, id, v.userId)
     return c.json(
       TableView.parse({
@@ -247,7 +248,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(pageRoute, async c => {
     const { kind, id, slug } = c.req.valid('param')
     const v = await viewer(c)
-    const missing = 'Kith has no page here, or it is not yours to see.'
+    const missing = 'Kith.town has no page here, or it is not yours to see.'
     const listing = await listingFor(c.env, kind, id, v)
     if (!listing) return refuse(c, 'not_found', missing)
     const member = await isMemberOf(c.env, kind, id, v.userId)
@@ -279,7 +280,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       .where(eq(schema.circles.slug, c.req.valid('param').slug))
       .get()
     // A test circle is never public: it answers as if it weren't there.
-    if (!circle || circle.staging === 1) return refuse(c, 'not_found', 'Kith has no circle here.')
+    if (!circle || circle.staging === 1)
+      return refuse(c, 'not_found', 'Kith.town has no circle here.')
     const games = await gamesFor(c.env, await viewer(c), new Date(), circle.id)
     // Counted: its live members-only tables, which their own players see. An
     // organisers-only one is still being planned, and stays unmentioned.
@@ -316,7 +318,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(homeRoute, async c => {
     const home = await homeBase(c.env, c.req.valid('param').slug, await viewer(c), origin(c))
-    if (!home) return refuse(c, 'not_found', 'Kith has no game here, or it is not yours to see.')
+    if (!home)
+      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
     return c.json({ asOf: unixNow(), home: HomeBase.parse(home) }, 200)
   })
 
@@ -347,7 +350,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   /** One entry of that list, read the same way, so a card never shows more than the list does. */
   v1.openapi(directoryCampaignRoute, async c => {
     const campaign = await directoryCampaign(c.env, origin(c), c.req.valid('param').slug)
-    if (!campaign) return refuse(c, 'not_found', 'Kith shows no campaign here to the public.')
+    if (!campaign) return refuse(c, 'not_found', 'Kith.town shows no campaign here to the public.')
     return c.json({ asOf: unixNow(), campaign }, 200, DIRECTORY_HEADERS)
   })
 }

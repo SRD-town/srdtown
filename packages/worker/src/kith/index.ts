@@ -53,7 +53,7 @@ export async function kithSiteAnswer<T extends object>(
     return { ok: true, ...(await work()) }
   } catch (error) {
     if (error instanceof ProvisionRefusal) return { ok: false, refusal: error.message }
-    console.error(`Kith’s ${call} failed`, error)
+    console.error(`Kith.town’s ${call} failed`, error)
     throw new Error(`${call}_failed`)
   }
 }
@@ -104,7 +104,7 @@ function discordIdOf(raw: unknown): string {
 /** The Kith campaign id Kith sent, or a refusal. */
 function campaignIdOf(raw: unknown): string {
   if (typeof raw !== 'string' || !KITH_CAMPAIGN_ID.test(raw))
-    throw new ProvisionRefusal('Not a Kith table')
+    throw new ProvisionRefusal('Not a Kith.town table')
   return raw
 }
 
@@ -169,7 +169,7 @@ export function siteGateway(
       fetch: request =>
         new Promise<Response>((resolve, reject) => {
           const timer = setTimeout(
-            () => reject(new Error('Kith did not answer in time')),
+            () => reject(new Error('Kith.town did not answer in time')),
             timeoutMs
           )
           // Read whole inside the deadline, so a body that stalls after its headers fails too.

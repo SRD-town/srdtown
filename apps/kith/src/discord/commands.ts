@@ -56,7 +56,7 @@ export const commands = [
   },
   {
     name: 'console',
-    description: 'A sign-in link for Kith.',
+    description: 'A sign-in link for Kith.town.',
     type: CHAT_INPUT,
     ...WHERE
   }

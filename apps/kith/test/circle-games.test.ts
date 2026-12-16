@@ -390,7 +390,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     expect(await away.json()).toMatchObject({
       also: {
         site: 'duality-town',
-        refusal: 'Duality Town couldn’t be reached. The table is made on Kith.'
+        refusal: 'Duality Town couldn’t be reached. The table is made on Kith.town.'
       }
     })
 
@@ -435,7 +435,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
       alsoOn: 'salvageunion'
     })
     expect(await test.json()).toMatchObject({
-      also: { site: 'salvageunion', refusal: 'A test table is made on Kith only.' }
+      also: { site: 'salvageunion', refusal: 'A test table is made on Kith.town only.' }
     })
     expect(asked).toEqual([])
     const plain = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {

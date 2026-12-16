@@ -60,7 +60,7 @@ export function GameHome() {
       <>
         <Header />
         <main className="page">
-          <h1>Kith couldn't load this game</h1>
+          <h1>Kith.town couldn't load this game</h1>
           <p className="muted">{home.error.message}</p>
           <p className="muted">Give it a sec and try again.</p>
         </main>

@@ -17,9 +17,9 @@ import { Id, json, refusal, refuse, type V1Env } from './http.ts'
 const Named = z.object({ id: z.string(), name: z.string() })
 const ServerParts = z
   .object({
-    connected: z
-      .boolean()
-      .openapi({ description: "False when the circle has no server yet, or Kith can't read it." }),
+    connected: z.boolean().openapi({
+      description: "False when the circle has no server yet, or Kith.town can't read it."
+    }),
     channels: z.array(Named.extend({ voice: z.boolean() })),
     roles: z.array(Named)
   })
@@ -94,9 +94,9 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
     if (c.get('via') !== 'site')
-      return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+      return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+    if (!circleId) return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const guildId = await guildOf(c.env, circleId)
     if (!guildId) return c.json({ connected: false, channels: [], roles: [] }, 200)
     try {
@@ -133,9 +133,9 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
     if (c.get('via') !== 'site')
-      return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+      return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', 'Kith has no circle here that you run.')
+    if (!circleId) return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const q = c.req.valid('query').q.trim()
     if (!q) return refuse(c, 'invalid', 'Type a name.')
     const found = new Map<string, z.infer<typeof Person>>()

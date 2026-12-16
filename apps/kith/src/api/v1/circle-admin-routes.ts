@@ -46,9 +46,9 @@ const putSettingRoute = createRoute({
   request: { params: SettingParams, ...body(z.object({ value: z.unknown() }).strict()) },
   responses: {
     200: json(Settings, 'Its settings now'),
-    400: refusal('Not a setting Kith reads, a read-only one, or not a value it can take'),
+    400: refusal('Not a setting Kith.town reads, a read-only one, or not a value it can take'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
     415: refusal('Not JSON')
   }
@@ -102,7 +102,7 @@ const doorRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith has no circle here that you run.'
+const NOT_YOURS = 'Kith.town has no circle here that you run.'
 const NO_FUNNEL = "This circle's sign-ups aren't counted apart yet, so it has no funnel of its own."
 
 const now = () => Math.floor(Date.now() / 1000)

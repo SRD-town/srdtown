@@ -85,7 +85,7 @@ function gatewayRefusal(method: string, path: string): string | undefined {
     (method === 'GET' || method === 'HEAD') &&
     !PLAYER_READS.some(pattern => pattern.test(path))
   ) {
-    return 'Through the gateway, Kith shows what a player sees. Whoever runs a table reads the rest on kith.town.'
+    return 'Through the gateway, Kith.town shows what a player sees. Whoever runs a table reads the rest on kith.town.'
   }
   return otherDoorRefusal(method, path)
 }
@@ -98,7 +98,7 @@ export async function gatewayFetch(
   props: unknown
 ): Promise<Response> {
   const site = siteOf(props)
-  if (!site) return refuse('forbidden', 'This binding names no site Kith knows.')
+  if (!site) return refuse('forbidden', 'This binding names no site Kith.town knows.')
 
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')

@@ -32,7 +32,7 @@ export function recordRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
-    if (!campaign) return refuse(c, 'not_found', 'Kith has no table here that you run.')
+    if (!campaign) return refuse(c, 'not_found', 'Kith.town has no table here that you run.')
     const [history, polls, schedule] = await Promise.all([
       campaignHistory(c.env, campaign.id),
       campaignPolls(c.env, campaign.id),

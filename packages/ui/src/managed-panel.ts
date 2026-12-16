@@ -142,7 +142,7 @@ export class StManagedPanel extends StElement {
     return html`<section part="panel">
       <header>
         <h2 part="heading">${name}</h2>
-        <span class="source" part="source">Kith</span>
+        <span class="source" part="source">Kith.town</span>
       </header>
       <p class="when" part="when">
         ${

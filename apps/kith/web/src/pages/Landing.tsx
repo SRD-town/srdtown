@@ -325,7 +325,7 @@ function Footer({
   if (signedIn && !action) {
     action = (
       <Link to="/" className="btn">
-        Back to Kith
+        Back to Kith.town
       </Link>
     )
     hint = false

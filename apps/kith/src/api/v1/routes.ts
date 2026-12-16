@@ -192,7 +192,7 @@ const rsvpRoute = createRoute({
     ),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session at your table'),
     409: refusal('It has stopped taking answers'),
     415: refusal('Not JSON')
@@ -209,7 +209,7 @@ const pollResponseRoute = createRoute({
     200: json(Poll, 'The poll, with your answers'),
     400: refusal('Not a list of dates'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a poll asked of you'),
     409: refusal('It has stopped taking answers'),
     415: refusal('Not JSON')
@@ -270,7 +270,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       )
     }
     console.error('v1 failed', c.req.method, c.req.path, error)
-    return refuse(c, 'internal', "Something went wrong on Kith's side.")
+    return refuse(c, 'internal', "Something went wrong on Kith.town's side.")
   })
 
   v1.openapi(meRoute, async c => {
@@ -396,9 +396,9 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   v1.doc31('/openapi.json', {
     openapi: '3.1.0',
     info: {
-      title: 'Kith API',
+      title: 'Kith.town API',
       version: '1',
-      description: 'Your games on Kith: people, time and words.'
+      description: 'Your games on Kith.town: people, time and words.'
     },
     servers: [
       { url: 'https://kith.town/api/v1', description: 'kith.town, signed in with its cookie' },

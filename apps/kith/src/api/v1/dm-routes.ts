@@ -27,7 +27,7 @@ const putRoute = createRoute({
   responses: {
     200: json(BotDms, 'Your choice now'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     415: refusal('Not JSON')
   }
 })

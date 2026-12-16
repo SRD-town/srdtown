@@ -338,7 +338,7 @@ export async function letIn(
   await track(env, 'door.let-in', {
     userId,
     target: circleTarget(circleId),
-    detail: deciderId ? 'by an organiser' : 'by Kith, as they signed up'
+    detail: deciderId ? 'by an organiser' : 'by Kith.town, as they signed up'
   })
   return { outcome: 'let-in', inviteUrl: inviteUrl(invite.code) }
 }
@@ -490,7 +490,7 @@ async function mintInvite(
     (await schedulingChannel(env, false, circleId))
   if (!channelId)
     return {
-      reason: 'Kith has no channel to make an invite on. Set the invite channel in Settings.'
+      reason: 'Kith.town has no channel to make an invite on. Set the invite channel in Settings.'
     }
   const guildId = await requireGuildId(env, circleId)
   try {
@@ -505,7 +505,7 @@ async function mintInvite(
     if (isMissingPermission(error) || asDiscordFailure(error)?.status === 403) {
       return {
         reason:
-          "The Kith bot can't make invites on that channel. Give it Create Invite there and try again."
+          "The Kith.town bot can't make invites on that channel. Give it Create Invite there and try again."
       }
     }
     throw error
@@ -696,12 +696,12 @@ export async function askPayload(
   const name = escapeMarkdown(user.globalName ?? user.username ?? userId)
   const handle = user.username ? ` (@${escapeMarkdown(user.username)})` : ''
   const signups = await signupsOf(env, userId, circleId)
-  const lines = [`**${name}**${handle} signed up on Kith and isn't in the server yet.`]
+  const lines = [`**${name}**${handle} signed up on Kith.town and isn't in the server yet.`]
   if (signups.length > 0) {
     lines.push('', ...signups.map(s => `- ${escapeMarkdown(s.name)}: ${STATE_WORDS[s.state]}`))
   }
 
-  const decider = request.decidedBy ? `<@${request.decidedBy}>` : 'Kith'
+  const decider = request.decidedBy ? `<@${request.decidedBy}>` : 'Kith.town'
   const components: Record<string, unknown>[] = []
   if (request.joinedAt !== null) {
     lines.push('', "They're in the server now.")
@@ -735,7 +735,7 @@ export async function askPayload(
   } else if (request.state === 'approved' && request.decidedBy === null) {
     lines.push(
       '',
-      "Kith let them straight in and showed them an invite. They get the game's role when they join."
+      "Kith.town let them straight in and showed them an invite. They get the game's role when they join."
     )
     components.push({
       type: ComponentType.ACTION_ROW,
@@ -756,7 +756,7 @@ export async function askPayload(
     const invite = request.inviteCode ? ` Their invite: ${inviteUrl(request.inviteCode)}` : ''
     lines.push(
       '',
-      `Let in by ${decider}. Kith shows them the invite when they next visit.${invite}`
+      `Let in by ${decider}. Kith.town shows them the invite when they next visit.${invite}`
     )
   } else if (signups.length > 0) {
     lines.push(
