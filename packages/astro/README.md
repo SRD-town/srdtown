@@ -64,6 +64,19 @@ export const GET = () =>
   new Response(serviceWorkerSource({ site: 'Lantern Hollow', config: { prefix: 'lh', version: BUILD, shell: ['/', '/offline/'], offline: '/offline/', apps: [], maxPages: 400, maxAssets: 250, maxData: 150, pageTimeout: 4000, installTimeout: 15000 }, strategyFor }), { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } })
 ```
 
+An app that must open offline in every part, not only the parts its pages name, lists its build's hashed files in `config.precache`: `precacheFiles(dir)` reads them from the built site, so write `/sw.js` from an `astro:build:done` hook instead of a route. Every listed file is fetched on install (one missing fails it), kept in a cache of that build's own, and dropped whole when a newer build takes over; a file a page loads is also kept with the other hashed files, so set `maxAssets` above the number of chunks an app session loads. The default list is the hashed scripts and styles and the Latin WOFF2 fonts. As with Workbox, a device that cannot store the whole list (storage full) keeps the build it has until it can.
+
+`config.holdWhile` (say `['/build/']`) keeps a new build's worker waiting while a tab is open in one of those apps, so a long session never loses the chunks it has not loaded yet. The page lets it go by posting `{ type: 'skip-waiting' }` as it is actually unloaded (`pagehide` that is not `persisted`, never on a route change inside the app or a click that may not navigate). Post it from every page: the worker takes it from an app tab at once (that session is moving on; another app tab open at the same time recovers like any page a deploy left behind), and from any other page once no app tab is open. Until then, or until every tab closes, the old build's worker keeps serving.
+
+```ts
+// on every page
+const registration = await navigator.serviceWorker.getRegistration()
+addEventListener('pagehide', event => {
+  // Not when the page only goes into the back/forward cache: Back would restore it, old build and all.
+  if (!event.persisted) registration?.waiting?.postMessage({ type: 'skip-waiting' })
+})
+```
+
 The checks are exported on their own too (`refusals`, `deadLinks`, `uuidLinks`, `homeProblems`, `headProblems`, `readBuild`, `redirectsFile`, `sitemapFilter`, `redirectProblems`), for a site that runs them from its own gates.
 
 MIT. Part of [Kith.town](https://dev.kith.town).
