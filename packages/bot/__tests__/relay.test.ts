@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  ALERT_POST_MAX,
   EVENT_LINE_MAX,
+  EVENTS_POST_MAX_CHARS,
   EVENTS_POST_MAX_LINES,
   RELAY_POST_ALERT_PATH,
   RELAY_POST_EVENTS_PATH,
@@ -96,7 +98,7 @@ describe('alertText and eventLines', () => {
   test('an alert is trimmed and capped', () => {
     expect(alertText('  hi  ')).toBe('hi')
     const long = alertText('x'.repeat(3000))
-    expect(long).toHaveLength(2000)
+    expect(long).toHaveLength(ALERT_POST_MAX)
     expect(long.endsWith('…')).toBe(true)
   })
 
@@ -106,6 +108,9 @@ describe('alertText and eventLines', () => {
     const burst = eventLines(Array.from({ length: 15 }, (_, i) => `line ${i}`))
     expect(burst).toHaveLength(EVENTS_POST_MAX_LINES + 1)
     expect(burst.at(-1)).toBe('and 3 more')
+    const long = eventLines(Array.from({ length: 12 }, () => 'z'.repeat(300)))
+    expect(long.slice(0, -1).join('\n').length).toBeLessThanOrEqual(EVENTS_POST_MAX_CHARS)
+    expect(long.at(-1)).toBe(`and ${12 - (long.length - 1)} more`)
   })
 })
 
@@ -183,6 +188,33 @@ describe('createRelay', () => {
   })
 })
 
+describe('createRelay when the design throws', () => {
+  test('answers in words and tells onError', async () => {
+    const errors: unknown[] = []
+    const relay = createRelay({
+      token: 'tok',
+      design: {
+        stop: () => {
+          throw new Error('bad design')
+        }
+      },
+      routes: { '/relay/post-roll': body => Promise.resolve(Response.json((body as { x: 1 }).x)) },
+      onError: e => errors.push(e)
+    })
+    const stop = await relay(call(RELAY_POST_STOP_PATH, { channelId: CHANNEL }))
+    expect(stop.status).toBe(500)
+    expect(await stop.json()).toMatchObject({
+      ok: false,
+      message: 'The bot could not build that post.'
+    })
+    const roll = await relay(
+      new Request(relayUrl('/relay/post-roll'), { method: 'POST', body: 'not json' })
+    )
+    expect(roll.status).toBe(500)
+    expect(errors).toHaveLength(2)
+  })
+})
+
 describe('relayClient', () => {
   test('goes through the binding to the relay and back', async () => {
     const discord = fakeDiscord()
@@ -207,7 +239,7 @@ describe('relayClient', () => {
     })
     const dead: RelayBinding = { fetch: () => Promise.reject(new Error('gone')) }
     expect(await relayClient(dead).stop({ channelId: CHANNEL })).toMatchObject({
-      message: 'The bot could not be reached.'
+      message: 'The bot could not be reached; the post may still arrive.'
     })
     const odd: RelayBinding = { fetch: () => Promise.resolve(new Response('nope')) }
     expect(await relayClient(odd).stop({ channelId: CHANNEL })).toMatchObject({

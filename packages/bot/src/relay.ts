@@ -15,7 +15,7 @@
 
 const API = 'https://discord.com/api/v10'
 
-/** How long a site waits for its bot before it reports the post failed. */
+/** How long a site waits for its bot before it reports the post failed (it may still post). */
 export const RELAY_TIMEOUT_MS = 10_000
 
 /** The stop sign: the bot's fixed words, so nothing a player typed reaches Discord this way. */
@@ -25,12 +25,23 @@ export const RELAY_POST_ALERT_PATH = '/relay/post-alert'
 /** What players did at the table, one line each, a burst as one message. */
 export const RELAY_POST_EVENTS_PATH = '/relay/post-events'
 
-/** The longest alert a post carries; longer is cut, with an ellipsis. */
-export const ALERT_POST_MAX = 2000
+/**
+ * The longest alert a post carries; longer is cut, with an ellipsis. Below
+ * Discord's 2,000-character `content`, so a design's heading fits beside it.
+ */
+export const ALERT_POST_MAX = 1800
 /** The most lines one events post carries; a longer burst says how many more. */
 export const EVENTS_POST_MAX_LINES = 12
 /** The longest line an events post carries; longer is cut, with an ellipsis. */
 export const EVENT_LINE_MAX = 200
+/**
+ * The most characters an events post's lines come to, newlines included;
+ * lines past it are counted in "and N more". Below Discord's 2,000-character
+ * `content`, so a design's own marks (`-# ` before each line) fit too.
+ */
+export const EVENTS_POST_MAX_CHARS = 1500
+/** How long the bot waits on Discord: less than `RELAY_TIMEOUT_MS`, so the bot answers first. */
+export const DISCORD_POST_TIMEOUT_MS = 8000
 
 /** A relay path as a service binding's `fetch` takes it: a whole URL, of which only the path is read. */
 export function relayUrl(path: string): string {
@@ -83,7 +94,8 @@ export function alertText(message: string): string {
 /**
  * The events as they post: each line flattened to one line with its Markdown
  * escaped and cut to `EVENT_LINE_MAX`, empty ones dropped, at most
- * `EVENTS_POST_MAX_LINES`, then "and N more" when the burst was longer.
+ * `EVENTS_POST_MAX_LINES` coming to at most `EVENTS_POST_MAX_CHARS`, then
+ * "and N more" when the burst was longer.
  */
 export function eventLines(lines: readonly string[]): string[] {
   const kept = lines
@@ -95,7 +107,14 @@ export function eventLines(lines: readonly string[]): string[] {
       return flat.length > EVENT_LINE_MAX ? `${flat.slice(0, EVENT_LINE_MAX - 1)}…` : flat
     })
     .filter(line => line.length > 0)
-  const shown = kept.slice(0, EVENTS_POST_MAX_LINES)
+  const shown: string[] = []
+  const fits = (line: string): boolean =>
+    shown.length < EVENTS_POST_MAX_LINES &&
+    shown.reduce((sum, kept) => sum + kept.length + 1, 0) + line.length <= EVENTS_POST_MAX_CHARS
+  for (const line of kept) {
+    if (!fits(line)) break
+    shown.push(line)
+  }
   const more = kept.length - shown.length
   return more > 0 ? [...shown, `and ${more} more`] : shown
 }
@@ -142,7 +161,8 @@ export async function postToChannel(
     const response = await send(`${API}/channels/${channelId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
-      body: JSON.stringify({ ...message, allowed_mentions: { parse: [] } })
+      body: JSON.stringify({ ...message, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(DISCORD_POST_TIMEOUT_MS)
     })
     const body = (await response.json().catch(() => null)) as {
       id?: unknown
@@ -212,7 +232,7 @@ export function createRelay(options: RelayOptions): (request: Request) => Promis
       : Promise.resolve({ ok: false, status: null, message: 'Posting to Discord is not set up.' })
   const { design } = options
 
-  return async request => {
+  const handle = async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url)
     const route = options.routes?.[pathname]
     const known =
@@ -248,6 +268,16 @@ export function createRelay(options: RelayOptions): (request: Request) => Promis
       return relayAnswer(await post(channelId, design.events({ channelId, lines })))
     }
     return Response.json({ error: 'not found' }, { status: 404 })
+  }
+
+  return async request => {
+    try {
+      return await handle(request)
+    } catch (error) {
+      // A design or a game route threw: still an answer in words, and the bot's log hears of it.
+      options.onError?.(error)
+      return refused('The bot could not build that post.', 500)
+    }
   }
 }
 
@@ -297,7 +327,12 @@ export function relayClient(
         }
       return { ok: false, status: null, message: 'The bot did not answer.' }
     } catch {
-      return { ok: false, status: null, message: 'The bot could not be reached.' }
+      // A timeout lands here too, and the bot may yet post: say so, so nobody presses twice.
+      return {
+        ok: false,
+        status: null,
+        message: 'The bot could not be reached; the post may still arrive.'
+      }
     }
   }
   return {
