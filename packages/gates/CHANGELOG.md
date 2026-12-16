@@ -1,5 +1,12 @@
 # @srdtown/gates
 
+## 2.23.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/worker@2.23.0
+
 ## 2.22.0
 
 ### Patch Changes
