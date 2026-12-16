@@ -1,5 +1,9 @@
 # @srdtown/kith
 
+## 2.9.1
+
+No changes in this release.
+
 ## 2.9.0
 
 ### Minor Changes

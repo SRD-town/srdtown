@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 2.9.1
+
+### Patch Changes
+
+- [#208](https://github.com/kith-town/kith-town/pull/208) [`c053c16`](https://github.com/kith-town/kith-town/commit/c053c16694b5d002cfa8b5659e28353ae07fe1ec) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `suggestSearchQuery` joins a split, slipped name beside a known word when the slipped word has no fix of its own ("rail gunn" for Railgun beside a Rail Rifle). A slip that can be fixed alone is still fixed alone.
+
 ## 2.9.0
 
 No changes in this release.
