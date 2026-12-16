@@ -18,7 +18,11 @@ import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
 import type { StToggleEvent } from './popover'
 import type { StateKind } from './state'
-import type { CampaignCardData, CampaignCardVariant } from './campaign-card'
+import type {
+  CampaignCardAnswerDetail,
+  CampaignCardData,
+  CampaignCardVariant
+} from './campaign-card'
 import type { Stat } from './stat-block'
 import type {
   SearchResult,
@@ -238,6 +242,25 @@ declare module 'svelte/elements' {
       readonly 'seats-label'?: string
       readonly 'full-label'?: string
       readonly 'by-label'?: string
+      readonly closed?: boolean
+      readonly 'session-label'?: string
+      readonly 'nothing-label'?: string
+      readonly 'set-up-label'?: string
+      readonly 'answer-label'?: string
+      readonly 'in-label'?: string
+      readonly 'maybe-label'?: string
+      readonly 'out-label'?: string
+      readonly 'channel-label'?: string
+      readonly 'channel-open-label'?: string
+      readonly 'no-channel-label'?: string
+      readonly 'coming-label'?: string
+      readonly 'recap-label'?: string
+      readonly 'kith-label'?: string
+      readonly 'schedule-label'?: string
+      readonly 'expand-label'?: string
+      readonly 'collapse-label'?: string
+      readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
+      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
     }
     'st-campaign-head': Base & {
       readonly heading?: string

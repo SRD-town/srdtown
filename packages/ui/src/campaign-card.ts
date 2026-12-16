@@ -20,7 +20,7 @@
 // the sessions after it, the last recap and a button to the campaign on
 // Kith.town. Its data is the same `campaign`, with the optional member fields
 // filled in; a site's own extras go in its `member` slot, above that button. The words are the site's (`open-label`, `next-label`, …).
-import { css, html, nothing, svg } from 'lit'
+import { css, html, isServer, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
 import { relFor } from './internal/rel'
@@ -579,7 +579,11 @@ export class StCampaignCard extends StElement {
   /** The toggle's name, closed and open. */
   declare expandLabel: string
   declare collapseLabel: string
-  /** The reader's pick, shown until the site hands a campaign with another answer. */
+  /**
+   * The reader's pick, shown at once and until the site hands a new
+   * `campaign`, whose `answer` is then the word: a site that rebuilds the
+   * object while it saves puts the pending answer in it.
+   */
   declare picked: CampaignCardAnswer | undefined
 
   constructor() {
@@ -615,13 +619,7 @@ export class StCampaignCard extends StElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has('campaign')) return
-    const before = changed.get('campaign')
-    const now = this.campaign
-    // A new object with the same answer (a site re-rendering) keeps the pick;
-    // a new answer, session or campaign is the site's word and replaces it.
-    if (before?.answer !== now?.answer || before?.next !== now?.next || before?.slug !== now?.slug)
-      this.picked = undefined
+    if (changed.has('campaign')) this.picked = undefined
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -890,21 +888,27 @@ function initial(name: string): string {
   return [...name.trim()][0]?.toUpperCase() ?? ''
 }
 
-/** "Thu, Dec 18", in the reader's own language and time zone. */
+/** "Thu, Dec 18", in the reader's own language and time zone (UTC on a server, as `time`). */
 function day(seconds: number): string {
   return new Date(seconds * 1000).toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
+    ...(isServer ? { timeZone: 'UTC' } : {})
   })
 }
 
-/** "7:00 PM", in the reader's own language and time zone. */
+/**
+ * "7:00 PM", in the reader's own language and time zone. Rendered on a server,
+ * which knows neither, it is UTC and says so, until the element upgrades.
+ */
 function time(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleTimeString(undefined, {
+  const at = new Date(seconds * 1000).toLocaleTimeString(undefined, {
     hour: 'numeric',
-    minute: '2-digit'
+    minute: '2-digit',
+    ...(isServer ? { timeZone: 'UTC' } : {})
   })
+  return isServer ? `${at} UTC` : at
 }
 
 /** "Thu, Dec 18 · 7:00 PM". */

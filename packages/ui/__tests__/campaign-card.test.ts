@@ -195,9 +195,10 @@ describe('st-campaign-card', () => {
     expect(heard).toEqual(['maybe', 'out'])
     expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
 
+    // A new campaign is the site's word: its answer replaces the pick.
     card.campaign = { ...MEMBER }
     await card.updateComplete
-    expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
+    expect(button('In').getAttribute('aria-pressed')).toBe('true')
 
     card.removeEventListener('st-answer', veto)
     card.campaign = { ...MEMBER, answer: 'out' }
@@ -242,6 +243,8 @@ describe('st-campaign-card', () => {
       campaign: JSON.stringify(MEMBER)
     })
     expect(html).toMatch(/class="body"[^>]*hidden/)
+    // The server knows no reader's zone: its times are UTC, and say so.
+    expect(html).toContain('11:00 PM UTC')
   })
 
   test('member, for a GM with nothing set up: how to set it up, and the schedule button', async () => {
