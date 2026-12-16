@@ -100,8 +100,15 @@
     --st-overlay: rgb(34 22 15 / 0.45);
     color-scheme: light;
   }
-  /* The slideshow is a screen on a wall, over pictures: it stays coal in either mode. */
-  .show {
+  /*
+   * Surfaces that stay coal in either mode: the slideshow (a screen on a wall),
+   * a game's splash, and words over a picture. They take the dark tokens again,
+   * and the kit's roles with them (--st-* resolve where they are declared).
+   */
+  .show,
+  .splash,
+  .words-card,
+  .site-header.over {
     --page: #160f0b;
     --panel: #261b15;
     --raised: #31241c;
@@ -114,16 +121,39 @@
     --accent: #ff6a2b;
     --on-accent: #160f0b;
     --link: #ff9a66;
+    --in: #5fbf7a;
+    --maybe: #f2c94c;
+    --out: #ff7a7a;
+    --lead: #f3c35c;
+    --lead-wash: #3a2c14;
+    --lead-edge: #b08a3a;
     --seats: #4a382c;
+    --primary: #c4420f;
+    --st-ground: var(--page);
+    --st-raised: var(--panel);
+    --st-sunken: var(--deep);
+    --st-overlay: rgb(12 10 9 / 0.7);
+    --st-line: var(--border);
+    --st-line-strong: var(--border-strong);
+    --st-ink: var(--text);
+    --st-ink-muted: var(--muted);
+    --st-ink-subtle: var(--muted);
+    --st-brand: var(--accent);
+    --st-on-brand: var(--on-accent);
+    --st-accent: var(--lead);
+    --st-danger: var(--out);
+    --st-on-danger: var(--on-accent);
+    --st-success: var(--in);
+    --st-warning: var(--maybe);
+    --st-focus: var(--accent);
+    --st-font-body: var(--font-body);
+    --st-font-display: var(--font-head);
+    --st-font-mono: var(--font-mono);
+    --st-text-sm: 13px;
+    --st-radius: var(--radius);
+    --st-radius-lg: var(--radius-lg);
     color-scheme: dark;
     color: var(--text);
-  }
-  /* Words over a picture keep light ink and their dark glow in either mode. */
-  .site-header.over,
-  .words-card {
-    --text: #fff6ec;
-    --muted: #cdbcad;
-    --deep: #100a07;
   }
 }
 

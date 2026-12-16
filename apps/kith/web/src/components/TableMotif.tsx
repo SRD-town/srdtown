@@ -1,7 +1,8 @@
-/** The lit table: one table of the shared-seats lattice lit, the rest fading out round it. */
-export const LIT_TABLE = '/brand/kith-lit-table-auto.svg'
-
-/** The lit table in coal colours, for a surface that stays dark (the slideshow). */
+/**
+ * The lit table in coal colours: one table of the shared-seats lattice lit, the
+ * rest fading out round it. For surfaces that stay coal in either mode (the
+ * slideshow, a game's splash).
+ */
 export const LIT_TABLE_COAL = '/brand/kith-lit-table-coal.svg'
 
 /**
@@ -9,5 +10,5 @@ export const LIT_TABLE_COAL = '/brand/kith-lit-table-coal.svg'
  * With one, the organiser's picture is the art and this stays out.
  */
 export function TableMotif() {
-  return <img className="logo-art" src={LIT_TABLE} alt="" aria-hidden="true" />
+  return <img className="logo-art" src={LIT_TABLE_COAL} alt="" aria-hidden="true" />
 }
