@@ -11,8 +11,10 @@ interface Props {
 }
 
 const { class: className, ...properties } = Astro.props
-let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
-const html = await renderElement('st-visibility', { ...properties, class: className }, inner)
+const inner = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : ''
+// Whether it has words of its own, so the server shows the default ones otherwise.
+const slots = inner === '' ? '' : 'default'
+const html = await renderElement('st-visibility', { ...properties, slots, class: className }, inner)
 ---
 
 <Fragment set:html={html} />

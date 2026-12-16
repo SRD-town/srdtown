@@ -71,7 +71,14 @@ export class StSeat extends StElement {
         font-size: var(--_text-sm);
         overflow-wrap: anywhere;
       }
+      header {
+        grid-row: 1;
+      }
+      footer {
+        grid-row: 3;
+      }
       .body {
+        grid-row: 2;
         padding: 0 var(--_space-4) var(--_space-3);
       }
       footer {

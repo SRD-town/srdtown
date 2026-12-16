@@ -118,7 +118,7 @@ describe('st-visibility', () => {
     expect(tag.getAttribute('audience')).toBe('gm')
     const root = shadow(tag)
     expect(root.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-    expect(root.querySelector('slot')?.textContent).toBe('GM only')
+    expect(root.querySelector('[part="label"]')?.textContent).toBe('GM only')
   })
 
   test('shared has no lock, and the site’s words replace the default', async () => {
@@ -127,5 +127,12 @@ describe('st-visibility', () => {
     expect(root.querySelector('svg')).toBeNull()
     expect(root.querySelector('slot')?.textContent).toBe('Shared')
     expect(tag.textContent).toBe('Everyone')
+  })
+
+  test('whitespace alone is no words: the default ones show', async () => {
+    const tag = await mount('<st-visibility audience="shared">\n  </st-visibility>')
+    const root = shadow(tag)
+    expect(root.querySelector('slot')).toBeNull()
+    expect(root.querySelector('[part="label"]')?.textContent).toBe('Shared')
   })
 })
