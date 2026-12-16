@@ -579,7 +579,7 @@ export class StCampaignCard extends StElement {
   /** The toggle's name, closed and open. */
   declare expandLabel: string
   declare collapseLabel: string
-  /** The reader's answer since the last `campaign`, until the site hands a new one. */
+  /** The reader's pick, shown until the site hands a campaign with another answer. */
   declare picked: CampaignCardAnswer | undefined
 
   constructor() {
@@ -615,7 +615,13 @@ export class StCampaignCard extends StElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('campaign')) this.picked = undefined
+    if (!changed.has('campaign')) return
+    const before = changed.get('campaign')
+    const now = this.campaign
+    // A new object with the same answer (a site re-rendering) keeps the pick;
+    // a new answer, session or campaign is the site's word and replaces it.
+    if (before?.answer !== now?.answer || before?.next !== now?.next || before?.slug !== now?.slug)
+      this.picked = undefined
   }
 
   protected override render(): TemplateResult | typeof nothing {

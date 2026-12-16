@@ -195,6 +195,10 @@ describe('st-campaign-card', () => {
     expect(heard).toEqual(['maybe', 'out'])
     expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
 
+    card.campaign = { ...MEMBER }
+    await card.updateComplete
+    expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
+
     card.removeEventListener('st-answer', veto)
     card.campaign = { ...MEMBER, answer: 'out' }
     await card.updateComplete
