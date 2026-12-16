@@ -10,8 +10,15 @@ import {
   setGlobalSetting
 } from '../src/db/settings.ts'
 
-/** Circle keys the migrations moved that game days used, retired with them. */
-const RETIRED_KEYS = ['attendance.lead_days', 'gameday.lock_lead_hours']
+/**
+ * Circle keys the migrations moved that are retired since: what game days used,
+ * and the server's organiser role (Kith has only GM and player, Dec 16).
+ */
+const RETIRED_KEYS = [
+  'attendance.lead_days',
+  'gameday.lock_lead_hours',
+  'discord.organiser_role_id'
+]
 const MIGRATED_KEYS = new Set([...CIRCLE_KEYS, ...RETIRED_KEYS])
 import { adoptionStatements } from '../src/db/seed-sql.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'

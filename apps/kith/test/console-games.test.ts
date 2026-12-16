@@ -9,6 +9,7 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { gameRows } from '../src/console/games.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The games admin.
@@ -102,8 +103,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
 })
 
@@ -224,6 +225,7 @@ describe('who may', () => {
   it("answers a delete from somebody who doesn't run the circle as though there were no game", async () => {
     await game('blades', 'Blades in the Dark')
     roles = []
+    await makeGm(env, null)
 
     expect((await send('DELETE', `${GAMES}/blades`, {})).status).toBe(404)
     expect(await games()).toHaveLength(1)
@@ -232,6 +234,7 @@ describe('who may', () => {
 
   it('refuses the list to them too', async () => {
     roles = []
+    await makeGm(env, null)
     expect((await send('GET', GAMES)).status).toBe(404)
   })
 })

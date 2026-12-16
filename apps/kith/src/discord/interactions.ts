@@ -372,8 +372,7 @@ async function mayRunCircle(
   if (!circle) return false
   return canAct(env, actorOf(interaction)?.id, {
     circleId: circle,
-    ...(campaignId ? { campaignId } : {}),
-    memberRoles: interaction.member?.roles ?? []
+    ...(campaignId ? { campaignId } : {})
   })
 }
 
@@ -579,7 +578,7 @@ async function handleDoor(
   const allowed =
     (await mayRunCircle(env, interaction, circleId)) ||
     (await decidersFor(env, userId, circleId)).includes(actor.id)
-  if (!allowed) return ephemeral("Only an organiser or the game's GM can answer this.")
+  if (!allowed) return ephemeral("Only the circle's GM or the game's GM can answer this.")
 
   // Answered already, maybe by another GM whose DM had the same buttons. The
   // click shows what was decided rather than deciding again.
@@ -818,7 +817,7 @@ async function handlePoll(
     // looking at — and the same goes for a late answer: the post stays as it is.
     switch (answer.reason) {
       case 'refused':
-        return ephemeral('Only the person who opened this poll, or an organiser, can close it.')
+        return ephemeral('Only the person who opened this poll, or a GM, can close it.')
       case 'closed':
         return ephemeral("This poll's closed, so it's not taking answers. Ask whoever opened it.")
       default:

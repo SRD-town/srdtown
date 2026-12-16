@@ -21,7 +21,6 @@ import {
   Id,
   body,
   json,
-  keepAliveOf,
   origin,
   refusal,
   refuse,
@@ -276,7 +275,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   v1.openapi(meRoute, async c => {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
-    const me = await meFor(c.env, userId, keepAliveOf(c))
+    const me = await meFor(c.env, userId)
     if (!me) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
     return c.json(me, 200)
   })
@@ -284,7 +283,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   v1.openapi(circleRoute, async c => {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
-    const circle = await circleFor(c.env, c.req.valid('param').id, userId, keepAliveOf(c))
+    const circle = await circleFor(c.env, c.req.valid('param').id, userId)
     // Somebody else's circle and no circle at all answer the same.
     if (!circle) return refuse(c, 'not_found', 'No such circle.')
     return c.json(circle, 200)

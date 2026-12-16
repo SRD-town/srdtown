@@ -80,7 +80,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
 })
 

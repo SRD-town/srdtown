@@ -8,7 +8,7 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
   members: 'The people on it',
-  organisers: 'Organisers only'
+  organisers: "Only the circle's GM"
 }
 
 /**
@@ -115,7 +115,7 @@ export function NewLink({ kind, id }: { kind: string; id: string }) {
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Organisers only</option>
+            <option value="organisers">Only the circle's GM</option>
           </select>
         </div>
       </div>

@@ -6,9 +6,9 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * `/api/v1`, the cookie door. What matters: it answers anybody signed in, for
@@ -78,7 +78,6 @@ async function wipe() {
 
 beforeEach(async () => {
   roles = {}
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const member = url.match(/\/members\/(\d+)/)
@@ -88,7 +87,6 @@ beforeEach(async () => {
 
   await wipe()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await db(env)
     .insert(schema.users)
     .values([
@@ -103,7 +101,7 @@ beforeEach(async () => {
       { id: 'fourth', name: 'Fourth', slug: 'fourth' }
     ])
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', 'second')
-  await db(env).insert(schema.circleOrganisers).values({ circleId: 'third', userId: '1002' })
+  await makeGm(env, '1002', 'third')
   await db(env)
     .insert(schema.campaigns)
     .values({ id: 'far', name: 'Far', kind: 'run', state: 'RUNNING', circleId: 'fourth' })
@@ -142,12 +140,12 @@ describe('GET /api/v1/me', () => {
     expect(me.circles.map(c => [c.id, c.role])).toEqual([
       ['fourth', 'member'],
       [FIRST_CIRCLE_ID, 'member'],
-      ['third', 'organiser']
+      ['third', 'owner']
     ])
   })
 
   it("names each circle's role and clock, and leaves out circles with no tie", async () => {
-    roles['1001'] = [ORGANISER_ROLE]
+    await makeGm(env, '1001')
     const me = (await (await get('/me', await as('1001'))).json()) as {
       circles: { id: string; role: string; timezone: string }[]
     }
@@ -157,7 +155,7 @@ describe('GET /api/v1/me', () => {
         name: expect.any(String),
         slug: expect.any(String),
         timezone: 'Europe/London',
-        role: 'organiser',
+        role: 'owner',
         staging: false,
         connected: true
       },
@@ -173,7 +171,7 @@ describe('GET /api/v1/me', () => {
     ])
   })
 
-  it('reads a Discord failure as member, not a broken answer', async () => {
+  it('asks Discord nothing to answer who runs what', async () => {
     globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
     const res = await get('/me', await as('1002'))
     expect(res.status).toBe(200)
@@ -241,6 +239,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/circles/{id}/games/{gameId}/catalog',
       '/circles/{id}/organisers',
       '/circles/{id}/organisers/{userId}',
+      '/circles/{id}/people',
       '/circles/{id}/server',
       '/circles/{id}/server/people',
       '/circles/{id}/settings',
@@ -475,7 +474,7 @@ describe('campaigns and sessions', () => {
 
   it('keeps a test game to whoever runs its circle', async () => {
     expect((await get('/campaigns/trial', await as('1003'))).status).toBe(404)
-    roles['1002'] = [ORGANISER_ROLE]
+    await makeGm(env, '1002')
     expect((await get('/campaigns/trial', await as('1002'))).status).toBe(200)
   })
 
@@ -526,8 +525,7 @@ describe('campaigns and sessions', () => {
 
     expect((await get('/sessions/u-next', await as('1002'))).status).toBe(404)
     expect((await get('/sessions/u-next')).status).toBe(401)
-    roles['1002'] = [ORGANISER_ROLE]
-    forgetOrganisers()
+    await makeGm(env, '1002')
     expect((await get('/sessions/u-next', await as('1002'))).status).toBe(200)
     expect((await get('/sessions/missing', await as('1002'))).status).toBe(404)
   })
@@ -543,8 +541,7 @@ describe('campaigns and sessions', () => {
     expect(await ids('/campaigns', 'campaigns', 'id')).not.toContain('trial')
     expect(await ids('/me/agenda', 'rows', 'sessionId')).not.toContain('t-next')
 
-    roles['1003'] = [ORGANISER_ROLE]
-    forgetOrganisers()
+    await makeGm(env, '1003')
     expect(await ids('/campaigns', 'campaigns', 'id')).toContain('trial')
     expect(await ids('/me/agenda', 'rows', 'sessionId')).toContain('t-next')
   })
@@ -691,8 +688,7 @@ describe('polls', () => {
     ])
     expect((await put('/polls/p-camp/response', { dates: [] }, await as('1002'))).status).toBe(404)
     // An organiser who isn't playing reads the campaign's poll but doesn't answer it.
-    roles['1002'] = [ORGANISER_ROLE]
-    forgetOrganisers()
+    await makeGm(env, '1002')
     expect((await get('/polls/p-camp', await as('1002'))).status).toBe(200)
     expect((await put('/polls/p-camp/response', { dates: ['pd1'] }, await as('1002'))).status).toBe(
       404

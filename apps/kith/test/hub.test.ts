@@ -8,11 +8,11 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { canSee } from '../src/hub/visibility.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { setWords } from './words-fixture.ts'
 import { plain } from '../src/hub/public-campaigns.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The site's API. What matters: anybody can read what is public and nothing
@@ -62,7 +62,6 @@ async function person(id: string, name: string) {
 
 beforeEach(async () => {
   roles = {}
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const member = url.match(/\/members\/(\d+)/)
@@ -89,7 +88,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
 
   await person('1001', 'Ada')
   await person('1002', 'Grace')
@@ -152,7 +150,7 @@ describe('reading the hub', () => {
   it('answers who you are, or that you are nobody yet', async () => {
     expect(await (await call('GET', '/api/v1/session')).json()).toEqual({ signedIn: false })
 
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const me = (await (await call('GET', '/api/v1/session', await as('1003'))).json()) as Record<
       string,
       unknown
@@ -172,7 +170,7 @@ describe('reading the hub', () => {
   })
 
   it('shows organisers everything', async () => {
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const { listings } = (await (
       await call('GET', '/api/v1/listings', await as('1003'))
     ).json()) as {
@@ -346,7 +344,7 @@ describe('organisers writing a listing', () => {
     // Somebody else's table answers as though there were none.
     expect(refused.status).toBe(404)
 
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     for (const words of [
       { pitch: 'A drowned town.' },
       { heroUrl: 'https://example.com/a.jpg' },
@@ -370,7 +368,7 @@ describe('organisers writing a listing', () => {
   })
 
   it('edits the catalog entry', async () => {
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const ok = await call(
       'PATCH',
       `/api/v1/circles/${FIRST_CIRCLE_ID}/games/arcs/catalog`,
@@ -577,7 +575,7 @@ describe("each game's home base", () => {
     }
     expect(anon.games.map(g => [g.kind, g.slug])).toEqual([['campaign', 'hollowmere']])
 
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const boss = (await (await call('GET', '/api/v1/homes', await as('1003'))).json()) as {
       games: { slug: string }[]
     }
@@ -723,7 +721,7 @@ describe('naming past sessions', () => {
     expect(
       (await call('PUT', '/api/v1/sessions/last/title', undefined, { title: 'Anyone' })).status
     ).toBe(401)
-    roles['1002'] = [ORGANISER_ROLE]
+    await makeGm(env, '1002')
     expect(
       (
         await call('PUT', '/api/v1/sessions/last/title', await as('1002'), {
@@ -1022,7 +1020,7 @@ describe('the public campaigns feed', () => {
   })
 
   it("is the stranger's list whoever asks, an organiser included", async () => {
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'secret'`).run()
     // asOf is the second it was asked, which can tick between the two asks.
     expect((await feed(await as('1003'))).campaigns).toEqual((await feed()).campaigns)
@@ -1369,7 +1367,7 @@ describe("the site's writes under /api/v1", () => {
   })
 
   it("asks afresh, in the table's own circle, before a write", async () => {
-    // An organiser of the home circle only: another circle's members-only table stays out of reach.
+    // The home circle's GM only: another circle's members-only table stays out of reach.
     await db(env).insert(schema.circles).values({ id: 'other', name: 'Other', slug: 'other' })
     await db(env).insert(schema.campaigns).values({
       id: 'elsewhere',
@@ -1378,7 +1376,7 @@ describe("the site's writes under /api/v1", () => {
       visibility: 'members',
       circleId: 'other'
     })
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const rowan = await as('1003')
     expect(
       (await call('PUT', '/api/v1/campaigns/elsewhere/signup', rowan, { action: 'interested' }))
@@ -1387,11 +1385,11 @@ describe("the site's writes under /api/v1", () => {
     expect(
       (await call('POST', '/api/v1/homes/elsewhere/suggestions', rowan, { body: 'hi' })).status
     ).toBe(404)
-    // At home the same organiser may reach an organisers-only table, and losing the role stops it at once.
+    // At home the same GM may reach a GMs-only table, and stepping down stops it at once.
     expect(
       (await call('POST', '/api/v1/homes/secret/suggestions', rowan, { body: 'hi' })).status
     ).toBe(200)
-    roles['1003'] = []
+    await makeGm(env, null)
     expect(
       (await call('POST', '/api/v1/homes/secret/suggestions', rowan, { body: 'hi again' })).status
     ).toBe(404)
@@ -1463,7 +1461,7 @@ describe("the hub, with every circle's tables (phase 14)", () => {
     expect(owner).not.toContain('secret')
 
     // Running Kith's own circle is nobody special in another's.
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     const homeOrganiser = (await ids(await as('1003'))).map(l => l.id)
     expect(homeOrganiser).toContain('secret')
     expect(homeOrganiser).not.toContain('den-quiet')
@@ -1478,7 +1476,7 @@ describe("the hub, with every circle's tables (phase 14)", () => {
         }
       ).canEdit
     expect(await table(await as('1002'))).toBe(true)
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     expect(await table(await as('1003'))).toBe(false)
   })
 })

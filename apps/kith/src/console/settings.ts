@@ -103,14 +103,6 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     writable: true
   },
   {
-    key: SETTING_KEYS.organiserRoleId,
-    label: 'Organiser role',
-    kind: 'role',
-    help: 'Anyone with this role can run the circle, as its organisers can.',
-    caveat: 'A change takes effect at once.',
-    writable: true
-  },
-  {
     key: SETTING_KEYS.timezone,
     label: 'Time zone',
     kind: 'zone',

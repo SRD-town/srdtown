@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
 import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
@@ -10,6 +10,7 @@ import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The rule proposes, the organiser disposes. The Canonise button sits on a post
@@ -20,7 +21,6 @@ const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
 const START = Date.parse('2026-10-01T19:00:00Z') / 1000
-const ORGANISER_ROLE = 'role-organiser'
 
 let dates: string[] = []
 
@@ -116,7 +116,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await seed()
 })
 
@@ -131,7 +130,7 @@ describe('who may close a poll', () => {
     // what everybody else in the channel is looking at.
     expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
     expect(json.data.flags & MessageFlags.EPHEMERAL).toBeTruthy()
-    expect(json.data.content).toContain('organiser')
+    expect(json.data.content).toContain('a GM')
     expect(await outcomes()).toEqual(['open', 'open', 'open'])
     expect(await status()).toBe('open')
   })
@@ -143,48 +142,30 @@ describe('who may close a poll', () => {
     )
   })
 
-  it('lets somebody holding the organiser role through', async () => {
-    const res = await app.fetch(
-      await click('canon', 'someone-else', [ORGANISER_ROLE]),
-      discord.env(env)
-    )
+  it("lets the circle's GM through", async () => {
+    await makeGm(env, 'someone-else')
+    const res = await app.fetch(await click('canon', 'someone-else'), discord.env(env))
     expect(((await res.json()) as { type: number }).type).toBe(
       InteractionResponseType.UPDATE_MESSAGE
     )
   })
 
-  it('reads the roles off the interaction Discord signed, and asks Discord nothing', async () => {
-    // The console's OAuth scope is `identify`; roles here come from the payload
-    // the endpoint already verified. No REST call, no `guilds` scope, and a
-    // failing fetch proves it.
+  it('grants nothing for a Discord role, and asks Discord nothing', async () => {
     const realFetch = globalThis.fetch
     globalThis.fetch = (async () => {
       throw new Error('nothing here may call Discord')
     }) as typeof fetch
     try {
       const res = await app.fetch(
-        await click('canon', 'someone-else', [ORGANISER_ROLE]),
+        await click('canon', 'someone-else', ['role-organiser']),
         discord.env(env)
       )
-      expect(res.status).toBe(200)
+      expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
+        'Only the person who opened this poll'
+      )
     } finally {
       globalThis.fetch = realFetch
     }
-  })
-
-  it('fails closed when nobody has seeded the role id', async () => {
-    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID)
-
-    const res = await app.fetch(
-      await click('canon', 'someone-else', [ORGANISER_ROLE]),
-      discord.env(env)
-    )
-
-    // Nobody but the opener, rather than everybody — wrong in a way somebody
-    // notices immediately.
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'organiser'
-    )
   })
 })
 

@@ -1,22 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
-import {
-  useCircleOrganisers,
-  useCircles,
-  useMakeCircle,
-  useMe,
-  useOrganiserEdit,
-  type Circle,
-  type Person
-} from '../api.ts'
+import { useCirclePeople, useCircles, useMakeCircle, type Circle, type Person } from '../api.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
-import { PersonPick } from '../components/ServerPick.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 
-/** The circles you run: the ones you own or organise, by Kith's word or your server's role. */
+/** The circles you run: the ones you are the GM of, which are the ones you own. */
 export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
   const circles = useCircles()
   return {
@@ -116,11 +106,7 @@ function StartCircle() {
   )
 }
 
-/**
- * One circle you run: its owner, and the organisers who run it beside them.
- * Anybody who runs it can let somebody else run it, or stop them, except the
- * last one left.
- */
+/** One circle you run: its GM (you, its owner), and its games. */
 export function CirclePage() {
   const { id } = useParams({ from: '/shell/dashboard/circles/$id' })
   // Keyed by the circle, so moving to another one starts afresh: no pick, typed id or error carried over.
@@ -188,86 +174,35 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
 }
 
 function CircleBody({ id }: { id: string }) {
-  const navigate = useNavigate()
-  const client = useQueryClient()
-  const me = useMe().data
-  const myId = me?.signedIn ? me.user.id : undefined
-  const organisers = useCircleOrganisers(id)
-  const edit = useOrganiserEdit(id)
-  const data = organisers.data
+  const people = useCirclePeople(id)
+  const data = people.data
 
   return (
     <CircleFrame id={id}>
-      {organisers.isError ? (
+      {people.isError ? (
         <div className="notice error">
-          <p>{organisers.error.message}</p>
+          <p>{people.error.message}</p>
           <GetJarvis />
-        </div>
-      ) : null}
-      {edit.isError ? (
-        <div className="notice error" role="alert">
-          <p>{edit.error.message}</p>
         </div>
       ) : null}
       {data ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Who runs it</span>
+            <span>Its GM</span>
           </div>
           <div className="panel-body stack" style={{ gap: 16 }}>
             <p className="muted" style={{ fontSize: 13 }}>
-              Whoever runs a circle can add its games, change its settings and answer for any of its
-              tables.
-              {data.role ? " Anybody holding its server's organiser role can too." : ''}
+              A circle's GM adds its games, changes its settings and answers for any of its tables.
+              Each table's own GMs run that table too.
             </p>
             <ul className="people-list">
               {data.owner ? (
                 <li>
                   <Face person={data.owner} />
-                  <span className="muted">Owner</span>
+                  <span className="muted">GM</span>
                 </li>
               ) : null}
-              {data.organisers.map(person => (
-                <li key={person.id}>
-                  <Face person={person} />
-                  <Button
-                    type="button"
-                    disabled={edit.isPending}
-                    onClick={() =>
-                      edit.mutate(
-                        { userId: person.id, remove: true },
-                        {
-                          // Once you stop running it as Kith's organiser, the page is no longer
-                          // yours to stay on: leave it for your other circles, or your inbox. (A
-                          // holder of its server's role can open it again from Circle.)
-                          onSuccess: () => {
-                            if (person.id !== myId) return
-                            const now =
-                              client.getQueryData<{ circles: Circle[] }>(['circles'])?.circles ?? []
-                            void navigate({
-                              to: now.some(c => c.id !== id && c.role !== 'member')
-                                ? '/circles'
-                                : '/inbox'
-                            })
-                          }
-                        }
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
             </ul>
-            {data.organisers.length === 0 ? (
-              <p className="empty">It's just the owner running it so far.</p>
-            ) : null}
-            <AddOrganiser
-              circleId={id}
-              candidates={data.candidates}
-              busy={edit.isPending}
-              add={(userId, done) => edit.mutate({ userId }, { onSuccess: done })}
-            />
           </div>
         </section>
       ) : null}
@@ -282,30 +217,5 @@ function Face({ person }: { person: Person }) {
       {person.avatarUrl ? <img src={person.avatarUrl} alt="" width={28} height={28} /> : null}
       <span>{person.name}</span>
     </span>
-  )
-}
-
-/** Somebody in its server or at its tables, found by name; a pasted id still works for anybody else. */
-function AddOrganiser({
-  circleId,
-  candidates,
-  busy,
-  add
-}: {
-  circleId: string
-  candidates: Person[]
-  busy: boolean
-  add: (userId: string, done: () => void) => void
-}) {
-  return (
-    <PersonPick
-      circleId={circleId}
-      id="add-organiser"
-      label="Add an organiser"
-      action="Add organiser"
-      busy={busy}
-      suggestions={candidates}
-      onPick={add}
-    />
   )
 }

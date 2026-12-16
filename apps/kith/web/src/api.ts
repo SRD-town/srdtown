@@ -774,42 +774,18 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
   return url
 }
 
-/** Who runs a circle beside its owner. Mirrors `CircleOrganisers` in src/api/v1/schemas.ts. */
-export interface CircleOrganisers {
+/** A circle's GM and everybody else at its tables. Mirrors `CirclePeople` in src/api/v1/schemas.ts. */
+export interface CirclePeople {
   owner: Person | null
-  organisers: Person[]
-  candidates: Person[]
-  role: boolean
+  people: Person[]
 }
 
-export const useCircleOrganisers = (id: string) =>
+export const useCirclePeople = (id: string) =>
   useQuery({
-    queryKey: ['circle-organisers', id],
-    queryFn: () => api<CircleOrganisers>(`/api/v1/circles/${encodeURIComponent(id)}/organisers`),
+    queryKey: ['circle-people', id],
+    queryFn: () => api<CirclePeople>(`/api/v1/circles/${encodeURIComponent(id)}/people`),
     retry: false
   })
-
-/** Adds or removes one of a circle's organisers; the answer is who runs it now. */
-export function useOrganiserEdit(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ userId, remove }: { userId: string; remove?: boolean }) =>
-      api<CircleOrganisers>(
-        `/api/v1/circles/${encodeURIComponent(id)}/organisers/${encodeURIComponent(userId)}`,
-        {
-          method: remove ? 'DELETE' : 'PUT',
-          body: {}
-        }
-      ),
-    onSuccess: async now => {
-      client.setQueryData(['circle-organisers', id], now)
-      // Somebody's role in the circle, and the tables they may run, changed with it.
-      void client.invalidateQueries({ queryKey: ['my-tables'] })
-      // Awaited, so a caller's own onSuccess reads the circles as they are now.
-      await client.invalidateQueries({ queryKey: ['circles'] })
-    }
-  })
-}
 
 export type CampaignState = 'FORMING' | 'RUNNING' | 'HIATUS' | 'CONCLUDED'
 

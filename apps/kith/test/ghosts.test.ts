@@ -5,7 +5,6 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
@@ -54,7 +53,6 @@ type Roster = { members: { person: { id: string }; role: string; ghost: boolean;
 const ghosts = (r: Roster) => r.members.filter(m => m.ghost).map(m => m.person.id)
 
 beforeEach(async () => {
-  forgetOrganisers()
   dms = []
   asked = []
   let open = ''
