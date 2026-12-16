@@ -6,9 +6,9 @@ import { captureException } from '../observability.ts'
 export function NotFound() {
   return (
     <main className="page">
-      <h1>Nothing here</h1>
+      <h1>Well, there's nothing here</h1>
       <p className="muted">
-        Kith does not have a page at this address. <Link to="/">Back to the front page</Link>
+        Kith doesn't have a page at this address. <Link to="/">Back to the front page</Link>
       </p>
       <GetJarvis />
     </main>
@@ -23,9 +23,9 @@ export function Broken({ error }: ErrorComponentProps) {
   useEffect(() => captureException(error), [error])
   return (
     <main className="page">
-      <h1>Something went wrong</h1>
+      <h1>Huh. That broke.</h1>
       <p className="muted">
-        This page didn't load. Try again in a moment, or{' '}
+        This page didn't load, so give it a sec and try again, or{' '}
         <Link to="/">go back to the front page</Link>.
       </p>
       <GetJarvis />

@@ -10350,6 +10350,67 @@
         }
       }
     },
+    "/directory/campaigns/{slug}": {
+      "get": {
+        "summary": "One campaign from the directory: what its campaign card shows, for any site to embed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The campaign",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asOf": {
+                      "type": "integer"
+                    },
+                    "campaign": {
+                      "$ref": "#/components/schemas/PublicCampaign"
+                    }
+                  },
+                  "required": [
+                    "asOf",
+                    "campaign"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not in the directory: unknown, members-only, paused or over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/campaigns/{id}/signup": {
       "put": {
         "summary": "Sign up for a campaign that is forming (In, waitlist or Interested), or give the place back",

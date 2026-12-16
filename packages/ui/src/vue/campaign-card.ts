@@ -1,0 +1,39 @@
+// <CampaignCard>: <st-campaign-card> for Vue. Props are the element's properties; listen with `@st-…`.
+import { wrapVue } from '../internal/vue'
+import type { VueWrapper } from '../internal/vue'
+import type { CampaignCardData, CampaignCardVariant } from '../campaign-card'
+import '../campaign-card'
+
+export type CampaignCardProps = {
+  readonly campaign?: CampaignCardData
+  readonly variant?: CampaignCardVariant
+  readonly href?: string
+  readonly target?: string
+  readonly openLabel?: string
+  readonly runningLabel?: string
+  readonly formingLabel?: string
+  readonly nextLabel?: string
+  readonly seatLabel?: string
+  readonly seatsLabel?: string
+  readonly fullLabel?: string
+  readonly byLabel?: string
+}
+
+export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardProps>(
+  'StCampaignCard',
+  'st-campaign-card',
+  [
+    'campaign',
+    'variant',
+    'href',
+    'target',
+    'openLabel',
+    'runningLabel',
+    'formingLabel',
+    'nextLabel',
+    'seatLabel',
+    'seatsLabel',
+    'fullLabel',
+    'byLabel'
+  ]
+)

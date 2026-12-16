@@ -18,21 +18,27 @@ export interface SiteCopy {
 }
 
 export const SITE_COPY = {
-  /** The front page a stranger sees: Kith as a hub for any GM (open sign-up, Jrvs 2026-12-12 mockups). */
+  /**
+   * The front page a stranger sees: Kith as a hub for any GM (open sign-up, Jrvs 2026-12-12 mockups),
+   * in Jrvs's own voice (Jrvs 2026-12-16: casual, first person, a joke where one fits).
+   */
   front: {
-    title: 'Run every table from one place.',
+    title: 'Scheduling is the real BBEG.',
     kicker: null,
-    body: "Campaigns and one-shots on your Discord server: who's in, whether it runs, and what happens when it doesn't. Free for any GM."
+    body: "Kith does the scheduling half of your game on Discord: who's in, which night, and what happens when somebody bails. Free for any GM. I built it because my own table couldn't agree on a Tuesday."
   },
   home: {
-    title: 'Every game we run, in one place.',
+    title: "Everything we're playing, in one place.",
     kicker: 'Kith.town',
-    body: 'Each game has a home base: who plays whom, when it meets next, its links and what the table knows.'
+    body: "Every game gets a home: who's playing whom, when it's on next, and whatever the table's dug up so far."
   },
   games: {
     title: 'Games',
     kicker: null,
-    body: 'Every table we run. Each one has a home base with who plays whom and when it meets next.'
+    body: "Every table we've got going. Pick one to see who's playing whom and when it's on next."
   },
   agenda: { title: 'Agenda', kicker: null, body: null }
 } as const satisfies Record<string, SiteCopy>
+
+/** The word of the front page's title set in ember (Jrvs 2026-12-16). */
+export const FRONT_HIGHLIGHT = 'Scheduling'

@@ -1020,6 +1020,25 @@
       }
     },
     "./ui/astro/campaign": "./files/ui/astro/Campaign.astro",
+    "./ui/campaign-card": {
+      "import": {
+        "types": "./dist/ui/campaign-card/index.d.ts",
+        "default": "./dist/ui/campaign-card/index.js"
+      }
+    },
+    "./ui/react/campaign-card": {
+      "import": {
+        "types": "./dist/ui/react/campaign-card/index.d.ts",
+        "default": "./dist/ui/react/campaign-card/index.js"
+      }
+    },
+    "./ui/vue/campaign-card": {
+      "import": {
+        "types": "./dist/ui/vue/campaign-card/index.d.ts",
+        "default": "./dist/ui/vue/campaign-card/index.js"
+      }
+    },
+    "./ui/astro/campaign-card": "./files/ui/astro/CampaignCard.astro",
     "./ui/campaign-head": {
       "import": {
         "types": "./dist/ui/campaign-head/index.d.ts",

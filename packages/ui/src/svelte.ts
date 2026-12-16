@@ -18,6 +18,7 @@ import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
 import type { StToggleEvent } from './popover'
 import type { StateKind } from './state'
+import type { CampaignCardData, CampaignCardVariant } from './campaign-card'
 import type { Stat } from './stat-block'
 import type {
   SearchResult,
@@ -223,6 +224,20 @@ declare module 'svelte/elements' {
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string
+    }
+    'st-campaign-card': Base & {
+      readonly campaign?: CampaignCardData
+      readonly variant?: CampaignCardVariant
+      readonly href?: string
+      readonly target?: string
+      readonly 'open-label'?: string
+      readonly 'running-label'?: string
+      readonly 'forming-label'?: string
+      readonly 'next-label'?: string
+      readonly 'seat-label'?: string
+      readonly 'seats-label'?: string
+      readonly 'full-label'?: string
+      readonly 'by-label'?: string
     }
     'st-campaign-head': Base & {
       readonly heading?: string

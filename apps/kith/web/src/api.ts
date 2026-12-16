@@ -1,3 +1,4 @@
+import type { CampaignCardData } from '@kithtown/ui/campaign-card'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 /**
@@ -119,10 +120,11 @@ export class ApiError extends Error {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {}
+  init: { method?: string; body?: unknown; cache?: RequestCache } = {}
 ): Promise<T> {
   const response = await fetch(path, {
     method: init.method ?? 'GET',
+    ...(init.cache === undefined ? {} : { cache: init.cache }),
     credentials: 'same-origin',
     headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
@@ -400,6 +402,31 @@ export const useHomes = () =>
   useQuery({
     queryKey: ['homes'],
     queryFn: () => api<{ asOf: number; games: GameSummary[] }>('/api/v1/homes')
+  })
+
+/**
+ * The campaigns Kith shows the world (running or signing up, no names), as
+ * their campaign cards: the front page drifts these behind its words.
+ */
+export const useDirectory = () =>
+  useQuery({
+    queryKey: ['directory'],
+    queryFn: () =>
+      api<{ asOf: number; campaigns: CampaignCardData[] }>('/api/v1/directory/campaigns')
+  })
+
+/** One campaign's card, or a 404 when Kith shows it to nobody outside (members-only, paused, over). */
+export const useDirectoryCampaign = (slug: string) =>
+  useQuery({
+    queryKey: ['directory', slug],
+    retry: false,
+    // The answer may be cached for five minutes; this is the GM's own preview
+    // beside their edits, so the browser asks Kith every time.
+    queryFn: () =>
+      api<{ asOf: number; campaign: CampaignCardData }>(
+        `/api/v1/directory/campaigns/${encodeURIComponent(slug)}`,
+        { cache: 'no-store' }
+      )
   })
 
 export const useHome = (slug: string) =>
@@ -695,6 +722,7 @@ export function useGameWordsEdit(id: string) {
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['games'] })
+      void client.invalidateQueries({ queryKey: ['directory'] })
     }
   })
 }
@@ -874,6 +902,8 @@ function afterCampaignChange(
   void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
   void client.invalidateQueries({ queryKey: ['agenda'] })
   void client.invalidateQueries({ queryKey: ['games'] })
+  // Its state or visibility decides whether it has a public card.
+  void client.invalidateQueries({ queryKey: ['directory'] })
 }
 
 export function useCampaignEdit(id: string) {

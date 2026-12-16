@@ -17,7 +17,12 @@ const worker = 'http://127.0.0.1:8787'
 export default defineConfig({
   plugins: [react()],
   publicDir: '../public',
-  build: { outDir: '../dist', emptyOutDir: true },
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    // The site, and the campaign card other sites embed (embed.html, src/http/embed.ts).
+    rollupOptions: { input: { main: 'index.html', embed: 'embed.html' } }
+  },
   server: {
     proxy: {
       '/api': worker,
@@ -27,6 +32,7 @@ export default defineConfig({
       '/console/me': worker,
       '/ics': worker,
       '/privacy': worker,
+      '^/embed/': worker,
       '^/games/[^/]+/manifest\\.webmanifest$': worker,
       '^/media/[^/]+/icon/': worker
     }

@@ -1,0 +1,36 @@
+---
+// <st-campaign-card> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+import type { CampaignCardData, CampaignCardVariant } from '../dist/campaign-card.js'
+
+interface Props {
+  readonly campaign?: CampaignCardData | undefined
+  readonly variant?: CampaignCardVariant | undefined
+  readonly href?: string | undefined
+  readonly target?: string | undefined
+  readonly openLabel?: string | undefined
+  readonly runningLabel?: string | undefined
+  readonly formingLabel?: string | undefined
+  readonly nextLabel?: string | undefined
+  readonly seatLabel?: string | undefined
+  readonly seatsLabel?: string | undefined
+  readonly fullLabel?: string | undefined
+  readonly byLabel?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+const inner = Astro.slots.has('member')
+  ? `<div slot="member" style="display: contents">${(await Astro.slots.render('member')).trim()}</div>`
+  : ''
+const html = await renderElement('st-campaign-card', { ...properties, class: className }, inner)
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/campaign-card.js'
+</script>

@@ -58,6 +58,8 @@
       // Each game's pages arrive with its own app manifest linked (src/http/game-apps.ts).
       "/games/*",
       "/privacy",
+      // A campaign card for other sites to embed (src/http/embed.ts).
+      "/embed/*",
       "/me",
       // The token door answers on api.kith.town (src/api/token-door.ts): its
       // root and /v1 must reach the Worker. On kith.town the Worker hands "/"

@@ -46,6 +46,7 @@ import { media } from '../cms/client.ts'
 import { storedWatch } from '../google/watch.ts'
 import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
+import { embedCard } from './embed.ts'
 
 /**
  * The browser's kit session closed: on signing out, and as a new one opens on
@@ -546,6 +547,9 @@ export function createApp() {
 
   // Per-campaign ICS feeds. Calendar clients cannot do OAuth, so the token in
   // the path is the only credential — it must be unguessable.
+
+  // A public campaign's card, for any site to frame (src/http/embed.ts).
+  app.get('/embed/:slug', c => embedCard(c, c.req.param('slug')))
 
   /**
    * Discord's terms require a stated privacy policy and a delete-my-data path.
