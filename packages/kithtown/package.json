@@ -38,6 +38,12 @@
         "default": "./dist/api/node/index.js"
       }
     },
+    "./api/mcp": {
+      "import": {
+        "types": "./dist/api/mcp/index.d.ts",
+        "default": "./dist/api/mcp/index.js"
+      }
+    },
     "./astro": {
       "import": {
         "types": "./dist/astro/index.d.ts",

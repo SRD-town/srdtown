@@ -1,6 +1,6 @@
 {
   "name": "@kithtown/api",
-  "description": "An SRD site's public API: GET /api/info.json and the compat contract, the versioned dataset API files, and llms.txt",
+  "description": "An SRD site's public API: GET /api/info.json and the compat contract, the versioned dataset API files, llms.txt and the hosted connector (/mcp)",
   "version": "2.12.0",
   "type": "module",
   "license": "MIT",
@@ -30,6 +30,12 @@
         "types": "./dist/node.d.ts",
         "default": "./dist/node.js"
       }
+    },
+    "./mcp": {
+      "import": {
+        "types": "./dist/mcp.d.ts",
+        "default": "./dist/mcp.js"
+      }
     }
   },
   "scripts": {
@@ -42,6 +48,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@kithtown/core": "workspace:^"
+    "@kithtown/core": "workspace:^",
+    "@randsum/roller": "~5.1.0"
   }
 }

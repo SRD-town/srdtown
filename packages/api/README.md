@@ -13,6 +13,13 @@ const info = apiInfo({ site: 'https://lantern.example', name: 'Lantern', game, a
 if (url.pathname === INFO_PATH) return infoResponse(request, info)
 ```
 
-The site's hosted connector endpoint (`/mcp`) will live here too.
+- `@kithtown/api/mcp`: the site's hosted connector at `/mcp`, a stateless Model Context Protocol server (Streamable HTTP, one JSON answer per POST) that a Claude custom connector points at. `siteMcp({ name, version, site, licence, dataset, rules, page, game })` answers with tools `collections`, `search`, `lookup`, `rules` (only the collections the site names) and `roll` (`@randsum/roller`), plus `roll_game` when the site hands in its `@randsum/games` roll. It reads only the site's own dataset, so it says only what the site already publishes; `datasetFromApi({ fetch: env.ASSETS.fetch, index })` reads that from the dataset API files.
+
+```ts
+import { datasetFromApi, MCP_PATH, siteMcp } from '@kithtown/api/mcp'
+
+const mcp = siteMcp({ name: 'Lantern', version, site, licence, rules: ['rules'], dataset: datasetFromApi({ fetch: u => env.ASSETS.fetch(u), index: `${site}/api/v1/index.json` }) })
+if (url.pathname === MCP_PATH) return mcp(request)
+```
 
 MIT. Part of [Kith.town](https://dev.kith.town).
