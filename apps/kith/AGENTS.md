@@ -94,8 +94,9 @@ Domain tables arrive with the phase that uses them — don't add schema ahead of
 ## Build & validation
 
 Bun runs everything, from this directory (`bun install` runs at the repo root).
-The repo root's `bun run kith:check` is what CI runs: Kith's typecheck, the
-API contract check and its tests.
+The repo root's `bun run kith:check` checks Kith: its typecheck, the API
+contract check and its tests. CI runs it as the `kith` gate of the root's
+`bun run check`.
 
 ```bash
 bun install          # at the repo root
@@ -127,7 +128,7 @@ slicing, and `bun run stack -- status p1` is where the chain's state lives.
 - Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (jrvs-works/ci@v1)
 - Deploy: production. A green main commit deploys when anything since Kith's last deploy touches Kith (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
-- Before pushing: `bun run kith:check` at the repo root, main green, /code-review, then the
+- Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review
 - Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `design/` (design assets) and `drizzle/` (drizzle-kit writes it)
 - Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the kith-town-ci 1Password Environment); fix or revert before landing anything else

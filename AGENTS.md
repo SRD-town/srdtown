@@ -28,9 +28,13 @@ It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its sh
 
 ```bash
 bun install
-bun run check      # biome ci, build, typecheck (packages + scripts), tests
+bun run check        # every gate in gates.config.ts: build, biome ci, typecheck, tests, plugin, site, publish dry run, Kith
+bun run check --fast # biome and the plugin tests, no build
+bun run check build kith  # just those gates by id (--list names them, with their fixes)
 bun run changeset  # every change to a published package needs one
 ```
+
+A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a workflow.
 
 ## Conventions
 
@@ -42,7 +46,7 @@ bun run changeset  # every change to a published package needs one
 
 ## Before you push
 
-Run `bun run check` (and, after it, `bun run kith:check` when `apps/kith`, the kit packages or the lockfile changed: it uses the packages `check` built), then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
+Run `bun run check` (Kith included), then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
 
 ## Merging
 
