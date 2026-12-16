@@ -503,7 +503,7 @@ export function remindDm(
  * the table would otherwise be told to press a button that writes nothing, moves
  * nothing and opens no poll.
  */
-function nudge(rule: RuleKind): string {
+export function nudge(rule: RuleKind): string {
   return rule === 'unanimous'
     ? "You're down as **in**. Only an **Out** takes you off it."
     : "You haven't said whether you're coming."
@@ -540,7 +540,7 @@ export function remindInThread(
  */
 const GUILD_PLACEHOLDER = '@me'
 
-function inWords(hours: number): string {
+export function inWords(hours: number): string {
   if (hours >= 48) return `in ${Math.round(hours / 24)} days`
   if (hours >= 24) return 'tomorrow'
   if (hours === 1) return 'in an hour'

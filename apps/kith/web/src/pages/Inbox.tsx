@@ -9,6 +9,7 @@ import {
   useDoor,
   useGmCall,
   useInbox,
+  useIntent,
   useRecap,
   useSuggestionRead,
   type InboxItem
@@ -83,6 +84,7 @@ const KIND: Record<InboxItem['kind'], { label: string; tone: StatusTone }> = {
   'on-hold': { label: 'On hold', tone: 'danger' },
   door: { label: 'At the door', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
+  answer: { label: 'Today', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
   'stop-sign': { label: 'Stop sign', tone: 'danger' },
   suggestion: { label: 'Suggestion', tone: 'neutral' }
@@ -131,6 +133,8 @@ function InboxEntry({
       return <Door item={item} shell={shell} onDone={onDone} />
     case 'recap':
       return <Recap item={item} shell={shell} onDone={onDone} />
+    case 'answer':
+      return <Answer item={item} shell={shell} onDone={onDone} />
     case 'stop-sign':
       return shell(
         item.person
@@ -400,4 +404,47 @@ function deliveryLine(delivery: {
       : "The alert hasn't reached the game's channel"
   const email = delivery.emailed ? 'and the email went out.' : 'and no email has gone out.'
   return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
+}
+
+/**
+ * A table's session today, as its reminder says: under the veto rule you are
+ * already in and only Can't make it does anything; else, are you coming?
+ */
+function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
+  const intent = useIntent()
+  const say = (answer: 'in' | 'out') => {
+    onDone(null)
+    intent.mutate(
+      { sessionId: item.session.id, intent: answer },
+      {
+        onSuccess: () => onDone(answer === 'in' ? "You're in." : "Marked as can't make it."),
+        onError: error => onDone(refused(error))
+      }
+    )
+  }
+  return shell(
+    item.countedIn ? `${item.session.title} is today` : `Are you coming to ${item.session.title}?`,
+    <>
+      {stamp(item.session.startsAt)}.
+      {item.intent === 'in'
+        ? " You're in."
+        : item.countedIn
+          ? " You're down as in."
+          : item.intent === 'maybe'
+            ? ' You said maybe.'
+            : null}
+    </>,
+    <span slot="actions">
+      {item.countedIn ? null : (
+        <>
+          <Button variant="primary" disabled={intent.isPending} onClick={() => say('in')}>
+            I'm in
+          </Button>{' '}
+        </>
+      )}
+      <Button disabled={intent.isPending} onClick={() => say('out')}>
+        Can't make it
+      </Button>
+    </span>
+  )
 }

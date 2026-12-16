@@ -267,6 +267,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/agenda',
       '/me/data',
       '/me/dms',
+      '/me/email-reminders',
       '/me/inbox',
       '/me/people',
       '/me/tables',

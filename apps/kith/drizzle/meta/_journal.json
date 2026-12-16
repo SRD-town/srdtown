@@ -365,6 +365,13 @@
       "when": 1797446100326,
       "tag": "0051_feed_aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1797448818245,
+      "tag": "0052_email_reminders",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, useBotDms, useFeedback, useMe, useSetBotDms } from '../api.ts'
+import {
+  api,
+  useBotDms,
+  useEmailReminders,
+  useFeedback,
+  useMe,
+  useSetBotDms,
+  useSetEmailReminders
+} from '../api.ts'
 import { initials } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
@@ -65,7 +73,9 @@ export function Account() {
 
       <Feeds />
 
-      <BotDms />
+      {standIn ? null : <BotDms />}
+
+      <EmailReminders />
 
       <Tokens />
 
@@ -562,6 +572,46 @@ function AttachDiscord() {
           <p className="muted">Kept apart. Attach Discord again any time.</p>
         ) : null}
         {answer.error ? <p className="notice error">{answer.error.message}</p> : null}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Email reminders: a table's attendance reminders by email too, at the address
+ * you sign in with. Off unless you turn them on; your Inbox always has them.
+ */
+function EmailReminders() {
+  const choice = useEmailReminders()
+  const set = useSetEmailReminders()
+  if (!choice.data)
+    return choice.isError ? <p className="notice error">{choice.error.message}</p> : null
+  const { address } = choice.data
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Email reminders</h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={choice.data.emailReminders}
+            disabled={set.isPending || !address}
+            onChange={e => set.mutate(e.target.checked)}
+          />{' '}
+          Email me a table's reminders before each session
+          {address ? (
+            <>
+              {' '}
+              at <strong>{address}</strong>
+            </>
+          ) : null}
+        </label>
+        <p className="muted" style={{ fontSize: 13 }}>
+          {address
+            ? 'Your Inbox shows them too, with or without this.'
+            : 'Sign in with email or Google to get them by email. Your Inbox shows them either way.'}
+        </p>
+        {set.error ? <p className="notice error">{set.error.message}</p> : null}
       </div>
     </section>
   )

@@ -1260,6 +1260,96 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "answer"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "startsAt"
+                ]
+              },
+              "intent": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "in",
+                  "maybe",
+                  null
+                ],
+                "description": "Your answer so far."
+              },
+              "countedIn": {
+                "type": "boolean",
+                "description": "You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "session",
+              "intent",
+              "countedIn"
+            ],
+            "description": "A running table's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "survey"
                 ]
               },
@@ -2397,6 +2487,24 @@
           "table",
           "answers",
           "answeredAt"
+        ]
+      },
+      "EmailReminders": {
+        "type": "object",
+        "properties": {
+          "emailReminders": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "emailReminders",
+          "address"
         ]
       },
       "BotDms": {
@@ -7076,6 +7184,107 @@
           },
           "409": {
             "description": "It's closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/email-reminders": {
+      "get": {
+        "summary": "Whether Kith emails you attendance reminders, and where",
+        "responses": {
+          "200": {
+            "description": "Your choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailReminders"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Turn email reminders on or off",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "emailReminders": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "emailReminders"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailReminders"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No address to send them to",
             "content": {
               "application/json": {
                 "schema": {
