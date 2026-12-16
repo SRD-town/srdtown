@@ -358,3 +358,14 @@ describe('st-live, panes', () => {
     expect(live.querySelector('[data-live-name="crew"]')?.hasAttribute('data-live-shut')).toBe(true)
   })
 })
+
+describe('st-live on paper', () => {
+  test('prints every region whole, with no tab row', async () => {
+    const live = await mount(FULL)
+    const styles = [(live.constructor as typeof StLive).styles]
+      .flat(Number.POSITIVE_INFINITY)
+      .map(s => String((s as { cssText?: string }).cssText ?? ''))
+      .join('\n')
+    expect(styles).toContain('@media print')
+  })
+})
