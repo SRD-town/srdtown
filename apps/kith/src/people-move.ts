@@ -126,10 +126,18 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
   ]
   // The character goes as a set, from the seat that stays live, or from the
   // only one of the two that has one.
-  const takeTheirs = `((ghost = 1 AND ${fromSeat('ghost')} = 0)
-    OR (character_name IS NULL AND character_sheet_url IS NULL AND character_description IS NULL))`
+  const hasOne = (seat: (column: string) => string) =>
+    `(${seat('character_name')} IS NOT NULL OR ${seat('character_sheet_url')} IS NOT NULL OR ${seat('character_description')} IS NOT NULL)`
+  const takeTheirs = `(${hasOne(fromSeat)} AND ((ghost = 1 AND ${fromSeat('ghost')} = 0)
+    OR NOT ${hasOne(column => column)}))`
   const fromSession = (column: string) =>
     `(SELECT ${column} FROM attendance f WHERE f.session_id = attendance.session_id AND f.user_id = ?2)`
+  // The register as a pair (attended and its source): a GM's word over an
+  // assumed one, else the one that goes with the "in" that wins.
+  const takeRegister = `(${fromSession('attended')} IS NOT NULL AND (
+    attended IS NULL
+    OR (${fromSession('attended_source')} = 'gm' AND coalesce(attended_source, '') <> 'gm')
+    OR (${fromSession('intent')} = 'in' AND coalesce(intent, '') <> 'in' AND coalesce(attended_source, '') <> 'gm')))`
   return [
     env.DB.prepare(
       `UPDATE campaign_members SET
@@ -149,8 +157,8 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
       `UPDATE attendance SET
          intent = CASE WHEN ${fromSession('intent')} = 'in' THEN 'in'
                        ELSE coalesce(intent, ${fromSession('intent')}) END,
-         attended = coalesce(attended, ${fromSession('attended')}),
-         attended_source = coalesce(attended_source, ${fromSession('attended_source')}),
+         attended = CASE WHEN ${takeRegister} THEN ${fromSession('attended')} ELSE attended END,
+         attended_source = CASE WHEN ${takeRegister} THEN ${fromSession('attended_source')} ELSE attended_source END,
          note = coalesce(note, ${fromSession('note')}),
          tables_played = coalesce(tables_played, ${fromSession('tables_played')})
        WHERE user_id = ?1 AND session_id IN (SELECT session_id FROM attendance WHERE user_id = ?2)`

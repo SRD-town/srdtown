@@ -220,6 +220,35 @@ describe('attaching Discord to an account born by email', () => {
     expect(seats.results).toEqual([{ who: '1001', role: 'gm', ghost: 0, character: 'Wren' }])
   })
 
+  it('keeps the only character either had, merged', async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const circle = await circleOf(bea.cookie)
+    const made = await call(`/api/v1/circles/${circle}/campaigns`, {
+      method: 'POST',
+      cookie: bea.cookie,
+      body: { name: 'Embers' }
+    })
+    const table = ((await made.json()) as { id: string }).id
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, 'player')"
+      ).bind(table, bea.person),
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name) VALUES (?, '1001', 'player', 1, 'Old')"
+      ).bind(table)
+    ])
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    const seat = await env.DB.prepare(
+      'SELECT ghost, character_name AS character FROM campaign_members WHERE campaign_id = ?'
+    )
+      .bind(table)
+      .first()
+    expect(seat).toEqual({ ghost: 0, character: 'Old' })
+  })
+
   it('keeps the calendar links they had, merged, until they make new ones', async () => {
     await callback('', false)
     const bea = await signUp()
