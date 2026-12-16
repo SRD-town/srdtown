@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findHits, formatHit, readPages } from '../src/index'
-import { escapePipes, importWebSrd, webExtract, writeWebExtract } from '../src/web'
+import { parse } from 'node-html-parser'
+import { escapePipes, importWebSrd, unspanTables, webExtract, writeWebExtract } from '../src/web'
 
 const ORIGIN = 'https://srd.example.test'
 
@@ -162,6 +163,16 @@ describe('tables', () => {
     expect(odd?.markdown).not.toContain('var x')
     expect(odd?.text).not.toContain('var x')
     expect(odd?.markdown).toEndWith('|  | y |')
+  })
+
+  test('pads the spans of a table nested in a cell its own row rebuilds', () => {
+    const body = parse(
+      '<table><tr><td colspan="2"><table><tr><td rowspan="2">i</td><td>j</td></tr>' +
+        '<tr><td>k</td></tr></table></td></tr><tr><td>a</td><td>b</td></tr></table>'
+    )
+    unspanTables(body)
+    const inner = body.querySelectorAll('table')[1]
+    expect(inner?.querySelectorAll('tr').map(r => r.querySelectorAll('td').length)).toEqual([2, 2])
   })
 
   test('refuses two pages with one slug', async () => {

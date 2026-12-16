@@ -45,6 +45,23 @@ const pages = await importWebSrd({
 writeWebExtract('rules/extracted', 'SRD', pages)
 ```
 
+## A PDF SRD read for its layout (`@kithtown/rules/pdf`)
+
+`kithtown-rules extract` gives a PDF's plain text. A site whose importer needs the layout too (which words are bold, where a line sits, how big a heading is) reads the PDF with `readPdf` instead. Install the optional peer `mupdf` first: it is AGPL-3.0, the MuPDF engine PyMuPDF wraps, so its lines and boxes match a PyMuPDF script's.
+
+- `readPdf`: each page's lines, each with its box and its runs of one font, size, weight and slant. Ligatures are spelled out, and a word a ligature broke ("Diffi culty") is joined again unless the document uses the part before the gap as a word of its own; soft hyphens are dropped. `chars` swaps a font's private-use glyphs, `skip` leaves out lines such as a running footer, and `bold`/`italic` read a font's name when its own words do not say.
+- `joinLines`: one paragraph's lines to one run list, joined with a space or, after a hyphen or dash, none.
+- `runsMarkdown`: runs to Markdown with `**bold**` and `*italic*`, merging neighbours of one style, nesting a shared outer style and escaping the text's own `*` and `_`.
+
+```ts
+import { joinLines, readPdf, runsMarkdown } from '@kithtown/rules/pdf'
+
+const pages = readPdf(readFileSync('rules/srd/SRD.pdf'), {
+  skip: line => line.y0 > 745
+})
+const markdown = runsMarkdown(joinLines(pages[0] ?? []))
+```
+
 ## CLI
 
 Once the package is a dependency of the site:

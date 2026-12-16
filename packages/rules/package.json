@@ -34,6 +34,12 @@
         "default": "./dist/fidelity/index.js"
       }
     },
+    "./pdf": {
+      "import": {
+        "types": "./dist/pdf.d.ts",
+        "default": "./dist/pdf.js"
+      }
+    },
     "./web": {
       "import": {
         "types": "./dist/web.d.ts",
@@ -52,16 +58,21 @@
   },
   "devDependencies": {
     "@types/turndown": "5.0.6",
+    "mupdf": "1.28.6",
     "node-html-parser": "9.0.17",
     "turndown": "7.2.5",
     "turndown-plugin-gfm": "1.0.2"
   },
   "peerDependencies": {
+    "mupdf": "^1.28.0",
     "node-html-parser": "^9.0.0",
     "turndown": "^7.2.0",
     "turndown-plugin-gfm": "^1.0.2"
   },
   "peerDependenciesMeta": {
+    "mupdf": {
+      "optional": true
+    },
     "node-html-parser": {
       "optional": true
     },

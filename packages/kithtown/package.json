@@ -172,6 +172,12 @@
         "default": "./dist/rules/fidelity/index.js"
       }
     },
+    "./rules/pdf": {
+      "import": {
+        "types": "./dist/rules/pdf/index.d.ts",
+        "default": "./dist/rules/pdf/index.js"
+      }
+    },
     "./rules/web": {
       "import": {
         "types": "./dist/rules/web/index.d.ts",
@@ -1471,6 +1477,7 @@
     "@lit-labs/ssr": ">=3",
     "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.0 >=5",
+    "mupdf": "^1.28.0",
     "node-html-parser": "^9.0.0",
     "react": ">=18",
     "satori": ">=0.64",
@@ -1487,6 +1494,9 @@
       "optional": true
     },
     "astro": {
+      "optional": true
+    },
+    "mupdf": {
       "optional": true
     },
     "node-html-parser": {
