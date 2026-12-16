@@ -22,6 +22,11 @@ export interface Account extends SignIn {
   emailVerifiedAt?: number | null | undefined
   /** The Google account it signs in with, where the site has `GOOGLE_SIGN_IN_SQL`'s column and one is attached. */
   googleId?: string | null | undefined
+  /**
+   * The Discord account attached to an account born without one: it signs in
+   * with it, but stays `account:<id>` to the rooms. Where the site has `LINKED_DISCORD_SQL`.
+   */
+  linkedDiscordId?: string | null | undefined
   /** Whether it has a password, where the site has `PASSWORD_SIGN_IN_SQL`'s columns. */
   hasPassword?: boolean | undefined
 }
@@ -37,6 +42,8 @@ interface AccountRow {
   password_hash?: string | null
   /** Only where the site added `GOOGLE_SIGN_IN_SQL`'s column. */
   google_id?: string | null
+  /** Only where the site added `LINKED_DISCORD_SQL`'s column. */
+  linked_discord_id?: string | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -50,6 +57,7 @@ function accountOf(row: AccountRow): Account {
     ...(row.password_email ? { passwordEmail: row.password_email } : {}),
     ...(row.password_email ? { emailVerifiedAt: row.email_verified_at ?? null } : {}),
     ...(row.google_id ? { googleId: row.google_id } : {}),
+    ...(row.linked_discord_id ? { linkedDiscordId: row.linked_discord_id } : {}),
     ...(row.password_hash !== undefined ? { hasPassword: row.password_hash !== null } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
@@ -271,7 +279,7 @@ export async function forgetAccount(
 }
 
 /** The sign-in a provider brings, attached to an account: a column of `accounts`. */
-export type LinkColumn = 'discord_id' | 'google_id'
+export type LinkColumn = 'linked_discord_id' | 'google_id'
 
 /**
  * What attaching a sign-in to an account came to. `waiting`: an account was
@@ -280,14 +288,25 @@ export type LinkColumn = 'discord_id' | 'google_id'
  */
 export type Attached = 'attached' | 'already' | 'taken' | 'has-other' | 'waiting' | 'failed'
 
+/** The account a Discord id signs in to through `linked_discord_id`, or `null`. */
+export async function linkedAccountIdOf(
+  sql: Sql,
+  discordId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts} where linked_discord_id = ?`,
+    discordId
+  )
+  return row?.account_id ?? null
+}
+
 /**
  * Attaches a provider's id to the account, which must hold none of that kind:
  * `taken` when another account signs in with it, `has-other` when this one
- * already signs in with a different one. Never merges two accounts.
- *
- * `after`, when given, runs once the id is written (only by the request that
- * wrote it, so a second tab never runs it twice). Should it throw, the id is
- * taken off again and the answer is `failed`: nothing is left half done.
+ * already signs in with a different one. Never merges two accounts, and never
+ * changes who the account is to the rooms: Discord attached to an account born
+ * without it goes in `linked_discord_id`, not `discord_id`.
  */
 export async function attachSignIn(
   sql: Sql,
@@ -296,43 +315,34 @@ export async function attachSignIn(
   id: string,
   now: number,
   tables: SignInTables = SIGN_IN_TABLES,
-  options: {
-    waitingUnder?: string | undefined
-    after?: (() => Promise<void>) | undefined
-    /** Told of a failure of `after`, or of putting the id back after one. */
-    report?: ((error: unknown, step: string) => void) | undefined
-  } = {}
+  waitingUnder?: string
 ): Promise<Attached> {
   const { accounts } = signInTables(tables)
+  // A Discord id signs in through either column, so both are searched.
+  const where =
+    column === 'linked_discord_id' ? 'discord_id = ? or linked_discord_id = ?' : 'google_id = ?'
   const ownerOf = async (): Promise<string | null> =>
     (
       await sql.first<{ account_id: string }>(
-        `select account_id from ${accounts} where ${column} = ?`,
-        id
+        `select account_id from ${accounts} where ${where}`,
+        ...(column === 'linked_discord_id' ? [id, id] : [id])
       )
     )?.account_id ?? null
   const owner = await ownerOf()
   if (owner !== null) return owner === accountId ? 'already' : 'taken'
-  if (options.waitingUnder !== undefined) {
+  if (waitingUnder !== undefined) {
     const ahead = await sql.first<{ account_id: string }>(
       `select account_id from ${accounts} where discord_id = ?`,
-      waitingFor(options.waitingUnder)
+      waitingFor(waitingUnder)
     )
     if (ahead !== null && ahead.account_id !== accountId) return 'waiting'
   }
-  const previous =
-    (
-      await sql.first<Record<LinkColumn, string | null>>(
-        `select ${column} from ${accounts} where account_id = ?`,
-        accountId
-      )
-    )?.[column] ?? null
   let written: { account_id: string } | null
   try {
     // Only while the column is still empty: a second tab cannot replace the first's.
     written = await sql.first<{ account_id: string }>(
       `update ${accounts} set ${column} = ?, updated_at = ?
-       where account_id = ? and (${column} is null or ${column} like 'pending:%')
+       where account_id = ? and ${column} is null
        returning account_id`,
       id,
       now,
@@ -343,30 +353,9 @@ export async function attachSignIn(
     if (!/unique/i.test(String(error))) throw error
     written = null
   }
-  if (written === null) {
-    const won = await ownerOf()
-    return won === null ? 'has-other' : won === accountId ? 'already' : 'taken'
-  }
-  if (options.after) {
-    try {
-      await options.after()
-    } catch (error) {
-      options.report?.(error, 'person-change')
-      try {
-        // Back as it was, a `pending:` stand-in included.
-        await sql.run(
-          `update ${accounts} set ${column} = ? where account_id = ? and ${column} = ?`,
-          previous,
-          accountId,
-          id
-        )
-      } catch (stuck) {
-        options.report?.(stuck, 'person-change-stuck')
-      }
-      return 'failed'
-    }
-  }
-  return 'attached'
+  if (written !== null) return 'attached'
+  const won = await ownerOf()
+  return won === null ? 'has-other' : won === accountId ? 'already' : 'taken'
 }
 
 /** The id of the account a Google account signs in to, or `null` for its first. */

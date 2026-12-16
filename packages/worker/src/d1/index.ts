@@ -1,6 +1,8 @@
 export {
   GOOGLE_SIGN_IN_SQL,
   googleSignInSql,
+  LINKED_DISCORD_SQL,
+  linkedDiscordSql,
   PASSWORD_SIGN_IN_SQL,
   passwordSignInSql,
   SIGN_IN_SQL,

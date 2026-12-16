@@ -96,3 +96,21 @@ create unique index if not exists ${accounts}_by_google_id on ${accounts}(google
 
 /** {@link googleSignInSql} for the `accounts` table `SIGN_IN_SQL` makes. */
 export const GOOGLE_SIGN_IN_SQL: string = googleSignInSql()
+
+/**
+ * The column a Discord account attached to an account born without one (by
+ * email or Google) signs in through, so the account stays `account:<id>` to
+ * the rooms. Needed with `AuthConfig.password` or `AuthConfig.google`; run it
+ * once, in its own migration. {@link linkedDiscordSql} names another table.
+ */
+export function linkedDiscordSql(accounts = 'accounts'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Discord attached to an account born by email or Google.
+alter table ${accounts} add column linked_discord_id text;
+create unique index if not exists ${accounts}_by_linked_discord_id on ${accounts}(linked_discord_id);
+`
+}
+
+/** {@link linkedDiscordSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const LINKED_DISCORD_SQL: string = linkedDiscordSql()

@@ -70,6 +70,7 @@ import {
   accountIdOf,
   attachSignIn,
   googleAccountIdOf,
+  linkedAccountIdOf,
   saveGoogleAccount,
   closeSession,
   forgetAccount,
@@ -134,11 +135,10 @@ const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com']
 
 /** Whether an ID token's `aud` (a string or a list) names this client. */
 const audienceIs = (aud: unknown, azp: unknown, clientId: string): boolean =>
-  aud === clientId ||
-  (Array.isArray(aud) &&
-    aud.includes(clientId) &&
-    // Several audiences: OpenID Connect has the authorized party be this client.
-    (aud.length === 1 || azp === clientId))
+  // Where an authorized party is named, it is this client (OpenID Connect §3.1.3.7).
+  (azp === undefined || azp === clientId) &&
+  (aud === clientId ||
+    (Array.isArray(aud) && aud.includes(clientId) && (aud.length === 1 || azp === clientId)))
 
 /** The Google routes, which answer only where `AuthConfig.google` is set. */
 const GOOGLE_ROUTES = [
@@ -176,6 +176,12 @@ export interface Identity {
    * route that trusts the address (mails it, shows it) checks this first.
    */
   emailVerified?: boolean | undefined
+  /**
+   * The account's real Discord id, wherever it signs in with one: born with it
+   * (then the same as `discordId`) or attached later, which leaves `discordId`
+   * as `account:<id>`. `null` with none. What goes to Discord, bots and Kith.
+   */
+  discord?: string | null | undefined
 }
 
 /**
@@ -299,14 +305,6 @@ export interface AuthConfig {
    * client. Unset, the routes are not answered.
    */
   google?: { clientId: string; clientSecret: string } | undefined
-  /**
-   * Called when attaching Discord changes who an account is to the rooms
-   * (`account:<id>` becomes its Discord id), once the id is written, so the
-   * site moves what it keyed on the old one. Make it one D1 batch (all or
-   * nothing) and safe to run again. A throw is reported and the id comes off
-   * again. A site with Google or password sign-in needs it to attach Discord.
-   */
-  onPersonChange?: ((accountId: string, from: string, to: string) => Promise<void>) | undefined
   now?: (() => number) | undefined
 }
 
@@ -456,8 +454,15 @@ export function createAuth(config: AuthConfig): Auth {
     name: a.name,
     avatarUrl: a.avatarUrl,
     admin: a.discordId !== null && admins.has(a.discordId),
-    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {})
+    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {}),
+    discord: realDiscord(a)
   })
+
+  /** The real Discord id the account signs in with, born with it or attached; `null` with none. */
+  function realDiscord(a: Account): string | null {
+    if (a.discordId !== null && !a.discordId.startsWith('pending:')) return a.discordId
+    return a.linkedDiscordId ?? null
+  }
 
   const callbackOrigin = (url: URL): string =>
     config.callbackOrigin?.replace(/\/$/, '') || url.origin
@@ -592,27 +597,20 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, sessionCookie)
     const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
     if (found === null) return 'signed-out'
-    const { accountId } = found.account
-    const before = await personOf(found.account)
-    // Attaching Discord changes who the account is to the rooms. The site moves
-    // what it keyed on the old name; a site that cannot is not allowed to attach.
-    const changes =
-      column === 'discord_id' &&
-      (found.account.discordId === null || found.account.discordId.startsWith('pending:')) &&
-      before !== id
-    const hook = config.onPersonChange
-    if (changes && hook === undefined) {
-      reportError(new Error('Attaching Discord needs AuthConfig.onPersonChange'), {
-        step: 'person-change'
-      })
-      return 'failed'
-    }
+    const { accountId, discordId } = found.account
+    // An account born with Discord has one already; a pending stand-in is not one.
+    if (column === 'linked_discord_id' && discordId !== null && !discordId.startsWith('pending:'))
+      return discordId === id ? 'already' : 'has-other'
     try {
-      return await attachSignIn(config.sql, column, accountId, id, now(), tables, {
-        waitingUnder: column === 'discord_id' && config.claimWaiting ? username : undefined,
-        after: changes ? () => hook?.(accountId, before, id) ?? Promise.resolve() : undefined,
-        report: (error, step) => reportError(error, { step })
-      })
+      return await attachSignIn(
+        config.sql,
+        column,
+        accountId,
+        id,
+        now(),
+        tables,
+        column === 'linked_discord_id' && config.claimWaiting ? username : undefined
+      )
     } catch (err) {
       reportError(err, { step: 'attach-sign-in' })
       return 'failed'
@@ -630,6 +628,11 @@ export function createAuth(config: AuthConfig): Auth {
     keepEmail: boolean
   ): Promise<string> {
     const at = now()
+    // Discord attached to an account born by email or Google signs in there, as it is.
+    if (config.password || config.google) {
+      const linked = await linkedAccountIdOf(config.sql, user.id, tables)
+      if (linked !== null) return openFresh(request, linked, at)
+    }
     const username = config.claimWaiting ? user.username : undefined
     const known = await accountIdOf(config.sql, user.id, username, tables)
     const save = (accountId: string) =>
@@ -692,7 +695,7 @@ export function createAuth(config: AuthConfig): Auth {
       if (saved.link)
         return redirect(to, [
           clear,
-          linked(url, await attachTo(request, 'discord_id', user.id, user.username))
+          linked(url, await attachTo(request, 'linked_discord_id', user.id, user.username))
         ])
       const token = await signInAs(
         request,
@@ -731,8 +734,7 @@ export function createAuth(config: AuthConfig): Auth {
           }
         : {}),
       methods: {
-        discord:
-          found.account.discordId !== null && !found.account.discordId.startsWith('pending:'),
+        discord: realDiscord(found.account) !== null,
         ...(config.google ? { google: Boolean(found.account.googleId) } : {}),
         ...(config.password ? { password: found.account.hasPassword === true } : {})
       }

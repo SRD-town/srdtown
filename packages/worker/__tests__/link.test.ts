@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, SessionAnswer } from '../src/auth'
 import { AUTH_PATHS, createAuth } from '../src/auth'
-import { GOOGLE_SIGN_IN_SQL, PASSWORD_SIGN_IN_SQL, SIGN_IN_SQL } from '../src/d1'
+import {
+  GOOGLE_SIGN_IN_SQL,
+  LINKED_DISCORD_SQL,
+  PASSWORD_SIGN_IN_SQL,
+  SIGN_IN_SQL
+} from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
 
 const ORIGIN = 'https://site.example'
@@ -51,7 +56,9 @@ afterEach(() => {
 
 function config(overrides: Partial<AuthConfig> = {}): AuthConfig {
   return {
-    sql: testDatabase({ sql: [SIGN_IN_SQL, PASSWORD_SIGN_IN_SQL, GOOGLE_SIGN_IN_SQL] }),
+    sql: testDatabase({
+      sql: [SIGN_IN_SQL, PASSWORD_SIGN_IN_SQL, GOOGLE_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+    }),
     discord: { clientId: 'client', clientSecret: 'secret' },
     google: { clientId: 'g-client', clientSecret: 'g-secret' },
     password: { site: 'Test Town' },
@@ -174,13 +181,8 @@ describe('Google sign-in', () => {
 })
 
 describe('attaching a sign-in to the account', () => {
-  test('Discord attaches to an email account, which becomes its Discord id to the rooms', async () => {
-    const moved: string[][] = []
-    const c = config({
-      onPersonChange: async (id, from, to) => {
-        moved.push([id, from, to])
-      }
-    })
+  test('Discord attaches to an email account, which stays who it was to the rooms', async () => {
+    const c = config()
     const session = await emailAccount(c)
     const before = await who(c, session)
     const res = await discord(c, '?link=1&to=/account/', session)
@@ -189,26 +191,19 @@ describe('attaching a sign-in to the account', () => {
     expect(cookie(res, 'tt_session')).toBe('')
     const after = await who(c, session)
     expect(after?.account).toBe(before?.account ?? 'none')
-    expect(after?.person).toBe('80351110224678912')
+    expect(after?.person).toBe(`account:${before?.account}`)
     expect(after?.methods).toEqual({ discord: true, google: false, password: true })
-    expect(moved).toEqual([
-      [before?.account ?? '', `account:${before?.account}`, '80351110224678912']
-    ])
-    // Signing in with that Discord now reaches the same account.
+    const identity = await createAuth(c).identityOf(get('/', session))
+    expect(identity?.discord).toBe('80351110224678912')
+    expect(identity?.discordId).toBe(`account:${before?.account}`)
+    // Signing in with that Discord now reaches the same account, still itself.
     const viaDiscord = await who(c, cookie(await discord(c), 'tt_session'))
     expect(viaDiscord?.account).toBe(before?.account ?? 'none')
-  })
-
-  test('refuses to attach Discord where the site cannot move what it keyed on the old name', async () => {
-    const c = config()
-    const session = await emailAccount(c)
-    const res = await discord(c, '?link=1', session)
-    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
-    expect((await who(c, session))?.methods?.discord).toBe(false)
+    expect(viaDiscord?.name).toBe('Wren')
   })
 
   test('refuses a Discord another account signs in with, joining nothing', async () => {
-    const c = config({ onPersonChange: async () => undefined })
+    const c = config()
     const other = await who(c, cookie(await discord(c), 'tt_session'))
     const session = await emailAccount(c)
     const res = await discord(c, '?link=1', session)
@@ -217,6 +212,23 @@ describe('attaching a sign-in to the account', () => {
     expect((await who(c, cookie(await discord(c), 'tt_session')))?.account).toBe(
       other?.account ?? 'none'
     )
+  })
+
+  test('refuses a Discord attached to another email account', async () => {
+    const c = config()
+    await discord(c, '?link=1', await emailAccount(c))
+    const second = cookie(
+      await answer(
+        new Request(`${ORIGIN}${AUTH_PATHS.signUp}`, {
+          method: 'POST',
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          body: JSON.stringify({ email: 'two@example.com', password: 'correct horse' })
+        }),
+        c
+      ),
+      'tt_session'
+    )
+    expect(cookie(await discord(c, '?link=1', second), 'tt_linked')).toBe('tt_linked=taken')
   })
 
   test('refuses a second Discord on an account that has one', async () => {
@@ -236,18 +248,6 @@ describe('attaching a sign-in to the account', () => {
     expect(viaGoogle?.person).toBe('80351110224678912')
   })
 
-  test('attaches nothing when the site cannot move what it keyed on the old name', async () => {
-    const c = config({
-      onPersonChange: async () => {
-        throw new Error('D1 down')
-      }
-    })
-    const session = await emailAccount(c)
-    const res = await discord(c, '?link=1', session)
-    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
-    expect((await who(c, session))?.methods?.discord).toBe(false)
-  })
-
   test('a cancelled attach says so, and leaves the player signed in', async () => {
     const c = config()
     const session = await emailAccount(c)
@@ -259,31 +259,13 @@ describe('attaching a sign-in to the account', () => {
   })
 
   test('on a claimWaiting site, Discord made ahead for the player is taken over by signing in, not attached', async () => {
-    const c = config({ claimWaiting: true, onPersonChange: async () => undefined })
+    const c = config({ claimWaiting: true })
     await c.sql.run(
       "insert into accounts (account_id, discord_id, created_at, updated_at) values ('ahead', 'pending:wren', 0, 0)"
     )
     const session = await emailAccount(c)
     const res = await discord(c, '?link=1', session)
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=waiting')
-  })
-
-  test('a failed move puts a pending stand-in back as it was', async () => {
-    const c = config({
-      onPersonChange: async () => {
-        throw new Error('D1 down')
-      }
-    })
-    const session = await emailAccount(c)
-    await c.sql.run(
-      "update accounts set discord_id = 'pending:wren' where password_email is not null"
-    )
-    const res = await discord(c, '?link=1', session)
-    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
-    expect(
-      (await c.sql.first<{ discord_id: string }>('select discord_id from accounts'))?.discord_id
-    ).toBe('pending:wren')
-    expect(console.error).toHaveBeenCalled()
   })
 
   test('signed out, it attaches nothing and says so', async () => {
