@@ -189,6 +189,9 @@ describe('serviceWorkerSource', () => {
     expect(() =>
       serviceWorkerSource({ site: 'x', config: { ...config, prefix: 'l-h' }, strategyFor })
     ).toThrow('letters and digits')
+    expect(() =>
+      serviceWorkerSource({ site: 'x', config: { ...config, appShell: '/app/' }, strategyFor })
+    ).toThrow('one of config.shell')
     for (const assets of ['/', 'assets/', '/assets'])
       expect(() =>
         serviceWorkerSource({ site: 'x', config: { ...config, assets }, strategyFor })
@@ -307,6 +310,29 @@ describe('the worker', () => {
     await lifecycle('install')
     net.state.hang.add('/build/c/9/')
     expect(await (await request('/build/c/9/'))?.text()).toContain('builder')
+  })
+
+  test('appShell: every app is booted by one page, from the network or this build’s copy', async () => {
+    const { net, stores, lifecycle, request, warm } = boot(site(), {
+      apps: ['/build', '/campaigns'],
+      appShell: '/build/'
+    })
+    await lifecycle('install')
+    // From the network, with no time limit and nothing kept from it.
+    net.state.hang.add('/campaigns/7/')
+    const slow = request('/campaigns/7/')
+    await new Promise(resolve => setTimeout(resolve, 120))
+    expect(net.state.hits).toContain('/campaigns/7/')
+    expect(await Promise.race([slow, Promise.resolve('waiting')])).toBe('waiting')
+    net.state.hang.delete('/campaigns/7/')
+    expect((await request('/campaigns/7/'))?.status).toBe(404)
+    await warm({ type: 'warm', page: '/build/c/1/', urls: [] })
+    expect(stores.get('lh-pages-v1')?.size ?? 0).toBe(0)
+    // Offline: the one shell, for any app's address.
+    net.state.offline = true
+    expect(await (await request('/campaigns/7/'))?.text()).toContain('builder')
+    expect(await (await request('/build/c/1/'))?.text()).toContain('builder')
+    expect(await (await request('/never-seen/'))?.text()).toContain('offline')
   })
 
   test('an app root claims only its own addresses', async () => {
