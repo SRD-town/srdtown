@@ -150,7 +150,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const emptyCircles = await env.DB.prepare(
     `DELETE FROM circles
      WHERE owner_user_id = ?1 AND guild_id IS NULL
-       AND name = 'My tables' AND slug LIKE 'tables%'
+       AND name = 'My tables' AND slug LIKE 'tables-%'
        AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM circle_organisers WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)

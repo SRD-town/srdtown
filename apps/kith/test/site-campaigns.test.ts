@@ -82,7 +82,11 @@ describe('a campaign made on a site', () => {
       .from(schema.circles)
       .where(eq(schema.circles.id, table?.circleId ?? ''))
       .get()
-    expect(circle).toMatchObject({ name: 'My tables', slug: `tables_${GM}`, ownerUserId: GM })
+    expect(circle).toMatchObject({
+      name: 'My tables',
+      slug: expect.stringMatching(/^tables-[a-z0-9]{6}$/),
+      ownerUserId: GM
+    })
     const row = await db(env).select().from(schema.siteBackports).get()
     expect(row).toMatchObject({
       site: 'salvageunion',

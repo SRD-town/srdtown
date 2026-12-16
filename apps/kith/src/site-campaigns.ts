@@ -99,9 +99,10 @@ async function standsFor(
  * The circle a GM's site tables go in: their own "My tables" (the back-port
  * made one for most site GMs), made the first time. Never a server's circle
  * or a test one, so nobody else, organisers included, sees a table its GM
- * has not yet signed in for. The slug made here has an underscore, which no
- * circle named on Kith can have (`slugify`), so two asks at once find the
- * same one and nobody can take it first.
+ * has not yet signed in for. Its slug is the id's mark, like the back-port's,
+ * never anything of the GM's: circle pages are public, so a slug must not
+ * say who made a campaign on a site. Two asks at once may each make one; the
+ * oldest stays and the other, still empty, goes.
  */
 async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
   const d = db(env)
@@ -109,43 +110,44 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
     eq(schema.circles.ownerUserId, gm),
     eq(schema.circles.name, MY_TABLES),
     isNull(schema.circles.guildId),
-    eq(schema.circles.staging, 0)
+    eq(schema.circles.staging, 0),
+    like(schema.circles.slug, 'tables-%')
   )
-  const owned = await d
-    .select({ id: schema.circles.id })
-    .from(schema.circles)
-    .where(and(mine, like(schema.circles.slug, 'tables%')))
-    .orderBy(asc(schema.circles.createdAt))
-    .get()
-  if (owned) return owned.id
-  // `tables_<gm>` taken but no longer theirs to fill (a server joined it, or it became a test
-  // circle): a new one under a marked slug.
-  for (const slug of [`tables_${gm}`, `tables_${gm}_${mintId().slice(0, 6)}`]) {
-    const made = await d
-      .insert(schema.circles)
-      .values({ id: mintId(), name: MY_TABLES, slug, ownerUserId: gm })
-      .onConflictDoNothing()
-      .returning({ id: schema.circles.id })
-    const circle = made[0]
-    if (circle) {
-      await d.insert(schema.auditLog).values({
-        id: crypto.randomUUID(),
-        actorUserId: null,
-        action: 'circle.create',
-        targetType: 'circle',
-        targetId: circle.id,
-        detail: { name: MY_TABLES, site }
-      })
-      return circle.id
-    }
-    const other = await d
+  const first = () =>
+    d
       .select({ id: schema.circles.id })
       .from(schema.circles)
-      .where(and(mine, eq(schema.circles.slug, slug)))
+      .where(mine)
+      .orderBy(asc(schema.circles.createdAt), asc(schema.circles.id))
       .get()
-    if (other) return other.id
+  const owned = await first()
+  if (owned) return owned.id
+
+  const id = mintId()
+  // A circle somebody named "Tables …" may hold the short slug: the whole id then.
+  for (const slug of [`tables-${id.slice(0, 6)}`, `tables-${id}`]) {
+    const made = await d
+      .insert(schema.circles)
+      .values({ id, name: MY_TABLES, slug, ownerUserId: gm })
+      .onConflictDoNothing()
+      .returning({ id: schema.circles.id })
+    if (made[0]) break
   }
-  throw new Error(`No "${MY_TABLES}" circle for ${gm}.`)
+  const kept = await first()
+  if (!kept) throw new Error(`No "${MY_TABLES}" circle for ${gm}.`)
+  if (kept.id !== id) {
+    await d.delete(schema.circles).where(eq(schema.circles.id, id))
+    return kept.id
+  }
+  await d.insert(schema.auditLog).values({
+    id: crypto.randomUUID(),
+    actorUserId: null,
+    action: 'circle.create',
+    targetType: 'circle',
+    targetId: id,
+    detail: { name: MY_TABLES, site }
+  })
+  return id
 }
 
 /**
