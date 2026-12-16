@@ -109,6 +109,8 @@ beforeEach(async () => {
     return Response.json({})
   }) as typeof fetch
   for (const table of [
+    'attendance',
+    'sessions',
     'feed_aliases',
     'campaign_members',
     'campaigns',
@@ -247,6 +249,62 @@ describe('attaching Discord to an account born by email', () => {
       .bind(table)
       .first()
     expect(seat).toEqual({ ghost: 0, character: 'Old' })
+  })
+
+  it("merges a night's answers: an in stands, a GM's word stands, an out fails downwards", async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const circle = await circleOf(bea.cookie)
+    const made = await call(`/api/v1/circles/${circle}/campaigns`, {
+      method: 'POST',
+      cookie: bea.cookie,
+      body: { name: 'Embers' }
+    })
+    const table = ((await made.json()) as { id: string }).id
+    const night = (id: string) =>
+      env.DB.prepare(
+        "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES (?, 'campaign_session', ?, 1, 2)"
+      ).bind(id, table)
+    const row = (
+      session: string,
+      who: string,
+      intent: string | null,
+      attended: number | null,
+      source: string | null
+    ) =>
+      env.DB.prepare(
+        'INSERT INTO attendance (session_id, user_id, intent, attended, attended_source) VALUES (?, ?, ?, ?, ?)'
+      ).bind(session, who, intent, attended, source)
+    await env.DB.batch([
+      night('s-in'),
+      night('s-gm'),
+      night('s-out'),
+      // Said in on the email account; silent and assumed absent as Discord.
+      row('s-in', bea.person, 'in', 1, 'auto'),
+      row('s-in', '1001', null, 0, 'auto'),
+      // The GM marked the email account present.
+      row('s-gm', bea.person, null, 1, 'gm'),
+      row('s-gm', '1001', 'maybe', 0, 'auto'),
+      // Out as Discord; assumed present by the email account's roster seat.
+      row('s-out', bea.person, null, 1, 'auto'),
+      row('s-out', '1001', 'out', 0, 'auto'),
+      // In on one, out on the other: the in stands, and so does its register.
+      night('s-both'),
+      row('s-both', bea.person, 'in', 1, 'auto'),
+      row('s-both', '1001', 'out', 0, 'auto')
+    ])
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    const rows = await env.DB.prepare(
+      'SELECT session_id AS night, user_id AS who, intent, attended, attended_source AS source FROM attendance ORDER BY session_id'
+    ).all()
+    expect(rows.results).toEqual([
+      { night: 's-both', who: '1001', intent: 'in', attended: 1, source: 'auto' },
+      { night: 's-gm', who: '1001', intent: 'maybe', attended: 1, source: 'gm' },
+      { night: 's-in', who: '1001', intent: 'in', attended: 1, source: 'auto' },
+      { night: 's-out', who: '1001', intent: 'out', attended: 0, source: 'auto' }
+    ])
   })
 
   it('keeps the calendar links they had, merged, until they make new ones', async () => {

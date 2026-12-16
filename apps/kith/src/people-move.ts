@@ -132,12 +132,28 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
     OR NOT ${hasOne(column => column)}))`
   const fromSession = (column: string) =>
     `(SELECT ${column} FROM attendance f WHERE f.session_id = attendance.session_id AND f.user_id = ?2)`
-  // The register as a pair (attended and its source): a GM's word over an
-  // assumed one, else the one that goes with the "in" that wins.
-  const takeRegister = `(${fromSession('attended')} IS NOT NULL AND (
-    attended IS NULL
-    OR (${fromSession('attended_source')} = 'gm' AND coalesce(attended_source, '') <> 'gm')
-    OR (${fromSession('intent')} = 'in' AND coalesce(intent, '') <> 'in' AND coalesce(attended_source, '') <> 'gm')))`
+  // An "in" from either stands; else an answer only one of them gave.
+  const mergedIntent = `(CASE WHEN ${fromSession('intent')} = 'in' THEN 'in'
+    ELSE coalesce(intent, ${fromSession('intent')}) END)`
+  // The register: a GM's word stands over an assumed one; two of a kind
+  // count present if either does (never a no-show that wasn't), except an
+  // assumed pair where either of them said "out" and the merged answer is not
+  // "in", which fails downwards, as assumptions do.
+  const theirs = fromSession('attended')
+  const either = (pick: 'max' | 'min') =>
+    `coalesce(${pick}(attended, ${theirs}), attended, ${theirs})`
+  const gm = (source: string) => `coalesce(${source}, '') = 'gm'`
+  const theirSource = fromSession('attended_source')
+  const register = {
+    attended: `CASE WHEN ${gm('attended_source')} AND ${gm(theirSource)} THEN ${either('max')}
+      WHEN ${gm('attended_source')} THEN attended
+      WHEN ${gm(theirSource)} THEN ${theirs}
+      WHEN ${mergedIntent} <> 'in' AND (intent = 'out' OR ${fromSession('intent')} = 'out')
+        THEN ${either('min')}
+      ELSE ${either('max')} END`,
+    source: `CASE WHEN ${gm('attended_source')} OR ${gm(theirSource)} THEN 'gm'
+      ELSE coalesce(attended_source, ${theirSource}) END`
+  }
   return [
     env.DB.prepare(
       `UPDATE campaign_members SET
@@ -151,14 +167,12 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
        AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'in'
          AND f.target_type = signups.target_type AND f.target_id = signups.target_id)`
     ).bind(to, from),
-    // An "in" from either stands; else an answer only one of them gave, and
-    // whatever was recorded on the other's row.
+    // The merged answer, and whatever was recorded on the other's row.
     env.DB.prepare(
       `UPDATE attendance SET
-         intent = CASE WHEN ${fromSession('intent')} = 'in' THEN 'in'
-                       ELSE coalesce(intent, ${fromSession('intent')}) END,
-         attended = CASE WHEN ${takeRegister} THEN ${fromSession('attended')} ELSE attended END,
-         attended_source = CASE WHEN ${takeRegister} THEN ${fromSession('attended_source')} ELSE attended_source END,
+         intent = ${mergedIntent},
+         attended = ${register.attended},
+         attended_source = ${register.source},
          note = coalesce(note, ${fromSession('note')}),
          tables_played = coalesce(tables_played, ${fromSession('tables_played')})
        WHERE user_id = ?1 AND session_id IN (SELECT session_id FROM attendance WHERE user_id = ?2)`
