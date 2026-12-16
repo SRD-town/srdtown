@@ -1,0 +1,144 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Git } from './git'
+import { gitIn } from './git'
+import type { BuiltinIo } from './io'
+import { printers } from './io'
+
+/** How the `migrations` check reads a repo. */
+export interface MigrationsOptions {
+  /** The D1 migrations folder, relative to the root (`apps/web/migrations`). */
+  readonly dir: string
+  /** The branch production deploys, as `origin/<branch>`. Default `main`. */
+  readonly branch?: string
+}
+
+const NAME = /^(\d{4})_[a-z0-9_]+\.sql$/
+
+/** A statement that removes or renames what a released Worker may still read. */
+const DESTRUCTIVE: readonly RegExp[] = [
+  /\bdrop\s+(table|view)\b/i,
+  /\balter\s+table\s+\S+\s+drop\b/i,
+  /\brename\b/i
+]
+
+/** The line that records why a destructive migration is safe to ship now. */
+const CONTRACT = /^--\s*contract:\s*\S/m
+
+/** Git's blob id for `text`, as `git hash-object` computes it. */
+export function blobId(text: string): string {
+  const body = Buffer.from(text, 'utf8')
+  return createHash('sha1').update(`blob ${body.byteLength}\0`).update(body).digest('hex')
+}
+
+const withoutComments = (sql: string): string => sql.replace(/--[^\n]*/g, '')
+
+/**
+ * Every problem with `head` (name to text) against `base` (name to blob id on the production
+ * branch), one line each: a merged migration changed or deleted, a new one misnamed, reusing a
+ * number or numbered at or below the base's highest, or dropping or renaming without a
+ * `-- contract:` line.
+ */
+export function migrationProblems(
+  base: ReadonlyMap<string, string>,
+  head: ReadonlyMap<string, string>,
+  branch = 'main'
+): string[] {
+  const problems: string[] = []
+  for (const [name, blob] of base) {
+    const text = head.get(name)
+    if (text === undefined) problems.push(`${name} is on ${branch} and was deleted`)
+    else if (blobId(text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
+  }
+  const highest = Math.max(0, ...[...base.keys()].map(n => Number(n.match(NAME)?.[1] ?? 0)))
+  const numbers = new Map<string, string>()
+  for (const [name, text] of head) {
+    const number = name.match(NAME)?.[1]
+    if (number === undefined) {
+      problems.push(`${name} is not named NNNN_snake_case.sql`)
+      continue
+    }
+    const taken = numbers.get(number)
+    if (taken) problems.push(`${name} reuses ${taken}'s number ${number}`)
+    numbers.set(number, name)
+    if (base.has(name)) continue
+    if (Number(number) <= highest) {
+      problems.push(`${name} is new but numbered at or below ${branch}'s highest (${highest})`)
+    }
+    if (DESTRUCTIVE.some(re => re.test(withoutComments(text))) && !CONTRACT.test(text)) {
+      problems.push(
+        `${name} drops or renames a table, view or column with no \`-- contract:\` line ` +
+          'saying no deployed Worker still reads it'
+      )
+    }
+  }
+  return problems
+}
+
+/**
+ * Name to blob id of each migration on `origin/<branch>`, or null when that ref can't be read.
+ * A missing ref (a shallow CI checkout) is fetched one commit deep first.
+ */
+export function baseMigrations(git: Git, dir: string, branch = 'main'): Map<string, string> | null {
+  const ref = `origin/${branch}`
+  if (!git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok) {
+    git(['fetch', '--no-tags', '--quiet', '--depth=1', 'origin', `+${branch}:refs/remotes/${ref}`])
+  }
+  const tree = git(['ls-tree', ref, '--', `${dir.replace(/\/$/, '')}/`])
+  if (!tree.ok) return null
+  const base = new Map<string, string>()
+  for (const line of tree.out.split('\n').filter(Boolean)) {
+    const match = line.match(/^\d+ blob ([0-9a-f]+)\t(?:.*\/)?([^/]+)$/)
+    if (match?.[1] && match[2]) base.set(match[2], match[1])
+  }
+  return base
+}
+
+/**
+ * The `migrations` check: D1 migrations only ever append, and append only what the live Worker
+ * survives. Wrangler records each migration it ran by name and never runs it again, while every
+ * test database is built from the files' current text, so an edit to a merged migration passes
+ * every suite and leaves production on the old schema. Without the base ref it fails in CI and
+ * skips with a notice locally. Returns the exit code.
+ */
+export function runMigrations(
+  root: string,
+  options: MigrationsOptions,
+  io: BuiltinIo = {},
+  git: Git = gitIn(root)
+): number {
+  const { log, error } = printers(io)
+  const ci = io.ci ?? Boolean(process.env.CI)
+  const branch = options.branch ?? 'main'
+  const full = join(root, options.dir)
+  const head = new Map(
+    (existsSync(full) ? readdirSync(full) : [])
+      .filter(name => name.endsWith('.sql'))
+      .map(name => [name, readFileSync(join(full, name), 'utf8')] as const)
+  )
+  const base = baseMigrations(git, options.dir, branch)
+  if (base === null) {
+    const why = `could not read origin/${branch}, so there is nothing to compare ${options.dir} with`
+    if (ci) {
+      error(`migrations: ${why}`)
+      return 1
+    }
+    log(`migrations: SKIPPED locally: ${why} (CI runs it).`)
+    return 0
+  }
+  if (base.size === 0 || head.size === 0) {
+    error(`migrations: found ${base.size} migration(s) on ${branch} and ${head.size} here`)
+    return 1
+  }
+  const problems = migrationProblems(base, head, branch)
+  if (problems.length > 0) {
+    error(`migrations: ${problems.length} problem(s) in ${options.dir}:`)
+    for (const problem of problems) error(`  ${problem}`)
+    return 1
+  }
+  log(
+    `migrations: ${base.size} migration(s) on ${branch} unchanged; ${head.size - base.size} new, each numbered after them`
+  )
+  return 0
+}

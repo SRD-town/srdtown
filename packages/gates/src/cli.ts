@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { BUILTINS, isBuiltin, runBuiltin } from './checks'
 import { botOnly, noRulesText } from './hygiene'
 import type { GatesConfig } from './registry'
 import { GatesConfigError, gatesConfigProblems, runGates } from './registry'
@@ -22,7 +23,8 @@ export function configOrder(bun: boolean = isBun()): readonly string[] {
 
 const USAGE = `Usage:
   kithtown-gates [ids…] [--profile=<p> | --fast] [--areas=a,b] [--skip=a,b] [--jobs=N] [--list] [--verbose] [--config=<file>]
-  kithtown-gates hygiene [--only=no-rules-text,bot-only]`
+  kithtown-gates hygiene [--only=no-rules-text,bot-only]
+  kithtown-gates check <${BUILTINS.join('|')}> [--config=<file>]  (options: the config's builtins)`
 
 /** Where `main` reads and prints. */
 export interface CliOptions {
@@ -46,6 +48,26 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
   }
   const flag = argv.find(arg => arg.startsWith('--config='))
   const rest = argv.filter(arg => arg !== flag)
+  const loaded = await loadConfig(cwd, flag, error)
+  if (typeof loaded === 'number') return loaded
+  const root = dirname(loaded.path)
+  if (rest[0] === 'check') {
+    const name = rest[1] ?? ''
+    if (!isBuiltin(name) || rest.length > 2) {
+      error(`✗ check needs one built-in: ${BUILTINS.join(', ')}`)
+      return 2
+    }
+    return runBuiltin(name, loaded.config.builtins ?? {}, root, io)
+  }
+  return runGates(rest, loaded.config, { root, ...io })
+}
+
+/** The config `--config=` names, or the first `CONFIG_FILES` entry found; an exit code on failure. */
+async function loadConfig(
+  cwd: string,
+  flag: string | undefined,
+  error: (line: string) => void
+): Promise<{ config: GatesConfig; path: string } | number> {
   const path = flag
     ? resolve(cwd, flag.slice('--config='.length))
     : configOrder()
@@ -82,5 +104,5 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     for (const problem of problems) error(`✗ ${path}: ${problem}`)
     return 2
   }
-  return runGates(rest, config, { root: dirname(path), ...io })
+  return { config, path }
 }

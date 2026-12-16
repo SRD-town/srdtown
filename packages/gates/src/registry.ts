@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
+import type { BuiltinOptions } from './checks'
 
 /** One gate: what it guards, how to fix a failure, and the command that runs it. */
 export interface CheckSpec {
@@ -45,6 +46,11 @@ export interface GatesConfig {
     /** What it does, one line, printed when it fails. */
     readonly does: string
   }
+  /**
+   * Options for the kit's built-in checks (`migrations`, `file-size`, `test-layout`), which a
+   * check runs as `kithtown-gates check <name>`; each reads its own entry here.
+   */
+  readonly builtins?: BuiltinOptions
 }
 
 /** A config that is wrong in itself: duplicate ids, unknown profiles or areas. */
@@ -58,7 +64,7 @@ export class GatesConfigError extends Error {
 }
 
 /** Ids the CLI keeps for itself. */
-const RESERVED = new Set(['hygiene'])
+const RESERVED = new Set(['hygiene', 'check'])
 
 /** Every problem with a config, or an empty list. */
 export function gatesConfigProblems(config: GatesConfig): string[] {

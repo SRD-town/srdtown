@@ -29,6 +29,7 @@ kithtown-gates typecheck biome       # just these, whatever the profile
 kithtown-gates --areas=docs --skip=audit --jobs=4
 kithtown-gates --list
 kithtown-gates hygiene               # the kit's own gates, below
+kithtown-gates check file-size       # one built-in check, below
 ```
 
 ## Library
@@ -37,6 +38,38 @@ kithtown-gates hygiene               # the kit's own gates, below
 - `walk`: every file under a folder, never entering `node_modules` (or the folders you name). `listFiles`: files by extension, never entering `node_modules`, `dist`, `generated/` or dot-directories.
 - `assertScanFloor`, `scanFloorProblem`: a scanning gate proves it scanned the tree it was written for, so a renamed folder can't leave it green having checked nothing.
 - `RuleSet`, `evaluate`, `formatFailures`, `runRuleSets`, `isExempt`, `exemptionProblems`: rule sets where every rule must find nothing, and every exemption carries a written reason.
+
+## Built-in checks
+
+Checks every site would otherwise write for itself. A site sets their options under `builtins` in its gates config and names each as a check that runs `kithtown-gates check <name>`, so the options sit beside the check in the one registry:
+
+```ts
+export default defineGates({
+  profiles: ['full', 'fast'],
+  builtins: {
+    migrations: { dir: 'apps/web/migrations' },
+    'file-size': { max: 600, floor: 600, overBudget: { 'src/big.ts': 713 } },
+    'test-layout': { floor: 350, testScript: 'bun test' }
+  },
+  checks: [
+    {
+      id: 'file-size',
+      guards: 'no source file over 600 lines; the files already over are held at their size',
+      fix: 'split the file; lower its overBudget entry when it shrinks, never raise or add one',
+      cmd: ['bunx', 'kithtown-gates', 'check', 'file-size'],
+      profiles: ['full', 'fast']
+    }
+  ]
+})
+```
+
+| Check | Holds |
+|-|-|
+| `migrations` | D1 migrations only append: one on `origin/<branch>` (default `main`) is never edited or deleted; a new one is `NNNN_snake_case.sql`, numbered after them, and drops or renames only with a `-- contract:` line. Without the base ref it fails in CI and skips locally. |
+| `file-size` | No source file (tests and generated code aside) is over `max` lines; each file in `overBudget` is held at its size, and the entry must shrink with it. |
+| `test-layout` | Every `*.test.ts(x)` sits in a `__tests__/` folder, no other file is one `bun test` would run, and with `testScript` every workspace's `test` script is that one. |
+
+The scanning checks list what git sees (tracked, and untracked but not ignored) and fail under their scan `floor`. Each is also a function (`runMigrations`, `runFileSize`, `runTestLayout`) with its parts exported for tests.
 
 ## Hygiene gates
 

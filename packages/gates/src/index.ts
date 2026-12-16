@@ -46,3 +46,16 @@ export {
   scanFloorProblem,
   walk
 } from './scan'
+export type { BuiltinName, BuiltinOptions } from './checks'
+export { BUILTINS, isBuiltin, runBuiltin } from './checks'
+export type { FileSizeOptions } from './checks/file-size'
+export { lineCount, runFileSize, scannedFiles, sizeProblems } from './checks/file-size'
+export type { Git } from './checks/git'
+export { gitIn, listedPaths } from './checks/git'
+export type { BuiltinIo } from './checks/io'
+export type { MigrationsOptions } from './checks/migrations'
+export { baseMigrations, blobId, migrationProblems, runMigrations } from './checks/migrations'
+export type { TestLayoutOptions } from './checks/test-layout'
+export { runTestLayout, scriptDrift, siblingTests, strayTests } from './checks/test-layout'
+export type { Manifest } from './checks/workspaces'
+export { workspaceDirs, workspaceManifests } from './checks/workspaces'
