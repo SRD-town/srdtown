@@ -161,7 +161,10 @@ describe('scaffold', () => {
     expect(deploy).toContain('name: "moves-town"')
     expect(deploy).toContain('health-url: https://moves.town/')
     expect(deploy).toContain('${{ vars.OP_ENVIRONMENT_ID }}')
-    expect(read(join('.github', 'dependabot.yml'))).toContain('dependency-name: "kithtown"')
+    const dependabot = read(join('.github', 'dependabot.yml'))
+    expect(dependabot).toContain('dependency-name: "kithtown"')
+    // With no cooldown of its own, Dependabot holds every release back 3 days.
+    expect(dependabot).toContain('exclude: ["kithtown", "@kithtown/*", "@randsum/*"]')
   })
 
   test('the gates cover build, Biome, typecheck and tests, and pre-push runs them', () => {
