@@ -275,6 +275,31 @@ describe('attaching a sign-in to the account', () => {
     expect((await who(c, session))?.methods?.discord).toBe(false)
   })
 
+  test('a fresh-sign-in cookie cannot be made up from the session', async () => {
+    const c = config()
+    const session = (await emailAccount(c)).split('; ')[0] ?? ''
+    const res = await discord(c, '?link=1', `${session}; tt_fresh=${'a'.repeat(64)}`)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=stale')
+  })
+
+  test('detaching signs out every other session', async () => {
+    const c = config()
+    const here = jar(await google(c))
+    await discord(c, '?link=1', here)
+    const elsewhere = jar(await google(c))
+    const res = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.detach}`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, cookie: here, 'content-type': 'application/json' },
+        body: JSON.stringify({ method: 'discord' })
+      }),
+      c
+    )
+    expect(res.status).toBe(204)
+    expect(await who(c, here)).not.toBeNull()
+    expect(await who(c, elsewhere)).toBeNull()
+  })
+
   test('detaches an attached sign-in, never the last way in', async () => {
     const c = config()
     const session = jar(await google(c))

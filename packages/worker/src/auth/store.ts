@@ -425,22 +425,24 @@ export async function detachSignIn(
   tables: SignInTables = SIGN_IN_TABLES
 ): Promise<Detached> {
   const { accounts } = signInTables(tables)
-  const row = await sql.first<AccountRow>(
-    `select * from ${accounts} where account_id = ?`,
-    accountId
-  )
-  if (row === null || !row[column]) return 'none'
   const others = [
-    row.discord_id && !row.discord_id.startsWith('pending:'),
-    column !== 'linked_discord_id' && row.linked_discord_id,
-    column !== 'google_id' && row.google_id,
-    row.password_hash
-  ]
-  if (!others.some(Boolean)) return 'last'
-  await sql.run(
-    `update ${accounts} set ${column} = null, updated_at = ? where account_id = ?`,
+    "(discord_id is not null and discord_id not like 'pending:%')",
+    ...(column === 'linked_discord_id' ? [] : ['linked_discord_id is not null']),
+    ...(column === 'google_id' ? [] : ['google_id is not null']),
+    'password_hash is not null'
+  ].join(' or ')
+  // The check and the change in one statement, so two at once cannot take off both.
+  const done = await sql.first<{ account_id: string }>(
+    `update ${accounts} set ${column} = null, updated_at = ?
+     where account_id = ? and ${column} is not null and (${others})
+     returning account_id`,
     now,
     accountId
   )
-  return 'detached'
+  if (done !== null) return 'detached'
+  const row = await sql.first<Record<LinkColumn, string | null>>(
+    `select ${column} from ${accounts} where account_id = ?`,
+    accountId
+  )
+  return row?.[column] ? 'last' : 'none'
 }

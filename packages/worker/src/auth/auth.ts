@@ -45,7 +45,7 @@ import {
 import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
-import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
+import { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
 import type { Limit, LinkKind, Mailer } from './password'
 import {
   checkPassword,
@@ -439,19 +439,48 @@ export function createAuth(config: AuthConfig): Auth {
   const freshCookie = `${config.cookiePrefix}_fresh`
 
   /**
-   * Set beside every new session: proof, for {@link FRESH_S}, that this browser
-   * just signed in, which attaching or detaching a sign-in asks for. A stolen
-   * session cookie alone cannot add a way back in.
+   * Set beside every new session, where the site keeps one-time tokens: proof,
+   * for {@link FRESH_S}, that this browser just signed in, which attaching or
+   * detaching a sign-in asks for. A random token the server holds (hashed)
+   * with its account and expiry, so a stolen session cookie cannot forge one.
    */
-  const freshSet = async (url: URL, token: string): Promise<string> =>
-    setCookie(url, freshCookie, await sha256Hex(`fresh:${token}`), FRESH_S)
-
-  /** Whether this browser signed in to its current session within {@link FRESH_S}. */
-  async function isFresh(request: Request): Promise<boolean> {
-    const token = readCookie(request, sessionCookie)
-    const fresh = readCookie(request, freshCookie)
-    return !!token && !!fresh && sameText(fresh, await sha256Hex(`fresh:${token}`))
+  async function freshSet(url: URL, accountId: string): Promise<string[]> {
+    if (!config.password && !config.google) return []
+    const token = randomToken()
+    const at = now()
+    try {
+      await config.sql.run(
+        "delete from sign_in_tokens where account_id = ? and kind = 'fresh' and expires_at <= ?",
+        accountId,
+        at
+      )
+      await config.sql.run(
+        "insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, 'fresh', ?)",
+        await sha256Hex(token),
+        accountId,
+        at + FRESH_S * 1000
+      )
+    } catch (err) {
+      // The sign-in stands; only attaching waits for the next one.
+      reportError(err, { step: 'fresh-sign-in' })
+      return []
+    }
+    return [setCookie(url, freshCookie, token, FRESH_S)]
   }
+
+  /** Whether this browser signed in to this account within {@link FRESH_S}, by the server's clock. */
+  async function isFresh(request: Request, accountId: string): Promise<boolean> {
+    const fresh = readCookie(request, freshCookie)
+    if (!fresh || !/^[0-9a-f]{64}$/.test(fresh)) return false
+    const row = await config.sql.first<{ account_id: string }>(
+      "select account_id from sign_in_tokens where id = ? and kind = 'fresh' and account_id = ? and expires_at > ?",
+      await sha256Hex(fresh),
+      accountId,
+      now()
+    )
+    return row !== null
+  }
+
   const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
@@ -623,8 +652,8 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, sessionCookie)
     const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
     if (found === null) return 'signed-out'
-    if (!(await isFresh(request))) return 'stale'
     const { accountId, discordId } = found.account
+    if (!(await isFresh(request, accountId))) return 'stale'
     // An account born with Discord has one already; a pending stand-in is not one.
     if (column === 'linked_discord_id' && discordId !== null && !discordId.startsWith('pending:'))
       return discordId === id ? 'already' : 'has-other'
@@ -653,7 +682,7 @@ export function createAuth(config: AuthConfig): Auth {
     request: Request,
     user: DiscordUser,
     keepEmail: boolean
-  ): Promise<string> {
+  ): Promise<{ token: string; accountId: string }> {
     const at = now()
     // Discord attached to an account born by email or Google signs in there, as it is.
     if (config.password || config.google) {
@@ -662,7 +691,7 @@ export function createAuth(config: AuthConfig): Auth {
         reportError(err, { step: 'linked-discord', message: 'Run LINKED_DISCORD_SQL' })
         return null
       })
-      if (linked !== null) return openFresh(request, linked, at)
+      if (linked !== null) return { token: await openFresh(request, linked, at), accountId: linked }
     }
     const username = config.claimWaiting ? user.username : undefined
     const known = await accountIdOf(config.sql, user.id, username, tables)
@@ -690,7 +719,15 @@ export function createAuth(config: AuthConfig): Auth {
       accountId = made
       await save(accountId)
     }
-    return openFresh(request, accountId, at)
+    if (known === null && (config.password || config.google)) {
+      // Attached to another account while this one was being made: that one wins.
+      const linked = await linkedAccountIdOf(config.sql, user.id, tables).catch(() => null)
+      if (linked !== null && linked !== accountId) {
+        await forgetAccount(config.sql, accountId, tables)
+        return { token: await openFresh(request, linked, at), accountId: linked }
+      }
+    }
+    return { token: await openFresh(request, accountId, at), accountId }
   }
 
   /** A new session for the account; then the one the request's cookie named is closed. */
@@ -728,7 +765,7 @@ export function createAuth(config: AuthConfig): Auth {
           clear,
           linked(url, await attachTo(request, 'linked_discord_id', user.id, user.username))
         ])
-      const token = await signInAs(
+      const { token, accountId } = await signInAs(
         request,
         user,
         !(config.scopes ?? ['identify', 'email']).includes('email')
@@ -736,7 +773,7 @@ export function createAuth(config: AuthConfig): Auth {
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
-        await freshSet(url, token),
+        ...(await freshSet(url, accountId)),
         ...failed(url, false)
       ])
     } catch (err) {
@@ -892,7 +929,7 @@ export function createAuth(config: AuthConfig): Auth {
     let token: string
     try {
       // The Activity asks `identify` only: a saved email stays.
-      token = await signInAs(request, user, true)
+      token = (await signInAs(request, user, true)).token
     } catch (err) {
       reportError(err, { step: 'activity-sign-in', message: 'Activity sign-in could not be saved' })
       return json({ errorMessage: 'Sign-in failed' }, 500)
@@ -938,7 +975,7 @@ export function createAuth(config: AuthConfig): Auth {
       status: 204,
       headers: [
         ['set-cookie', sessionSet(request, url, token, SESSION_MS / 1000)],
-        ['set-cookie', await freshSet(url, token)]
+        ...(await freshSet(url, accountId)).map(c => ['set-cookie', c] as [string, string])
       ]
     })
   }
@@ -994,12 +1031,13 @@ export function createAuth(config: AuthConfig): Auth {
   const signedInAs = async (
     request: Request,
     url: URL,
+    accountId: string,
     token: string,
     to: unknown
   ): Promise<Response> =>
     json({ to: sitePath(typeof to === 'string' ? to : null, frontDoor) }, 200, [
       sessionSet(request, url, token, SESSION_MS / 1000),
-      await freshSet(url, token)
+      ...(await freshSet(url, accountId))
     ])
 
   /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
@@ -1068,7 +1106,7 @@ export function createAuth(config: AuthConfig): Auth {
       throw error
     }
     await sendLink(url, 'verify', accountId, email)
-    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+    return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
   }
 
   /**
@@ -1090,7 +1128,13 @@ export function createAuth(config: AuthConfig): Auth {
     const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
     if (!ok || found === null)
       return json({ errorMessage: 'That email and password don’t match an account' }, 401)
-    return signedInAs(request, url, await openFresh(request, found.accountId, now()), body.to)
+    return signedInAs(
+      request,
+      url,
+      found.accountId,
+      await openFresh(request, found.accountId, now()),
+      body.to
+    )
   }
 
   /**
@@ -1146,7 +1190,7 @@ export function createAuth(config: AuthConfig): Auth {
     await setPassword(config.sql, tables.accounts, accountId, hash, at)
     await dropLinks(config.sql, accountId, 'reset')
     await markVerified(config.sql, tables.accounts, accountId, at)
-    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+    return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
   }
 
   /**
@@ -1333,7 +1377,7 @@ export function createAuth(config: AuthConfig): Auth {
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
-        await freshSet(url, token),
+        ...(await freshSet(url, accountId)),
         ...failed(url, false)
       ])
     } catch (err) {
@@ -1353,7 +1397,7 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, sessionCookie)
     const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
     if (found === null) return json({ errorMessage: 'Not signed in' }, 401)
-    if (!(await isFresh(request)))
+    if (!(await isFresh(request, found.account.accountId)))
       return json({ errorMessage: 'Sign in again to change how you sign in' }, 403)
     const method = (await bodyOf(request)).method
     const column: LinkColumn | null =
@@ -1367,6 +1411,12 @@ export function createAuth(config: AuthConfig): Auth {
     if (outcome === 'last')
       return json({ errorMessage: 'This is the only way you sign in. Add another first.' }, 409)
     if (outcome === 'none') return json({ errorMessage: 'Nothing to take off' }, 404)
+    // Whoever signed in through it is signed out: only this browser stays.
+    await config.sql.run(
+      `delete from ${tables.sessions} where account_id = ? and id != ?`,
+      found.account.accountId,
+      await sha256Hex(raw ?? '')
+    )
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 

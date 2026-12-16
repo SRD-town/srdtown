@@ -109,6 +109,15 @@ export function linkedDiscordSql(accounts = 'accounts'): string {
   return `-- Discord attached to an account born by email or Google.
 alter table ${accounts} add column linked_discord_id text;
 create unique index if not exists ${accounts}_by_linked_discord_id on ${accounts}(linked_discord_id);
+
+-- One-time tokens (also made by PASSWORD_SIGN_IN_SQL): here, proof of a recent sign-in.
+create table if not exists sign_in_tokens (
+  id text primary key,
+  account_id text not null references ${accounts}(account_id) on delete cascade,
+  kind text not null,
+  expires_at integer not null
+);
+create index if not exists sign_in_tokens_by_account on sign_in_tokens(account_id);
 `
 }
 
