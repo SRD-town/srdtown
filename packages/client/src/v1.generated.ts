@@ -1629,7 +1629,7 @@ export type paths = {
         };
         get?: never;
         /**
-         * Move a table to another circle you run, before it has sessions or a poll
+         * Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll
          * @description Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.
          */
         put: {
@@ -1694,7 +1694,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It already has sessions or a poll */
+                /** @description Somebody has signed up, or it has sessions or a poll */
                 409: {
                     headers: {
                         [name: string]: unknown;

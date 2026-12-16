@@ -71,7 +71,8 @@ export function CampaignTab() {
 /**
  * Move the table to another circle you run: one circle is one Discord server,
  * so a table made in the wrong one goes to the server its game is played on.
- * Only before it has sessions or a poll (the server refuses after); its
+ * Only while it is being set up (the server refuses once anybody signs up or
+ * it has sessions or a poll); its
  * channels, role and game are the old circle's, so they are cleared.
  */
 function MoveCircle({ plan }: { plan: CampaignPlan }) {
@@ -91,8 +92,9 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <p className="muted">
-          A circle is one Discord server. Move the table to another circle you run, before it has
-          sessions or a poll. Its channel, role and game are then picked in the new circle.
+          A circle is one Discord server. Move the table to another circle you run while it is still
+          being set up: before anybody signs up, and before it has sessions or a poll. Its channel,
+          role and game are then picked in the new circle.
         </p>
         <div className="row">
           <select

@@ -1,8 +1,8 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { stagingIsSettled } from '../projection/staging.ts'
-import { circleOf } from './index.ts'
+import { FIRST_CIRCLE_ID, circleOf } from './index.ts'
 
 /**
  * Move a table to another circle its GM runs (Jrvs, 2026-12-16: a circle is
@@ -19,10 +19,10 @@ import { circleOf } from './index.ts'
  * pages, links) is the table's own and goes with it, and the rows that name
  * their circle beside the table's (its words, its surveys) move with it.
  *
- * Not while somebody signed up to it is still at the old server's door
- * (asked, or turned away): their place is held or given back by that door
- * (`isProvisional`), which is per circle, so the move would wave them in.
- * Settle the door first, or move it before anybody signs up.
+ * Not once anybody but its GMs has signed up or has a seat: they came in
+ * through the old server's door (`isProvisional`, per circle) and have its
+ * role, and would be nobody in the new server. A table is moved while it is
+ * still being set up: made in the wrong circle, or put in one by a back-port.
  *
  * The caller has checked that `actor` may run both circles (`canAct`).
  */
@@ -47,33 +47,8 @@ export async function moveTable(
   if (!campaign || !to) throw new MoveRefused('There is no such table or circle.')
   const from = circleOf(campaign)
   if (from === to.id) return 'unchanged'
-  if (await stagingIsSettled(env, { campaignId }))
-    throw new MoveRefused(
-      "It already has sessions or a poll posted in its circle's server, so it stays where it is."
-    )
-  const waiting = await d
-    .select({ userId: schema.signups.userId })
-    .from(schema.signups)
-    .innerJoin(
-      schema.serverRequests,
-      and(
-        eq(schema.serverRequests.userId, schema.signups.userId),
-        eq(schema.serverRequests.circleId, from),
-        inArray(schema.serverRequests.state, ['pending', 'declined'])
-      )
-    )
-    .where(
-      and(
-        eq(schema.signups.targetType, 'campaign_forming'),
-        eq(schema.signups.targetId, campaignId),
-        ne(schema.signups.state, 'out')
-      )
-    )
-    .get()
-  if (waiting)
-    throw new MoveRefused(
-      "Somebody signed up to it is still waiting to be let into its circle's server. Settle that first."
-    )
+  if (await stagingIsSettled(env, { campaignId })) throw new MoveRefused(SETTLED)
+  if (await hasPlayers(env, campaignId)) throw new MoveRefused(PEOPLE)
   const fromCircle = await d
     .select({ staging: schema.circles.staging })
     .from(schema.circles)
@@ -81,20 +56,42 @@ export async function moveTable(
     .get()
   // Into or out of a test circle, it becomes what that circle is; between real circles, it keeps its own flag.
   const staging = to.staging === 1 || fromCircle?.staging === 1 ? to.staging : campaign.staging
+  // The checks again, in the write itself: a poll, session or signup made since is never moved past.
+  const moved = await d
+    .update(schema.campaigns)
+    .set({
+      circleId: to.id,
+      gameId: null,
+      discordChannelId: null,
+      discordRoleId: null,
+      discordVoiceChannelId: null,
+      locationType: 'external',
+      staging,
+      updatedAt: sql`(unixepoch())`
+    })
+    .where(
+      and(
+        eq(schema.campaigns.id, campaignId),
+        sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${from}`,
+        sql`NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ${campaignId})`,
+        sql`NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ${campaignId})`,
+        sql`NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ${campaignId} AND state <> 'out')`,
+        sql`NOT EXISTS (SELECT 1 FROM campaign_members WHERE campaign_id = ${campaignId} AND role <> 'gm')`
+      )
+    )
+    .returning({ id: schema.campaigns.id })
+  if (moved.length === 0)
+    throw new MoveRefused('It changed while it was being moved. Look again, then try once more.')
+  const audit = (targetType: string, targetId: string, detail: Record<string, unknown>) =>
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actor,
+      action: 'campaign.move',
+      targetType,
+      targetId,
+      detail
+    })
   await d.batch([
-    d
-      .update(schema.campaigns)
-      .set({
-        circleId: to.id,
-        gameId: null,
-        discordChannelId: null,
-        discordRoleId: null,
-        discordVoiceChannelId: null,
-        locationType: 'external',
-        staging,
-        updatedAt: sql`(unixepoch())`
-      })
-      .where(eq(schema.campaigns.id, campaignId)),
     // Its page's words and its surveys name their circle too (`A row knows its circle`).
     d
       .update(schema.words)
@@ -104,22 +101,53 @@ export async function moveTable(
       .update(schema.surveys)
       .set({ circleId: to.id })
       .where(eq(schema.surveys.campaignId, campaignId)),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actor,
-      action: 'campaign.move',
-      targetType: 'campaign',
-      targetId: campaignId,
-      detail: {
-        // `before` and `after` make its Changes line read "move kith → den".
-        before: from,
-        after: to.id,
-        gameId: campaign.gameId,
-        discordChannelId: campaign.discordChannelId,
-        discordRoleId: campaign.discordRoleId,
-        discordVoiceChannelId: campaign.discordVoiceChannelId
-      }
+    // The table's own history goes with it. `before` and `after` make the line read "move a → b".
+    audit('campaign', campaignId, { before: from, after: to.id }),
+    // The old circle keeps a line saying it left, with the old server's wiring that was cleared.
+    audit('circle', from, {
+      campaignId,
+      name: campaign.name,
+      before: from,
+      after: to.id,
+      gameId: campaign.gameId,
+      discordChannelId: campaign.discordChannelId,
+      discordRoleId: campaign.discordRoleId,
+      discordVoiceChannelId: campaign.discordVoiceChannelId
     })
   ])
   return 'moved'
+}
+
+const SETTLED =
+  "It already has sessions or a poll posted in its circle's server, so it stays where it is."
+const PEOPLE =
+  "People have signed up to it in its circle's server already, so it stays where it is: they would not be in the new one."
+
+/** Anybody on it but its GMs: a live signup, or a roster seat. */
+async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
+  const d = db(env)
+  const [signup, seat] = await Promise.all([
+    d
+      .select({ userId: schema.signups.userId })
+      .from(schema.signups)
+      .where(
+        and(
+          eq(schema.signups.targetType, 'campaign_forming'),
+          eq(schema.signups.targetId, campaignId),
+          ne(schema.signups.state, 'out')
+        )
+      )
+      .get(),
+    d
+      .select({ userId: schema.campaignMembers.userId })
+      .from(schema.campaignMembers)
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, campaignId),
+          ne(schema.campaignMembers.role, 'gm')
+        )
+      )
+      .get()
+  ])
+  return signup !== undefined || seat !== undefined
 }

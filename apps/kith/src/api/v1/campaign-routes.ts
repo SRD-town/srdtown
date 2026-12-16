@@ -144,7 +144,8 @@ const moveRoute = createRoute({
   method: 'put',
   path: '/campaigns/{id}/circle',
   middleware: [writeGuard] as const,
-  summary: 'Move a table to another circle you run, before it has sessions or a poll',
+  summary:
+    'Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
   description:
     "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
   request: {
@@ -157,7 +158,7 @@ const moveRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith, or you run the table but not its circle'),
     404: refusal('Not a table you run, or not a circle you run'),
-    409: refusal('It already has sessions or a poll'),
+    409: refusal('Somebody has signed up, or it has sessions or a poll'),
     415: refusal('Not JSON')
   }
 })

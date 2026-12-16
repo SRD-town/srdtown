@@ -193,26 +193,33 @@ describe('moving a table to another circle', () => {
     expect([words, survey]).toEqual([{ circle_id: mech }, { circle_id: mech }])
   })
 
-  it("waits while somebody signed up is still at the old server's door", async () => {
+  it('stays put once somebody but its GM has signed up or has a seat', async () => {
     const all = await circleOn('Every game', '777000000000000010')
     const mech = await circleOn('Mech crew', '777000000000000011')
     const id = await table(all, 'Salvage run')
     await db(env)
       .insert(schema.users)
       .values({ discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' })
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', ?, '1002', 'in')"
-      ).bind(id),
-      env.DB.prepare(
-        "INSERT INTO server_requests (user_id, circle_id, state) VALUES ('1002', ?, 'pending')"
-      ).bind(all)
-    ])
-    expect((await move(id, mech)).status).toBe(409)
     await env.DB.prepare(
-      "UPDATE server_requests SET state = 'approved' WHERE user_id = '1002'"
-    ).run()
+      "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', ?, '1002', 'in')"
+    )
+      .bind(id)
+      .run()
+    expect((await move(id, mech)).status).toBe(409)
+    await env.DB.prepare("UPDATE signups SET state = 'out' WHERE user_id = '1002'").run()
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1002', 'player')"
+    )
+      .bind(id)
+      .run()
+    expect((await move(id, mech)).status).toBe(409)
+    await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = '1002'").run()
     expect((await move(id, mech)).status).toBe(200)
+    // The old circle's Changes keep a line saying it left.
+    const left = await env.DB.prepare(
+      "SELECT target_id FROM audit_log WHERE action = 'campaign.move' AND target_type = 'circle'"
+    ).first()
+    expect(left).toEqual({ target_id: all })
   })
 
   it('refuses once it has a session, and a circle you do not run', async () => {
