@@ -993,7 +993,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else)."
+            "description": "Who can make it. A campaign's poll names them only to its players and GMs (null for anybody else)."
           },
           "mine": {
             "type": [
@@ -3050,6 +3050,33 @@
           "openPollIds"
         ]
       },
+      "CirclePeople": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its GM: who made it and runs it. Kith has no role between GM and player."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "description": "Everybody else seated at its tables."
+          }
+        },
+        "required": [
+          "owner",
+          "people"
+        ]
+      },
       "CircleOrganisers": {
         "type": "object",
         "properties": {
@@ -3062,25 +3089,25 @@
                 "type": "null"
               }
             ],
-            "description": "Who connected its server."
+            "description": "Its GM."
           },
           "organisers": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "The people Kith lets run it beside its owner."
+            "description": "Always empty: Kith has no role between GM and player."
           },
           "candidates": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "People at its tables who don't run it yet."
+            "description": "Everybody else seated at its tables."
           },
           "role": {
             "type": "boolean",
-            "description": "Whether its server's organiser role also lets its holders run it."
+            "description": "Always false: no Discord role runs a circle."
           }
         },
         "required": [
@@ -9355,9 +9382,9 @@
         }
       }
     },
-    "/circles/{id}/organisers": {
+    "/circles/{id}/people": {
       "get": {
-        "summary": "Who runs one of the circles you run",
+        "summary": "The GM of one of the circles you run, and everybody at its tables",
         "parameters": [
           {
             "schema": {
@@ -9372,7 +9399,67 @@
         ],
         "responses": {
           "200": {
-            "description": "Who runs it",
+            "description": "Its people",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CirclePeople"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a circle you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/circles/{id}/organisers": {
+      "get": {
+        "deprecated": true,
+        "summary": "Deprecated: read /circles/{id}/people. Its GM, with nobody beside them",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its GM, an empty organiser list, and its people as candidates",
             "content": {
               "application/json": {
                 "schema": {
@@ -9416,7 +9503,8 @@
     },
     "/circles/{id}/organisers/{userId}": {
       "put": {
-        "summary": "Let somebody run the circle: anybody Kith knows, or any Discord id",
+        "deprecated": true,
+        "summary": "Deprecated: always refused, since a circle is run by its GM alone",
         "parameters": [
           {
             "schema": {
@@ -9440,93 +9528,6 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Who runs it now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CircleOrganisers"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a Discord id, or a malformed circle id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Stop somebody running the circle, unless nobody would be left to",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 40
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Who runs it now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CircleOrganisers"
-                }
-              }
-            }
-          },
           "400": {
             "description": "A malformed id",
             "content": {
@@ -9568,7 +9569,85 @@
             }
           },
           "409": {
-            "description": "They are the last one who runs it",
+            "description": "Kith has only GM and player, so there is nobody to add or take off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "deprecated": true,
+        "summary": "Deprecated: always refused, since a circle is run by its GM alone",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a circle you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Kith has only GM and player, so there is nobody to add or take off",
             "content": {
               "application/json": {
                 "schema": {
@@ -10781,7 +10860,7 @@
     },
     "/sessions/{id}/title": {
       "put": {
-        "summary": "Name an episode after it was played, or clear its name with null or an empty one; its GM or an organiser",
+        "summary": "Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle's GM",
         "parameters": [
           {
             "schema": {
@@ -10858,7 +10937,7 @@
             }
           },
           "403": {
-            "description": "Not its GM or an organiser, or not from this origin",
+            "description": "Not its GM or the circle's GM, or not from this origin",
             "content": {
               "application/json": {
                 "schema": {
@@ -10902,7 +10981,7 @@
     },
     "/homes/{slug}/stop": {
       "post": {
-        "summary": "The stop sign: an alert in the game's Discord that never names you, and word to the organiser that it was you",
+        "summary": "The stop sign: an alert in the game's Discord that never names you, and word to the GM that it was you",
         "parameters": [
           {
             "schema": {
@@ -10999,7 +11078,7 @@
     },
     "/homes/{slug}/suggestions": {
       "post": {
-        "summary": "The suggestion box: words for the organiser, named or not; nothing goes to Discord",
+        "summary": "The suggestion box: words for the GM, named or not; nothing goes to Discord",
         "parameters": [
           {
             "schema": {

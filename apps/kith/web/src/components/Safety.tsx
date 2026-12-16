@@ -45,8 +45,8 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
                   ? "Kith sent the alert to Discord but couldn't confirm it went up."
                   : "Kith couldn't reach Discord just now and will keep trying. Please tell the table yourself too."}{' '}
               {sent.emailed
-                ? 'The organiser has been emailed.'
-                : 'The organiser will be emailed as soon as Kith can.'}
+                ? 'The GM has been emailed.'
+                : 'The GM will be emailed as soon as Kith can.'}
             </p>
             <p className="muted">Take whatever time you need. Nobody needs a reason.</p>
             <div className="row">
@@ -59,8 +59,8 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
           <div className="stack">
             <h2 id="stop-title">Press the stop sign?</h2>
             <p>
-              Kith posts an alert in {game}'s Discord channel without your name, and lets the
-              organiser know it was you. You don't have to say why.
+              Kith posts an alert in {game}'s Discord channel without your name, and lets the GM
+              know it was you. You don't have to say why.
             </p>
             {stop.error ? <p className="notice error">{stop.error.message}</p> : null}
             <div className="row">
@@ -109,7 +109,7 @@ export function SuggestionBox({ slug }: { slug: string }) {
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
-          Something that would make this game better? Only the organiser reads these.
+          Something that would make this game better? Only the GM reads these.
         </p>
         <label className="field" style={{ flex: 'none' }}>
           <span className="visually-hidden">Your suggestion</span>

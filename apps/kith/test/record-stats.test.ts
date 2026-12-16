@@ -10,6 +10,7 @@ import { loadScheduleStats } from '../src/stats/schedule.ts'
 import type { Env, OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * A table's Record tab numbers, and the promise that nothing on them reaches Discord.
@@ -136,8 +137,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await seed()
 })
 

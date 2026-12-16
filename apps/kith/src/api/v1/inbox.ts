@@ -12,7 +12,6 @@ import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { decidersFor, doorKey, namedFor, signupsOf } from '../../hub/server-door.ts'
 import { markSuggestion, type GameKind } from '../../hub/safety.ts'
 import { canAct } from '../../hub/visibility.ts'
-import { RoleUnreadable } from '../../console/roles.ts'
 import { personFrom } from '../../hub/people.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './schemas.ts'
@@ -98,37 +97,13 @@ async function hearsAbout(
   env: Env,
   userId: string,
   game: { circleId: string; campaignId: string | null },
-  acts: ReturnType<typeof actsMemo>,
-  { strict = false }: { strict?: boolean } = {}
+  acts: ReturnType<typeof actsMemo>
 ): Promise<boolean> {
-  // `canAct` asks Discord last, after Kith's own rows (owner, organisers, the
-  // table's GMs) have said no, so a failure here means only "can't tell whether
-  // they hold the role". Reading the inbox, that is "no" for this one item,
-  // never a broken inbox; the GM and admin below still answer. Acting on one
-  // (`strict`), a "no" that rests on the failure is the failure.
-  // Any other failure (the database's, a bug) is not that: it stands, as it always has.
-  let failed = false
-  let failure: unknown
-  const runs = await acts(game.circleId, game.campaignId).catch((error: unknown) => {
-    if (!isDiscordFailure(error)) throw error
-    failed = true
-    failure = error
-    return false
-  })
-  if (runs) return true
-  const hears =
+  // `canAct` reads only Kith's own rows (the circle's GM, the table's GMs); a failure stands.
+  if (await acts(game.circleId, game.campaignId)) return true
+  return (
     (await runnerOf(env, game)) === undefined && (await adminUser(env, game.circleId)) === userId
-  if (!hears && strict && failed) throw failure
-  return hears
-}
-
-/**
- * Discord out of reach while reading the organiser role (`RoleUnreadable`,
- * tagged where the role is read). The database failing, or a bug, is not
- * that, and stands.
- */
-function isDiscordFailure(error: unknown): boolean {
-  return error instanceof RoleUnreadable
+  )
 }
 
 async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
@@ -244,14 +219,8 @@ async function atTheDoor(
     .all()
   const out: Item[] = []
   // Every circle is asked through the page's own `acts`, once for the whole
-  // page however many are at the door, and only once somebody is. Here, and
-  // only here, Discord failing reads as "not theirs": a door ask is not a
-  // safety alert, and must not take the inbox down with it.
-  const doorActs = (circleId: string) =>
-    acts(circleId).catch((error: unknown) => {
-      if (!isDiscordFailure(error)) throw error
-      return false
-    })
+  // page however many are at the door, and only once somebody is.
+  const doorActs = (circleId: string) => acts(circleId)
   for (const { request, user } of rows) {
     if (request.userId === userId) continue
     const circleId = request.circleId
@@ -421,8 +390,7 @@ export async function markSuggestionFor(
     .get()
   if (!row) return false
   const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`)
-  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId), { strict: true })))
-    return false
+  if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false
   return markSuggestion(env, id, read, userId)
 }
 

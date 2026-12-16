@@ -163,7 +163,7 @@ async function mayName(env: Env, campaignId: string, viewer: Viewer): Promise<bo
   if (!viewer.userId) return false
   const circleId = await circleOfCampaign(env, campaignId)
   if (runsCircle(viewer, circleId)) return true
-  return canAct(env, viewer.userId, { circleId, campaignId, memberRoles: [] })
+  return canAct(env, viewer.userId, { circleId, campaignId })
 }
 
 async function campaignHome(

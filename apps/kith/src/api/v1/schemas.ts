@@ -378,7 +378,7 @@ export const PollDate = z
     available: z.number().int().openapi({ description: 'How many can make it.' }),
     people: z.array(Person).nullable().openapi({
       description:
-        "Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else)."
+        "Who can make it. A campaign's poll names them only to its players and GMs (null for anybody else)."
     }),
     mine: z.boolean().nullable().openapi({
       description: "Whether you picked it; null when you haven't answered the poll at all."
@@ -557,18 +557,24 @@ export type GameWords = z.infer<typeof GameWords>
 export type TableToRun = z.infer<typeof TableToRun>
 
 /** Who runs a circle beside its owner, for its Circle page. */
+export const CirclePeople = z
+  .object({
+    owner: orNull(Person).openapi({
+      description: 'Its GM: who made it and runs it. Kith has no role between GM and player.'
+    }),
+    people: z.array(Person).openapi({ description: 'Everybody else seated at its tables.' })
+  })
+  .openapi('CirclePeople')
+
+/** Deprecated: the old shape of a circle's runners, kept for old clients. Read `CirclePeople`. */
 export const CircleOrganisers = z
   .object({
-    owner: orNull(Person).openapi({ description: 'Who connected its server.' }),
+    owner: orNull(Person).openapi({ description: 'Its GM.' }),
     organisers: z
       .array(Person)
-      .openapi({ description: 'The people Kith lets run it beside its owner.' }),
-    candidates: z
-      .array(Person)
-      .openapi({ description: "People at its tables who don't run it yet." }),
-    role: z
-      .boolean()
-      .openapi({ description: "Whether its server's organiser role also lets its holders run it." })
+      .openapi({ description: 'Always empty: Kith has no role between GM and player.' }),
+    candidates: z.array(Person).openapi({ description: 'Everybody else seated at its tables.' }),
+    role: z.boolean().openapi({ description: 'Always false: no Discord role runs a circle.' })
   })
   .openapi('CircleOrganisers')
 

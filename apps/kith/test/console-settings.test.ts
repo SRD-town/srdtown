@@ -9,6 +9,7 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { settingsView } from '../src/console/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The settings page.
@@ -77,8 +78,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
 })
 
@@ -207,6 +208,7 @@ describe('what the page says a change costs', () => {
 describe('who may', () => {
   it('refuses a write from somebody who is not an organiser', async () => {
     roles = []
+    await makeGm(env, null)
     // Somebody else's circle answers as though there were none.
     expect((await put(SETTING_KEYS.pollWindowHours, 48)).status).toBe(404)
     expect(await getSetting(env, SETTING_KEYS.pollWindowHours, FIRST_CIRCLE_ID)).toBeUndefined()
@@ -214,6 +216,7 @@ describe('who may', () => {
 
   it('refuses the list to them too', async () => {
     roles = []
+    await makeGm(env, null)
     expect((await send('GET', `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`)).status).toBe(404)
   })
 })

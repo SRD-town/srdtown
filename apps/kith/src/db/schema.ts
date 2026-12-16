@@ -131,14 +131,10 @@ export const words = sqliteTable(
 )
 
 /**
- * The people who may run a circle beside its owner: add a game, change its
- * Settings, answer for any table in it. Kith keeps them itself, so a circle can
- * be administered without a Discord role; a server's organiser role (the
- * `discord.organiser_role_id` setting) still grants the same, read with the
- * bot token. `canAct` (src/hub/visibility.ts) reads both.
- *
- * `user_id` is a Discord id and not a foreign key, like a circle's owner: an
- * organiser may be named before they first sign in.
+ * RETIRED (Jrvs, Dec 16): the people who once ran a circle beside its owner.
+ * Kith has two roles, GM and player, so a circle is run by its GM (the owner)
+ * alone and nothing reads these rows; they are kept so no data is lost. The
+ * `discord.organiser_role_id` setting is retired the same way.
  */
 export const circleOrganisers = sqliteTable(
   'circle_organisers',

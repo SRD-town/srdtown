@@ -96,13 +96,13 @@ const titleRoute = createRoute({
   path: '/sessions/{id}/title',
   middleware: [writeGuard] as const,
   summary:
-    'Name an episode after it was played, or clear its name with null or an empty one; its GM or an organiser',
+    "Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle's GM",
   request: { params: Id, ...body(z.object({ title: z.string().nullable() })) },
   responses: {
     200: json(Ok, 'Named'),
     400: refusal('Too long'),
     401: refusal('Not signed in'),
-    403: refusal('Not its GM or an organiser, or not from this origin'),
+    403: refusal("Not its GM or the circle's GM, or not from this origin"),
     415: refusal('Not JSON'),
     404: refusal('No such session'),
     409: refusal('Not played yet')
@@ -114,7 +114,7 @@ const stopRoute = createRoute({
   path: '/homes/{slug}/stop',
   middleware: [writeGuard] as const,
   summary:
-    "The stop sign: an alert in the game's Discord that never names you, and word to the organiser that it was you",
+    "The stop sign: an alert in the game's Discord that never names you, and word to the GM that it was you",
   request: { params: Slug },
   responses: {
     200: json(
@@ -137,7 +137,7 @@ const suggestionRoute = createRoute({
   method: 'post',
   path: '/homes/{slug}/suggestions',
   middleware: [writeGuard] as const,
-  summary: 'The suggestion box: words for the organiser, named or not; nothing goes to Discord',
+  summary: 'The suggestion box: words for the GM, named or not; nothing goes to Discord',
   request: {
     params: Slug,
     ...body(z.object({ body: z.unknown().optional(), anonymous: z.unknown().optional() }))
@@ -307,7 +307,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       case 'not-found':
         return refuse(c, 'not_found', "Kith doesn't know that session.")
       case 'not-yours':
-        return refuse(c, 'forbidden', 'Naming a session is for its GM or an organiser.')
+        return refuse(c, 'forbidden', 'Naming a session is for its GM.')
       case 'not-yet':
         return refuse(c, 'conflict', 'A session takes a name once it has been played.')
       case 'not-text':

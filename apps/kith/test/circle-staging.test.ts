@@ -6,7 +6,6 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { schedulingChannel } from '../src/projection/staging.ts'
@@ -53,7 +52,6 @@ const staging = async (table: 'campaigns' | 'games', id: string) =>
   (await db(env).select().from(schema[table]).where(eq(schema[table].id, id)).get())?.staging
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
     'audit_log',

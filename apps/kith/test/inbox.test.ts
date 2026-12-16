@@ -8,7 +8,6 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -76,7 +75,6 @@ const kinds = async (userId: string) => (await inbox(userId)).map(item => item.i
 
 beforeEach(async () => {
   sent = []
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     // Nobody holds the organiser role.
@@ -112,7 +110,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, 'role-organiser', FIRST_CIRCLE_ID)
   for (const statement of seedStatements(
     { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: 'The Wreck' }
