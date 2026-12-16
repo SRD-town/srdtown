@@ -30,7 +30,6 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
   return (
     <header className={over ? 'site-header over' : 'site-header'}>
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
-        <img src={`/brand/kith-mark-${art}.svg`} alt="" width="30" height="30" />
         <img src={`/brand/kith-wordmark-small-line-${art}.svg`} alt="" height="30" />
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
