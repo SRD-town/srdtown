@@ -6,9 +6,8 @@
  * a stand-in: `discord/rest.ts` refuses to name one to Discord, and a post
  * names them in words (`mention`).
  *
- * Only a leaf import, so the scripts that use `discord/rest.ts` can load it.
+ * No imports, so the scripts that use `discord/rest.ts` can load it.
  */
-import { escapeMarkdown } from './discord/markdown.ts'
 
 export const STAND_IN = 'account:'
 
@@ -29,7 +28,9 @@ export function mention(person: string, name?: string | null): string {
  */
 export function plainName(name?: string | null): string {
   const line = (name ?? '').replace(/\s+/g, ' ').trim()
-  return line ? escapeMarkdown(line).replace(/([[\]<>#:-])/g, '\\$1') : 'Someone'
+  // The markdown `escapeMarkdown` escapes, and link brackets, block marks
+  // and colons too, in one pass.
+  return line ? line.replace(/([*_`~|\\[\]<>#:-])/g, '\\$1') : 'Someone'
 }
 
 /**
