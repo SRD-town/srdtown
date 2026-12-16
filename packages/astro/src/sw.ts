@@ -62,6 +62,13 @@ export interface WorkerConfig {
    * is answered by that page, if kept. In `shell`, to open offline from the first visit.
    */
   apps: string[]
+  /**
+   * One page (in `shell`) that boots every app in `apps` as a single-page app (`/build/`). Then an
+   * app's addresses are fetched from the network with no time limit, and offline get this build's
+   * copy of that page, never a copy kept from a visit: one kept from an earlier build can name
+   * hashed files this build no longer holds. Default: each app's own page, kept from visits.
+   */
+  appShell?: string | undefined
   /** Most pages, hashed files and data files kept from visits. */
   maxPages: number
   maxAssets: number
@@ -463,6 +470,16 @@ export function serviceWorker(
 
     // An address inside an app (`/build/c/<id>/`) is that app's one page: offline, its shell.
     const app = config.apps.find(root => under(url.pathname, root))
+    // One shell boots every app: the network, else this build's shell, never a kept copy.
+    if (app && config.appShell) {
+      try {
+        return await sw.fetch(event.request)
+      } catch (error) {
+        const shell = await read('page', new URL(config.appShell, origin))
+        if (shell) return shell
+        throw error
+      }
+    }
     const appShell = async () => (app ? read('page', new URL(app, origin)) : undefined)
 
     const network = fetchAndKeep('page', url, event.request, later)
@@ -517,6 +534,13 @@ export function serviceWorker(
         const url = new URL(raw, origin)
         const strategy = strategyFor({ url: url.href, method: 'GET', mode }, origin)
         if (strategy === 'bypass' || (strategy === 'page') !== (mode === 'navigate')) return
+        // An app page answered by `appShell` is never read from a kept copy: none is kept.
+        if (
+          strategy === 'page' &&
+          config.appShell &&
+          config.apps.some(root => under(url.pathname, root))
+        )
+          return
         wanted.push([strategy, url])
       } catch {
         // Not an address: skipped.
@@ -607,6 +631,9 @@ export function serviceWorkerSource(options: ServiceWorkerSourceOptions): string
   }
   if (!/^[a-z0-9]+$/i.test(options.config.prefix))
     throw new Error('serviceWorkerSource: config.prefix must be letters and digits')
+  const { appShell, shell } = options.config
+  if (appShell !== undefined && !shell.includes(appShell))
+    throw new Error('serviceWorkerSource: config.appShell must be one of config.shell')
   if (options.config.assets !== undefined && !ASSETS_PATH.test(options.config.assets))
     throw new Error("serviceWorkerSource: config.assets must be a folder path, like '/assets/'")
   return [
