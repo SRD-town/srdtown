@@ -23,7 +23,7 @@ import {
   sizeProblems,
   strayTests,
   withoutComments,
-  workspaceDirs
+  readWorkspaces
 } from '../src/index'
 
 const temps: string[] = []
@@ -122,6 +122,11 @@ describe('migrations', () => {
     )
     expect(withoutComments('/* we used to drop table x */ select 1;')).not.toContain('drop')
     expect(
+      migrationProblems(base, head({ '0002_b.sql': "insert into t values ('rename me');" }))
+    ).toEqual([])
+    const hidden = '/*\n-- contract: todo\n*/ drop table users;'
+    expect(migrationProblems(base, head({ '0002_b.sql': hidden }))).toHaveLength(1)
+    expect(
       migrationProblems(base, head({ '0002_b.sql': "select 'a--b'; drop table u;" }))
     ).toHaveLength(1)
   })
@@ -163,10 +168,14 @@ describe('migrations', () => {
     expect(run('false')).toEqual(['rev-parse', 'rev-parse', 'ls-tree'])
   })
 
+  test('a first migration numbered 0000 passes on a branch without the folder', () => {
+    expect(migrationProblems(new Map(), new Map([['0000_init.sql', CREATE]]))).toEqual([])
+  })
+
   test('only .sql files on the branch count', () => {
     const git: Git = () => ({
       ok: true,
-      out: `100644 blob ${'a'.repeat(40)}\tdb/0001_a.sql\n100644 blob ${'b'.repeat(40)}\tdb/README.md`
+      out: `100644 blob ${'a'.repeat(40)}\tdb/0001_a.sql\u0000100644 blob ${'b'.repeat(40)}\tdb/README.md\0`
     })
     expect([...(baseMigrations(git, 'db')?.keys() ?? [])]).toEqual(['0001_a.sql'])
   })
@@ -177,7 +186,7 @@ describe('migrations', () => {
       (blob: string): Git =>
       args =>
         args[0] === 'ls-tree'
-          ? { ok: true, out: `100644 blob ${blob}\tdb/0001_a.sql` }
+          ? { ok: true, out: `100644 blob ${blob}\tdb/0001_a.sql\0` }
           : { ok: true, out: '' }
     const pass = collect()
     expect(runMigrations(root, { dir: 'db' }, pass.io, listing(blobId(CREATE)))).toBe(0)
@@ -309,7 +318,10 @@ describe('test-layout', () => {
       'apps/c/README.md': '',
       'tools/package.json': '{}'
     })
-    expect(workspaceDirs(root)).toEqual(['apps/a', 'apps/b', 'tools'])
+    expect(readWorkspaces(root)).toEqual({
+      dirs: ['apps/a', 'apps/b', 'tools'],
+      problems: ['workspace pattern "none" is neither dir/* nor a folder with a package.json']
+    })
   })
 
   test('runTestLayout fails a sibling test and a second script form, naming both', () => {
@@ -361,9 +373,9 @@ describe('builtins config', () => {
 })
 
 describe('check command', () => {
-  test('lists what git sees', () => {
-    const root = tree({ 'a.ts': '' }, true)
-    expect(listedPaths(root)).toEqual(['a.ts'])
+  test('lists what git sees, names with any characters', () => {
+    const root = tree({ 'a.ts': '', 'src/übersicht.ts': '' }, true)
+    expect(listedPaths(root)).toEqual(['a.ts', 'src/übersicht.ts'])
   })
 
   test('runBuiltin refuses a check the config gives no options', () => {

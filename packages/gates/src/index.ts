@@ -63,5 +63,5 @@ export {
 } from './checks/migrations'
 export type { TestLayoutOptions } from './checks/test-layout'
 export { runTestLayout, scriptDrift, siblingTests, strayTests } from './checks/test-layout'
-export type { Manifest } from './checks/workspaces'
-export { workspaceDirs, workspaceManifests } from './checks/workspaces'
+export type { Manifest, Workspaces } from './checks/workspaces'
+export { readWorkspaces, workspaceManifests } from './checks/workspaces'

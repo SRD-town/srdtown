@@ -32,8 +32,11 @@ export function blobId(text: string): string {
   return createHash('sha1').update(`blob ${body.byteLength}\0`).update(body).digest('hex')
 }
 
-/** The SQL a statement scan reads: line and block comments removed, quoted text kept whole. */
-export function withoutComments(sql: string): string {
+/**
+ * `sql` with quoted text blanked and block comments removed; line comments too unless `keep`
+ * says to keep them (the `-- contract:` line is one). What the statement scan reads.
+ */
+export function withoutComments(sql: string, keep: { lineComments?: boolean } = {}): string {
   let out = ''
   let i = 0
   while (i < sql.length) {
@@ -41,11 +44,13 @@ export function withoutComments(sql: string): string {
     if (ch === "'" || ch === '"' || ch === '`') {
       const end = sql.indexOf(ch, i + 1)
       const stop = end < 0 ? sql.length : end + 1
-      out += sql.slice(i, stop)
+      out += `${ch}${ch}`
       i = stop
     } else if (sql.startsWith('--', i)) {
       const end = sql.indexOf('\n', i)
-      i = end < 0 ? sql.length : end
+      const stop = end < 0 ? sql.length : end
+      if (keep.lineComments) out += sql.slice(i, stop)
+      i = stop
     } else if (sql.startsWith('/*', i)) {
       const end = sql.indexOf('*/', i + 2)
       out += ' '
@@ -76,7 +81,8 @@ export function migrationProblems(
     if (text === undefined) problems.push(`${name} is on ${branch} and was deleted`)
     else if (blobOf(name, text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
   }
-  const highest = Math.max(0, ...[...base.keys()].map(n => Number(n.match(NAME)?.[1] ?? 0)))
+  const merged = [...base.keys()].map(n => n.match(NAME)?.[1]).filter(n => n !== undefined)
+  const highest = merged.length === 0 ? -1 : Math.max(...merged.map(Number))
   const numbers = new Map<string, string>()
   // Merged migrations only claim their numbers: they can't be renamed, so they are never judged.
   for (const name of head.keys()) {
@@ -96,7 +102,8 @@ export function migrationProblems(
     if (Number(number) <= highest) {
       problems.push(`${name} is new but numbered at or below ${branch}'s highest (${highest})`)
     }
-    if (DESTRUCTIVE.some(re => re.test(withoutComments(text))) && !CONTRACT.test(text)) {
+    const destructive = DESTRUCTIVE.some(re => re.test(withoutComments(text)))
+    if (destructive && !CONTRACT.test(withoutComments(text, { lineComments: true }))) {
       problems.push(
         `${name} drops or renames a table, view or column with no \`-- contract:\` line ` +
           'saying no deployed Worker still reads it'
@@ -119,10 +126,10 @@ export function baseMigrations(git: Git, dir: string, branch = 'main'): Map<stri
   ) {
     git(['fetch', '--no-tags', '--quiet', '--depth=1', 'origin', `+${branch}:refs/remotes/${ref}`])
   }
-  const tree = git(['ls-tree', ref, '--', `${dir.replace(/\/$/, '')}/`])
+  const tree = git(['ls-tree', '-z', ref, '--', `${dir.replace(/\/$/, '')}/`])
   if (!tree.ok) return null
   const base = new Map<string, string>()
-  for (const line of tree.out.split('\n').filter(Boolean)) {
+  for (const line of tree.out.split('\0').filter(Boolean)) {
     const match = line.match(/^\d+ blob ([0-9a-f]+)\t(?:.*\/)?([^/]+)$/)
     if (match?.[1] && match[2]?.endsWith('.sql')) base.set(match[2], match[1])
   }

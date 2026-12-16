@@ -61,13 +61,16 @@ export function runTestLayout(
     error(floor)
     return 1
   }
-  const scripts = workspaceManifests(root).map(({ dir: at, manifest }) => ({
+  const workspaces =
+    options.testScript === undefined ? { manifests: [], problems: [] } : workspaceManifests(root)
+  const scripts = workspaces.manifests.map(({ dir: at, manifest }) => ({
     dir: at,
     script: manifest.scripts?.test
   }))
   const problems = [
     ...siblingTests(tests, dir).map(p => `${p} is outside a ${dir}/ directory`),
     ...strayTests(paths).map(p => `${p} is a file bun test runs; name it *.test.ts(x)`),
+    ...workspaces.problems,
     ...(options.testScript === undefined ? [] : scriptDrift(scripts, options.testScript))
   ]
   if (problems.length > 0) {
