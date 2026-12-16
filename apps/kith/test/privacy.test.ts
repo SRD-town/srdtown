@@ -544,3 +544,23 @@ describe('delete my data, from the console', () => {
     expect(await userCount('1001')).toBe(1)
   })
 })
+
+describe('the privacy page', () => {
+  it('serves the page rather than a redirect back to itself', async () => {
+    // As Workers assets do: a `.html` address redirects to its clean one.
+    const assets = {
+      fetch: async (request: Request) => {
+        const { pathname } = new URL(request.url)
+        return pathname.endsWith('.html')
+          ? Response.redirect(new URL(pathname.slice(0, -5), request.url).toString(), 307)
+          : new Response(`page ${pathname}`, { headers: { 'content-type': 'text/html' } })
+      }
+    }
+    const response = await app.fetch(new Request('https://kith.test/privacy'), {
+      ...env,
+      ASSETS: assets
+    })
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('page /privacy')
+  })
+})
