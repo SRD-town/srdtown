@@ -1,0 +1,36 @@
+# The three required checks, shared across JRVS.works: Test, Audit, Review.
+# See https://github.com/jrvs-works/ci. deploy.yml publishes; this is the gate
+# that says the thing being deployed is sound.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 13 * * 1" # weekly full audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+# One run per ref. PR runs are superseded by the next push; main runs are
+# not cancelled, so every commit on the default branch keeps a real verdict.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    uses: jrvs-works/ci/.github/workflows/test.yml@v1
+    with:
+      # Every gate (build, Biome, typecheck, tests): gates.config.ts.
+      run: bun run check
+  audit:
+    uses: jrvs-works/ci/.github/workflows/audit.yml@v1
+  review:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    uses: jrvs-works/ci/.github/workflows/review.yml@v1

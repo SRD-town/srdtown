@@ -149,4 +149,36 @@ describe('scaffold', () => {
       scaffold(TEMPLATE, { dir, name: 'x.town', domain: 'x.town', kithtownVersion: '1' }).length
     ).toBeGreaterThan(5)
   })
+
+  test('CI runs the shared Test, Audit and Review at v1, and Deploy ships the Worker', () => {
+    const { read } = site()
+    const ci = read(join('.github', 'workflows', 'ci.yml'))
+    for (const check of ['test', 'audit', 'review']) {
+      expect(ci).toContain(`uses: jrvs-works/ci/.github/workflows/${check}.yml@v1`)
+    }
+    const deploy = read(join('.github', 'workflows', 'deploy.yml'))
+    expect(deploy).toContain('name: "moves-town"')
+    expect(deploy).toContain('health-url: https://moves.town/')
+    expect(deploy).toContain('${{ vars.OP_ENVIRONMENT_ID }}')
+    expect(read(join('.github', 'dependabot.yml'))).toContain('dependency-name: "kithtown"')
+  })
+
+  test('the gates cover build, Biome, typecheck and tests, and pre-push runs them', () => {
+    const { read } = site()
+    const gates = read('gates.config.ts')
+    for (const id of ['build', 'biome', 'typecheck', 'test']) expect(gates).toContain(`id: '${id}'`)
+    expect(read('lefthook.yml')).toContain('bun run check --fast')
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['check']).toContain('kithtown gates')
+  })
+
+  test("the site's Biome formats as this repo's does, so the template is already formatted", () => {
+    const strip = (text: string): unknown => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''))
+    type Config = { javascript: { formatter: Record<string, string> } }
+    const ours = strip(
+      readFileSync(join(import.meta.dir, '..', '..', '..', 'biome.json'), 'utf8')
+    ) as Config
+    const theirs = strip(site().read('biome.jsonc')) as Config
+    expect(theirs.javascript.formatter).toEqual(ours.javascript.formatter)
+  })
 })

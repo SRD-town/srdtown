@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # The JRVS.works libraries (kithtown, @kithtown/*, @randsum/*), the day each
+  # ships: one grouped PR, merged once its checks are green. No cooldown, like
+  # bunfig.toml's minimumReleaseAgeExcludes for them. Everything else is
+  # updated by hand.
+  - package-ecosystem: "bun" # zizmor: ignore[dependabot-cooldown] own libraries, same day
+    directory: "/"
+    schedule:
+      interval: "daily"
+    allow:
+      - dependency-name: "kithtown"
+      - dependency-name: "@kithtown/*"
+      - dependency-name: "@randsum/*"
+    groups:
+      jrvs-works:
+        patterns: ["kithtown", "@kithtown/*", "@randsum/*"]
+    commit-message:
+      prefix: "chore(deps)"
