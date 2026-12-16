@@ -2191,10 +2191,12 @@ describe('account, app and footer', () => {
     expect(link?.getAttribute('href')).toBe('https://dev.kith.town')
     expect(link?.getAttribute('aria-label')).toBe('Kith.town')
     expect(shadow(stamp).querySelector('svg')?.getAttribute('fill-rule')).toBe('evenodd')
-    expect(shadow(stamp).querySelectorAll('path').length).toBe(2)
+    // One path: the sign, with the round table as its dot.
+    expect(shadow(stamp).querySelectorAll('path').length).toBe(1)
+    expect(shadow(stamp).querySelector('svg')?.getAttribute('viewBox')).not.toBe('0 0 64 64')
   })
 
-  test('st-kithtown-stamp mark-only drops the name', async () => {
+  test('st-kithtown-stamp mark-only shows the round table alone', async () => {
     const stamp = await mount('<st-kithtown-stamp mark-only></st-kithtown-stamp>')
     expect(shadow(stamp).querySelectorAll('path').length).toBe(1)
     expect(shadow(stamp).querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 64 64')

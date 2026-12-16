@@ -1,8 +1,9 @@
-// <st-kithtown-stamp>: the Kith.town stamp, Kith's round table and "Kith.town", which
+// <st-kithtown-stamp>: the Kith.town stamp, the Kith.town sign (KITH, the round
+// table as its dot, TOWN, punched through an enamel plate), which
 // every site built on the kit carries in its footer (st-footer draws it between
 // Rolls by RANDSUM and JRVS.works), linking to dev.kith.town. One colour,
 // currentColor, so it takes the footer's ink; it is 2em tall unless the page
-// sets a height. `mark-only` drops the name, for a row too narrow for it.
+// sets a height. `mark-only` shows the round table alone, for a row too narrow for the sign.
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
@@ -80,7 +81,7 @@ export class StKithTownStamp extends StElement {
         aria-hidden="true"
         focusable="false"
       >
-        <path d=${KITHTOWN_STAMP_MARK}></path>${this.markOnly ? nothing : svg`<path d=${KITHTOWN_STAMP_NAME}></path>`}</svg
+        ${this.markOnly ? svg`<path d=${KITHTOWN_STAMP_MARK}></path>` : svg`<path d=${KITHTOWN_STAMP_NAME}></path>`}</svg
     ></a>`
   }
 }

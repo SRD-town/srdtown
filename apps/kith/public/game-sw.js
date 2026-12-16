@@ -146,7 +146,7 @@ async function forgetApi(cache) {
 
 function offline() {
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#211d1b;color:#f4eee8;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:16px;text-align:center}a{color:#ffb38a}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#160f0b;color:#fff6ec;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:16px;text-align:center}a{color:#ff9a66}</style></head>
 <body><main><h1>You're offline</h1><p>This game will be here when you're back online.</p><p><a href="${SCOPE}">Try again</a></p></main></body></html>`
   return new Response(body, {
     status: 503,
