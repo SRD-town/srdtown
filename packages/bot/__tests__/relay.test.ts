@@ -78,6 +78,17 @@ describe('postToChannel', () => {
     expect(busy.ok === false && busy.message).toContain('rate-limiting')
   })
 
+  test('refuses anything but a channel id, without calling Discord', async () => {
+    const discord = fakeDiscord()
+    const result = await postToChannel('t', '../../guilds/1', {}, discord)
+    expect(result).toEqual({
+      ok: false,
+      status: null,
+      message: 'That channel cannot be posted to.'
+    })
+    expect(discord.sent).toHaveLength(0)
+  })
+
   test('an unreachable Discord is a failure, told to onError', async () => {
     const errors: unknown[] = []
     const result = await postToChannel(

@@ -156,6 +156,8 @@ export async function postToChannel(
   message: RelayMessage,
   options: PostToChannelOptions = {}
 ): Promise<RelayPostResult> {
+  if (!isChannelId(channelId))
+    return { ok: false, status: null, message: 'That channel cannot be posted to.' }
   const send = options.fetch ?? fetch
   try {
     const response = await send(`${API}/channels/${channelId}/messages`, {
