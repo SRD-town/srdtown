@@ -103,6 +103,8 @@ beforeEach(async () => {
     return Response.json({})
   }) as typeof fetch
   for (const table of [
+    'campaign_members',
+    'campaigns',
     'circle_organisers',
     'circles',
     'sign_in_sessions',
@@ -143,6 +145,55 @@ describe('attaching Discord to an account born by email', () => {
       .bind('1001')
       .first<{ name: string }>()
     expect(ada?.name).toBe('Ada')
+  })
+
+  it('can be DMed once attached, and the kit takes them to Delete my data', async () => {
+    const bea = await signUp()
+    await callback(bea.cookie)
+    const row = await env.DB.prepare('SELECT dm_state AS dm FROM users WHERE discord_id = ?')
+      .bind('1001')
+      .first<{ dm: string }>()
+    expect(row?.dm).toBe('unknown')
+    // Their things are the Discord's now: the kit's own delete would find none.
+    const kitDelete = await call('/auth/delete-account/', { method: 'POST', cookie: bea.cookie })
+    expect(kitDelete.status).toBe(409)
+  })
+
+  it('never signs in as somebody apart when the account signed out on the way', async () => {
+    const response = await callback('')
+    expect(response.status).toBe(409)
+    expect(pairOf(response, 'kith_session')).toBeUndefined()
+    const anyone = await env.DB.prepare('SELECT count(*) AS n FROM users').first<{ n: number }>()
+    expect(anyone?.n).toBe(0)
+  })
+
+  it('keeps them GM of a table both of them sat at, merged', async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const circle = await circleOf(bea.cookie)
+    const made = await call(`/api/v1/circles/${circle}/campaigns`, {
+      method: 'POST',
+      cookie: bea.cookie,
+      body: { name: 'Embers' }
+    })
+    const table = ((await made.json()) as { id: string }).id
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, 'gm')"
+      ).bind(table, bea.person),
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1001', 'player')"
+      ).bind(table)
+    ])
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    const seats = await env.DB.prepare(
+      'SELECT user_id AS who, role FROM campaign_members WHERE campaign_id = ?'
+    )
+      .bind(table)
+      .all<{ who: string; role: string }>()
+    expect(seats.results).toEqual([{ who: '1001', role: 'gm' }])
   })
 
   it('offers to merge with the somebody Kith already knew, and merges on yes', async () => {
@@ -263,5 +314,23 @@ describe('the person-keyed columns movePerson knows', () => {
     }
     const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
     expect(pointing.filter(column => !known.has(column))).toEqual([])
+  })
+
+  it('names every column called like one, foreign key or not', async () => {
+    const tables = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'sign_in_%' AND name <> 'users'"
+    ).all<{ name: string }>()
+    const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
+    const missing: string[] = []
+    for (const { name } of tables.results) {
+      const columns = await env.DB.prepare(`PRAGMA table_info(${name})`).all<{ name: string }>()
+      for (const column of columns.results)
+        if (
+          /(^|_)(user_id|author|sender|by)$/.test(column.name) &&
+          !known.has(`${name}.${column.name}`)
+        )
+          missing.push(`${name}.${column.name}`)
+    }
+    expect(missing).toEqual([])
   })
 })

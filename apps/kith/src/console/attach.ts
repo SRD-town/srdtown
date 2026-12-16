@@ -48,38 +48,50 @@ export type Attached = 'attached' | 'merge' | 'taken'
 /**
  * Attaches `discordId` to the account, or says why not yet: Kith knows that
  * Discord as somebody already (`merge`, offered on Account), or another
- * account born by email has it (`taken`).
+ * account has it attached (`taken`).
  */
 export async function attachDiscord(
   env: Env,
   accountId: string,
   discordId: string
 ): Promise<Attached> {
-  const { accounts } = SIGN_IN_TABLES
-  const elsewhere = await env.DB.prepare(
-    `select 1 as n from ${accounts} where linked_discord_id = ? and account_id <> ?`
-  )
-    .bind(discordId, accountId)
-    .first()
-  if (elsewhere) return 'taken'
+  if (await takenElsewhere(env, accountId, discordId)) return 'taken'
   const known = await env.DB.prepare('select 1 as n from users where discord_id = ?')
     .bind(discordId)
     .first()
   if (known) return 'merge'
-  await join(env, accountId, discordId)
-  return 'attached'
+  return (await join(env, accountId, discordId)) ? 'attached' : 'taken'
 }
 
-/** The merge they said yes to: this account becomes the Discord's person, with all it held. */
-export async function join(env: Env, accountId: string, discordId: string): Promise<void> {
-  // The attachment first: until the move lands, the account signs in as
-  // nobody rather than as a stand-in made afresh (`welcomeStandIn`).
-  await env.DB.prepare(
-    `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ? where account_id = ? and linked_discord_id is null`
+const takenElsewhere = async (env: Env, accountId: string, discordId: string) =>
+  (await env.DB.prepare(
+    `select 1 as n from ${SIGN_IN_TABLES.accounts} where linked_discord_id = ? and account_id <> ?`
   )
     .bind(discordId, accountId)
-    .run()
-  await movePerson(env, `${STAND_IN}${accountId}`, discordId)
+    .first()) !== null
+
+/**
+ * Attaches and moves, in one batch: the account then signs in as the
+ * Discord, with everything its stand-in held. False, and nothing changed,
+ * when another account attached that Discord first (its unique index).
+ *
+ * A new password later takes the attachment off again (the kit's `shutOut`:
+ * whoever attached it may be who is being shut out). What moved stays with
+ * the Discord; the account starts again as a stand-in, and attaching once
+ * more offers to merge.
+ */
+export async function join(env: Env, accountId: string, discordId: string): Promise<boolean> {
+  try {
+    await movePerson(env, `${STAND_IN}${accountId}`, discordId, [
+      env.DB.prepare(
+        `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ? where account_id = ?`
+      ).bind(discordId, accountId)
+    ])
+    return true
+  } catch (error) {
+    if (await takenElsewhere(env, accountId, discordId)) return false
+    throw error
+  }
 }
 
 /** The merge offer, kept signed for ten minutes: which account, which Discord. */

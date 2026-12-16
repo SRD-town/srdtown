@@ -64,8 +64,9 @@ export const EMAIL_PAGES = {
 
 /** Whether the account signs in by a Discord of its own: Kith's users row is keyed by it. */
 async function bornByDiscord(env: Env, accountId: string): Promise<boolean> {
+  // Attached later counts too: what the account had is the Discord's now.
   const row = await d1Sql(env.DB).first<{ discord_id: string | null }>(
-    `select discord_id from ${SIGN_IN_TABLES.accounts} where account_id = ?`,
+    `select coalesce(discord_id, linked_discord_id) as discord_id from ${SIGN_IN_TABLES.accounts} where account_id = ?`,
     accountId
   )
   return row?.discord_id != null

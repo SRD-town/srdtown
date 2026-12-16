@@ -28,6 +28,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['discord_tokens', 'user_id'],
   ['circle_visits', 'user_id'],
   ['circle_organisers', 'user_id'],
+  ['circle_organisers', 'added_by'],
   ['circles', 'owner_user_id'],
   ['surveys', 'created_by'],
   ['survey_answers', 'user_id'],
@@ -43,18 +44,34 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
  * keeps their own row and, where both had one, their own seat or answer.
  *
  * Foreign keys are checked when the batch commits, so the person's row and
- * every row naming them move together.
+ * every row naming them move together. `first` runs in the same batch, ahead
+ * of the move: the attachment that makes it theirs, so both land or neither.
  */
-export async function movePerson(env: Env, from: string, to: string): Promise<void> {
+export async function movePerson(
+  env: Env,
+  from: string,
+  to: string,
+  first: readonly D1PreparedStatement[] = []
+): Promise<void> {
   if (from === to) return
   const target = await env.DB.prepare('SELECT 1 AS n FROM users WHERE discord_id = ?')
     .bind(to)
     .first()
-  const statements = [env.DB.prepare('PRAGMA defer_foreign_keys = on')]
+  const statements = [env.DB.prepare('PRAGMA defer_foreign_keys = on'), ...first]
   if (!target)
+    // Somebody to DM now: the stand-in's row said nobody (`welcomeStandIn`).
     statements.push(
-      env.DB.prepare('UPDATE users SET discord_id = ? WHERE discord_id = ?').bind(to, from)
+      env.DB.prepare(
+        "UPDATE users SET discord_id = ?, dm_state = 'unknown' WHERE discord_id = ?"
+      ).bind(to, from)
     )
+  // Both at one table: whoever of them ran it, the one person still does.
+  statements.push(
+    env.DB.prepare(
+      `UPDATE campaign_members SET role = 'gm' WHERE user_id = ? AND role <> 'gm'
+       AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ? AND role = 'gm')`
+    ).bind(to, from)
+  )
   for (const [table, column] of PERSON_COLUMNS)
     statements.push(
       env.DB.prepare(`UPDATE OR IGNORE ${table} SET ${column} = ? WHERE ${column} = ?`).bind(
