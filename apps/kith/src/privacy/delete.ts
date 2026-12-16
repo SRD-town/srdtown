@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+import { isStandIn, STAND_IN, signInAccountOf } from '../console/session.ts'
 
 /**
  * Everything Kith holds that is keyed to one Discord id, in one place.
@@ -96,8 +97,12 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
 
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
-  // row below, for a sign-in that raced this one.
-  const signIn = await forgetSignIn(env, discordId)
+  // row below, for a sign-in that raced this one. A stand-in's sign-in goes
+  // last: it is the one way back to `account:<id>`, so a deletion that fails
+  // partway leaves them able to sign in and try again. Their sessions go now.
+  const signIn = isStandIn(discordId)
+    ? await signOutEverywhere(env, discordId)
+    : await forgetSignIn(env, discordId)
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
@@ -193,6 +198,10 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.users.discordId, discordId))
     .returning({ discordId: schema.users.discordId })
   const raced = await forgetSignIn(env, discordId)
+  // A stand-in who signed in again meanwhile may have been made again
+  // (`welcomeStandIn`); with their account gone now, nothing could reach it.
+  if (isStandIn(discordId))
+    await d.delete(schema.users).where(eq(schema.users.discordId, discordId))
 
   // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
   // the person is forgotten while the fact that a campaign was concluded is not
@@ -223,6 +232,25 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
 }
 
 /** The person's sign-in account and its sessions deleted: how many of each. */
+/**
+ * A stand-in's sessions and passes, ahead of their data: no request of theirs
+ * can make their person again (`welcomeStandIn`) while it goes. Their account
+ * stays until the end, the one way back to `account:<id>` if this fails.
+ */
+async function signOutEverywhere(
+  env: Env,
+  person: string
+): Promise<{ accounts: number; sessions: number }> {
+  const d = db(env)
+  const accountId = person.slice(STAND_IN.length)
+  await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, accountId))
+  const sessions = await d
+    .delete(schema.signInSessions)
+    .where(eq(schema.signInSessions.accountId, accountId))
+    .returning({ id: schema.signInSessions.id })
+  return { accounts: 0, sessions: sessions.length }
+}
+
 async function forgetSignIn(
   env: Env,
   discordId: string
@@ -231,7 +259,7 @@ async function forgetSignIn(
   const account = await d
     .select({ accountId: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)
-    .where(eq(schema.signInAccounts.discordId, discordId))
+    .where(signInAccountOf(discordId))
     .get()
   if (!account) return { accounts: 0, sessions: 0 }
   // Any Sign in with Kith pass still waiting for a site goes too (none is counted: it lives a minute).
