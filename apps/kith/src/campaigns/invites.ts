@@ -211,7 +211,12 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   return joinAsPlayer(
     env,
     { campaignId: target.campaign.id, state: target.state, circleId: target.circleId },
-    userId
+    userId,
+    // A table that moves on mid-join is asked again whether the link still opens.
+    async () => {
+      const again = await inviteTarget(env, code)
+      return again.ok ? undefined : again.why
+    }
   )
 }
 
@@ -224,7 +229,9 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
 export async function joinAsPlayer(
   env: Env,
   table: { campaignId: string; state: string; circleId: string },
-  userId: string
+  userId: string,
+  /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
+  stillOpen: () => Promise<Refusal | undefined> = async () => undefined
 ): Promise<Redeemed> {
   const target = table
   const campaignId = table.campaignId
@@ -299,7 +306,9 @@ export async function joinAsPlayer(
       if (!now) return { ok: false, why: 'unknown' }
       if (now.state === 'CONCLUDED') return { ok: false, why: 'ended' }
       if (now.state === 'FORMING') return { ok: false, why: 'unknown' }
-      return joinAsPlayer(env, { ...table, state: now.state }, userId)
+      const closed = await stillOpen()
+      if (closed) return { ok: false, why: closed }
+      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen)
     }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
