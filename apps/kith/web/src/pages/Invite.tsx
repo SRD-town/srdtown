@@ -48,7 +48,8 @@ export function Invite() {
           <h1>Join {invite.data.campaign.name}</h1>
           <p className="muted">
             {invite.data.gm ? `${invite.data.gm} invited you to play.` : 'You’re invited to play.'}{' '}
-            Joining puts you on its roster as a player.
+            Joining puts you on its roster as a player, and on its campaign on any game site it is
+            linked to.
           </p>
           {join.isError ? (
             <p className="notice error" role="alert">

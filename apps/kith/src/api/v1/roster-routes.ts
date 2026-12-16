@@ -8,8 +8,9 @@ import type { Env } from '../../env.ts'
 import { avatarUrl } from '../../hub/people.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { db, schema } from '../../db/index.ts'
-import { eq } from 'drizzle-orm'
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { and, eq } from 'drizzle-orm'
+import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { seatOnSites } from '../../sites.ts'
 import { RosterMembers } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 
@@ -184,6 +185,16 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const edit = c.req.valid('json')
     if (await locksOut(c.env, actor, campaign, userId, edit.role === 'player'))
       return refuse(c, 'conflict', LOCKED_OUT)
+    const seated = await db(c.env)
+      .select({ role: schema.campaignMembers.role })
+      .from(schema.campaignMembers)
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, campaign.id),
+          eq(schema.campaignMembers.userId, userId)
+        )
+      )
+      .get()
     try {
       await putMember(
         c.env,
@@ -202,6 +213,10 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
+    // A new player here is one on its linked game sites' campaigns too.
+    const keepAlive = keepAliveOf(c)
+    if (keepAlive && !seated && (edit.role ?? 'player') === 'player' && edit.ghost !== true)
+      seatOnSites(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 

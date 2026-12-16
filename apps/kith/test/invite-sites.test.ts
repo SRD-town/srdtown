@@ -1,0 +1,234 @@
+import { signedIn } from './sign-in.ts'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { db, schema } from '../src/db/index.ts'
+import { createApp } from '../src/http/app.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { VIEWER_HEADER, gatewayFetch } from '../src/gateway/index.ts'
+import type { SeatInput } from '../src/sites.ts'
+import { resetSettings } from './reset-settings.ts'
+
+/**
+ * One invite path: a seat taken on Kith (its invite, its Roster tab) is taken
+ * on every linked game site's campaign too, and a site's own invite, followed
+ * there, seats its player on Kith through the gateway, and on the other sites.
+ */
+const app = createApp()
+const realFetch = globalThis.fetch
+const NEW = '300000000000000001'
+
+let seats: { site: string; input: SeatInput }[] = []
+const site = (name: string) =>
+  ({
+    seat: async (input: SeatInput) => {
+      seats.push({ site: name, input })
+      return { ok: true, url: `https://${name}.test/c/1` }
+    }
+  }) as never
+
+function testEnv() {
+  return {
+    ...env,
+    SALVAGEUNION: site('salvageunion'),
+    DUALITY_TOWN: site('duality-town'),
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  } as Env
+}
+
+async function as(userId: string) {
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
+}
+
+async function call(method: string, path: string, cookie?: string, body?: unknown) {
+  const ctx = createExecutionContext()
+  const res = await app.fetch(
+    new Request(`https://kith.test/api/v1${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {})
+      },
+      body: body === undefined ? null : JSON.stringify(body)
+    }),
+    testEnv(),
+    ctx
+  )
+  await waitOnExecutionContext(ctx)
+  return res
+}
+
+async function viaSite(path: string, viewer: string, props: unknown = { site: 'salvageunion' }) {
+  const ctx = createExecutionContext()
+  const res = await gatewayFetch(
+    new Request(`https://kith/v1${path}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', [VIEWER_HEADER]: viewer },
+      body: '{}'
+    }),
+    testEnv(),
+    ctx,
+    props
+  )
+  await waitOnExecutionContext(ctx)
+  return res
+}
+
+async function onKith(userId: string) {
+  return db(env)
+    .select({ role: schema.campaignMembers.role })
+    .from(schema.campaignMembers)
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, 'hollowmere'),
+        eq(schema.campaignMembers.userId, userId)
+      )
+    )
+    .get()
+}
+
+beforeEach(async () => {
+  seats = []
+  forgetOrganisers()
+  globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
+  for (const table of [
+    'audit_log',
+    'campaign_invites',
+    'server_requests',
+    'signups',
+    'campaign_members',
+    'campaigns',
+    'sign_in_sessions',
+    'sign_in_accounts',
+    'users'
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
+  }
+  await resetSettings()
+  for (const id of ['gm-1', 'p-1']) {
+    await db(env)
+      .insert(schema.users)
+      .values({ discordId: id, username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
+  }
+  await db(env)
+    .insert(schema.campaigns)
+    .values([
+      {
+        id: 'hollowmere',
+        name: 'Hollowmere',
+        kind: 'run',
+        circleId: FIRST_CIRCLE_ID,
+        state: 'RUNNING'
+      },
+      { id: 'forming', name: 'Forming', kind: 'run', circleId: FIRST_CIRCLE_ID, state: 'FORMING' }
+    ])
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: 'hollowmere', userId: 'gm-1', role: 'gm' },
+      { campaignId: 'forming', userId: 'gm-1', role: 'gm' }
+    ])
+})
+
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+describe('one invite path through Kith', () => {
+  it('seats a player who follows a Kith invite on every linked site too', async () => {
+    const link = await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))
+    const { code } = (await link.json()) as { code: string }
+    expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(200)
+    expect(seats.map(s => s.site).sort()).toEqual(['duality-town', 'salvageunion'])
+    expect(seats[0]!.input).toMatchObject({
+      discordId: 'p-1',
+      username: 'up-1',
+      name: 'Name p-1',
+      kithCampaignId: 'hollowmere'
+    })
+    // Following it again seats nobody anywhere new.
+    seats = []
+    await call('POST', `/invites/${code}`, await as('p-1'), {})
+    expect(seats).toEqual([])
+  })
+
+  it("leaves a forming table's signups to Kith until it starts", async () => {
+    const link = await call('GET', '/campaigns/forming/invite', await as('gm-1'))
+    const { code } = (await link.json()) as { code: string }
+    await call('POST', `/invites/${code}`, await as('p-1'), {})
+    expect(seats).toEqual([])
+  })
+
+  it('seats a new player the GM adds on the Roster tab on the sites, but not a ghost or a GM', async () => {
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    expect(seats.map(s => s.input.discordId)).toEqual(['p-1', 'p-1'])
+    seats = []
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { characterName: 'V' })
+    await call('PUT', `/campaigns/hollowmere/members/${NEW}`, await as('gm-1'), { ghost: true })
+    await call('PUT', '/campaigns/hollowmere/members/300000000000000002', await as('gm-1'), {
+      role: 'gm'
+    })
+    expect(seats).toEqual([])
+  })
+
+  it("seats a site's own invitee on Kith, and on the other sites only", async () => {
+    const res = await viaSite('/campaigns/hollowmere/seat', NEW)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ campaignId: 'hollowmere', outcome: 'seated' })
+    expect(await onKith(NEW)).toEqual({ role: 'player' })
+    expect(seats.map(s => s.site)).toEqual(['duality-town'])
+    seats = []
+    expect(await (await viaSite('/campaigns/hollowmere/seat', NEW)).json()).toMatchObject({
+      outcome: 'already'
+    })
+    expect(seats).toEqual([])
+  })
+
+  it('refuses a seat from any door but a game site’s', async () => {
+    expect((await call('PUT', '/campaigns/hollowmere/seat', await as('p-1'), {})).status).toBe(403)
+    expect((await viaSite('/campaigns/hollowmere/seat', NEW, { site: 'elsewhere' })).status).toBe(
+      403
+    )
+    expect(await onKith('p-1')).toBeUndefined()
+  })
+
+  it('refuses a seat at a table that has ended, or no such table', async () => {
+    await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED' WHERE id = 'hollowmere'").run()
+    expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(409)
+    expect((await viaSite('/campaigns/nowhere/seat', NEW)).status).toBe(404)
+    expect(await onKith(NEW)).toBeUndefined()
+  })
+
+  it('keeps the seat on Kith when a site is away', async () => {
+    const away = {
+      ...testEnv(),
+      SALVAGEUNION: {
+        seat: async () => {
+          throw new Error('away')
+        }
+      } as never
+    }
+    const ctx = createExecutionContext()
+    const link = await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))
+    const { code } = (await link.json()) as { code: string }
+    const res = await app.fetch(
+      new Request(`https://kith.test/api/v1/invites/${code}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: await as('p-1') },
+        body: '{}'
+      }),
+      away,
+      ctx
+    )
+    await waitOnExecutionContext(ctx)
+    expect(res.status).toBe(200)
+    expect(await onKith('p-1')).toEqual({ role: 'player' })
+    expect(seats.map(s => s.site)).toEqual(['duality-town'])
+  })
+})

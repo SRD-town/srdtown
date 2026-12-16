@@ -178,7 +178,13 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
  * ghost; a forming table's signup), left as it was.
  */
 export type Redeemed =
-  | { ok: true; campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }
+  | {
+      ok: true
+      campaignId: string
+      outcome: 'seated' | 'waitlisted' | 'held' | 'already'
+      /** Seated on its roster just now (a running table), not among a forming table's signups. */
+      onRoster: boolean
+    }
   | { ok: false; why: Refusal }
 
 /**
@@ -202,7 +208,26 @@ export type Redeemed =
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
   if (!target.ok) return target
-  const campaignId = target.campaign.id
+  return joinAsPlayer(
+    env,
+    { campaignId: target.campaign.id, state: target.state, circleId: target.circleId },
+    userId
+  )
+}
+
+/**
+ * Take `userId` onto a table as a player, as following its invite does (the
+ * rules above). Also how a linked game site's own invite seats its player on
+ * the Kith table (the gateway's `PUT /campaigns/{id}/seat`): the site's
+ * invite is its GM's say-so as Kith's link is.
+ */
+export async function joinAsPlayer(
+  env: Env,
+  table: { campaignId: string; state: string; circleId: string },
+  userId: string
+): Promise<Redeemed> {
+  const target = table
+  const campaignId = table.campaignId
   const d = db(env)
   const seat = await d
     .select({ role: schema.campaignMembers.role })
@@ -214,7 +239,7 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       )
     )
     .get()
-  if (seat) return { ok: true, campaignId, outcome: 'already' }
+  if (seat) return { ok: true, campaignId, outcome: 'already', onRoster: false }
   // The last thing done to their seat: taken off by somebody else stands.
   const last = await d
     .select({ action: schema.auditLog.action, actor: schema.auditLog.actorUserId })
@@ -261,9 +286,10 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     // Interested holds no place: following an invite is asking for one.
     if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
     const outcome = await joinForming(env, campaignId, userId, 'seat')
-    if (outcome === 'unchanged') return { ok: true, campaignId, outcome: 'already' }
+    if (outcome === 'unchanged')
+      return { ok: true, campaignId, outcome: 'already', onRoster: false }
     // Started a moment ago: it seats people on its roster now, below.
-    if (outcome === 'not-forming') return redeemInvite(env, code, userId)
+    if (outcome === 'not-forming') return joinAsPlayer(env, { ...table, state: 'RUNNING' }, userId)
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
       userId,
@@ -272,9 +298,9 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     })
     // Still waiting at the server's door: the place is held, and seated once let in.
     if (await isProvisional(env, userId, target.circleId))
-      return { ok: true, campaignId, outcome: 'held' }
+      return { ok: true, campaignId, outcome: 'held', onRoster: false }
     await rearm(d, [roleJob(userId, campaignId)])
-    return { ok: true, campaignId, outcome }
+    return { ok: true, campaignId, outcome, onRoster: false }
   }
 
   // A running table seats them on its roster at once, so only somebody in the
@@ -324,12 +350,14 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
         )
       )
       .get()
-    return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
+    return raced
+      ? { ok: true, campaignId, outcome: 'already', onRoster: false }
+      : { ok: false, why: 'full' }
   }
   await track(env, 'signup.made', { userId, target: campaignTarget(campaignId), detail: 'roster' })
   // The game's Discord role, as a signup gets it, so its channel is theirs to see.
   await rearm(d, [roleJob(userId, campaignId)])
-  return { ok: true, campaignId, outcome: 'seated' }
+  return { ok: true, campaignId, outcome: 'seated', onRoster: true }
 }
 
 const playersOf = (campaignId: string) => sql`(SELECT count(*) FROM ${schema.campaignMembers}

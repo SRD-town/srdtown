@@ -4,6 +4,7 @@ import {
   INVITE_REFUSALS,
   inviteOf,
   inviteTarget,
+  joinAsPlayer,
   redeemInvite,
   resetInvite,
   takesInvites,
@@ -11,16 +12,22 @@ import {
 } from '../../campaigns/invites.ts'
 import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
-import { Id, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { circleOf } from '../../circles/index.ts'
+import { Id, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { SITE_IDS, type Site, seatOnSites } from '../../sites.ts'
+import { ensureUser } from '../../campaigns/roster-write.ts'
+import { db, schema } from '../../db/index.ts'
+import { eq } from 'drizzle-orm'
 import { campaignToRun } from './table-routes.ts'
 
 /**
  * A table's invite link (`src/campaigns/invites.ts`). Whoever runs the table
  * reads it, minted on the first ask, and replaces it; anybody may read what a
  * code opens onto, signed in or not, so its page can say whose table it is;
- * and whoever follows it, signed in, takes a player's seat. Only on
- * kith.town's own door: the gateway and the token door carry a player's own
- * answers, and joining a table is not one (`src/api/doors.ts`).
+ * and whoever follows it, signed in, takes a player's seat, here and on every
+ * game site campaign linked to the table (`seatOnSites`). Only on kith.town's
+ * own door. A linked site's own invite, followed there, seats its player here
+ * through the gateway (`PUT /campaigns/{id}/seat`), which no other door takes.
  */
 const InviteLink = z
   .object({
@@ -111,6 +118,34 @@ const joinRoute = createRoute({
   }
 })
 
+const seatRoute = createRoute({
+  method: 'put',
+  path: '/campaigns/{id}/seat',
+  middleware: [writeGuard] as const,
+  summary:
+    "A linked game site's invite, followed: take a player's seat at its Kith table. Only through a site's gateway",
+  request: { params: Id },
+  responses: {
+    200: json(InviteJoined, 'On the table'),
+    400: refusal('A malformed id'),
+    401: refusal('No viewer named'),
+    403: refusal('Not a game site'),
+    404: refusal('No such table, a test, or one Kith doesn’t run'),
+    409: refusal('It has ended or is full, you were taken off it, or its server turned you away'),
+    415: refusal('Not JSON')
+  }
+})
+
+/**
+ * Seat a player who took a roster seat on the table's linked sites too, after
+ * the answer (the request's `waitUntil`). A request with none (a test calling
+ * the app directly) asks no site.
+ */
+function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: string, except?: Site) {
+  const keepAlive = keepAliveOf(c)
+  if (keepAlive) seatOnSites(c.env, campaignId, userId, keepAlive, except)
+}
+
 const NOT_YOURS = 'Kith has no table here that you run.'
 const NO_INVITES =
   'A test table, or one Kith doesn’t run, has no invite link. Add its players on the Roster tab.'
@@ -149,6 +184,32 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const joined = await redeemInvite(c.env, c.req.valid('param').code, userId)
     if (!joined.ok) return refuseInvite(c, joined.why)
+    if (joined.onRoster) alsoOnSites(c, joined.campaignId, userId)
+    return c.json({ campaignId: joined.campaignId, outcome: joined.outcome }, 200)
+  })
+
+  v1.openapi(seatRoute, async c => {
+    const via = c.get('via')
+    const site = SITE_IDS.find(id => via === `gateway:${id}`) as Site | undefined
+    if (!site) return refuse(c, 'forbidden', 'Only a game site’s own invite seats somebody here.')
+    const userId = c.get('userId')!
+    const campaign = await db(c.env)
+      .select()
+      .from(schema.campaigns)
+      .where(eq(schema.campaigns.id, c.req.valid('param').id))
+      .get()
+    if (!campaign || !(await takesInvites(c.env, campaign)))
+      return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
+    if (campaign.state === 'CONCLUDED') return refuseInvite(c, 'ended')
+    // Somebody a site seats may never have used Kith: their row, with no names yet.
+    await ensureUser(c.env, userId)
+    const joined = await joinAsPlayer(
+      c.env,
+      { campaignId: campaign.id, state: campaign.state, circleId: circleOf(campaign) },
+      userId
+    )
+    if (!joined.ok) return refuseInvite(c, joined.why)
+    if (joined.onRoster) alsoOnSites(c, joined.campaignId, userId, site)
     return c.json({ campaignId: joined.campaignId, outcome: joined.outcome }, 200)
   })
 }

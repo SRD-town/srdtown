@@ -16,7 +16,7 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  * names in it. The names are a cache, and Kith learns them the first time that
  * person speaks to it.
  */
-async function ensureUser(env: Env, discordId: string): Promise<void> {
+export async function ensureUser(env: Env, discordId: string): Promise<void> {
   await db(env)
     .insert(schema.users)
     .values({ discordId, feedToken: mintFeedToken() })

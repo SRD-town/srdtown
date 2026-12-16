@@ -38,10 +38,26 @@ export type AdoptInput =
   | { discordId: string; gameId: string; kithCampaignId: string }
   | { discordId: string; campaignId: string; kithCampaignId: string }
 
+/**
+ * What a site's `KithSite.seat` is given: a player who took a seat at the
+ * Kith table `kithCampaignId`. The site seats them, as a player, on its own
+ * campaign linked to that table (finding or making their account there by
+ * Discord id), or answers why not: most often that nothing there is linked.
+ * Seating somebody already seated changes nothing.
+ */
+export interface SeatInput {
+  discordId: string
+  username?: string
+  name: string
+  avatarUrl: string | null
+  kithCampaignId: string
+}
+
 /** A site's `KithSite` entrypoint, as Kith's service binding reaches it. */
 export interface KithSiteBinding {
   provision(input: ProvisionInput): Promise<ProvisionAnswer>
   adopt(input: AdoptInput): Promise<ProvisionAnswer>
+  seat(input: SeatInput): Promise<ProvisionAnswer>
 }
 
 export const SITES = {
@@ -148,6 +164,57 @@ export async function alsoMakeOn(
     console.error(`${site} provision failed`, error)
     return away
   }
+}
+
+/**
+ * A player took a seat on the Kith table `campaignId`: seat them on every game
+ * site campaign linked to it too, so one invite, wherever it was followed,
+ * seats them everywhere. `except` is the site the seat came from, which
+ * already has it. Never throws and never waits on a site: each one away,
+ * slow or refusing (nothing linked there) is logged and left, and the seat
+ * on Kith stands.
+ */
+export function seatOnSites(
+  env: Env,
+  campaignId: string,
+  userId: string,
+  waitUntil: (work: Promise<unknown>) => void,
+  except?: Site
+): void {
+  if (!KITH_ID.test(campaignId)) return
+  const bound = SITE_IDS.filter(site => site !== except && SITES[site].binding(env) !== undefined)
+  if (bound.length === 0) return
+  waitUntil(
+    (async () => {
+      const user = await db(env)
+        .select({
+          username: schema.users.username,
+          globalName: schema.users.globalName,
+          avatar: schema.users.avatar
+        })
+        .from(schema.users)
+        .where(eq(schema.users.discordId, userId))
+        .get()
+      const input: SeatInput = {
+        discordId: userId,
+        ...(user?.username ? { username: user.username } : {}),
+        name: user?.globalName ?? user?.username ?? '',
+        avatarUrl: avatarUrl(userId, user?.avatar ?? null),
+        kithCampaignId: campaignId
+      }
+      await Promise.all(
+        bound.map(async site => {
+          try {
+            const answer = await withTimeout(SITES[site].binding(env)!.seat(input))
+            if (!answer.ok)
+              console.log(`${site} seated nobody for ${campaignId}: ${answer.refusal}`)
+          } catch (error) {
+            console.error(`${site} seat failed`, campaignId, error)
+          }
+        })
+      )
+    })().catch(error => console.error('seatOnSites failed', campaignId, error))
+  )
 }
 
 export class SiteTimeout extends Error {}

@@ -278,7 +278,8 @@ function InvitePanel({ id }: { id: string }) {
               </Button>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>
-              Whoever opens it and signs in with Discord joins this table as a player.
+              Whoever opens it and signs in with Discord joins as a player, here and on any game
+              site campaign linked to this table.
             </p>
           </>
         ) : null}

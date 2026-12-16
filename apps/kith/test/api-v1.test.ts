@@ -226,6 +226,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}/poll',
       '/campaigns/{id}/record',
       '/campaigns/{id}/roster',
+      '/campaigns/{id}/seat',
       '/campaigns/{id}/sessions',
       '/campaigns/{id}/signup',
       '/campaigns/{id}/surveys',
