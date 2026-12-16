@@ -13,7 +13,7 @@ const text = page
   .replace(/\s+/g, ' ')
 
 describe('the privacy page', () => {
-  const sections = privacyBasics({ site: 'Kith.town', contact: 'kith@alxjrvs.com', signIn: 'own' })
+  const sections = privacyBasics({ site: 'Kith.town', contact: 'admin@kith.town', signIn: 'own' })
   for (const section of sections) {
     it(`carries the shared "${section.heading}" section`, () => {
       expect(page).toContain(`id="${section.id}"`)
