@@ -1044,7 +1044,64 @@
         "default": "./dist/vue/share.js"
       }
     },
-    "./astro/share": "./astro/Share.astro"
+    "./astro/share": "./astro/Share.astro",
+    "./licence-tick": {
+      "import": {
+        "types": "./dist/licence-tick.d.ts",
+        "default": "./dist/licence-tick.js"
+      }
+    },
+    "./react/licence-tick": {
+      "import": {
+        "types": "./dist/react/licence-tick.d.ts",
+        "default": "./dist/react/licence-tick.js"
+      }
+    },
+    "./vue/licence-tick": {
+      "import": {
+        "types": "./dist/vue/licence-tick.d.ts",
+        "default": "./dist/vue/licence-tick.js"
+      }
+    },
+    "./astro/licence-tick": "./astro/LicenceTick.astro",
+    "./report-queue": {
+      "import": {
+        "types": "./dist/report-queue.d.ts",
+        "default": "./dist/report-queue.js"
+      }
+    },
+    "./react/report-queue": {
+      "import": {
+        "types": "./dist/react/report-queue.d.ts",
+        "default": "./dist/react/report-queue.js"
+      }
+    },
+    "./vue/report-queue": {
+      "import": {
+        "types": "./dist/vue/report-queue.d.ts",
+        "default": "./dist/vue/report-queue.js"
+      }
+    },
+    "./astro/report-queue": "./astro/ReportQueue.astro",
+    "./pack-editor": {
+      "import": {
+        "types": "./dist/pack-editor.d.ts",
+        "default": "./dist/pack-editor.js"
+      }
+    },
+    "./react/pack-editor": {
+      "import": {
+        "types": "./dist/react/pack-editor.d.ts",
+        "default": "./dist/react/pack-editor.js"
+      }
+    },
+    "./vue/pack-editor": {
+      "import": {
+        "types": "./dist/vue/pack-editor.d.ts",
+        "default": "./dist/vue/pack-editor.js"
+      }
+    },
+    "./astro/pack-editor": "./astro/PackEditor.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

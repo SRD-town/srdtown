@@ -37,6 +37,9 @@ import type { StampVariant } from './jrvs-works-stamp'
 import type { StThemeEvent, ThemeChoice } from './theme-toggle'
 import type { DiscordReplySample } from './discord-reply'
 import type { BackupImporter, StImportErrorEvent } from './backup-tools'
+import type { StTickEvent } from './licence-tick'
+import type { PackEditorStatus } from './pack-editor'
+import type { ReportQueueData, StModerateEvent } from './report-queue'
 
 /** What every element takes: the attributes any HTML element does. */
 type Base = HTMLAttributes<HTMLElement>
@@ -327,6 +330,22 @@ declare module 'svelte/elements' {
       readonly author?: string
       readonly avatar?: string
       readonly tag?: string
+    }
+    'st-licence-tick': Base & {
+      readonly licence?: string
+      readonly checked?: boolean
+      readonly disabled?: boolean
+      readonly 'onst-tick'?: (event: StTickEvent) => void
+    }
+    'st-report-queue': Base & {
+      readonly queue?: ReportQueueData
+      readonly noun?: string
+      readonly busy?: string
+      readonly 'onst-moderate'?: (event: StModerateEvent) => void
+    }
+    'st-pack-editor': Base & {
+      readonly status?: PackEditorStatus
+      readonly refusals?: readonly string[]
     }
     'st-backup-tools': Base & {
       readonly noun?: string

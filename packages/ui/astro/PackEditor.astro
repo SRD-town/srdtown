@@ -1,0 +1,35 @@
+---
+// <st-pack-editor> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+
+interface Props {
+  readonly status?: unknown | undefined
+  readonly refusals?: unknown | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+// Each named slot wrapped in a box that carries its slot name, as Astro keeps
+// a child's slot="…" for itself.
+const parts: string[] = []
+for (const name of ['heading', 'meta', 'default', 'licence', 'actions']) {
+  const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
+  if (rendered === '') continue
+  parts.push(
+    name === 'default'
+      ? rendered
+      : `<div slot="${name}" style="display: contents">${rendered}</div>`
+  )
+}
+const inner = parts.join('')
+const html = await renderElement('st-pack-editor', { ...properties, class: className }, inner)
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/pack-editor.js'
+</script>
