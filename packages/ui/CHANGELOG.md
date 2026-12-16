@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 2.21.2
+
+### Patch Changes
+
+- [#302](https://github.com/kith-town/kith-town/pull/302) [`5f63ac0`](https://github.com/kith-town/kith-town/commit/5f63ac036105e2c0906e3d2014330e7fa9c325d4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live` prints as a page: every region in turn at its whole height, every pane (a shut pane is shut on a screen only), and no tab row.
+- Updated dependencies []:
+  - @kithtown/core@2.21.2
+
 ## 2.21.1
 
 ### Patch Changes
