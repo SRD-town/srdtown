@@ -501,7 +501,7 @@ export class StCampaignCard extends StElement {
     seatsLabel: { type: String, attribute: 'seats-label' },
     fullLabel: { type: String, attribute: 'full-label' },
     byLabel: { type: String, attribute: 'by-label' },
-    open: { type: Boolean, reflect: true },
+    closed: { type: Boolean, reflect: true },
     sessionLabel: { type: String, attribute: 'session-label' },
     nothingLabel: { type: String, attribute: 'nothing-label' },
     setUpLabel: { type: String, attribute: 'set-up-label' },
@@ -546,8 +546,11 @@ export class StCampaignCard extends StElement {
 
   // The member variant's state and words.
 
-  /** Member variant: shown in full; closed, it is its header and one line. Toggling fires `st-toggle`. */
-  declare open: boolean
+  /**
+   * Member variant: folded to its header and one line (it starts open). The
+   * reader's toggle fires `st-toggle` with `{ open }`.
+   */
+  declare closed: boolean
   /** Before a session's number: "Session 12". */
   declare sessionLabel: string
   /** When no session is on the calendar. */
@@ -590,7 +593,7 @@ export class StCampaignCard extends StElement {
     this.seatsLabel = 'seats open'
     this.fullLabel = 'Table full'
     this.byLabel = 'kith.town'
-    this.open = true
+    this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
     this.setUpLabel = "Set its day on Kith and Kith asks the table who's in."
@@ -648,6 +651,7 @@ export class StCampaignCard extends StElement {
 
   /** The Kith section: a panel, not a link, that folds to its header and one line. */
   #member(game: CampaignCardData): TemplateResult {
+    const open = !this.closed
     const answer = this.picked ?? game.answer
     const canAnswer = game.answer !== undefined && game.next !== null
     const gm = game.role === 'gm'
@@ -662,14 +666,14 @@ export class StCampaignCard extends StElement {
           type="button"
           class="toggle"
           part="toggle"
-          aria-expanded=${this.open ? 'true' : 'false'}
-          aria-label=${this.open ? this.collapseLabel : this.expandLabel}
+          aria-expanded=${open ? 'true' : 'false'}
+          aria-label=${open ? this.collapseLabel : this.expandLabel}
           @click=${this.#toggle}
         >
           ${svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>`}
         </button>
       </header>
-      <div class="peek" part="peek" ?hidden=${this.open}>
+      <div class="peek" part="peek" ?hidden=${open}>
         <span
           >${
             game.next === null
@@ -683,7 +687,7 @@ export class StCampaignCard extends StElement {
             : nothing
         }
       </div>
-      <div class="body" part="body" ?hidden=${!this.open}>
+      <div class="body" part="body" ?hidden=${!open}>
         ${this.#next(game, canAnswer, answer ?? null)} ${this.#channel(game, gm)}
         ${
           game.upcoming && game.upcoming.length > 0
@@ -824,8 +828,8 @@ export class StCampaignCard extends StElement {
   }
 
   #toggle(): void {
-    this.open = !this.open
-    emit(this, 'st-toggle', { open: this.open }, false, false)
+    this.closed = !this.closed
+    emit(this, 'st-toggle', { open: !this.closed }, false, false)
   }
 
   /** Shows the pick at once and fires `st-answer`; a listener that cancels it keeps the old one. */

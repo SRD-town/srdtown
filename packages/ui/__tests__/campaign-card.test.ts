@@ -226,6 +226,18 @@ describe('st-campaign-card', () => {
     expect(peek?.hasAttribute('hidden')).toBe(false)
     expect(peek?.textContent).toContain('Next game')
     expect(peek?.querySelector('.chip.in')?.textContent).toBe('In')
+    expect(card.hasAttribute('closed')).toBe(true)
+  })
+
+  test('member: starts folded when the site says closed, on the server too', async () => {
+    const card = await mount(MEMBER, 'variant="member" closed')
+    expect(root(card).querySelector('.body')?.hasAttribute('hidden')).toBe(true)
+    const html = await renderElement('st-campaign-card', {
+      variant: 'member',
+      closed: true,
+      campaign: JSON.stringify(MEMBER)
+    })
+    expect(html).toMatch(/class="body"[^>]*hidden/)
   })
 
   test('member, for a GM with nothing set up: how to set it up, and the schedule button', async () => {
