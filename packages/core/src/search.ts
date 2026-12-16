@@ -881,13 +881,22 @@ export function suggestSearchQuery(query: string, names: readonly string[]): str
   // "glow 3" keeps its value.
   const joinable = (token: string) => token.length >= TYPO_MIN_TOKEN_LENGTH && !hasDigit(token)
   let changed = false
+  // A word no name holds and none is close to: only a join can put it right.
+  const stranded = (token: string) => !known(token) && closestWord(token, vocabulary) === undefined
   // A name split in two and slipped ("glow wrom" for Glowworm): the pair is
-  // put right as one word, where neither of the two is a name's.
+  // put right as one word, where neither of the two is a name's, or where one
+  // is and the other can't be put right alone ("rail gunn" for Railgun, beside
+  // a Rail Rifle). A slip that can be fixed alone is ("glow strom": Storm).
   const tokens: string[] = []
   for (let i = 0; i < parsed.tokens.length; i++) {
     const token = parsed.tokens[i] as string
     const next = parsed.tokens[i + 1]
-    if (next !== undefined && joinable(token) && joinable(next) && !known(token) && !known(next)) {
+    const pairs =
+      next !== undefined &&
+      joinable(token) &&
+      joinable(next) &&
+      ((!known(token) && !known(next)) || stranded(token) || stranded(next))
+    if (pairs) {
       const joined = closestWord(`${token}${next}`, vocabulary)
       if (joined) {
         tokens.push(joined)
