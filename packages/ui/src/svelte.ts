@@ -246,6 +246,7 @@ declare module 'svelte/elements' {
       readonly 'session-label'?: string
       readonly 'nothing-label'?: string
       readonly 'set-up-label'?: string
+      readonly 'who-label'?: string
       readonly 'answer-label'?: string
       readonly 'in-label'?: string
       readonly 'maybe-label'?: string

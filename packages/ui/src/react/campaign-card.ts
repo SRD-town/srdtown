@@ -39,6 +39,7 @@ export interface CampaignCardProps {
   readonly sessionLabel?: string
   readonly nothingLabel?: string
   readonly setUpLabel?: string
+  readonly whoLabel?: string
   readonly answerLabel?: string
   readonly inLabel?: string
   readonly maybeLabel?: string

@@ -141,7 +141,7 @@ describe('st-campaign-card', () => {
     expect(shadow.querySelector('[part="next"]')?.textContent).toContain('2 in, 1 maybe')
     const dots = [...shadow.querySelectorAll('.who li')].map(li => [
       li.className,
-      li.textContent?.trim()
+      li.querySelector('[aria-hidden]')?.textContent
     ])
     expect(dots).toEqual([
       ['in', 'AG'],
@@ -149,6 +149,8 @@ describe('st-campaign-card', () => {
       ['maybe', 'TU'],
       ['', 'BO']
     ])
+    expect(shadow.querySelector('.who')?.getAttribute('aria-label')).toBe("Who's coming")
+    expect(shadow.querySelector('.who .visually-hidden')?.textContent).toBe('Ada Grey: In')
     const pressed = shadow.querySelector('.answers button[aria-pressed="true"]')
     expect(pressed?.textContent?.trim()).toBe('In')
     expect(shadow.querySelector('slot[name="member"]')).not.toBeNull()

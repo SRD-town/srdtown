@@ -507,6 +507,7 @@ export class StCampaignCard extends StElement {
     sessionLabel: { type: String, attribute: 'session-label' },
     nothingLabel: { type: String, attribute: 'nothing-label' },
     setUpLabel: { type: String, attribute: 'set-up-label' },
+    whoLabel: { type: String, attribute: 'who-label' },
     answerLabel: { type: String, attribute: 'answer-label' },
     inLabel: { type: String, attribute: 'in-label' },
     maybeLabel: { type: String, attribute: 'maybe-label' },
@@ -558,6 +559,8 @@ export class StCampaignCard extends StElement {
   declare nothingLabel: string
   /** Under that, to a GM: how to set one up. */
   declare setUpLabel: string
+  /** Names the row of people for a screen reader. */
+  declare whoLabel: string
   /** Names the answer buttons for a screen reader. */
   declare answerLabel: string
   declare inLabel: string
@@ -596,6 +599,7 @@ export class StCampaignCard extends StElement {
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
     this.setUpLabel = "Set its day on Kith and Kith asks the table who's in."
+    this.whoLabel = "Who's coming"
     this.answerLabel = 'Your answer'
     this.inLabel = 'In'
     this.maybeLabel = 'Maybe'
@@ -690,7 +694,7 @@ export class StCampaignCard extends StElement {
                 <ul class="dates">
                   ${game.upcoming.map(
                     at =>
-                      html`<li><span>${day(at)}</span><span class="muted">${time(at)}</span></li>`
+                      html`<li><span>${sessionDay(at)}</span><span class="muted">${time(at)}</span></li>`
                   )}
                 </ul>
               </div>`
@@ -753,16 +757,14 @@ export class StCampaignCard extends StElement {
       ${sub ? html`<span class="muted">${sub}</span>` : nothing}
       ${
         seats.length > 0
-          ? html`<ul class="who" part="who">
-              ${seats.map(
-                seat =>
-                  html`<li
-                    class=${seat.answer ?? ''}
-                    title=${seat.answer ? `${seat.name}: ${this.#word(seat.answer)}` : seat.name}
-                  >
-                    ${initials(seat.name)}
-                  </li>`
-              )}
+          ? html`<ul class="who" part="who" aria-label=${this.whoLabel}>
+              ${seats.map(seat => {
+                const said = seat.answer ? `${seat.name}: ${this.#word(seat.answer)}` : seat.name
+                return html`<li class=${seat.answer ?? ''} title=${said}>
+                  <span aria-hidden="true">${initials(seat.name)}</span
+                  ><span class="visually-hidden">${said}</span>
+                </li>`
+              })}
             </ul>`
           : nothing
       }
@@ -881,13 +883,32 @@ function initial(name: string): string {
   return [...name.trim()][0]?.toUpperCase() ?? ''
 }
 
-/** "Thu, Dec 18", in the reader's own language and time zone (UTC on a server, as `time`). */
+/** "Thu, Dec 18", in the reader's own language and time zone. */
 function day(seconds: number): string {
   return new Date(seconds * 1000).toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
+    day: 'numeric'
+  })
+}
+
+/**
+ * Rendering with no page to read a zone from: on a server (Lit's own flag is
+ * set only under the `node` condition, so a Worker is caught by the missing
+ * `document`).
+ */
+function serverSide(): boolean {
+  return isServer || typeof document === 'undefined'
+}
+
+/** The date for a member's session; UTC on a server, like `time`. */
+function sessionDay(seconds: number): string {
+  if (!serverSide()) return day(seconds)
+  return new Date(seconds * 1000).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
     day: 'numeric',
-    ...(isServer ? { timeZone: 'UTC' } : {})
+    timeZone: 'UTC'
   })
 }
 
@@ -896,17 +917,18 @@ function day(seconds: number): string {
  * which knows neither, it is UTC and says so, until the element upgrades.
  */
 function time(seconds: number): string {
+  const server = serverSide()
   const at = new Date(seconds * 1000).toLocaleTimeString(undefined, {
     hour: 'numeric',
     minute: '2-digit',
-    ...(isServer ? { timeZone: 'UTC' } : {})
+    ...(server ? { timeZone: 'UTC' } : {})
   })
-  return isServer ? `${at} UTC` : at
+  return server ? `${at} UTC` : at
 }
 
 /** "Thu, Dec 18 · 7:00 PM". */
 function when(seconds: number): string {
-  return `${day(seconds)} · ${time(seconds)}`
+  return `${sessionDay(seconds)} · ${time(seconds)}`
 }
 
 /** Up to two letters for a person's dot: "Ada Grey" is AG, "rook" is R. */

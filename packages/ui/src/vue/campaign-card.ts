@@ -21,6 +21,7 @@ export type CampaignCardProps = {
   readonly sessionLabel?: string
   readonly nothingLabel?: string
   readonly setUpLabel?: string
+  readonly whoLabel?: string
   readonly answerLabel?: string
   readonly inLabel?: string
   readonly maybeLabel?: string
@@ -56,6 +57,7 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'sessionLabel',
     'nothingLabel',
     'setUpLabel',
+    'whoLabel',
     'answerLabel',
     'inLabel',
     'maybeLabel',
