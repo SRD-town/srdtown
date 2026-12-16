@@ -301,6 +301,14 @@ export interface HandOffConfig {
    */
   trusts?: string | undefined
   /**
+   * Name an account tied to the trusted site's, with no Discord, as that site
+   * does (`account:<its account id>`), so the person is one and the same on
+   * both (`personOfAccount`). Unset, it is `account:<this site's account id>`.
+   * Turning it on renames such accounts already tied: a site moves what they
+   * saved, or checks there is none, first.
+   */
+  centralNames?: boolean | undefined
+  /**
    * Each sibling's hand-off address, by its name:
    * `{ kith: 'https://kith.town/auth/hand-off/' }`. Only `https:` addresses
    * are used, and `http://localhost` only while this site is itself on localhost.
@@ -688,7 +696,8 @@ export function createAuth(config: AuthConfig): Auth {
   )
 
   /** The rooms' name for an account (`personOfAccount`): tied to the central site's, its name there. */
-  const personOf = (a: Account): Promise<string> => personOfAccount(a, config.handOff?.trusts)
+  const personOf = (a: Account): Promise<string> =>
+    personOfAccount(a, config.handOff?.centralNames ? config.handOff.trusts : undefined)
 
   const identityFor = async (a: Account): Promise<Identity> => ({
     accountId: a.accountId,
@@ -1870,6 +1879,7 @@ export function createAuth(config: AuthConfig): Auth {
    * moves, so nothing it saved loses its owner.
    */
   async function namedByTie(accountId: string): Promise<boolean> {
+    if (!config.handOff?.centralNames) return false
     const held = await accountById(config.sql, accountId, tables)
     return held !== null && held.discordId === null && !held.testEmail
   }

@@ -484,7 +484,8 @@ export async function personOfAccount(a: Account, central?: string): Promise<str
  * first, as sign-in finds it); for `account:<id>`, the account tied to the
  * central site's account `<id>`, else one born here without Discord under that
  * id. Given several names for one person, a tie's (`account:`) first, as
- * their hand-off finds it, then the rest in order. On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
+ * their hand-off finds it, then the rest in order. For a site whose hand-off
+ * names people as the central site does (`HandOffConfig.centralNames`). On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
  */
 export async function accountIdOfPerson(
   sql: Sql,
@@ -492,7 +493,7 @@ export async function accountIdOfPerson(
   central = 'kith',
   tables: SignInTables = SIGN_IN_TABLES,
   now: number = Date.now(),
-  /** Their Discord username: an account made ahead under it is theirs (`claimWaiting`, {@link waitingFor}). */
+  /** Their Discord username, only where the site sets `claimWaiting`: an account made ahead under it is theirs ({@link waitingFor}). */
   username?: string
 ): Promise<string | null> {
   const names = typeof person === 'string' ? [person] : person
@@ -553,11 +554,11 @@ async function accountIdOfName(
  * The account here for a person the central site names, and the rooms' name
  * for it: found by any of `names` (Kith's name first, then its older ones), or
  * made ahead under the first, as their first visit would make it, before they
- * ever sign in here (one made ahead under their Discord `username` is
- * theirs, as with `claimWaiting`): by Discord id, or for `account:<id>`, tied to the central
+ * ever sign in here (given their Discord `username`, which a site passes only
+ * where it sets `claimWaiting`, one made ahead under it is theirs): by Discord id, or for `account:<id>`, tied to the central
  * site's account `<id>`, which their first hand-off then signs in to. Two made
  * at once: the first stands. Refuses a test account's name, which only its own
- * sign-in makes.
+ * sign-in makes. For a site with `HandOffConfig.centralNames`.
  */
 export async function accountForPerson(
   sql: Sql,

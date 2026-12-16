@@ -37,7 +37,11 @@ const site = (self: 'su' | 'kith', origin: string, overrides: Partial<AuthConfig
     discord: { clientId: 'client', clientSecret: 'secret' },
     cookiePrefix: self,
     frontDoor: '/',
-    handOff: { self, sites: SITES, ...(self === 'su' ? { trusts: 'kith' } : {}) },
+    handOff: {
+      self,
+      sites: SITES,
+      ...(self === 'su' ? { trusts: 'kith', centralNames: true } : {})
+    },
     now: () => clock,
     ...overrides
   } satisfies AuthConfig,
@@ -555,6 +559,16 @@ describe('tying accounts', () => {
     const later = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
     expect(later?.account).toBe(first?.account ?? 'missing')
     expect(later?.person).toBe('account:kith-mail')
+  })
+
+  test('a site that has not turned on central names keeps its own name for a tied account', async () => {
+    su = { ...su, handOff: { self: 'su', sites: SITES, trusts: 'kith' } }
+    const kithDb = kith.sql as ReturnType<typeof testDatabase>
+    seedAccounts(kithDb, { accountId: 'kith-mail', discordId: '' })
+    kithDb.sqlite.run("update accounts set discord_id = null where account_id = 'kith-mail'")
+    const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
+    const who = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(who?.person).toBe(`account:${who?.account}`)
   })
 
   test('an account made ahead for a person without Discord is the one their first hand-off signs in to', async () => {
