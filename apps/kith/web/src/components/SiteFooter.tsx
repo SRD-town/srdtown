@@ -18,7 +18,8 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
           Suggest or report
         </Link>
       ) : null}
-      <Link to="/changelog">What's new</Link>
+      {/* What's new lives in the signed-in shell, like the rest of the app. */}
+      {signedIn ? <Link to="/changelog">What's new</Link> : null}
       {/* The Worker serves the privacy page, so it is a plain link. */}
       <a href="/privacy">Privacy</a>
     </Footer>
