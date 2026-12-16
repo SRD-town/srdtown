@@ -185,4 +185,15 @@ describe('scaffold', () => {
     const theirs = strip(site().read('biome.jsonc')) as Config
     expect(theirs.javascript.formatter).toEqual(ours.javascript.formatter)
   })
+
+  test('the agent settings are the kithtown plugin baseline, and CLAUDE.md imports AGENTS.md', () => {
+    const { read } = site()
+    const baseline = readFileSync(
+      join(import.meta.dir, '..', '..', '..', 'plugins', 'kithtown', 'base-settings.json'),
+      'utf8'
+    )
+    expect(JSON.parse(read(join('.claude', 'settings.json')))).toEqual(JSON.parse(baseline))
+    expect(read('CLAUDE.md')).toContain('@AGENTS.md')
+    expect(read('AGENTS.md')).toContain('bun review-stamp stamp pass')
+  })
 })

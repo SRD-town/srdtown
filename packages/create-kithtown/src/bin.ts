@@ -28,7 +28,7 @@ Next:
   bun install
   bun run dev
 
-README.md says what to fill in first.`)
+README.md says what to fill in first; AGENTS.md holds the rules every agent here follows.`)
 } catch (error) {
   console.error(`create-kithtown: ${error instanceof Error ? error.message : String(error)}`)
   process.exit(1)
