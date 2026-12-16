@@ -1,0 +1,76 @@
+---
+// /privacy: what dev.kith.town handles (next to nothing: static pages, no
+// cookies, no script of its own), then the sections every Kith.town family site
+// says the same way, from @kithtown/core's privacyBasics.
+import { KITH_PRIVACY_URL, privacyBasics } from '@kithtown/core'
+import Base from '../layouts/Base.astro'
+
+const SITE = 'dev.kith.town'
+const CONTACT = 'kith@alxjrvs.com'
+const basics = privacyBasics({ site: SITE, contact: CONTACT, signIn: 'none' })
+---
+
+<Base title="Privacy" description="What dev.kith.town handles about you: almost nothing. No accounts, cookies, analytics or ads.">
+  <article class="privacy">
+    <h2>Privacy</h2>
+    <p class="as-of">Last updated 16 December 2026.</p>
+    <p>
+      <strong>Short version.</strong> dev.kith.town is the documentation and showcase for the
+      Kith.town framework. It has no accounts, no cookies, no analytics, no ads and no third-party
+      scripts, and it keeps nothing about you.
+    </p>
+
+    <h3 id="what-it-handles">What it handles</h3>
+    <ul>
+      <li>
+        <strong>Page requests.</strong> Every page is a static file. Cloudflare, which serves the
+        site, sees each request as any web host does (the address, your IP address and browser) and
+        keeps operational logs for a few days at most. dev.kith.town keeps no logs of its own.
+      </li>
+      <li>
+        <strong>Your theme.</strong> If you choose light or dark, your browser keeps that choice in
+        its own storage, on your device. It is never sent anywhere.
+      </li>
+      <li>
+        <strong>Links out.</strong> Links to GitHub, npm and the sites built on Kith.town take you to
+        those sites, under their own policies.
+      </li>
+    </ul>
+    <p>
+      Kith.town itself, the campaign hub with accounts, has its own policy:
+      <a href={KITH_PRIVACY_URL}>Privacy at Kith.town</a>.
+    </p>
+
+    {
+      basics.map(section => (
+        <>
+          <h3 id={section.id}>{section.heading}</h3>
+          {section.paragraphs.map(line => (
+            <p>{line}</p>
+          ))}
+          {section.items ? (
+            <ul>
+              {section.items.map(item => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ))
+    }
+  </article>
+</Base>
+
+<style>
+  .privacy {
+    max-width: 44rem;
+  }
+  .privacy p,
+  .privacy li {
+    color: var(--st-ink);
+  }
+  .as-of {
+    color: var(--st-ink-muted);
+    font-size: 0.9rem;
+  }
+</style>

@@ -1,0 +1,126 @@
+// The parts of a privacy policy every Kith.town family site says the same way:
+// who runs it, what email it sends, what it never does with your data, your
+// rights, children and changes. Each site renders these sections in its own
+// dress beside the sections only it can write (what it stores, its cookies),
+// so the promises read alike everywhere and change in one place.
+//
+// Also where a site's settings send a person for what Kith.town owns: sign-ins,
+// email and notifications, for a site that signs in through Kith.town.
+
+/** Kith.town's Account page: sign-ins, email, reminders, notification channels, data. */
+export const KITH_ACCOUNT_URL = 'https://kith.town/account'
+/** Kith.town's own privacy policy. */
+export const KITH_PRIVACY_URL = 'https://kith.town/privacy'
+
+/** One section of a privacy policy: an anchor id, a heading, paragraphs, then an optional list. */
+export interface PrivacySection {
+  readonly id: string
+  readonly heading: string
+  readonly paragraphs: readonly string[]
+  readonly items?: readonly string[] | undefined
+}
+
+/**
+ * How a site signs people in, which decides what it says about email:
+ * - `kith`: through Kith.town (Sign in with Kith); the site itself sends no email.
+ * - `own`: it holds email accounts itself and sends their mail (Kith.town).
+ * - `none`: no accounts at all.
+ */
+export type PrivacySignIn = 'kith' | 'own' | 'none'
+
+export interface PrivacyBasicsOptions {
+  /** The site's name as it is written, such as `SalvageUnion.io`. */
+  readonly site: string
+  /** The address that answers privacy questions. */
+  readonly contact: string
+  readonly signIn: PrivacySignIn
+}
+
+/**
+ * The shared sections, in the order a policy shows them after its own: who runs
+ * the site, email, what it never does, your rights, children, changes.
+ */
+export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): PrivacySection[] {
+  return [
+    {
+      id: 'who-runs-it',
+      heading: 'Who runs it',
+      paragraphs: [
+        `${site} is run by one person, Jrvs, as part of JRVS.works, a small family of tools for tabletop games. It is not a company, and it has no investors, advertisers or data deals.`,
+        `Jrvs is responsible for the data described here. Write to ${contact} about anything on this page.`
+      ]
+    },
+    { id: 'email', heading: 'Email', paragraphs: emailParagraphs(site, signIn) },
+    {
+      id: 'never',
+      heading: 'What it never does',
+      paragraphs: [`${site} never:`],
+      items: [
+        'sells, rents or trades your data, or shares it for advertising;',
+        'shows ads or uses advertising or cross-site tracking cookies;',
+        'sends marketing email or newsletters;',
+        'trains an AI model on what you make or write;',
+        'reads your data except to answer a request from you or to fix a fault you are hit by.'
+      ]
+    },
+    {
+      id: 'your-rights',
+      heading: 'Your rights',
+      paragraphs: [
+        `Wherever you live, you can ask to see, correct, download or delete what ${site} holds about you, or object to any use of it. Most of it you can do yourself, from the settings this page names. For anything else, write to ${contact}; you will get an answer within 30 days.`,
+        `${site} uses your data only to run the features you use and to keep the service safe and working. If you are in the EU or the UK, those are its legal bases (contract and legitimate interests), and you can also complain to your data protection authority.`
+      ]
+    },
+    {
+      id: 'children',
+      heading: 'Children',
+      paragraphs: [
+        `${site} is not meant for children under 13 and does not knowingly hold data about them. If you think a child under 13 has an account, write to ${contact} and it will be deleted.`
+      ]
+    },
+    {
+      id: 'changes',
+      heading: 'Changes',
+      paragraphs: [
+        'When this page changes, the date at its top changes with it. A change that takes away a promise made here is never applied to what you already gave the site without asking you first.'
+      ]
+    }
+  ]
+}
+
+function emailParagraphs(site: string, signIn: PrivacySignIn): string[] {
+  if (signIn === 'none')
+    return [
+      `${site} has no accounts and never asks for your email address, so it sends you no email.`
+    ]
+  if (signIn === 'kith')
+    return [
+      `${site} sends no email. You sign in with your Kith.town account, and Kith.town sends that account's mail: the links you ask for to confirm your address or reset your password, and a table's reminders only if you turn them on.`,
+      `Choose what reaches you, and how, on your Kith.town account (${KITH_ACCOUNT_URL}).`
+    ]
+  return [
+    `${site} sends email only when you ask it to: the links to confirm your address and to reset your password, and a table's reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.`,
+    'Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.'
+  ]
+}
+
+/**
+ * The words a site's settings page shows for what lives on Kith.town, for a
+ * site that signs in through Kith.town: rendered in the site's own panel or
+ * section, with `label` on a link to `href`.
+ */
+export interface KithAccountSettings {
+  readonly heading: string
+  readonly body: string
+  readonly label: string
+  readonly href: string
+}
+
+export function kithAccountSettings(site: string): KithAccountSettings {
+  return {
+    heading: 'Sign-in, email and notifications',
+    body: `You sign in to ${site} with your Kith.town account. Your sign-ins (Discord, Google, email and password), the email Kith.town may send you, reminders and where they reach you are set there, once, for every site. ${site} sends no email of its own.`,
+    label: 'Open your Kith.town account',
+    href: KITH_ACCOUNT_URL
+  }
+}

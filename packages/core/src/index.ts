@@ -127,3 +127,10 @@ export {
   reportReason,
   untickedLicence
 } from './packs'
+export type {
+  KithAccountSettings,
+  PrivacyBasicsOptions,
+  PrivacySection,
+  PrivacySignIn
+} from './privacy'
+export { KITH_ACCOUNT_URL, KITH_PRIVACY_URL, kithAccountSettings, privacyBasics } from './privacy'

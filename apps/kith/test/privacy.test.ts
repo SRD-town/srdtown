@@ -58,7 +58,7 @@ describe('the privacy policy page', () => {
     const res = await app.fetch(new Request('https://kith.test/privacy'), env)
     expect(res.status).toBe(200)
     const html = await res.text()
-    expect(html).toMatch(/What Kith.town knows about you/)
+    expect(html).toMatch(/Privacy at Kith.town/)
     // The things Discord's terms require it to name.
     for (const stored of [/Discord user id/, /feed token/i, /Delete my data/]) {
       expect(html).toMatch(stored)
