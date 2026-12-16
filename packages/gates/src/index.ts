@@ -3,6 +3,7 @@ export { CONFIG_FILES, configOrder, main } from './cli'
 export type { BotOnlyOptions, NoRulesTextOptions } from './hygiene'
 export { botOnly, noRulesText, trackedFiles } from './hygiene'
 export type {
+  CheckContext,
   CheckResult,
   CheckSpec,
   GatesConfig,
@@ -46,3 +47,9 @@ export {
   scanFloorProblem,
   walk
 } from './scan'
+export type { FileSizeOptions } from './file-size'
+export { FILE_SIZE_DEFAULTS, fileSize, sizedFiles, sizeProblems } from './file-size'
+export type { GateEntry, Manifest } from './repo'
+export { lineCount, listedPaths, workspaces } from './repo'
+export type { TestLayoutOptions } from './test-layout'
+export { BUN_TEST_FILES, testLayout, testLayoutProblems } from './test-layout'
