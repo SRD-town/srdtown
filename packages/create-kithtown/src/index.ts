@@ -8,7 +8,9 @@
  * - a trailing `.tmpl` is dropped (`package.json.tmpl`), so the monorepo's own tools never
  *   read a template file as one of its own;
  * - `{{key}}` is replaced by the value `placeholders()` gives it. An unknown key is an error,
- *   so a typo never ships.
+ *   so a typo never ships;
+ * - lines between `{{#section}}` and `{{/section}}` lines are kept only when the site has
+ *   that section (`rules`: a private rules repo), and the marker lines go either way.
  *
  * Node >= 20 APIs only: `bun create` runs it under Bun, `npm create` under Node.
  */
@@ -25,6 +27,16 @@ export interface SiteOptions {
   readonly domain: string
   /** The `kithtown` version the site pins: this package's own, as both share one version. */
   readonly kithtownVersion: string
+  /**
+   * The private repo that holds the game's rules text (`dh-rules`), checked out beside the
+   * site. Given, the site gets `rules:find` and `rules:extract` and a gitignored `rules/`.
+   */
+  readonly rulesRepo?: string | undefined
+}
+
+/** The optional parts a template file may mark, by name. */
+export function sections(options: SiteOptions): ReadonlySet<string> {
+  return new Set(options.rulesRepo === undefined ? [] : ['rules'])
 }
 
 /** A domain as the CLI accepts it: lowercase labels joined by dots, no scheme or path. */
@@ -53,6 +65,7 @@ export function placeholders(options: SiteOptions): Readonly<Record<string, stri
     domain: options.domain,
     worker: workerName(options.domain),
     kithtownVersion: options.kithtownVersion,
+    rulesRepo: options.rulesRepo ?? '',
     year: String(new Date().getUTCFullYear())
   }
 }
@@ -71,9 +84,19 @@ export function outputPath(templatePath: string): string {
 export function fill(
   text: string,
   values: Readonly<Record<string, string>>,
-  file = 'template'
+  file = 'template',
+  kept: ReadonlySet<string> = new Set()
 ): string {
-  return text.replace(/\{\{([a-zA-Z]+)\}\}/g, (_match, key: string) => {
+  const known = new Set(['rules'])
+  const sectioned = text.replace(
+    /^\{\{#([a-zA-Z]+)\}\}\n([\s\S]*?)^\{\{\/\1\}\}\n/gm,
+    (_match, name: string, body: string) => {
+      if (!known.has(name)) throw new Error(`${file}: unknown section {{#${name}}}`)
+      return kept.has(name) ? body : ''
+    }
+  )
+  if (/\{\{[#/]/.test(sectioned)) throw new Error(`${file}: a section marker without its pair`)
+  return sectioned.replace(/\{\{([a-zA-Z]+)\}\}/g, (_match, key: string) => {
     const value = values[key]
     if (value === undefined) throw new Error(`${file}: unknown placeholder {{${key}}}`)
     return value
@@ -105,14 +128,22 @@ export function scaffold(templateDir: string, options: SiteOptions): string[] {
     throw new Error(`${options.dir} already exists and is not empty`)
   }
   const values = placeholders(options)
+  const kept = sections(options)
   const written: string[] = []
   for (const file of listFiles(templateDir)) {
     const out = outputPath(file)
     const bytes = readFileSync(join(templateDir, file))
-    const content = isText(bytes) ? fill(bytes.toString('utf8'), values, file) : bytes
+    const content = isText(bytes) ? fill(bytes.toString('utf8'), values, file, kept) : bytes
     mkdirSync(dirname(join(target, out)), { recursive: true })
     writeFileSync(join(target, out), content)
     written.push(out)
+  }
+  if (kept.has('rules')) {
+    // The rules text is copied in by `rules:extract` and never committed; the folder stays.
+    const keep = join('rules', '.gitkeep')
+    mkdirSync(join(target, 'rules'), { recursive: true })
+    writeFileSync(join(target, keep), '')
+    written.push(keep)
   }
   return written
 }
@@ -135,7 +166,7 @@ export function parseArgs(
     if (value === undefined) return { error: `--${key} needs a value` }
     flags[key] = value
   }
-  const unknown = Object.keys(flags).filter(key => key !== 'name' && key !== 'domain')
+  const unknown = Object.keys(flags).filter(key => !['name', 'domain', 'rules-repo'].includes(key))
   if (unknown.length > 0) return { error: `unknown option --${unknown[0]}` }
   const [dir, ...extra] = positional
   if (dir === undefined)
@@ -152,5 +183,17 @@ export function parseArgs(
   if (!SAFE_NAME.test(name)) {
     return { error: `--name ${name} may not hold quotes, slashes, braces, angle brackets, & or *` }
   }
-  return { options: { dir, name, domain, kithtownVersion } }
+  const rulesRepo = flags['rules-repo']
+  if (rulesRepo !== undefined && !/^[A-Za-z0-9._-]+$/.test(rulesRepo)) {
+    return { error: `--rules-repo ${rulesRepo} is not a repo name such as dh-rules` }
+  }
+  return {
+    options: {
+      dir,
+      name,
+      domain,
+      kithtownVersion,
+      ...(rulesRepo === undefined ? {} : { rulesRepo })
+    }
+  }
 }

@@ -12,3 +12,10 @@ dist
 **/coverage/
 .DS_Store
 .env
+{{#rules}}
+
+# Rules text and PDFs: copyright-bearing. Their source of record is the
+# private {{rulesRepo}} repo; never commit them here.
+rules/*
+!rules/.gitkeep
+{{/rules}}

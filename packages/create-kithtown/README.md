@@ -5,6 +5,7 @@ Start a new [Kith.town](https://dev.kith.town) game site:
 ```bash
 bun create kithtown moves.town
 bun create kithtown my-site --domain moves.town --name "Moves Town"
+bun create kithtown moves.town --rules-repo moves-rules
 ```
 
 It writes an Astro site on `kithtown`, pinned to the same version as this package, with:
@@ -18,5 +19,7 @@ It writes an Astro site on `kithtown`, pinned to the same version as this packag
 - the `kithtown` Claude Code plugin enabled in `.claude/settings.json` (its `base-settings.json`), and an `AGENTS.md` with the family's rules, read by Claude Code through `CLAUDE.md`.
 
 The folder's name is the domain unless `--domain` says otherwise, and the display name is the domain unless `--name` does. It refuses a folder that already holds anything.
+
+`--rules-repo` names the private repo that holds the game's rules text, checked out beside the site: the site gets `bun run rules:find` and `rules:extract` (the `kithtown rules` CLI), a gitignored `rules/` folder, and an `AGENTS.md` section on finding and citing a rule.
 
 MIT. Part of [Kith.town](https://dev.kith.town).
