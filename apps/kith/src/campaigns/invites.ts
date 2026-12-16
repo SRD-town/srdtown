@@ -182,6 +182,9 @@ export type Redeemed =
  * Somebody already on it keeps their seat as it is: a GM stays GM, a ghost
  * stays a ghost. Somebody whoever runs the table took off (and hasn't put
  * back) doesn't put themselves back with a link; somebody who left may.
+ * The link is whoever runs the table handing out a seat, so it skips what
+ * the public listing asks (whether it is open, who may see it); only they
+ * can share it, and a new one revokes it.
  * A forming table asks the circle's server door as a signup does
  * (`atTheDoor`; `accepted()` seats only those let in). A running table is
  * its GM putting them on the roster, as the Roster tab does, with no door
@@ -280,7 +283,8 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       )
     )
     .get()
-  if (turnedAway && !(await inServer(env, userId, target.circleId).catch(() => false)))
+  // Discord slow or away: the benefit of the doubt, as a forming table's door gives it.
+  if (turnedAway && !(await inServer(env, userId, target.circleId).catch(() => true)))
     return { ok: false, why: 'door' }
 
   // The seat, decided by SQLite: none past capacity, however many press at once.
