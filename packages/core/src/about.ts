@@ -33,18 +33,55 @@ export interface About {
   readonly source: 'live' | 'fallback'
 }
 
-const LINK = /\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g
+/** Characters that are markup outside a link: emphasis, code, HTML, brackets. */
+const MARKUP = new Set(['*', '_', '`', '<', '>', '[', ']'])
 
+/**
+ * Splits one paragraph into text and link runs, scanning once (no backtracking regex: the
+ * file is fetched, so it is input). Lines are joined with one space. Throws on markup other
+ * than an `[label](https://…)` link.
+ */
 function runsOf(paragraph: string): AboutRun[] {
-  const text = paragraph.replace(/\s*\n\s*/g, ' ').trim()
+  const lines = paragraph.split('\n').map(line => line.trim())
+  for (const line of lines) {
+    if (
+      line.startsWith('#') ||
+      line.startsWith('>') ||
+      /^[-+*] /.test(line) ||
+      /^\d+\. /.test(line)
+    ) {
+      throw new Error(`about.md: only plain paragraphs and links: "${line.slice(0, 60)}"`)
+    }
+  }
+  const text = lines.filter(line => line !== '').join(' ')
   const runs: AboutRun[] = []
-  const end = [...text.matchAll(LINK)].reduce((from, match) => {
-    const at = match.index ?? 0
-    if (at > from) runs.push({ kind: 'text', text: text.slice(from, at) })
-    runs.push({ kind: 'link', text: match[1] ?? '', href: match[2] ?? '' })
-    return at + match[0].length
-  }, 0)
-  if (end < text.length) runs.push({ kind: 'text', text: text.slice(end) })
+  const broken = (): Error =>
+    new Error(`about.md: only plain paragraphs and links: "${text.slice(0, 60)}"`)
+  const pushText = (chunk: string): void => {
+    if (chunk === '') return
+    for (const ch of chunk) if (MARKUP.has(ch)) throw broken()
+    const last = runs.at(-1)
+    if (last?.kind === 'text') runs[runs.length - 1] = { kind: 'text', text: last.text + chunk }
+    else runs.push({ kind: 'text', text: chunk })
+  }
+  const step = (from: number): void => {
+    const open = text.indexOf('[', from)
+    if (open === -1) {
+      pushText(text.slice(from))
+      return
+    }
+    pushText(text.slice(from, open))
+    const close = text.indexOf('](', open + 1)
+    const end = close === -1 ? -1 : text.indexOf(')', close + 2)
+    if (close === -1 || end === -1) throw broken()
+    const label = text.slice(open + 1, close)
+    const href = text.slice(close + 2, end)
+    if (label === '' || [...label].some(ch => MARKUP.has(ch))) throw broken()
+    if (!href.startsWith('https://') || /\s/.test(href)) throw broken()
+    runs.push({ kind: 'link', text: label, href })
+    step(end + 1)
+  }
+  step(0)
   return runs
 }
 
@@ -53,17 +90,22 @@ function runsOf(paragraph: string): AboutRun[] {
  * paragraph, or markup other than a link (HTML, comments included, is markup).
  */
 export function parseAbout(markdown: string, source: About['source'] = 'live'): About {
-  const blocks = markdown.trim().split(/\n\s*\n/)
-  const heading = /^# (\S[^\n]*)$/.exec(blocks[0] ?? '')?.[1]?.trim()
-  if (!heading) throw new Error('about.md must open with one `# Heading` line')
-  const paragraphs = blocks.slice(1)
+  const blocks = markdown
+    .split('\n')
+    .reduce<string[][]>(
+      (acc, line) => {
+        if (line.trim() === '') acc.push([])
+        else acc[acc.length - 1]?.push(line)
+        return acc
+      },
+      [[]]
+    )
+    .filter(block => block.length > 0)
+  const first = blocks[0] ?? []
+  const heading = first.length === 1 && first[0]?.startsWith('# ') ? first[0].slice(2).trim() : ''
+  if (heading === '') throw new Error('about.md must open with one `# Heading` line')
+  const paragraphs = blocks.slice(1).map(block => block.join('\n'))
   if (paragraphs.length === 0) throw new Error('about.md has no paragraph under its heading')
-  for (const para of paragraphs) {
-    const bare = para.replace(LINK, '')
-    if (/^\s*(#|[-+*] |\d+\. |>)/m.test(para) || /[*_`<>[\]]|\]\(/.test(bare)) {
-      throw new Error(`about.md: only plain paragraphs and links: "${para.slice(0, 60)}"`)
-    }
-  }
   return { heading, paragraphs: paragraphs.map(runsOf), markdown, source }
 }
 
