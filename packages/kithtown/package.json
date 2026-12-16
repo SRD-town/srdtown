@@ -1134,6 +1134,25 @@
       }
     },
     "./ui/astro/sheet-columns": "./files/ui/astro/SheetColumns.astro",
+    "./ui/share": {
+      "import": {
+        "types": "./dist/ui/share/index.d.ts",
+        "default": "./dist/ui/share/index.js"
+      }
+    },
+    "./ui/react/share": {
+      "import": {
+        "types": "./dist/ui/react/share/index.d.ts",
+        "default": "./dist/ui/react/share/index.js"
+      }
+    },
+    "./ui/vue/share": {
+      "import": {
+        "types": "./dist/ui/vue/share/index.d.ts",
+        "default": "./dist/ui/vue/share/index.js"
+      }
+    },
+    "./ui/astro/share": "./files/ui/astro/Share.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
