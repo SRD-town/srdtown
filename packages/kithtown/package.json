@@ -316,6 +316,12 @@
         "default": "./dist/ui/kithtown-stamp/index.js"
       }
     },
+    "./ui/tip-jar": {
+      "import": {
+        "types": "./dist/ui/tip-jar/index.d.ts",
+        "default": "./dist/ui/tip-jar/index.js"
+      }
+    },
     "./ui/month": {
       "import": {
         "types": "./dist/ui/month/index.d.ts",
@@ -500,6 +506,12 @@
       "import": {
         "types": "./dist/ui/react/kithtown-stamp/index.d.ts",
         "default": "./dist/ui/react/kithtown-stamp/index.js"
+      }
+    },
+    "./ui/react/tip-jar": {
+      "import": {
+        "types": "./dist/ui/react/tip-jar/index.d.ts",
+        "default": "./dist/ui/react/tip-jar/index.js"
       }
     },
     "./ui/react/month": {
@@ -856,6 +868,12 @@
         "default": "./dist/ui/vue/kithtown-stamp/index.js"
       }
     },
+    "./ui/vue/tip-jar": {
+      "import": {
+        "types": "./dist/ui/vue/tip-jar/index.d.ts",
+        "default": "./dist/ui/vue/tip-jar/index.js"
+      }
+    },
     "./ui/vue/month": {
       "import": {
         "types": "./dist/ui/vue/month/index.d.ts",
@@ -1025,6 +1043,7 @@
     "./ui/astro/footer": "./files/ui/astro/Footer.astro",
     "./ui/astro/jrvs-works-stamp": "./files/ui/astro/JrvsWorksStamp.astro",
     "./ui/astro/kithtown-stamp": "./files/ui/astro/KithTownStamp.astro",
+    "./ui/astro/tip-jar": "./files/ui/astro/TipJar.astro",
     "./ui/astro/tab": "./files/ui/astro/Tab.astro",
     "./ui/astro/theme-toggle": "./files/ui/astro/ThemeToggle.astro",
     "./ui/astro/discord-reply": "./files/ui/astro/DiscordReply.astro",

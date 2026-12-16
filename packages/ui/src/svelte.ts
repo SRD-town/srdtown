@@ -455,5 +455,10 @@ declare module 'svelte/elements' {
       readonly target?: string
       readonly 'mark-only'?: boolean
     }
+    'st-tip-jar': Base & {
+      readonly href?: string
+      readonly label?: string
+      readonly target?: string
+    }
   }
 }

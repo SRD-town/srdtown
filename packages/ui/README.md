@@ -41,7 +41,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Prose | `st-prose` (light DOM; also `@kithtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |
 | Account | `st-account-menu` (sign-in link, or the signed-in player's menu; `native` runs a menu of the site's own trigger and rows) |
 | App | `st-install-prompt` (`native` keeps the site's own button as its child; `holdInstallOffer` takes an offer caught before it loads; hide `st-install-prompt[native]:not([available])` in the site's stylesheet, since the child shows until the element is defined), `st-offline-banner`, `st-backup-tools` (Import and Export all for a list kept in the browser; the site's own buttons in its `import` and `export` slots), `st-discord-reply` (a picture of the site's bot answering, in Discord's own colours) |
-| Footer | `st-footer` with the `st-kithtown-stamp` and the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, Kith.town, then JRVS.works) |
+| Footer | `st-footer` with the `st-tip-jar` (Jrvs's Ko-fi link; an empty `href` hides it), the `st-kithtown-stamp` and the `st-jrvs-works-stamp`; add `<randsum-rolls-by slot="stamps">` from `@randsum/ui` on a site that rolls dice (it comes first: Rolls by RANDSUM, Kith.town, then JRVS.works) |
 
 `st-button` with `toggle` is a toggle button: it announces whether it is
 `pressed`, and a pressed one is lit in the brand. The page sets `pressed` on
@@ -58,7 +58,7 @@ its classes. `st-kithtown-stamp` and `st-jrvs-works-stamp` take `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
 `st-footer`'s `stamp` (`framed` or `open`) is the JRVS.works stamp's finish only;
 the Kith.town stamp is always framed, takes `mark-only` for a narrow row, and is
-the footer's `kithtown-stamp` part.
+the footer's `kithtown-stamp` part. The tip jar is its `tip-jar` part, link height, ahead of the stamps.
 
 `st-box native` is a site's own panel: the site's element goes in the slot,
 or the host wears the site's classes, and the element draws nothing (no
