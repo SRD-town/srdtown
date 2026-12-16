@@ -1,5 +1,19 @@
 # @srdtown/worker
 
+## 2.22.0
+
+### Minor Changes
+
+- [#300](https://github.com/kith-town/kith-town/pull/300) [`a5f07aa`](https://github.com/kith-town/kith-town/commit/a5f07aae7f79b11aa56d4ce71562c56e78acdcf4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Google sign-in in `createAuth` (`google: { clientId, clientSecret }`, migration `GOOGLE_SIGN_IN_SQL`): OpenID Connect with PKCE and the account chooser, issuer, audience and authorized party checked, an account made on the first sign-in and never joined to another by email. A signed-in player attaches Discord or Google to their account with `?link=1` on either sign-in route; the outcome lands in the `<prefix>_linked` cookie (`attached`, `already`, `taken`, `has-other`, `waiting`, `signed-out`, `failed`). Discord attached to an account born by email or Google goes in `linked_discord_id` (`LINKED_DISCORD_SQL`, needed with `password` or `google`), so the account stays `account:<id>` to the rooms and nothing a site saved has to move; `Identity.discord` carries the real Discord id for Discord, bots and Kith. Attaching, and `POST /auth/detach/ {method}` (never the last way in), need a sign-in within the last 10 minutes (a one-time token the server keeps, in the `<prefix>_fresh` cookie; else `stale`/403), so a stolen session cookie cannot add a way back in, and a detach signs out every other session. `/auth/session/` answers `methods`, which sign-ins the account has. A password reset or change also takes off any attached Google or Discord (signing in with one then asks to attach it again, `taken-off`, for 30 days, rather than making a new account), and a detach spends hand-off passes not yet redeemed; a hand-off sends on a Discord the account was born with as `discordId`, and an attached one only as `attachedDiscord`, a route to Discord sign-in where that Discord is someone, never tied or saved; and one arriving at a site where it is attached (or was taken off) signs in with Discord there: an attached Discord never makes a hand-off tie; a sign-in detached while someone signs in with it opens no session.
+
+- [#305](https://github.com/kith-town/kith-town/pull/305) [`5451b53`](https://github.com/kith-town/kith-town/commit/5451b532aef5a2cc2c9aa9ecf8b586a112829a80) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `createAuth({ password: { pages: { signIn } } })`: a Discord or Google sign-in that a new password took off now comes back to the site's sign-in page (keeping `?to=`), where `st-sign-in` says what happened, instead of the address it was headed for.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@2.22.0
+  - @kithtown/core@2.22.0
+
 ## 2.21.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 2.22.0
+
+### Minor Changes
+
+- [#305](https://github.com/kith-town/kith-town/pull/305) [`5451b53`](https://github.com/kith-town/kith-town/commit/5451b532aef5a2cc2c9aa9ecf8b586a112829a80) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-sign-in`, the one sign-in page every site shows: sign in, create an account, forgot and reset password and confirm an email against `createAuth`'s routes, with Continue with Discord and Continue with Google beside the email form (`methods`). It draws its form in the page so password managers save it (`@kithtown/ui/sign-in.css` is its look), goes to the address's `?to=` after any sign-in (never off the site), and on a central site names the sibling it signs visitors in for (`sites`, picked by `?site=`). React, Vue, Astro and Svelte wrappers as for every element.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.22.0
+
 ## 2.21.2
 
 ### Patch Changes
