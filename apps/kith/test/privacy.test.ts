@@ -216,6 +216,11 @@ describe('delete-my-data', () => {
       "INSERT INTO survey_answers (survey_id, user_id, answers) VALUES ('sv1', '1001', '{}')"
     ).run()
 
+    // A campaign of theirs on a game site, waiting to be linked to its table here.
+    await env.DB.prepare(
+      "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, uncovered_at) VALUES ('salvageunion', 'g-1', 'age-of-umbra', '1001', 1)"
+    ).run()
+
     const receipt = await deleteUserData(env, '1001')
     expect(Object.keys(receipt.removed).sort()).toEqual([
       'api_tokens',
@@ -228,6 +233,7 @@ describe('delete-my-data', () => {
       'sign_in_accounts',
       'sign_in_sessions',
       'signups',
+      'site_backports',
       'stop_signs',
       'suggestions',
       'survey_answers',
@@ -247,8 +253,14 @@ describe('delete-my-data', () => {
       suggestions: 1,
       api_tokens: 1,
       circle_visits: 1,
-      survey_answers: 1
+      survey_answers: 1,
+      site_backports: 1
     })
+    // The table back-ported for them stays: shown to them, it became theirs like any other.
+    const kept = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM campaigns WHERE id = 'age-of-umbra'"
+    ).first<{ n: number }>()
+    expect(kept?.n).toBe(1)
     const anonymous = await env.DB.prepare('SELECT COUNT(*) AS n FROM suggestions').first<{
       n: number
     }>()
@@ -266,11 +278,32 @@ describe('delete-my-data', () => {
       'funnel_events',
       'interest_claims',
       'session_logs',
+      'site_backports',
       'stop_signs'
     ]) {
       const left = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>()
       expect(left?.n, table).toBe(0)
     }
+  })
+
+  it('takes the table back-ported for them that nobody has seen yet', async () => {
+    await seedUser('1001')
+    await env.DB.prepare(
+      "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('their-crawl', 'Their Crawl', 'run', 'kith', 'FORMING', 'organisers')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ('their-crawl', '1001', 'gm')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, state) VALUES ('salvageunion', 'g-9', 'their-crawl', '1001', 'waiting')"
+    ).run()
+
+    const receipt = await deleteUserData(env, '1001')
+    expect(receipt.removed.site_backports).toBe(1)
+    const left = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM campaigns WHERE id = 'their-crawl'"
+    ).first<{ n: number }>()
+    expect(left?.n).toBe(0)
   })
 
   it('forgets the person in the audit log without erasing what happened', async () => {
@@ -372,6 +405,7 @@ describe('delete my data, from the console', () => {
       'sign_in_accounts',
       'sign_in_sessions',
       'signups',
+      'site_backports',
       'stop_signs',
       'suggestions',
       'survey_answers',

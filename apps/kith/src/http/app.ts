@@ -4,6 +4,7 @@ import { API_HOSTS, tokenDoorFetch } from '../api/token-door.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
 import { noteVisit } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
+import { bringOnto, SIGN_IN_BUDGET_MS, uncover } from '../backport.ts'
 import type { Env } from '../env.ts'
 import { verifyDiscordRequest } from '../discord/verify.ts'
 import { handleInteraction } from '../discord/interactions.ts'
@@ -67,6 +68,23 @@ function withQuery(path: string, key: string, value: string): string {
 const LEGACY_DIRECTORY = '/api/hub/campaigns'
 
 /** The request's execution context, or none (a test's bare `app.fetch`). */
+/**
+ * Their campaigns brought onto Kith from the game sites, linked there now they
+ * have signed in (`src/backport.ts`). After the answer: never in the sign-in's way.
+ */
+async function afterSignIn(c: { env: Env; executionCtx: unknown }, userId: string): Promise<void> {
+  // Theirs before the page they land on is drawn; the sites asked after the answer.
+  try {
+    await uncover(c.env, userId, Math.floor(Date.now() / 1000))
+  } catch (error) {
+    console.error('backport: uncover at sign-in failed', userId, error)
+  }
+  // A short share: what it does not reach, the hourly sweep does.
+  const work = bringOnto(c.env, userId, new Date(), Date.now() + SIGN_IN_BUDGET_MS)
+  const execution = executionOf(c)
+  if (execution) execution.waitUntil(work)
+}
+
 function executionOf(c: { executionCtx: unknown }) {
   try {
     return c.executionCtx as Parameters<typeof tokenDoorFetch>[2]
@@ -305,6 +323,7 @@ export function createApp() {
     await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', kitSessionCookie(opened))
     await track(c.env, 'signin.done', { userId, detail: '/console link' })
+    await afterSignIn(c, userId)
     if (who.username) {
       try {
         await confirmClaimsFor(c.env, {
@@ -381,6 +400,7 @@ export function createApp() {
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
       await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
+      await afterSignIn(c, user.id)
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)

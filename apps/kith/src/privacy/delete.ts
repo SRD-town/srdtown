@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
@@ -109,6 +109,34 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.circleVisits.userId, discordId))
     .returning({ circleId: schema.circleVisits.circleId })
 
+  // Their campaigns on the game sites, brought onto Kith (src/backport.ts):
+  // never linked now. A table never shown (they never signed in, so it never
+  // became theirs) was made for them by the back-port run and nobody has seen
+  // or touched it: it goes too, with the rows, in one batch.
+  // Counted first: deleting an unseen table takes its row with it (cascade).
+  const backports = await d
+    .select({ campaignId: schema.siteBackports.campaignId })
+    .from(schema.siteBackports)
+    .where(eq(schema.siteBackports.gmUserId, discordId))
+    .all()
+  await d.batch([
+    d.delete(schema.campaigns).where(
+      inArray(
+        schema.campaigns.id,
+        d
+          .select({ id: schema.siteBackports.campaignId })
+          .from(schema.siteBackports)
+          .where(
+            and(
+              eq(schema.siteBackports.gmUserId, discordId),
+              isNull(schema.siteBackports.uncoveredAt)
+            )
+          )
+      )
+    ),
+    d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, discordId))
+  ])
+
   const users = await d
     .delete(schema.users)
     .where(eq(schema.users.discordId, discordId))
@@ -134,7 +162,8 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       sign_in_sessions: signIn.sessions + raced.sessions,
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
-      survey_answers: surveyAnswers.length
+      survey_answers: surveyAnswers.length,
+      site_backports: backports.length
     },
     deletedAt: new Date().toISOString()
   }
