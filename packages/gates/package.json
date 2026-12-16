@@ -46,6 +46,9 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit -p ."
   },
+  "dependencies": {
+    "@kithtown/worker": "workspace:^"
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true

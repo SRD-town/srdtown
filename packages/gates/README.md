@@ -60,6 +60,7 @@ export default defineGates({
 |-|-|
 | `fileSize` | No source file over `max` lines (600); a file already over is held at its size in `overBudget`, and an entry with slack fails. Tests and generated files are not held. |
 | `testLayout` | Every `*.test.ts(x)` sits in `__tests__/`, no other file `bun test` would run, and (with `script`) every workspace's `test` script is that one. |
+| `observability` | Browser errors reach Workers Issues: the module posts to `ERROR_REPORT_PATH`, every entry (a module, or an `.astro` file's scripts) calls the init, the Worker routes the report; with `headers`, the CSP lets it and Web Analytics through; with `wranglers`, Logs, Issues and source maps are on. Reads TypeScript parsed, so it runs under Bun. |
 | `migrations` | Against `origin/main`: no D1 migration edited or deleted, a new one numbered after them and named `NNNN_snake_case.sql`, a drop or rename only with a `-- contract:` line. Skips locally (fails in CI) when main can't be read. |
 
 A scanning gate takes a `floor` (see `assertScanFloor`). Files are read with `git ls-files`, tracked and new.
