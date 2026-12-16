@@ -8,8 +8,9 @@ import type { Env } from '../../env.ts'
 import { avatarUrl } from '../../hub/people.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { db, schema } from '../../db/index.ts'
-import { eq } from 'drizzle-orm'
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { and, eq } from 'drizzle-orm'
+import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { seatOnSites } from '../../sites.ts'
 import { RosterMembers } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 
@@ -184,6 +185,20 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const edit = c.req.valid('json')
     if (await locksOut(c.env, actor, campaign, userId, edit.role === 'player'))
       return refuse(c, 'conflict', LOCKED_OUT)
+    const seatOf = () =>
+      db(c.env)
+        .select({ role: schema.campaignMembers.role, ghost: schema.campaignMembers.ghost })
+        .from(schema.campaignMembers)
+        .where(
+          and(
+            eq(schema.campaignMembers.campaignId, campaign.id),
+            eq(schema.campaignMembers.userId, userId)
+          )
+        )
+        .get()
+    const playing = (row: Awaited<ReturnType<typeof seatOf>>) =>
+      row?.role === 'player' && row.ghost !== 1
+    const wasPlaying = playing(await seatOf())
     try {
       await putMember(
         c.env,
@@ -202,6 +217,12 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
+    // Playing here now, and not before (new, a GM made a player, a ghost brought
+    // back): playing on its linked game sites' campaigns too. As written, so a
+    // bot Kith made a ghost isn't.
+    const keepAlive = keepAliveOf(c)
+    if (keepAlive && !wasPlaying && playing(await seatOf()))
+      seatOnSites(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 

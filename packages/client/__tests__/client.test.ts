@@ -95,6 +95,19 @@ describe('kithClient', () => {
     expect(JSON.parse(sent?.body ?? '')).toEqual({ siteCampaignId: 'g-9', name: 'The Salt Road' })
   })
 
+  test("takes a site's invitee's seat with an empty JSON body", async () => {
+    const f = fake(200, { campaignId: 'c/1', outcome: 'seated' })
+    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
+    expect(await client.seat('c/1')).toEqual({ campaignId: 'c/1', outcome: 'seated' })
+    const [sent] = f.seen
+    expect(sent).toMatchObject({
+      method: 'PUT',
+      url: 'https://kith.test/api/v1/campaigns/c%2F1/seat',
+      body: '{}'
+    })
+    expect(sent?.headers.get('content-type')).toBe('application/json')
+  })
+
   test('throws a refusal as a KithError with its code', async () => {
     const client = kithClient({
       fetch: fake(404, { error: { code: 'not_found', message: 'No such campaign.' } }).fetch
@@ -143,7 +156,8 @@ describe('the contract', () => {
       client.rsvp('x', { intent: 'out' }),
       client.answerPoll('x', { dates: [] }),
       client.directory(),
-      client.stop('x')
+      client.stop('x'),
+      client.seat('x')
     ])
     const routes = doc.paths as Record<string, Record<string, unknown>>
     for (const sent of f.seen) {

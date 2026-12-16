@@ -48,6 +48,8 @@ export interface TransitionResult {
   changed: boolean
   /** Signups turned into roster members by this transition. */
   membersAdded: number
+  /** Who of them weren't on its roster before: their Discord ids. */
+  joined: string[]
 }
 
 /**
@@ -74,7 +76,7 @@ export async function transition(
   // Already there. A double-click is not an error, and it is not history either:
   // an audit row saying RUNNING → RUNNING is noise in the one log that has to
   // stay readable.
-  if (from === to) return { from, to, changed: false, membersAdded: 0 }
+  if (from === to) return { from, to, changed: false, membersAdded: 0, joined: [] }
 
   if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to)
 
@@ -83,6 +85,19 @@ export async function transition(
   // to be atomic is the write: a roster half-converted by a crash is worse than
   // one read a moment before it was written.
   const joining = to === 'RUNNING' && from === 'FORMING' ? await accepted(env, campaignId) : []
+  // Who of them the roster doesn't hold yet: somebody already on it (a GM put
+  // there by hand) stays as they are, below, and so isn't newly joined.
+  const onRoster = new Set(
+    joining.length === 0
+      ? []
+      : (
+          await d
+            .select({ userId: schema.campaignMembers.userId })
+            .from(schema.campaignMembers)
+            .where(eq(schema.campaignMembers.campaignId, campaignId))
+            .all()
+        ).map(row => row.userId)
+  )
 
   const moved = d
     .update(schema.campaigns)
@@ -118,7 +133,13 @@ export async function transition(
     await d.batch([moved, enrolled, logged])
   }
 
-  return { from, to, changed: true, membersAdded: joining.length }
+  return {
+    from,
+    to,
+    changed: true,
+    membersAdded: joining.length,
+    joined: joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
+  }
 }
 
 /**

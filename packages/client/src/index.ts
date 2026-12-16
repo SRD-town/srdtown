@@ -104,6 +104,13 @@ export interface KithClient {
     body: Body<'/homes/{slug}/character', 'put'>
   ): Promise<Answer<'/homes/{slug}/character', 'put'>>
   /**
+   * A game site's own invite, followed there: seat its player (the viewer) at
+   * the Kith table (by its id) its campaign is linked to. Only through the
+   * site's gateway (`kithGateway`); Kith asks the site's `KithSite.seated`
+   * first. Seating somebody already seated changes nothing.
+   */
+  seat(campaignId: string): Promise<Answer<'/campaigns/{id}/seat', 'put'>>
+  /**
    * Gateway only, as the GM who made it: a campaign made on your site gets its
    * Kith side, a table in the GM's own circle that Kith links to the
    * campaign (at once if they have signed in to Kith, else at their first
@@ -223,7 +230,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     directory: () => call('GET', '/directory/campaigns'),
     stop: slug => call('POST', `/homes/${id(slug)}/stop`),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
-    siteCampaign: body => call('POST', '/site-campaigns', body)
+    siteCampaign: body => call('POST', '/site-campaigns', body),
+    seat: campaignId => call('PUT', `/campaigns/${id(campaignId)}/seat`, {})
   }
 }
 

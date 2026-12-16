@@ -24,6 +24,9 @@ const realFetch = globalThis.fetch
 function testEnv() {
   return {
     ...env,
+    // No game site linked here: test/invite-sites.test.ts has them.
+    SALVAGEUNION: undefined as never,
+    DUALITY_TOWN: undefined as never,
     CONSOLE_SESSION_SECRET: 'a-secret',
     DISCORD_APPLICATION_ID: 'app-1',
     DISCORD_CLIENT_SECRET: 'shh',
