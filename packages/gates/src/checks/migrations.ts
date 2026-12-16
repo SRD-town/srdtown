@@ -78,8 +78,11 @@ export function migrationProblems(
   const problems: string[] = []
   for (const [name, blob] of base) {
     const text = head.get(name)
-    if (text === undefined) problems.push(`${name} is on ${branch} and was deleted`)
-    else if (blobOf(name, text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
+    if (text === undefined) {
+      problems.push(
+        `${name} is on ${branch} but not here: it was deleted, or this branch is behind (merge origin/${branch})`
+      )
+    } else if (blobOf(name, text) !== blob) problems.push(`${name} is on ${branch} and was changed`)
   }
   const merged = [...base.keys()].map(n => n.match(NAME)?.[1]).filter(n => n !== undefined)
   const highest = merged.length === 0 ? -1 : Math.max(...merged.map(Number))

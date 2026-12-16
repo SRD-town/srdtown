@@ -74,7 +74,7 @@ describe('migrations', () => {
       '0001_a.sql is on main and was changed'
     ])
     expect(migrationProblems(base, new Map([['0002_b.sql', 'select 1;']]), 'prod')).toEqual([
-      '0001_a.sql is on prod and was deleted'
+      '0001_a.sql is on prod but not here: it was deleted, or this branch is behind (merge origin/prod)'
     ])
   })
 
