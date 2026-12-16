@@ -1158,6 +1158,12 @@
         "default": "./dist/worker/feedback/index.js"
       }
     },
+    "./worker/packs": {
+      "import": {
+        "types": "./dist/worker/packs/index.d.ts",
+        "default": "./dist/worker/packs/index.js"
+      }
+    },
     "./worker/photos": {
       "import": {
         "types": "./dist/worker/photos/index.d.ts",

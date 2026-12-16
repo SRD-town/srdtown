@@ -244,6 +244,7 @@
       "version": "2.12.0",
       "dependencies": {
         "@kithtown/client": "workspace:^",
+        "@kithtown/core": "workspace:^",
         "arctic": "3.7.0",
       },
     },
