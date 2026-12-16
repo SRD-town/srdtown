@@ -1,0 +1,10 @@
+[
+  {
+    "title": "Public",
+    "pages": [
+      { "path": "/", "label": "Front page" },
+      { "path": "/tables/", "label": "Tables" },
+      { "path": "/games/", "label": "Games" }
+    ]
+  }
+]

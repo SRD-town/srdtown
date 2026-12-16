@@ -28,8 +28,12 @@
       "devDependencies": {
         "@cloudflare/vitest-pool-workers": "^0.22.0",
         "@cloudflare/workers-types": "^5.20260911.1",
+        "@kithtown/gates": "workspace:*",
+        "@playwright/test": "1.63.0",
         "@types/node": "^26.6.11",
+        "axe-core": "4.13.0",
         "drizzle-kit": "^0.31.10",
+        "jrvs-works-ci": "github:jrvs-works/ci#v1",
         "openapi-typescript": "7.13.0",
         "typescript": "^5.9.0",
         "vitest": "^4.1.11",
@@ -103,14 +107,14 @@
     },
     "packages/api": {
       "name": "@kithtown/api",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "dependencies": {
         "@kithtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@kithtown/astro",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.4",
         "@kithtown/api": "workspace:^",
@@ -135,7 +139,7 @@
     },
     "packages/bot": {
       "name": "@kithtown/bot",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "dependencies": {
         "@randsum/discord": "0.3.0",
         "@randsum/roller": "~5.1.0",
@@ -146,22 +150,22 @@
     },
     "packages/client": {
       "name": "@kithtown/client",
-      "version": "2.21.2",
+      "version": "2.23.0",
     },
     "packages/core": {
       "name": "@kithtown/core",
-      "version": "2.21.2",
+      "version": "2.23.0",
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
     },
     "packages/gates": {
       "name": "@kithtown/gates",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "bin": {
         "kithtown-gates": "./dist/bin.js",
       },
@@ -171,7 +175,7 @@
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
@@ -215,7 +219,7 @@
     },
     "packages/rules": {
       "name": "@kithtown/rules",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "bin": {
         "kithtown-rules": "./dist/bin.js",
       },
@@ -241,7 +245,7 @@
     },
     "packages/ui": {
       "name": "@kithtown/ui",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "dependencies": {
         "@kithtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -274,7 +278,7 @@
     },
     "packages/worker": {
       "name": "@kithtown/worker",
-      "version": "2.21.2",
+      "version": "2.23.0",
       "dependencies": {
         "@kithtown/client": "workspace:^",
         "@kithtown/core": "workspace:^",
@@ -826,6 +830,8 @@
 
     "@parse5/tools": ["@parse5/tools@0.3.0", "", { "dependencies": { "parse5": "^7.0.0" } }, "sha512-zxRyTHkqb7WQMV8kTNBKWb1BeOFUKXBXTBWuxg9H9hfvQB3IwP6Iw2U75Ia5eyRxPNltmY7E8YAlz6zWwUnjKg=="],
 
+    "@playwright/test": ["@playwright/test@1.63.0", "", { "dependencies": { "playwright": "1.63.0" }, "bin": { "playwright": "cli.js" } }, "sha512-oxMK4vllB9RK5NQ2l1pq1IfOf2AvnEuj/vYGDj0H2nMtmtZpKtCwt/l00GEO6xjGfpBNAvjovvYdCm50dRQkpQ=="],
+
     "@pnpm/deps.graph-sequencer": ["@pnpm/deps.graph-sequencer@1100.0.1", "", {}, "sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A=="],
 
     "@poppinss/colors": ["@poppinss/colors@4.1.6", "", { "dependencies": { "kleur": "^4.1.5" } }, "sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg=="],
@@ -1156,6 +1162,8 @@
 
     "asynckit": ["asynckit@0.4.0", "", {}, "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q=="],
 
+    "axe-core": ["axe-core@4.13.0", "", {}, "sha512-UzGt8zg7Ny8djbYMhxl2zuEevVa7r2gJjYY5Lwr1xM7+XU2nd6CkIWFTVcCIbAP63vSz71NaVyyuSk9lHKcy0A=="],
+
     "axobject-query": ["axobject-query@4.1.0", "", {}, "sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ=="],
 
     "bail": ["bail@2.0.2", "", {}, "sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw=="],
@@ -1436,7 +1444,7 @@
 
     "jju": ["jju@1.4.0", "", {}, "sha512-8wb9Yw966OSxApiCt0K3yNJL8pnNeIv+OEq2YMidz4FKP6nonSRoOXc80iXY4JaN2FC11B9qsNmDsm+ZOfMROA=="],
 
-    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#ab81a87", { "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs" } }, "jrvs-works-ci-ab81a87", "sha512-q3B6AeTqN80Vvy5K0XIcPI4rjl7/GCq5DoGw0n+yHRDTpxlEUaqOg+7kTuMFTsa+2dHuF5/avXZaBhssrGkDQg=="],
+    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#c9c5229", { "peerDependencies": { "@playwright/test": ">=1.52", "axe-core": ">=4.10" }, "optionalPeers": ["@playwright/test", "axe-core"], "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs", "shot": "bin/shot.mjs", "gallery": "bin/gallery.mjs" } }, "jrvs-works-ci-c9c5229", "sha512-YcvbdUthdf24ma8CDDkQtVCWC9/kkYyHXoUMzZWi1kBnU5e3q32OTULR8jgr/CUpG9OwAbIKLhw8dhVu9FpDEw=="],
 
     "js-levenshtein": ["js-levenshtein@1.1.6", "", {}, "sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g=="],
 
@@ -1607,6 +1615,10 @@
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "playwright": ["playwright@1.63.0", "", { "dependencies": { "playwright-core": "1.63.0" }, "bin": { "playwright": "cli.js" } }, "sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg=="],
+
+    "playwright-core": ["playwright-core@1.63.0", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg=="],
 
     "pluralize": ["pluralize@8.0.0", "", {}, "sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA=="],
 

@@ -15,5 +15,12 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "drizzle.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts",
+    "drizzle.config.ts",
+    "playwright.config.ts",
+    "e2e/**/*.ts"
+  ]
 }
