@@ -12,6 +12,7 @@ export interface BoxProps {
   readonly tone?: BoxTone
   readonly pad?: Space
   readonly flush?: boolean
+  readonly native?: boolean
 }
 
 export const Box: Wrapper<BoxProps> = wrap<BoxProps>('st-box')

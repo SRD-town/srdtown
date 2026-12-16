@@ -10,11 +10,13 @@ export type BoxProps = {
   readonly tone?: BoxTone
   readonly pad?: Space
   readonly flush?: boolean
+  readonly native?: boolean
 }
 
 export const Box: VueWrapper<BoxProps> = wrapVue<BoxProps>('StBox', 'st-box', [
   'label',
   'tone',
   'pad',
-  'flush'
+  'flush',
+  'native'
 ])
