@@ -4,7 +4,7 @@ import { db, schema } from '../db/index.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
 import { atTheDoor, checkLater, isProvisional } from '../hub/server-door.ts'
 import { roleJob } from '../hub/game-role.ts'
-import { rearm, rearmStatement } from '../jobs/arm.ts'
+import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
@@ -119,7 +119,7 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door' | 'waiting'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -177,14 +177,15 @@ export type Redeemed =
  * funnel event and Discord role), so the seats and the waitlist stay one
  * queue; somebody only Interested there is moved to a seat or the queue. A
  * running one seats them on its roster, the last seat decided inside the
- * INSERT so two at once can't both take it, and gives them the game's role.
+ * INSERT so two at once can't both take it.
  * Somebody already on it keeps their seat as it is: a GM stays GM, a ghost
  * stays a ghost. Somebody whoever runs the table took off (and hasn't put
- * back) doesn't put themselves back with a link; somebody who left may. The circle's server door is asked as a signup asks it
- * (`atTheDoor`): turned away, nobody is seated; still waiting, a forming
- * table holds their place (`accepted()` seats them once let in) and a running
- * one asks them to come back once let in, since a roster member who can't see
- * Discord would count as in every week.
+ * back) doesn't put themselves back with a link; somebody who left may.
+ * A forming table asks the circle's server door as a signup does
+ * (`atTheDoor`; `accepted()` seats only those let in). A running table is
+ * its GM putting them on the roster, as the Roster tab does, with no door
+ * and no role job (the Roster tab arms none). Turned away by the server
+ * ("Not this time"), nobody is seated.
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -222,19 +223,18 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   // A full running table seats nobody: don't knock on the server's door for them.
   if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
 
-  let standing: Awaited<ReturnType<typeof atTheDoor>> | 'unknown'
-  try {
-    standing = await atTheDoor(env, userId, target.circleId)
-  } catch (error) {
-    // Discord slow: as a signup does, go ahead as if still waiting, and ask again in a minute.
-    console.warn('server membership check failed; checking again later', error)
-    await checkLater(env, userId, target.circleId)
-    standing = 'unknown'
-  }
-  if (standing === 'declined') return { ok: false, why: 'door' }
-  const provisional = await isProvisional(env, userId, target.circleId)
-
   if (!running) {
+    // A forming table is a signup, so it asks the server's door as the page's button does.
+    let standing: Awaited<ReturnType<typeof atTheDoor>> | 'unknown'
+    try {
+      standing = await atTheDoor(env, userId, target.circleId)
+    } catch (error) {
+      // Discord slow: as a signup does, go ahead, and ask again in a minute.
+      console.warn('server membership check failed; checking again later', error)
+      await checkLater(env, userId, target.circleId)
+      standing = 'unknown'
+    }
+    if (standing === 'declined') return { ok: false, why: 'door' }
     const claim = await d
       .select({ state: schema.signups.state })
       .from(schema.signups)
@@ -258,11 +258,25 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       target: campaignTarget(campaignId),
       detail: outcome
     })
-    if (!provisional) await rearm(d, [roleJob(userId, campaignId)])
+    if (!(await isProvisional(env, userId, target.circleId)))
+      await rearm(d, [roleJob(userId, campaignId)])
     return { ok: true, campaignId, outcome }
   }
 
-  if (provisional || standing === 'unknown') return { ok: false, why: 'waiting' }
+  // A running table: the link is its GM putting them on the roster, as the
+  // Roster tab does, which asks no door. Only a "Not this time" stands.
+  const turnedAway = await d
+    .select({ state: schema.serverRequests.state })
+    .from(schema.serverRequests)
+    .where(
+      and(
+        eq(schema.serverRequests.userId, userId),
+        eq(schema.serverRequests.circleId, target.circleId),
+        eq(schema.serverRequests.state, 'declined')
+      )
+    )
+    .get()
+  if (turnedAway) return { ok: false, why: 'door' }
   // The seat, decided by SQLite: none past capacity, however many press at once.
   const players = playersOf(campaignId)
   const capacity = capacityOf(campaignId)
@@ -284,17 +298,14 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       .get()
     return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
-  await d.batch([
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: userId,
-      action: 'member.add',
-      targetType: 'campaign',
-      targetId: campaignId,
-      detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
-    }),
-    rearmStatement(d, [roleJob(userId, campaignId)])
-  ])
+  await d.insert(schema.auditLog).values({
+    id: crypto.randomUUID(),
+    actorUserId: userId,
+    action: 'member.add',
+    targetType: 'campaign',
+    targetId: campaignId,
+    detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
+  })
   return { ok: true, campaignId, outcome: 'seated' }
 }
 
@@ -323,7 +334,5 @@ export const INVITE_REFUSALS = {
   ended: 'That table has ended, so it isn’t taking players.',
   full: 'That table is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
-  door: 'Kith can’t seat you there, because you haven’t been let into its Discord server.',
-  waiting:
-    'Kith has asked for you to be let into the table’s Discord server. Open this link again once you’re in.'
+  door: 'Kith can’t seat you there, because you haven’t been let into its Discord server.'
 } as const
