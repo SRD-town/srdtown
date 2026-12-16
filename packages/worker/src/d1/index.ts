@@ -1,4 +1,8 @@
 export {
+  GOOGLE_SIGN_IN_SQL,
+  googleSignInSql,
+  LINKED_DISCORD_SQL,
+  linkedDiscordSql,
   HAND_OFF_SQL,
   HAND_OFF_TIE_SQL,
   handOffTieSql,

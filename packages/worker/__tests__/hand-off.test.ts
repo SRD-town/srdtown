@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, SessionAnswer } from '../src/auth'
 import { AUTH_PATHS, createAuth, openSession, PASS_MS, waitingFor } from '../src/auth'
 import { markVerified, openLink } from '../src/auth/password'
-import { HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, SIGN_IN_SQL } from '../src/d1'
+import {
+  HAND_OFF_SQL,
+  HAND_OFF_TIE_SQL,
+  LINKED_DISCORD_SQL,
+  PASSWORD_SIGN_IN_SQL,
+  SIGN_IN_SQL
+} from '../src/d1'
 import { seedAccounts, testDatabase } from '../src/d1/testing'
 
 /** Two family sites, each its own Worker and database: `su` and `kith`. */
@@ -269,6 +275,7 @@ describe('redeeming a pass', () => {
     expect(await first?.json()).toEqual({
       account: 'kith-wren',
       discordId: WREN,
+      attachedDiscord: null,
       name: 'Wren',
       avatarUrl: null
     })
@@ -470,6 +477,26 @@ describe('tying accounts', () => {
     expect(central('su-wren')?.central_id).toBe('kith:kith-wren')
   })
 
+  test('an account here with that Discord attached is reached by Discord sign-in, never tied', async () => {
+    su = site('su', SU, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'SU' }
+    }).config
+    seedAccounts(suDb(), { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
+    suDb().sqlite.run(
+      "update accounts set discord_id = null, linked_discord_id = ? where account_id = 'su-mail'",
+      [WREN]
+    )
+    const { back } = await handedOff(await signedInOnKith())
+    expect(location(back)).toStartWith(AUTH_PATHS.signIn)
+    expect(cookieNamed(back, 'su_session')).toBe('')
+    expect(central('su-mail')?.central_id).toBeNull()
+    const count = suDb().sqlite.query('select count(*) as n from accounts').get() as { n: number }
+    expect(count.n).toBe(1)
+  })
+
   test('a blank name from the sibling never wipes the saved one', async () => {
     seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN, name: 'Wren of SU' })
     seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
@@ -655,5 +682,90 @@ describe('email accounts', () => {
     expect(reset?.status).toBe(200)
     const back = await answer(su, location(give), handOff)
     expect(cookieNamed(back, 'su_session')).toBe('')
+  })
+
+  test('a Discord only attached on Kith never ties, but routes to Discord sign-in where it is someone', async () => {
+    kith = site('kith', KITH, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'Kith' }
+    }).config
+    const { session, account } = await signUp()
+    await markVerified(kith.sql, 'accounts', account, clock)
+    ;(kith.sql as ReturnType<typeof testDatabase>).sqlite.run(
+      'update accounts set linked_discord_id = ? where account_id = ?',
+      [WREN, account]
+    )
+    seedAccounts(su.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'su-wren',
+      discordId: WREN,
+      name: 'Wren of SU'
+    })
+    const { back } = await handedOff(session)
+    expect(location(back)).toStartWith(AUTH_PATHS.signIn)
+    expect(cookieNamed(back, 'su_session')).toBe('')
+    const tie = (su.sql as ReturnType<typeof testDatabase>).sqlite
+      .query("select central_id from accounts where account_id = 'su-wren'")
+      .get() as { central_id: string | null }
+    expect(tie.central_id).toBeNull()
+  })
+})
+
+describe('a new password on a site that takes hand-offs', () => {
+  test('keeps the tie, which only a Discord the account was born with makes', async () => {
+    su = site('su', SU, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'SU' }
+    }).config
+    const db = su.sql as ReturnType<typeof testDatabase>
+    seedAccounts(db, { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
+    db.sqlite.run(
+      "update accounts set discord_id = null, password_email = 'wren@example.com', central_id = 'kith:kith-wren' where account_id = 'su-mail'"
+    )
+    const token = await openLink(su.sql, 'su-mail', 'reset', clock)
+    const reset = await createAuth(su).handle(
+      new Request(`${SU}${AUTH_PATHS.resetPassword}`, {
+        method: 'POST',
+        headers: { origin: SU, 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password: 'a whole new one' })
+      })
+    )
+    expect(reset?.status).toBe(200)
+    const tie = db.sqlite
+      .query("select central_id from accounts where account_id = 'su-mail'")
+      .get() as {
+      central_id: string | null
+    }
+    expect(tie.central_id).toBe('kith:kith-wren')
+  })
+
+  test('a Discord it took off brings no new account through a hand-off', async () => {
+    su = site('su', SU, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'SU' }
+    }).config
+    const db = su.sql as ReturnType<typeof testDatabase>
+    seedAccounts(db, { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
+    db.sqlite.run(
+      "update accounts set discord_id = null, password_email = 'wren@example.com', linked_discord_id = ? where account_id = 'su-mail'",
+      [WREN]
+    )
+    const token = await openLink(su.sql, 'su-mail', 'reset', clock)
+    await createAuth(su).handle(
+      new Request(`${SU}${AUTH_PATHS.resetPassword}`, {
+        method: 'POST',
+        headers: { origin: SU, 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password: 'a whole new one' })
+      })
+    )
+    const { back } = await handedOff(await signedInOnKith())
+    expect(location(back)).toStartWith(AUTH_PATHS.signIn)
+    const count = db.sqlite.query('select count(*) as n from accounts').get() as { n: number }
+    expect(count.n).toBe(1)
   })
 })
