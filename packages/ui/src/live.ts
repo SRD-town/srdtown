@@ -273,6 +273,31 @@ export class StLive extends StElement {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
       }
+      /* On paper the dashboard is a page: every region in turn, at its whole
+         height, with no tab row (a sheet of stat blocks, a session's notes). */
+      @media print {
+        :host {
+          block-size: auto;
+          overflow: visible;
+        }
+        .shell,
+        .frame,
+        .body {
+          display: block;
+          block-size: auto;
+        }
+        /* Over the narrow and table rules that show one region at a time. */
+        [part='main'],
+        [part='side'],
+        [part='bottom'] {
+          display: block !important;
+          overflow: visible;
+        }
+        [part='tabs'],
+        [part='pinned'] {
+          display: none;
+        }
+      }
       [hidden] {
         display: none !important;
       }
@@ -728,7 +753,8 @@ function unmark(element: Element): void {
   element.removeAttribute('data-live-shut')
 }
 
-const SHUT = '[data-live-shut] { display: none !important; }'
+// On paper every pane prints: the shut ones are only shut on a screen.
+const SHUT = '@media screen { [data-live-shut] { display: none !important; } }'
 let sheet: CSSStyleSheet | undefined
 
 /**
