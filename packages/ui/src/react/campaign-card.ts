@@ -1,10 +1,26 @@
 // <CampaignCard>: <st-campaign-card> for React. Props are the element's properties; see ../campaign-card.ts.
 import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
-import type { CampaignCardData, CampaignCardVariant } from '../campaign-card'
+import type {
+  CampaignCardAnswer,
+  CampaignCardAnswerDetail,
+  CampaignCardChannel,
+  CampaignCardData,
+  CampaignCardRecap,
+  CampaignCardSeat,
+  CampaignCardVariant
+} from '../campaign-card'
 import '../campaign-card'
 
-export type { CampaignCardData, CampaignCardVariant }
+export type {
+  CampaignCardAnswer,
+  CampaignCardAnswerDetail,
+  CampaignCardChannel,
+  CampaignCardData,
+  CampaignCardRecap,
+  CampaignCardSeat,
+  CampaignCardVariant
+}
 
 export interface CampaignCardProps {
   readonly campaign?: CampaignCardData
@@ -19,6 +35,34 @@ export interface CampaignCardProps {
   readonly seatsLabel?: string
   readonly fullLabel?: string
   readonly byLabel?: string
+  readonly closed?: boolean
+  readonly sessionLabel?: string
+  readonly nothingLabel?: string
+  readonly setUpLabel?: string
+  readonly whoLabel?: string
+  readonly answerLabel?: string
+  readonly inLabel?: string
+  readonly maybeLabel?: string
+  readonly outLabel?: string
+  readonly channelLabel?: string
+  readonly channelOpenLabel?: string
+  readonly noChannelLabel?: string
+  readonly comingLabel?: string
+  readonly recapLabel?: string
+  readonly kithLabel?: string
+  readonly scheduleLabel?: string
+  readonly expandLabel?: string
+  readonly collapseLabel?: string
+  /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
+  readonly onStAnswer?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
+  /** Member variant: opened or closed. */
+  readonly onStToggle?: (event: CustomEvent<{ readonly open: boolean }>) => void
 }
 
-export const CampaignCard: Wrapper<CampaignCardProps> = wrap<CampaignCardProps>('st-campaign-card')
+export const CampaignCard: Wrapper<CampaignCardProps> = wrap<CampaignCardProps>(
+  'st-campaign-card',
+  {
+    onStAnswer: 'st-answer',
+    onStToggle: 'st-toggle'
+  }
+)
