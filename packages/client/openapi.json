@@ -6144,6 +6144,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A test table, or one Kith doesn't run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -6204,6 +6214,16 @@
           },
           "404": {
             "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A test table, or one Kith doesn't run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6347,7 +6367,7 @@
             }
           },
           "409": {
-            "description": "Its table has ended",
+            "description": "Its table has ended or is full, or you were taken off it",
             "content": {
               "application/json": {
                 "schema": {

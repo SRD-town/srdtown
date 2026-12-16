@@ -161,7 +161,7 @@ describe("a table's invite link", () => {
     ])
   })
 
-  it('keeps a GM a GM, and brings a ghost back', async () => {
+  it('keeps a GM a GM and a ghost a ghost', async () => {
     const { code } = await linkFor('gm-1')
     expect(
       await (await call('POST', `/invites/${code}`, await as('gm-1'), {})).json()
@@ -169,8 +169,47 @@ describe("a table's invite link", () => {
     expect(await seat('gm-1')).toMatchObject({ role: 'gm' })
     expect(
       await (await call('POST', `/invites/${code}`, await as('ghost-1'), {})).json()
-    ).toMatchObject({ seated: true })
-    expect(await seat('ghost-1')).toEqual({ role: 'player', ghost: 0 })
+    ).toMatchObject({ seated: false })
+    expect(await seat('ghost-1')).toEqual({ role: 'player', ghost: 1 })
+  })
+
+  it('never seats anybody past its capacity', async () => {
+    await env.DB.prepare("UPDATE campaigns SET capacity = 1 WHERE id = 'hollowmere'").run()
+    const { code } = await linkFor('gm-1')
+    const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/full/)
+    expect(await seat('new-1')).toBeUndefined()
+  })
+
+  it('does not let somebody taken off since the link was made put themselves back', async () => {
+    const { code } = await linkFor('gm-1')
+    await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+    expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(409)
+    expect(await seat('p-1')).toBeUndefined()
+    const fresh = (await (
+      await call('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
+    ).json()) as Link
+    await env.DB.prepare('UPDATE campaign_invites SET created_at = created_at + 1 WHERE code = ?')
+      .bind(fresh.code)
+      .run()
+    expect((await call('POST', `/invites/${fresh.code}`, await as('p-1'), {})).status).toBe(200)
+  })
+
+  it('has none on a test table, or one Kith does not run', async () => {
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
+    expect((await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
+    await env.DB.prepare(
+      "UPDATE campaigns SET staging = 0, kind = 'tracked' WHERE id = 'hollowmere'"
+    ).run()
+    expect((await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
+  })
+
+  it('hides a link once its table becomes a test', async () => {
+    const { code } = await linkFor('gm-1')
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
+    expect((await call('GET', `/invites/${code}`)).status).toBe(404)
+    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(404)
   })
 
   it('stops the old link when a new one is made, and keeps everybody seated', async () => {
@@ -201,5 +240,6 @@ describe("a table's invite link", () => {
     expect(gatewayAllows('POST', '/invites/abcdefghijklmnopqrstuv')).toBe(false)
     expect(gatewayAllows('GET', '/campaigns/hollowmere/invite')).toBe(false)
     expect(otherDoorAllows('POST', '/campaigns/hollowmere/invite')).toBe(false)
+    expect(otherDoorAllows('GET', '/campaigns/hollowmere/invite')).toBe(false)
   })
 })

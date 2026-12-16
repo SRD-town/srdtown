@@ -1610,9 +1610,17 @@ export function useJoinInvite(code: string) {
         method: 'POST',
         body: {}
       }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['my-tables'] })
-      void client.invalidateQueries({ queryKey: ['me'] })
+    onSuccess: data => {
+      // Everything a new seat changes: the table's page, its listing and your agenda.
+      for (const queryKey of [
+        ['home'],
+        ['homes'],
+        ['agenda'],
+        ['me'],
+        ['table', 'campaign', data.campaignId],
+        ['listing', 'campaign', data.campaignId]
+      ])
+        void client.invalidateQueries({ queryKey })
     }
   })
 }

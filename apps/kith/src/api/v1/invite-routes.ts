@@ -5,8 +5,11 @@ import {
   inviteOf,
   inviteTarget,
   redeemInvite,
-  resetInvite
+  resetInvite,
+  takesInvites,
+  type Refusal
 } from '../../campaigns/invites.ts'
+import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { Id, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { campaignToRun } from './table-routes.ts'
@@ -53,7 +56,8 @@ const linkRoute = createRoute({
     200: json(InviteLink, 'Its invite link'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run')
+    404: refusal('Not a table you run'),
+    409: refusal("A test table, or one Kith doesn't run")
   }
 })
 
@@ -69,6 +73,7 @@ const resetRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('Not a table you run'),
+    409: refusal("A test table, or one Kith doesn't run"),
     415: refusal('Not JSON')
   }
 })
@@ -98,12 +103,18 @@ const joinRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal('Its table has ended'),
+    409: refusal('Its table has ended or is full, or you were taken off it'),
     415: refusal('Not JSON')
   }
 })
 
 const NOT_YOURS = 'Kith has no table here that you run.'
+const NO_INVITES =
+  'A test table, or one Kith doesn’t run, has no invite link. Add its players on the Roster tab.'
+
+/** An invite's refusal: one that isn't there is not found; one that is there but won't seat you, a conflict. */
+const refuseInvite = (c: Context<V1Env>, why: Refusal) =>
+  refuse(c, why === 'unknown' || why === 'revoked' ? 'not_found' : 'conflict', INVITE_REFUSALS[why])
 
 const linkOf = (code: string) => ({ code, url: `${CURRENT_ORIGIN}/invite/${code}` })
 
@@ -113,6 +124,7 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    if (!(await takesInvites(c.env, campaign))) return refuse(c, 'conflict', NO_INVITES)
     return c.json(linkOf(await inviteOf(c.env, campaign.id, userId)), 200)
   })
 
@@ -120,29 +132,20 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    if (!(await takesInvites(c.env, campaign))) return refuse(c, 'conflict', NO_INVITES)
     return c.json(linkOf(await resetInvite(c.env, campaign.id, userId)), 200)
   })
 
   v1.openapi(previewRoute, async c => {
     const target = await inviteTarget(c.env, c.req.valid('param').code)
-    if (!target.ok)
-      return refuse(
-        c,
-        target.why === 'ended' ? 'conflict' : 'not_found',
-        INVITE_REFUSALS[target.why]
-      )
+    if (!target.ok) return refuseInvite(c, target.why)
     return c.json({ campaign: target.campaign, gm: target.gm }, 200)
   })
 
   v1.openapi(joinRoute, async c => {
     const userId = c.get('userId')!
     const joined = await redeemInvite(c.env, c.req.valid('param').code, userId)
-    if (!joined.ok)
-      return refuse(
-        c,
-        joined.why === 'ended' ? 'conflict' : 'not_found',
-        INVITE_REFUSALS[joined.why]
-      )
+    if (!joined.ok) return refuseInvite(c, joined.why)
     return c.json({ campaignId: joined.campaignId, seated: joined.seated }, 200)
   })
 }

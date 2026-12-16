@@ -2018,6 +2018,15 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description A test table, or one Kith doesn't run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         put?: never;
@@ -2071,6 +2080,15 @@ export type paths = {
                 };
                 /** @description Not a table you run */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A test table, or one Kith doesn't run */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2210,7 +2228,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its table has ended */
+                /** @description Its table has ended or is full, or you were taken off it */
                 409: {
                     headers: {
                         [name: string]: unknown;
