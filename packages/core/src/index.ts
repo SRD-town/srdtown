@@ -1,3 +1,17 @@
+export type { StreamCharacter, StreamCharacterInput, StreamCondition, StreamTrack } from './carry'
+export {
+  decodeLinkCode,
+  encodeLinkCode,
+  MAX_UNPACKED_BYTES,
+  packLinkCode,
+  STREAM_CHARACTER_VERSION,
+  STREAM_CONDITIONS,
+  STREAM_MAX_HOPE,
+  streamCharacter,
+  unpackLinkCode,
+  VELLUM_APP_URL,
+  vellumUrl
+} from './carry'
 export type { Book, Edition, GameConfig, LicenceManifest, RulesRepo } from './config'
 export { currentEdition, defineGame, GameConfigError, gameConfigProblems } from './config'
 export type { EntityBase } from './entity'
