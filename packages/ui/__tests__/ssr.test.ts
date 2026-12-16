@@ -140,6 +140,28 @@ describe('campaign pieces on the server', () => {
     )
     expect(out).toContain('class="qr filled"')
   })
+
+  test('pack elements read their data from the server-rendered attributes', async () => {
+    const queue = await renderElement('st-report-queue', {
+      queue: {
+        reported: [
+          {
+            id: 'p',
+            name: 'Lantern Wardens',
+            madeBy: 'Wick',
+            reportCount: 1,
+            reasons: ['copied'],
+            hiddenAt: null
+          }
+        ],
+        hidden: []
+      }
+    })
+    expect(queue).toContain('Lantern Wardens')
+    expect(queue).toContain('1 report')
+    const editor = await renderElement('st-pack-editor', { refusals: ['Give it a name'] })
+    expect(editor).toContain('Give it a name')
+  })
 })
 
 describe('sheet pieces on the server', () => {

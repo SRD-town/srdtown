@@ -77,7 +77,7 @@ export class StPackEditor extends StElement {
 
   static override properties: PropertyDeclarations = {
     status: { type: String, reflect: true },
-    refusals: { attribute: false }
+    refusals: { type: Array }
   }
 
   declare status: PackEditorStatus | undefined

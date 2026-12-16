@@ -97,7 +97,7 @@ export class StReportQueue extends StElement {
   ]
 
   static override properties: PropertyDeclarations = {
-    queue: { attribute: false },
+    queue: { type: Object },
     noun: { type: String },
     busy: { type: String }
   }
