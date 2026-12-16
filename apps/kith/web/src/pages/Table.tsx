@@ -4,6 +4,7 @@ import { useTableEdits, type Table as TableData, type Visibility } from '../api.
 import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { throughHandOff } from '../../../src/hand-off-sites.ts'
 
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
@@ -42,7 +43,12 @@ export function LinkRow({
       <span className="label" style={{ width: 64 }}>
         {link.kind}
       </span>
-      <a href={link.url} target="_blank" rel="noopener noreferrer" style={{ flex: '1 1 120px' }}>
+      <a
+        href={throughHandOff(link.url)}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ flex: '1 1 120px' }}
+      >
         {link.label}
       </a>
       {canEdit ? (

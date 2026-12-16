@@ -1,6 +1,7 @@
 import { AUTH_PATHS, type Auth, createAuth } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import type { Env } from '../env.ts'
+import { HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { SIGN_IN_TABLES } from './session.ts'
 
 /**
@@ -19,12 +20,6 @@ export const HAND_OFF_PATH = AUTH_PATHS.handOff ?? '/auth/hand-off/'
  * resumed once signed in).
  */
 export const SIGN_IN_PAGE = '/sign-in/'
-
-/** Each vassal site's hand-off address, by the name Kith knows it by (`SITES`). */
-export const HAND_OFF_SITES: Readonly<Record<string, string>> = {
-  salvageunion: 'https://salvageunion.io/auth/hand-off/',
-  'duality-town': 'https://duality.town/auth/hand-off/'
-}
 
 /** The kit's sign-in over Kith's tables and cookie, answering the hand-off alone. */
 export function handOffAuth(env: Env): Auth {
