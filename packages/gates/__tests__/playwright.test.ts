@@ -13,6 +13,7 @@ const island = (over: Partial<IslandState> = {}): IslandState => ({
   standin: false,
   skipped: false,
   onScreen: true,
+  mediaMatches: true,
   ...over
 })
 const settled = { ready: true, islands: [], skeleton: false, busy: false }
@@ -36,11 +37,20 @@ describe('unsettledReason', () => {
     expect(unsettledReason({ ...settled, busy: true })).toBe('a region is still busy')
   })
 
+  test('islands whose condition holds are waited on', () => {
+    for (const client of ['load', 'idle', 'only', 'visible', 'media'])
+      expect(unsettledReason({ ...settled, islands: [island({ ssr: true, client })] })).toBe(
+        'unmounted island(s): Nav'
+      )
+  })
+
   test('islands a reader has not reached yet are not waited on', () => {
     const waitingOn = [
       island({ ssr: true, client: 'interaction' }),
       island({ ssr: true, client: 'visible', onScreen: false }),
-      island({ ssr: true, skipped: true })
+      island({ ssr: true, skipped: true }),
+      island({ ssr: true, client: 'media', mediaMatches: false }),
+      island({ ssr: true, client: 'custom' })
     ]
     expect(unsettledReason({ ...settled, islands: waitingOn })).toBe('')
   })

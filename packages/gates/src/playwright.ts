@@ -38,7 +38,10 @@ export interface IslandState {
   standin: boolean
   /** `data-island-skipped`: never mounts on this load. */
   skipped: boolean
+  /** Its content's box (an island is `display: contents`) meets the viewport. */
   onScreen: boolean
+  /** For `client:media`, whether its query matches; true for every other directive. */
+  mediaMatches: boolean
 }
 
 /** What `kitSettled` reads off the page each poll. */
@@ -49,11 +52,29 @@ export interface SettleState {
   busy: boolean
 }
 
+/** Whether an island should have mounted by now: Astro's own directives, when their condition holds. */
+function due(island: IslandState): boolean {
+  if (island.skipped) return false
+  switch (island.client) {
+    case 'load':
+    case 'idle':
+    case 'only':
+      return true
+    case 'visible':
+      return island.onScreen
+    case 'media':
+      return island.mediaMatches
+    default:
+      // A custom directive (`interaction`) waits on the reader: its server markup is the page.
+      return false
+  }
+}
+
 /** Why the page is not yet what a reader sees, or '' once it is. */
 export function unsettledReason(state: SettleState): string {
   if (!state.ready) return 'the document is still loading'
   const waiting = state.islands
-    .filter(i => i.client !== 'interaction' && !i.skipped && (i.client !== 'visible' || i.onScreen))
+    .filter(due)
     .filter(i => i.ssr || i.standin)
     .map(i => i.component)
   if (waiting.length > 0) return `unmounted island(s): ${waiting.join(', ')}`
@@ -63,20 +84,28 @@ export function unsettledReason(state: SettleState): string {
 
 /** Reads `SettleState` in the page. */
 function readSettleState(): SettleState {
+  // An island is `display: contents`: its own box is empty, its children's are the page.
+  const boxes = (el: Element): DOMRect[] =>
+    el.getClientRects().length > 0 ? [el.getBoundingClientRect()] : [...el.children].flatMap(boxes)
   const islands = [...document.querySelectorAll('astro-island')].map(el => {
-    const box = el.getBoundingClientRect()
+    const query = el.getAttribute('opts')
+    let media = ''
+    try {
+      media = query ? String(JSON.parse(query).value ?? '') : ''
+    } catch {
+      media = ''
+    }
     return {
       client: el.getAttribute('client') ?? '',
       component: el.getAttribute('component-export') ?? '?',
       ssr: el.hasAttribute('ssr'),
       standin: el.querySelector(':scope > [data-standin]') !== null,
       skipped: el.hasAttribute('data-island-skipped'),
-      onScreen:
-        el.getClientRects().length > 0 &&
-        box.bottom >= 0 &&
-        box.top <= innerHeight &&
-        box.right >= 0 &&
-        box.left <= innerWidth
+      onScreen: boxes(el).some(
+        box => box.bottom >= 0 && box.top <= innerHeight && box.right >= 0 && box.left <= innerWidth
+      ),
+      mediaMatches:
+        el.getAttribute('client') !== 'media' || (media !== '' && matchMedia(media).matches)
     }
   })
   return {
@@ -137,14 +166,24 @@ export function needlessScrollFindings(state: ScrollState): string[] {
 /** Reads `ScrollState` in the page, scrolled to the top. */
 function readScrollState(): ScrollState {
   scrollTo(0, 0)
-  const footer = document.querySelector('body footer, st-footer')
+  // The page's footer: the last one outside `main` and any article (a card's byline is not it).
+  const footer =
+    [...document.querySelectorAll('footer, st-footer')]
+      .filter(f => !f.closest('main, article, section, aside'))
+      .at(-1) ?? null
   const main = document.querySelector('main')
+  // Where an element's content ends, margin included; `display: contents` (an island) by its children.
+  const ends = (el: Element): number[] => {
+    if (el.getClientRects().length === 0) return [...el.children].flatMap(ends)
+    const margin = Number.parseFloat(getComputedStyle(el).marginBottom) || 0
+    return [el.getBoundingClientRect().bottom + margin]
+  }
   let mainSlack = 0
   if (main) {
     const box = main.getBoundingClientRect()
     const padding = Number.parseFloat(getComputedStyle(main).paddingBottom) || 0
-    const ends = [...main.children].map(c => c.getBoundingClientRect().bottom)
-    if (ends.length > 0) mainSlack = box.bottom - padding - Math.max(...ends)
+    const content = [...main.children].flatMap(ends)
+    if (content.length > 0) mainSlack = box.bottom - padding - Math.max(...content)
   }
   return {
     viewportHeight: innerHeight,
