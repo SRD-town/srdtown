@@ -1,5 +1,9 @@
 # @srdtown/core
 
+## 2.22.0
+
+No changes in this release.
+
 ## 2.21.2
 
 No changes in this release.
