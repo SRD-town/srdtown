@@ -14,7 +14,7 @@ export function Dashboard() {
   const inbox = useInbox()
   const waiting = inbox.data?.items.length ?? 0
   const runsATable = (useMyTables().data?.length ?? 0) > 0
-  const runsACircle = useCirclesIRun().circles.length > 0
+  const circlesRun = useCirclesIRun().circles.length
   return (
     <div className="dash">
       <nav aria-label="Dashboard" className="dash-nav">
@@ -42,7 +42,7 @@ export function Dashboard() {
         ) : null}
         {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
         <Link to="/circles" activeProps={{ 'aria-current': 'page' }}>
-          {runsACircle ? 'Circle' : 'Start a circle'}
+          {circlesRun > 1 ? 'Circles' : circlesRun ? 'Circle' : 'Start a circle'}
         </Link>
         <Link to="/account" activeProps={{ 'aria-current': 'page' }}>
           Account

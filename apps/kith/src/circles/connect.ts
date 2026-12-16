@@ -18,8 +18,11 @@ import { sign, verify } from '../console/cookies.ts'
  * so a hand-made callback naming somebody else's server gets nowhere.
  */
 
-/** A person may own this many circles. Past it, ask: it is a guard, not a plan. */
-export const MAX_OWNED_CIRCLES = 5
+/**
+ * A person may own this many circles: one per Discord server, and some GMs
+ * keep a server per game (Jrvs, 2026-12-16). Past it, ask: it is a guard, not a plan.
+ */
+export const MAX_OWNED_CIRCLES = 20
 
 /** What the bot needs, and nothing more: see each bit below. */
 export const BOT_PERMISSIONS = [

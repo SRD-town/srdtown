@@ -4,6 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import {
   useCampaignEdit,
+  useCampaignMove,
   useCampaignPlan,
   useCampaignTransition,
   type CampaignEdit,
@@ -14,6 +15,7 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { ServerSelect } from '../components/ServerPick.tsx'
 import { TableFrame } from './TablePage.tsx'
+import { useCirclesIRun } from './CirclePage.tsx'
 
 const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
@@ -57,11 +59,84 @@ export function CampaignTab() {
       ) : null}
       {plan.data ? (
         <>
-          {/* Keyed by the table, so moving to another one starts its form afresh. */}
-          <SettingsForm key={id} plan={plan.data} />
+          {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
+          <SettingsForm key={`${id}:${plan.data.circleId}`} plan={plan.data} />
+          {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
         </>
       ) : null}
     </TableFrame>
+  )
+}
+
+/**
+ * Move the table to another circle you run: one circle is one Discord server,
+ * so a table made in the wrong one goes to the server its game is played on.
+ * Only while it is being set up (the server refuses once anybody signs up or
+ * it has sessions or a poll); its
+ * channels, role and game are the old circle's, so they are cleared.
+ */
+function MoveCircle({ plan }: { plan: CampaignPlan }) {
+  const { circles } = useCirclesIRun()
+  const others = circles.filter(c => c.id !== plan.circleId)
+  const move = useCampaignMove(plan.id)
+  const [to, setTo] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  if (!others.length) return null
+  const picked = others.find(c => c.id === to)
+  return (
+    <section className="panel">
+      <div className="panel-head label">
+        <span>Its circle</span>
+        <span role="status">{said ?? ''}</span>
+      </div>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <p className="muted">
+          A circle is one Discord server. Move the table to another circle you run while it is still
+          being set up: before anybody signs up, and before it has sessions or a poll. Its channel,
+          role and game are then picked in the new circle.
+        </p>
+        <div className="row">
+          <select
+            aria-label="Move it to"
+            value={to}
+            onChange={e => {
+              setTo(e.target.value)
+              setSaid(null)
+            }}
+          >
+            <option value="">Pick a circle</option>
+            {others.map(c => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <Button disabled={!picked || move.isPending} onClick={() => setAsking(true)}>
+            Move it
+          </Button>
+        </div>
+        {move.error ? <p className="notice error">{move.error.message}</p> : null}
+      </div>
+      <Confirm
+        open={asking && picked !== undefined}
+        heading={picked ? `Move it to ${picked.name}?` : ''}
+        message="Its Discord channel, role and game are cleared, for the new circle's own to be picked."
+        confirmLabel="Move it"
+        cancelLabel="Not yet"
+        onStConfirm={() => {
+          setAsking(false)
+          if (!picked) return
+          move.mutate(picked.id, {
+            onSuccess: () => {
+              setSaid(`It is in ${picked.name} now.`)
+              setTo('')
+            }
+          })
+        }}
+        onStCancel={() => setAsking(false)}
+      />
+    </section>
   )
 }
 
