@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 2.23.0
+
+### Minor Changes
+
+- [#308](https://github.com/kith-town/kith-town/pull/308) [`0ec1018`](https://github.com/kith-town/kith-town/commit/0ec1018351ddc5517d37841ddeb76164909a2a31) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live` keeps its whole frame, bar and tabs included, `--st-live-inset-top`, `-right`, `-bottom` and `-left` in from its edges: set them from Discord's `--discord-safe-area-inset-*` in an Activity.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.23.0
+
 ## 2.22.0
 
 ### Minor Changes
