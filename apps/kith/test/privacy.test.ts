@@ -221,12 +221,18 @@ describe('delete-my-data', () => {
       "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, uncovered_at) VALUES ('salvageunion', 'g-1', 'age-of-umbra', '1001', 1)"
     ).run()
 
+    // A suggest-or-report note waiting to be filed.
+    await env.DB.prepare(
+      "INSERT INTO feedback (sender, source, kind, text, created_at) VALUES ('1001', 'site', 'suggestion', 'An idea.', 1)"
+    ).run()
+
     const receipt = await deleteUserData(env, '1001')
     expect(Object.keys(receipt.removed).sort()).toEqual([
       'api_tokens',
       'attendance',
       'campaign_members',
       'circle_visits',
+      'feedback',
       'funnel_events',
       'interest_claims',
       'session_logs',
@@ -254,7 +260,8 @@ describe('delete-my-data', () => {
       api_tokens: 1,
       circle_visits: 1,
       survey_answers: 1,
-      site_backports: 1
+      site_backports: 1,
+      feedback: 1
     })
     // The table back-ported for them stays: shown to them, it became theirs like any other.
     const kept = await env.DB.prepare(
@@ -269,6 +276,7 @@ describe('delete-my-data', () => {
     for (const table of [
       'api_tokens',
       'circle_visits',
+      'feedback',
       'survey_answers',
       'attendance',
       'campaign_members',
@@ -399,6 +407,7 @@ describe('delete my data, from the console', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
+      'feedback',
       'funnel_events',
       'interest_claims',
       'session_logs',

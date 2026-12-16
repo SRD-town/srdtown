@@ -1479,3 +1479,30 @@ export const siteBackports = sqliteTable(
     index('site_backports_gm_idx').on(t.gmUserId, t.state)
   ]
 )
+
+/**
+ * Suggest-or-report notes waiting to be filed as GitHub issues
+ * (`@kithtown/worker/feedback`, src/feedback.ts). The kit's desk reads and
+ * writes it in raw SQL, so its columns are the kit's `FEEDBACK_SQL`, name for
+ * name. `sender` is a Discord id, kept for the five-a-day limit alone; the text
+ * goes once filed and the row a day later.
+ */
+export const feedback = sqliteTable(
+  'feedback',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sender: text('sender').notNull(),
+    source: text('source').notNull(),
+    kind: text('kind').notNull(),
+    text: text('text'),
+    page: text('page'),
+    createdAt: integer('created_at').notNull(),
+    issue: integer('issue'),
+    attempts: integer('attempts').notNull().default(0),
+    filingSince: integer('filing_since')
+  },
+  t => [
+    index('feedback_by_sender').on(t.sender, t.createdAt),
+    index('feedback_by_created').on(t.createdAt)
+  ]
+)

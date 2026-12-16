@@ -27,6 +27,7 @@ import { SurveysTab } from './pages/SurveysTab.tsx'
 import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFound } from './pages/NotFound.tsx'
+import { WhatsNew } from './pages/WhatsNew.tsx'
 import { Rules } from './pages/Rules.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
@@ -233,6 +234,12 @@ const circleSignups = createRoute({
   component: CircleSignupsTab
 })
 const coc = createRoute({ getParentRoute: () => shell, path: '/coc', component: Rules })
+/** What's new: Kith's changes, a day at a time. */
+const whatsNew = createRoute({
+  getParentRoute: () => shell,
+  path: '/changelog',
+  component: WhatsNew
+})
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
   getParentRoute: () => shell,
@@ -317,6 +324,7 @@ const routeTree = rootRoute.addChildren([
       account
     ]),
     coc,
+    whatsNew,
     rules,
     profile,
     table,

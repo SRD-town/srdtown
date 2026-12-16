@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@kithtown/astro": "workspace:*",
     "@kithtown/ui": "workspace:*",
     "@kithtown/worker": "workspace:*",
     "@tanstack/react-query": "^5.90.0",

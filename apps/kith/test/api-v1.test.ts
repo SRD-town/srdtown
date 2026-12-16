@@ -251,6 +251,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/directory/campaigns',
       '/directory/campaigns/{slug}',
       '/door/{id}',
+      '/feedback',
       '/games',
       '/homes',
       '/homes/{slug}',

@@ -47,6 +47,8 @@ jobs:
       # Kith's site builds from the workspace kit, so the packages build first.
       build: bun run build
       working-directory: apps/kith
+      # What's new (/changelog) is read from main's history at build.
+      fetch-depth: 0
       run: ./bin/deploy "$TARGET"
       keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID KITH_DISCORD_APPLICATION_ID KITH_DISCORD_BOT_TOKEN KITH_DISCORD_GUILD_ID
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}

@@ -59,6 +59,13 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.suggestions.authorUserId, discordId))
     .returning({ id: schema.suggestions.id })
 
+  // Suggest-or-report notes still waiting to be filed, and the filed ones'
+  // day-old rows (src/feedback.ts). A filed issue carries no name already.
+  const feedbackNotes = await d
+    .delete(schema.feedback)
+    .where(eq(schema.feedback.sender, discordId))
+    .returning({ id: schema.feedback.id })
+
   // Interested-by-username claims: theirs if they confirmed them, or if they
   // carry the username they have now. Unconfirmed ones under that name go
   // too, since a name is all they are. (One left under a name they've since
@@ -156,6 +163,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       session_logs: logs.length,
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,
+      feedback: feedbackNotes.length,
       interest_claims: claims.length,
       funnel_events: funnel.length,
       sign_in_accounts: signIn.accounts + raced.accounts,

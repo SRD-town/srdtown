@@ -50,7 +50,8 @@ export async function exportUserData(
     pollResponses,
     circlesYouOrganise,
     signIn,
-    siteBackports
+    siteBackports,
+    feedback
   ] = await Promise.all([
     d
       .select()
@@ -127,6 +128,18 @@ export async function exportUserData(
       })
       .from(schema.siteBackports)
       .where(eq(schema.siteBackports.gmUserId, discordId))
+      .all(),
+    // Suggest-or-report notes: the text until it is filed, then only the issue's number.
+    d
+      .select({
+        kind: schema.feedback.kind,
+        text: schema.feedback.text,
+        page: schema.feedback.page,
+        createdAt: schema.feedback.createdAt,
+        issue: schema.feedback.issue
+      })
+      .from(schema.feedback)
+      .where(eq(schema.feedback.sender, discordId))
       .all()
   ])
 
@@ -148,6 +161,7 @@ export async function exportUserData(
     pollResponses,
     circlesYouOrganise,
     siteBackports,
+    feedback,
     signIn: signIn[0]
       ? {
           name: signIn[0].name,

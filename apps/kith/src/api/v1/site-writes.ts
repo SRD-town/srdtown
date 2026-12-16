@@ -10,6 +10,7 @@ import { ANONYMOUS } from '../../hub/visibility.ts'
 import { track } from '../../obs/funnel.ts'
 import { viewTarget } from '../../obs/view-target.ts'
 import { countView } from '../../obs/views.ts'
+import { FEEDBACK_REFUSAL, feedback, feedbackKind, publicPage } from '../../feedback.ts'
 import { SESSION_TITLE_MAX, nameSession } from '../../sessions/title.ts'
 import {
   Id,
@@ -146,6 +147,31 @@ const suggestionRoute = createRoute({
     400: refusal('Empty or too long'),
     ...Signed,
     404: refusal('Not one you can see')
+  }
+})
+
+const feedbackRoute = createRoute({
+  method: 'post',
+  path: '/feedback',
+  middleware: [writeGuard] as const,
+  summary:
+    'Suggest or report: { kind: suggestion | report, text, page? }, filed within the hour as a public GitHub issue with no name on it; five a day',
+  request: {
+    ...body(
+      z.object({
+        kind: z.unknown().optional(),
+        text: z.unknown().optional(),
+        page: z.unknown().optional()
+      })
+    )
+  },
+  responses: {
+    200: json(Ok, 'Taken; filed within the hour'),
+    400: refusal('Too short or too long'),
+    401: refusal('Not signed in'),
+    403: refusal('Not from this origin'),
+    415: refusal('Not JSON'),
+    429: refusal('Five today already')
   }
 })
 
@@ -318,6 +344,20 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (text.length > SUGGESTION_MAX)
       return refuse(c, 'invalid', `Keep it under ${SUGGESTION_MAX} characters.`)
     await leaveSuggestion(c.env, game, actor.id, text, input.anonymous === true)
+    return c.json({ ok: true as const }, 200)
+  })
+
+  v1.openapi(feedbackRoute, async c => {
+    const input = c.req.valid('json')
+    const refusal = await feedback.accept(c.env.DB, {
+      sender: c.get('userId')!,
+      source: 'site',
+      kind: feedbackKind(input.kind),
+      text: typeof input.text === 'string' ? input.text : '',
+      page: publicPage(input.page)
+    })
+    if (refusal === 'limit') return refuse(c, 'rate_limited', FEEDBACK_REFUSAL.limit)
+    if (refusal !== null) return refuse(c, 'invalid', FEEDBACK_REFUSAL[refusal])
     return c.json({ ok: true as const }, 200)
   })
 
