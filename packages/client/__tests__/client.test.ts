@@ -84,6 +84,17 @@ describe('kithClient', () => {
     })
   })
 
+  test("asks for a site campaign's Kith side", async () => {
+    const f = fake(201, { campaignId: 'the-salt-road' })
+    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
+    expect(await client.siteCampaign({ siteCampaignId: 'g-9', name: 'The Salt Road' })).toEqual({
+      campaignId: 'the-salt-road'
+    })
+    const [sent] = f.seen
+    expect(sent).toMatchObject({ method: 'POST', url: 'https://kith.test/api/v1/site-campaigns' })
+    expect(JSON.parse(sent?.body ?? '')).toEqual({ siteCampaignId: 'g-9', name: 'The Salt Road' })
+  })
+
   test('throws a refusal as a KithError with its code', async () => {
     const client = kithClient({
       fetch: fake(404, { error: { code: 'not_found', message: 'No such campaign.' } }).fetch
