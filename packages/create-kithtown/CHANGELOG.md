@@ -1,5 +1,11 @@
 # create-kithtown
 
+## 2.25.0
+
+### Patch Changes
+
+- [#325](https://github.com/kith-town/kith-town/pull/325) [`383bd23`](https://github.com/kith-town/kith-town/commit/383bd236853f0f72fce84c0a0cd5387ac6548763) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The privacy pieces have their own entry, `@kithtown/core/privacy` (`kithtown/core/privacy`), so a site's browser code that imports `kithAccountSettings` keeps it in that page's chunk instead of the chunk every page shares. `kithtown` now carries core's subpaths under `kithtown/core/<name>`. The root still exports them too.
+
 ## 2.24.0
 
 ### Minor Changes

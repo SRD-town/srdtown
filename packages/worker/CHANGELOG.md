@@ -1,5 +1,17 @@
 # @srdtown/worker
 
+## 2.25.0
+
+### Minor Changes
+
+- [#326](https://github.com/kith-town/kith-town/pull/326) [`2bbab9b`](https://github.com/kith-town/kith-town/commit/2bbab9b8fe99240eb1d5f017d29d8b0d900c0b60) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A person without Discord can be one and the same on Kith and its sites. With the new `handOff.centralNames`, a site names an account tied to a Kith account with no Discord `account:<Kith account id>` to the rooms, as Kith does (`personOfAccount`), and such a tie never moves; unset, nothing changes. Turning it on renames accounts already tied that way, so a site checks none has saved anything first. `kithtown/worker/kith` adds `KITH_PERSON`, `isKithPerson` and `kithNames` (Kith's name for a person, then the older names it sends as `aliases`), and `provisionInput` and `adoptInput` take such a person and their aliases given `withoutDiscord` (unset, still only a Discord id). `kithtown/worker/auth` adds `accountIdOfPerson` (the account any of a person's names signs in to) and `accountForPerson` (found, or made ahead as their first visit would make it, with the rooms' name for it); both take the site's `handOff` and refuse without `centralNames`.
+
+### Patch Changes
+
+- Updated dependencies [[`383bd23`](https://github.com/kith-town/kith-town/commit/383bd236853f0f72fce84c0a0cd5387ac6548763), [`2bbab9b`](https://github.com/kith-town/kith-town/commit/2bbab9b8fe99240eb1d5f017d29d8b0d900c0b60)]:
+  - @kithtown/core@2.25.0
+  - @kithtown/client@2.25.0
+
 ## 2.24.0
 
 ### Patch Changes
