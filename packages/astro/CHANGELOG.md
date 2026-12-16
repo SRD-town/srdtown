@@ -1,5 +1,21 @@
 # @srdtown/astro
 
+## 2.13.0
+
+### Minor Changes
+
+- [#247](https://github.com/kith-town/kith-town/pull/247) [`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every `/llms.txt` the kit writes now ends with an "Agent use" section (`AGENT_USE`): a site may be read by agents but not operated by them; signing in, submitting forms and changing anything are for a person to do by hand. `llmsTxt` and `kithtown/astro`'s `llms` (hand-kept text included) always add it, last; `agentUseSection()` gives its text.
+
+- [#251](https://github.com/kith-town/kith-town/pull/251) [`05c05d9`](https://github.com/kith-town/kith-town/commit/05c05d9e3579fcc37d822da8224a87c19da57142) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `pageShots` in `@kithtown/astro/og` draws previews by photographing the site's own pages at build, for a look Satori can't draw. A `previews` renderer that sets `pages: true` gets the build served on a local port while it draws (`render(preview, { url })`, the site's root with its base; the dev server's in dev), and `close()` once every preview is drawn. `serveDir` is exported for builds that aren't Astro's.
+
+- [#220](https://github.com/kith-town/kith-town/pull/220) [`9225bfd`](https://github.com/kith-town/kith-town/commit/9225bfdedddeca910d29be2a9d525a9997b026b1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/astro/og` draws a site's link preview images ahead, at build: `linkPreviews({ list, template })` hands the integration every image, drawn with Satori and resvg in Node from the site's own template (`h`, `img`, `dataUri`, `packageFile`, `tint`). `satori` and `@resvg/resvg-js` are optional peers.
+
+### Patch Changes
+
+- Updated dependencies [[`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372), [`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251)]:
+  - @kithtown/api@2.13.0
+  - @kithtown/core@2.13.0
+
 ## 2.12.0
 
 ### Patch Changes

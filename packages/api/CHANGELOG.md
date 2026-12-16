@@ -1,5 +1,16 @@
 # @srdtown/api
 
+## 2.13.0
+
+### Minor Changes
+
+- [#247](https://github.com/kith-town/kith-town/pull/247) [`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every `/llms.txt` the kit writes now ends with an "Agent use" section (`AGENT_USE`): a site may be read by agents but not operated by them; signing in, submitting forms and changing anything are for a person to do by hand. `llmsTxt` and `kithtown/astro`'s `llms` (hand-kept text included) always add it, last; `agentUseSection()` gives its text.
+
+### Patch Changes
+
+- Updated dependencies [[`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251)]:
+  - @kithtown/core@2.13.0
+
 ## 2.12.0
 
 ### Patch Changes

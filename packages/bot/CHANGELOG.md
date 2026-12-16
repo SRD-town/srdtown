@@ -1,5 +1,13 @@
 # @srdtown/bot
 
+## 2.13.0
+
+### Minor Changes
+
+- [#219](https://github.com/kith-town/kith-town/pull/219) [`334ea8e`](https://github.com/kith-town/kith-town/commit/334ea8ea99e7e697c5bdf73df73d37a44bde476e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/bot/verify`, `@kithtown/bot/custom-id` and `@kithtown/bot/deploy-commands`: the request check, component ids and command registration on entries that load no Discord library, for a Worker that answers interactions without building cards (Kith). `verifyDiscordRequest` there is the same check as the root's (`@randsum/discord`'s), five-minute window included.
+
+- [#223](https://github.com/kith-town/kith-town/pull/223) [`2dccbf9`](https://github.com/kith-town/kith-town/commit/2dccbf91fc5d2a1b9ccdbe2ec7c532c76c5c61f5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/bot/relay`: a site posting into its table's bound Discord channel through its own bot. The bot's end is `createRelay({ token, design, routes })`, a fetch handler for its relay entrypoint that posts the stop sign, the GM's alert and the table's events in the bot's own design (plus any game route, such as a roll card), pinging nobody and answering every failure in words. The site's end is `relayClient(binding)` with `stop`, `alert`, `events` and `post`. The wire (paths, requests, `RelayPostResult`, the alert and events caps with `alertText` and `eventLines`) is shared, and the module loads no Discord library.
+
 ## 2.12.0
 
 No changes in this release.

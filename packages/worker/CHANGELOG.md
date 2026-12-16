@@ -1,5 +1,20 @@
 # @srdtown/worker
 
+## 2.13.0
+
+### Minor Changes
+
+- [#221](https://github.com/kith-town/kith-town/pull/221) [`5e8af16`](https://github.com/kith-town/kith-town/commit/5e8af16bb1566bdc97b8531f6447eb263b67069b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign-in answers `GET /auth/export-account/`: the account's data as one JSON download (`AccountExport`), its sign-in (no session or secret) plus whatever the site's new `exportAccount(who)` answers, by section. It is served only where the site sets `exportAccount`, and only to its own pages. It is `removeAccount`'s counterpart, so a site offers export and delete from the same kit routes.
+
+- [#243](https://github.com/kith-town/kith-town/pull/243) [`03e5a7e`](https://github.com/kith-town/kith-town/commit/03e5a7e15e4ee9cb8ed3fa285a1dd41274427ce0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A Discord Activity in the kit: `@kithtown/worker/activity` (the launch at the root, and checks that hold the portal's URL Mappings to a checked-in list, offline and live), `@kithtown/worker/activity/browser` (launch detection, the Embedded App SDK sign-in against `createAuth`'s `activity`, the Activity store, frame URL mapping and link routing) and `@kithtown/worker/activity/mappings`. The SDK stays the site's own dependency.
+
+- [#232](https://github.com/kith-town/kith-town/pull/232) [`c933eec`](https://github.com/kith-town/kith-town/commit/c933eecac0587229c30977096db1849c1ec8dce3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/worker/kith`: the half of a game site's Kith link that is the same on every site. `kithSiteAnswer` answers Kith's calls to a site's `KithSite` entrypoint, `provisionInput` and `adoptInput` check what Kith sends, and `siteGateway`, `kithTableOf`, `linkKithTable`, `answerKithSession`, `syncKithSeat` and `pressKithStop` reach Kith's gateway as a signed-in player, refusing with `KithRefusal` codes each site words its own way.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@2.13.0
+
 ## 2.12.0
 
 No changes in this release.

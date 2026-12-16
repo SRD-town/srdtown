@@ -1,5 +1,24 @@
 # @srdtown/gates
 
+## 2.13.0
+
+### Minor Changes
+
+- [#224](https://github.com/kith-town/kith-town/pull/224) [`3041990`](https://github.com/kith-town/kith-town/commit/3041990cbab7812e229dbfe210f2a604c9fb331d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A check can run in-process (`run`) instead of a command, and the kit ships its first built-in gates: `fileSize` and `testLayout`, each configured in `gates.config.ts` with no script of its own.
+
+- [#228](https://github.com/kith-town/kith-town/pull/228) [`b45cf73`](https://github.com/kith-town/kith-town/commit/b45cf73e60e51ed2b7937e868125f073136dbc79) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Built-in `migrations` gate: against `origin/main`, no D1 migration is edited or deleted, a new one is numbered after them, and a drop or rename carries a `-- contract:` line.
+
+- [#231](https://github.com/kith-town/kith-town/pull/231) [`484d622`](https://github.com/kith-town/kith-town/commit/484d6222fe25337dcc8d897b816f15883dcd9623) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Built-in `observability` gate: a site's browser error reports are started, posted, routed and let through its CSP, and its Workers have Logs, Issues and source maps on.
+
+- [#233](https://github.com/kith-town/kith-town/pull/233) [`d8da616`](https://github.com/kith-town/kith-town/commit/d8da616c4aa38c024654e4e3c9a0a0c7ac132cb2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Built-in `workflows` gate: the CI aggregate job gates every job, one-off `bunx`/`npx` tools are pinned, and Environment secrets are read only inside their Environment. `loadWorkflowContext` and the YAML helpers are exported for a site's own invariants.
+
+- [#246](https://github.com/kith-town/kith-town/pull/246) [`1f34981`](https://github.com/kith-town/kith-town/commit/1f34981f63a7ba4691d58a644d805f438835dbd7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/gates/playwright` (`kithtown/gates/playwright`): the kit's half of a site's Playwright specs, beside the generic preset in `jrvs-works-ci/playwright`. `kitSettled(page)` waits until an Astro page is what a reader sees (eager and on-screen islands mounted, no loading skeleton, nothing `aria-busy`), for `scanPages({ settled: kitSettled })` or any spec. `needlessScroll(page)` measures the No needless scrolling rule: a page scrolls only when its content demands it, and its footer sits in the flow at the foot of a short page, never fixed or sticky.
+
+### Patch Changes
+
+- Updated dependencies [[`5e8af16`](https://github.com/kith-town/kith-town/commit/5e8af16bb1566bdc97b8531f6447eb263b67069b), [`03e5a7e`](https://github.com/kith-town/kith-town/commit/03e5a7e15e4ee9cb8ed3fa285a1dd41274427ce0), [`c933eec`](https://github.com/kith-town/kith-town/commit/c933eecac0587229c30977096db1849c1ec8dce3)]:
+  - @kithtown/worker@2.13.0
+
 ## 2.12.0
 
 No changes in this release.
