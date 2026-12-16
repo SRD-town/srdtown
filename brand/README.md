@@ -37,6 +37,8 @@ letters and the table's players are holes, so whatever is behind the plate shows
 | `kith-wordmark-<treatment>.svg` | headers, the front page, banners, social cards |
 | `kith-wordmark-small-<treatment>.svg` | under about 40px tall: no inline border or screws, the table in its small cut |
 | `kith-wordmark-line-*`, `kith-wordmark-small-line-*`, `kith-stacked-line-*` | no plate: border, screws, letters and table drawn in the ink, so the sign takes the colour of the bar it sits on. The site header uses `kith-wordmark-small-line` (Jrvs, Dec 16) |
+| `kith-icon-*`, `kith-icon-tile-<coal\|paper\|ember>.svg` | the app icon: the sign's frame (line style, screws left and right) round the table. `icon-512/192.png` and `apple-touch-icon.png` are the coal tile |
+| `kith-icon-frame-*` | the frame alone. A game site puts its own mark inside it for its icon, so every icon in the family reads as one set |
 | `kith-stacked-<treatment>.svg` | where the long sign is too wide: the table on the left, KITH. stacked over TOWN, on the same plate |
 | `kith-*-currentcolor.svg` | one colour, painted with `currentColor` |
 | `kith-*-auto.svg` | coal colours, switching to paper colours under `prefers-color-scheme: light` |

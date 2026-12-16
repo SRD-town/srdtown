@@ -24,7 +24,7 @@ def svg(vb,body,title,bg=None,pad=0):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb2}" role="img" aria-label="{title}"><title>{title}</title>{bgr}{body}</svg>\n'
 def w(n,s): open(f'{OUT}/{n}.svg','w').write(s)
 files={}
-for kind,title in (('mark','Kith.town'),('mark-small','Kith.town'),('wordmark','Kith.town'),('wordmark-small','Kith.town'),('stacked','Kith.town'),('wordmark-line','Kith.town'),('wordmark-small-line','Kith.town'),('stacked-line','Kith.town')):
+for kind,title in (('mark','Kith.town'),('mark-small','Kith.town'),('wordmark','Kith.town'),('wordmark-small','Kith.town'),('stacked','Kith.town'),('wordmark-line','Kith.town'),('wordmark-small-line','Kith.town'),('stacked-line','Kith.town'),('icon','Kith.town'),('icon-frame','Kith.town')):
     col=J(kind); mono=J(kind+'-mono') if os.path.exists(f'{H}/flat/{kind}-mono.json') else None
     monod=mono['paths'][INK] if mono else union_all(col['paths'].values())
     vb=col['viewBox']
@@ -71,5 +71,10 @@ lit_patch('kith-lit-table-paper','<style>.g{fill:#e3d1bc}.i{fill:#22160f}.e{fill
 # Kith's own public copy, so other sites can link the files at kith.town/brand/
 import shutil
 PUB=os.path.join(HERE,'..','..','apps','kith','public','brand'); os.makedirs(PUB,exist_ok=True)
+for f in os.listdir(OUT): shutil.copy(os.path.join(OUT,f),PUB)
+# app icon tiles: the line icon on a full-bleed ground (the OS rounds the corners)
+for n,(bg,ink,emb,_) in TR.items():
+    if n not in ('coal','paper','ember'): continue
+    v=files['icon']; w(f'kith-icon-tile-{n}',svg(v['viewBox'],f'<rect width="64" height="64" fill="{bg}"/><path fill="{ink}" fill-rule="evenodd" d="{v["ink"]}"/><path fill="{emb}" fill-rule="evenodd" d="{v["ember"]}"/>','Kith.town'))
 for f in os.listdir(OUT): shutil.copy(os.path.join(OUT,f),PUB)
 print('auto + lit + public copy done')

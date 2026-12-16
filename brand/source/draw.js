@@ -260,4 +260,11 @@ w('stacked',SQ({ink:INK,ember:EMB}));w('stacked-mono',SQ({ink:INK,mono:true}));
 w('wordmark-line',A2b({ink:INK,mono:true,line:true}));w('wordmark-line-mono',A2b({ink:INK,mono:true,line:true}));
 w('wordmark-small-line',A2b({ink:INK,mono:true,small:true,line:true}));w('wordmark-small-line-mono',A2b({ink:INK,mono:true,small:true,line:true}));
 w('stacked-line',SQ({ink:INK,ember:EMB,line:true}));w('stacked-line-mono',SQ({ink:INK,mono:true,line:true}));
+// The app icon (Jrvs 12:04Z Dec 16): the sign's frame, line style, round the table. The frame alone
+// (icon-frame) is the shared piece game sites put their own mark inside.
+function iconFrame(){const W=64,r=9;return `<path d="${scoop(W,W,r,4)}" fill="none" stroke="#000" stroke-width="2.4"/>`+[9.6,W-9.6].map(x=>`<circle cx="${f(x)}" cy="32" r="1.7" fill="#000"/>`).join('')}
+const ik=.6,io=32-32*ik;
+w('icon',{w:64,h:64,svg:lineOf(iconFrame(),INK)+TS(io,io,ik,mp.players(INK)+mp.gm(EMB))});
+w('icon-mono',{w:64,h:64,svg:lineOf(iconFrame(),INK)+TS(io,io,ik,mp.players(INK)+mp.gm(INK))});
+w('icon-frame',{w:64,h:64,svg:lineOf(iconFrame(),INK)});w('icon-frame-mono',{w:64,h:64,svg:lineOf(iconFrame(),INK)});
 console.log('ok')
