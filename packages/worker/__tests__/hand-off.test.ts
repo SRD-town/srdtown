@@ -645,7 +645,8 @@ describe('tying accounts', () => {
       clock
     )
     expect(found).toEqual({ accountId: 'su-ahead', person: WREN })
-    expect(await accountIdOfPerson(suDb(), WREN)).toBeNull()
+    // Claimed: found by the Discord id alone from now on.
+    expect(await accountIdOfPerson(suDb(), WREN)).toBe('su-ahead')
   })
 
   test('a tie that names an account without Discord stays, though Kith gains a Discord another account here has', async () => {

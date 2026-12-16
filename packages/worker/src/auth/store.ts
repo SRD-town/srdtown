@@ -575,9 +575,20 @@ export async function accountForPerson(
     if (accountId === null) return null
     const account = await accountById(sql, accountId, tables)
     if (account === null) return null
-    // Made ahead under their username: theirs, and named by the Discord id that claims it.
+    // Made ahead under their username: theirs, claimed now by the Discord id, so every later look finds it.
     const claimed = account.discordId?.startsWith(WAITING) ? all.find(isDiscordName) : undefined
-    return { accountId, person: claimed ?? (await personOfAccount(account, central)) }
+    if (claimed !== undefined) {
+      await sql.run(
+        `update ${signInTables(tables).accounts} set discord_id = ?, updated_at = ?
+         where account_id = ? and discord_id = ?`,
+        claimed,
+        now,
+        accountId,
+        account.discordId
+      )
+      return { accountId, person: claimed }
+    }
+    return { accountId, person: await personOfAccount(account, central) }
   }
   const known = await found()
   if (known !== null) return known
