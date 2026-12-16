@@ -676,8 +676,10 @@ export function createApp() {
    * Discord is the only identity Kith has — an unauthenticated HTTP DELETE
    * would be a way to erase someone else's data.
    */
+  // Asked for by its clean address: the assets answer `/privacy.html` with a
+  // redirect to `/privacy`, which is this route again.
   app.get('/privacy', c =>
-    c.env.ASSETS.fetch(new Request(new URL('/privacy.html', c.req.url), c.req.raw))
+    c.env.ASSETS.fetch(new Request(new URL('/privacy', c.req.url), c.req.raw))
   )
   app.delete('/me', c =>
     c.json(
