@@ -20,7 +20,7 @@ const WHERE = { integration_types: [GUILD_INSTALL], contexts: [IN_SERVER, IN_BOT
 export const commands = [
   {
     name: 'upcoming',
-    description: 'Everything on the calendar, for you, right now.',
+    description: "What's coming up for you.",
     type: CHAT_INPUT,
     ...WHERE
   },
@@ -41,13 +41,13 @@ export const commands = [
   },
   {
     name: 'whos-in',
-    description: 'Who is in, out and unheard-from — authoritative, not a snapshot.',
+    description: "Who's in, who's out, and who's gone quiet.",
     type: CHAT_INPUT,
     ...WHERE,
     options: [
       {
         name: 'event',
-        description: 'Which event? Defaults to the next one you are on the roster for.',
+        description: 'Which event? Defaults to your next one.',
         type: STRING,
         required: false,
         autocomplete: true

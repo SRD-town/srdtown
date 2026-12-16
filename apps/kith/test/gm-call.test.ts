@@ -236,7 +236,7 @@ describe('asking the GM', () => {
     await vetoAndAsk()
 
     expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
-    expect((await tap('move', 'p-2')).data.content).toContain('Finding another date')
+    expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
   })
 
   it('falls back to a date poll for a campaign with no GM', async () => {
@@ -312,7 +312,7 @@ describe('the GM looks for another date', () => {
     await vetoAndAsk()
 
     const res = await tap('move')
-    expect(res.data.content).toContain('Finding another date')
+    expect(res.data.content).toContain('finding another date')
     // The DM stays the GM's control for this date.
     expect(res.data.components).toHaveLength(1)
     await drainJobs(testEnv)
@@ -363,7 +363,7 @@ describe('the GM looks for another date', () => {
 
     const res = await tap('move', 'gm-1', STARTS_AT - 86_400)
 
-    expect(res.data.content).toContain('out of date')
+    expect(res.data.content).toContain("question's stale")
   })
 })
 

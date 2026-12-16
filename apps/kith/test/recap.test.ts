@@ -160,7 +160,7 @@ describe('the button and the modal', () => {
   it('degrades a click on a post whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await click(GM))
-    expect(answer.data.content).toContain('no longer')
+    expect(answer.data.content).toContain("don't do anything now")
   })
 })
 
@@ -203,7 +203,7 @@ describe('submitting one', () => {
   it('writes nothing and posts nothing for an empty box', async () => {
     const answer = await send(await submit(GM, '   \n\n '))
 
-    expect(answer.data.content).toContain('Nothing in the box')
+    expect(answer.data.content).toContain('The box was empty')
     expect(await sessionLogs(env, SESSION_ID)).toEqual([])
     expect(posts).toEqual([])
   })
@@ -242,6 +242,6 @@ describe('submitting one', () => {
   it('degrades a submit whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await submit(GM, 'a recap'))
-    expect(answer.data.content).toContain('no longer')
+    expect(answer.data.content).toContain("don't do anything now")
   })
 })

@@ -44,8 +44,8 @@ export function Circles() {
       </div>
       {expired ? (
         <p className="notice error" role="alert">
-          That link to connect a server ran out, or was somebody else's. Start again from the
-          circle's Settings.
+          That server link expired, or it was somebody else's. Start again from the circle's
+          Settings.
         </p>
       ) : null}
       {loaded && circles.length === 0 ? <p className="empty">You don't run a circle yet.</p> : null}
@@ -91,8 +91,8 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group's space on Kith: one Discord server, its tables and its games. Name
-          it, then connect your server.
+          A circle is your group's corner of Kith: one Discord server, plus its tables and games.
+          Name it, then connect your server.
         </p>
         <div className="row">
           <input
@@ -260,7 +260,7 @@ function CircleBody({ id }: { id: string }) {
               ))}
             </ul>
             {data.organisers.length === 0 ? (
-              <p className="empty">Nobody organises it beside its owner yet.</p>
+              <p className="empty">It's just the owner running it so far.</p>
             ) : null}
             <AddOrganiser
               circleId={id}

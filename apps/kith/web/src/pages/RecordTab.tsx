@@ -103,7 +103,7 @@ export function RecordTab() {
                   ))}
                 </ul>
               ) : (
-                <p className="muted">Nobody is on it yet.</p>
+                <p className="muted">Nobody's on it yet.</p>
               )}
             </div>
           </section>
@@ -146,7 +146,7 @@ function scheduleLine(schedule: CampaignRecord['schedule']): string {
   const most = schedule.mostRescheduled
   const moved = most
     ? `Moved most: ${most.number === null ? 'one session' : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
-    : 'Nothing has been moved.'
+    : "Nothing's been moved."
   const lead =
     schedule.averageLeadSeconds === null
       ? 'No session has confirmed yet.'

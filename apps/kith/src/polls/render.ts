@@ -53,14 +53,14 @@ export function renderPollPost(view: PollView): MessagePayload {
   const lines = [`**Which days work?**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`]
 
   if (poll.status === 'closed') {
-    lines.push('-# Closed. The dates below are what it decided.')
+    lines.push('-# Closed. These dates won.')
   } else if (poll.closesAt) {
     lines.push(`-# Answers close <t:${poll.closesAt}:R>.`)
   }
 
   lines.push('')
   for (const date of dates) lines.push(tally(date, view.rosterSize))
-  lines.push('', `-# As of <t:${unix(asOf)}:t>. Your answer replaces your last one.`)
+  lines.push('', `-# As of <t:${unix(asOf)}:t>. Changed your mind? Answer again; the new one wins.`)
 
   return {
     content: lines.join('\n'),
@@ -195,8 +195,8 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
     content: [
       `**Closing the poll.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
       proposed.length
-        ? "Kith's rule picked the dates below. Change them if it got it wrong, then Apply."
-        : 'The rule picked nothing. Choose the dates that won, then Apply.',
+        ? 'Kith picked the dates below by its rule. Fix them if it got it wrong, then hit Apply.'
+        : "Kith's rule couldn't pick a winner. Choose the dates yourself, then hit Apply.",
       '',
       ...dates.map(date => tally(date, view.rosterSize))
     ].join('\n'),
@@ -235,8 +235,8 @@ export function pollClosedNotice(view: PollView): MessagePayload {
       ...dates.map(date => tally(date, view.rosterSize)),
       '',
       best > 0
-        ? 'Canonise on the poll above to settle it.'
-        : 'Nobody could make any of these. Canonise on the poll above to close it, or leave it open.'
+        ? 'Hit Canonise on the poll above to settle it.'
+        : 'Nobody can make any of these. Oof. Hit Canonise on the poll above to close it, or leave it open.'
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: [] }

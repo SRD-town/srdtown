@@ -217,7 +217,7 @@ describe('the override', () => {
     const res = await app.fetch(await click('canon', 'opener'), discord.env(env))
     const json = (await res.json()) as { data: { content: string } }
 
-    expect(json.data.content).toContain('The rule picked nothing')
+    expect(json.data.content).toContain("Kith's rule couldn't pick a winner")
     expect(await outcomes()).toEqual(['lost', 'lost', 'lost'])
   })
 

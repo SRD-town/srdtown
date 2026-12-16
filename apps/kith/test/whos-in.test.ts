@@ -347,7 +347,7 @@ describe('the command', () => {
       discord.env(env)
     )
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'not on a campaign you are on'
+      "isn't on a campaign you're in"
     )
   })
 })

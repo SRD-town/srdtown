@@ -175,7 +175,7 @@ function compose(
     lines.push(`**Not heard from (${silent.length})**${who}`)
   }
 
-  if (rows.length === 0 && !detail.dayOf) lines.push('*Nobody has said yet.*')
+  if (rows.length === 0 && !detail.dayOf) lines.push("*Nobody's answered yet.*")
 
   // Does it run. Last, because it is the answer and the tallies above are the
   // working — and it survives every truncation pass, because a post shortened
@@ -390,7 +390,7 @@ export function jeopardyNotice({
   const lines = veto
     ? [
         `**This one has to move.** ${escapeMarkdown(sessionTitle(target))}`,
-        `<t:${session.startsAt}:F> — ${outNames(rows, quorum)} cannot make it.`
+        `<t:${session.startsAt}:F>: ${outNames(rows, quorum)} can't make it.`
       ]
     : [
         `**Is this one happening?** ${escapeMarkdown(sessionTitle(target))}`,
@@ -502,8 +502,8 @@ export function remindDm(
  */
 function nudge(rule: RuleKind): string {
   return rule === 'unanimous'
-    ? 'You are down as **in** — only an **Out** takes you off it.'
-    : 'You have not said whether you are coming.'
+    ? "You're down as **in**. Only an **Out** takes you off it."
+    : "You haven't said whether you're coming."
 }
 
 /**
@@ -522,7 +522,7 @@ export function remindInThread(
       `${userIds.map(id => `<@${id}>`).join(' ')} — ${inWords(hours)}.`,
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${target.session.startsAt}:F>.`,
       rule === 'unanimous'
-        ? 'You are down as in. Say so on the post above only if you cannot make it.'
+        ? "You're down as in. Only answer on the post above if you can't make it."
         : 'Answering on the post above is what changes it.'
     ].join('\n'),
     components: [],
@@ -714,10 +714,10 @@ export function cancelledSessionNotice(target: ProjectionTarget): MessagePayload
   const { session, campaign } = target
   return {
     content: [
-      `**It's off.** ${escapeMarkdown(sessionTitle(target))} is not happening.`,
+      `**It's off.** ${escapeMarkdown(sessionTitle(target))} isn't happening.`,
       `It was <t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ''}.`,
       '',
-      '-# The calendar entries have been taken down.'
+      '-# Its calendar entries are gone.'
     ].join('\n'),
     components: [],
     // The roster, because they were going to turn up. Nothing else can fire.

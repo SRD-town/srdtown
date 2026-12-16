@@ -159,8 +159,8 @@ function Feed({ plan }: { plan: CampaignPlan }) {
           </>
         ) : (
           <p className="muted">
-            Only a public table that is not a test has a public feed. Its players have it among
-            their own feeds on Account.
+            Only a public table that isn't a test has a public feed. Its players have it among their
+            own feeds on Account.
           </p>
         )}
       </div>

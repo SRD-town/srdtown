@@ -46,7 +46,7 @@ describe('the body', () => {
   it('carries its own as-of, and says the answer replaces the last one', () => {
     const { content } = renderPollPost(view())
     expect(content).toContain(`<t:${Math.floor(ASOF.getTime() / 1000)}:t>`)
-    expect(content).toContain('replaces your last one')
+    expect(content).toContain('the new one wins')
   })
 
   it('escapes a title somebody else wrote', () => {

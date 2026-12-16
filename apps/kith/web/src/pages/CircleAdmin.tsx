@@ -68,14 +68,14 @@ export function CircleSettingsTab() {
 
 const CONNECTED: Record<string, { text: string; error?: true }> = {
   connected: {
-    text: "Your Discord server is connected. Kith's commands show up there within the hour."
+    text: "You're hooked up. Kith's commands show up in your server within the hour."
   },
   taken: {
-    text: "That server is another circle's already. A server can be one circle's only.",
+    text: 'That server already belongs to another circle, and a server only gets one.',
     error: true
   },
   already: { text: 'This circle has its server already.', error: true },
-  cancelled: { text: "Nothing was added: Discord's page was cancelled.", error: true },
+  cancelled: { text: "Nothing added, since Discord's page got cancelled.", error: true },
   failed: { text: "Discord didn't confirm which server that was. Try again.", error: true }
 }
 
@@ -110,7 +110,7 @@ function ConnectServer({ id }: { id: string }) {
           <div className="panel-body stack" style={{ gap: 8 }}>
             <p className="muted">
               Connect your group's Discord server: Kith's bot joins it to post your sessions, polls
-              and reminders there. You need to be able to manage the server.
+              and reminders there. You'll need permission to manage the server.
             </p>
             <div className="row">
               <Button
@@ -306,7 +306,7 @@ export function CircleChangesTab() {
         </div>
       ) : null}
       {changes.isSuccess && rows.length === 0 ? (
-        <p className="empty">Nothing has changed in it yet.</p>
+        <p className="empty">Nothing's changed in it yet.</p>
       ) : null}
       {rows.length ? (
         <section className="panel">
@@ -382,7 +382,7 @@ export function CircleSignupsTab() {
           </div>
           <div className="panel-body stack" style={{ gap: 12 }}>
             {door.data.rows.length === 0 ? (
-              <p className="empty">Nobody is waiting to get into its server.</p>
+              <p className="empty">Nobody's waiting to get into its server.</p>
             ) : null}
             <ul className="people-list roster-list">
               {door.data.rows.map(row => (
@@ -415,7 +415,7 @@ export function CircleSignupsTab() {
                 ))}
             </ul>
             {funnel.data.counts.every(c => c.n === 0) ? (
-              <p className="empty">Nobody has come in yet.</p>
+              <p className="empty">Nobody's come in yet.</p>
             ) : null}
             {funnel.data.notJoined.length ? (
               <p className="muted" style={{ fontSize: 13 }}>

@@ -169,7 +169,7 @@ function Feeds() {
       <Confirm
         open={confirming}
         heading="Make new links?"
-        message="Every link above stops working at once, and every calendar you've subscribed has to be given its new one by hand."
+        message="Every link above stops working right away, and you'll have to hand each subscribed calendar its new one yourself."
         confirmLabel="Make new links"
         cancelLabel="Keep these"
         danger
@@ -205,7 +205,7 @@ function BotDms() {
           DM me a table's reminders, date polls and recaps, when its GM sends them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
-          A survey your GM sends you still comes by DM: only you can answer it.
+          Surveys from your GM still come by DM, since only you can answer them.
         </p>
         {set.error ? <p className="notice error">{set.error.message}</p> : null}
       </div>
@@ -270,7 +270,7 @@ function Tokens() {
         </p>
         {made ? (
           <div className="notice stack" style={{ gap: 8 }}>
-            <span>Your new token. Copy it now: Kith won't show it again.</span>
+            <span>Your new token. Copy it now, because Kith won't show it again.</span>
             <input
               className="feed-url"
               readOnly
@@ -332,7 +332,7 @@ function Tokens() {
       <Confirm
         open={revoking !== null}
         heading="Revoke this token?"
-        message={`Anything using "${revoking?.name ?? ''}" stops getting in at once.`}
+        message={`Anything using "${revoking?.name ?? ''}" gets locked out right away.`}
         confirmLabel="Revoke"
         cancelLabel="Keep it"
         danger

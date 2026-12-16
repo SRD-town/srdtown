@@ -120,7 +120,7 @@ describe('delete-my-data', () => {
 
     const confirm = await click(encodeCustomId({ action: 'privacy', arg: 'delete' }))
     expect(confirm.type).toBe(InteractionResponseType.UPDATE_MESSAGE)
-    expect(confirm.data.content).toMatch(/cannot be undone/)
+    expect(confirm.data.content).toMatch(/no undo/)
     expect(await userCount('1001')).toBe(1)
 
     const kept = await click(encodeCustomId({ action: 'privacy', arg: 'cancel' }))

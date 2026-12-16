@@ -501,7 +501,7 @@ describe('what the check writes, once there is a roster', () => {
     // CONFIRMED is settled under a count and is not under this rule — `vetoed()`
     // lists it. Answering "confirmed" without looking meant an `out` arriving from
     // the console after a confirmation was invisible to the clock, over a post
-    // already reading "Can't run as it stands".
+    // already reading 'Not happening as is'.
     expect(await checkJeopardy(env, await target())).toBe('in-jeopardy')
     expect(await stateOf()).toBe('JEOPARDY')
   })
@@ -558,7 +558,7 @@ describe('the notice, once there is a roster', () => {
     const notice = await noticeAfterVeto()
 
     expect(notice.body.content).toContain('This one has to move')
-    expect(notice.body.content).toContain('up-1 cannot make it')
+    expect(notice.body.content).toContain("up-1 can't make it")
     // There is no bar, so there is no tally to print against one.
     expect(notice.body.content).not.toMatch(/\d+ of \d+ in/)
     expect(notice.body.content).toContain('<@gm-1> decides whether it runs')

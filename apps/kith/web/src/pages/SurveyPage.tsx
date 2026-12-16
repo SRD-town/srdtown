@@ -45,7 +45,7 @@ function Answers({ survey }: { survey: MySurvey }) {
     <form className="panel" onSubmit={submit}>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <p className="muted">
-          Only whoever runs the table reads your answers. Leave any you'd rather not answer.
+          Only whoever runs the table sees your answers. Skip any you'd rather not answer.
         </p>
         {survey.questions.map(q => (
           <fieldset key={q.id} className="stack" style={{ gap: 6 }} disabled={closed}>
@@ -73,7 +73,7 @@ function Answers({ survey }: { survey: MySurvey }) {
           </fieldset>
         ))}
         {closed ? (
-          <p className="muted">It's closed: your GM isn't taking answers any more.</p>
+          <p className="muted">It's closed, so your GM isn't taking answers any more.</p>
         ) : (
           <div className="row">
             <SubmitButton variant="primary" disabled={answer.isPending}>

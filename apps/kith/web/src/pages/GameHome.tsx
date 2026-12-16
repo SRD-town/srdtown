@@ -62,7 +62,7 @@ export function GameHome() {
         <main className="page">
           <h1>Kith couldn't load this game</h1>
           <p className="muted">{home.error.message}</p>
-          <p className="muted">Try again in a moment.</p>
+          <p className="muted">Give it a sec and try again.</p>
         </main>
       </>
     )
@@ -386,7 +386,7 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
   if (!open) {
     return (
       <div className="panel-body character-ask">
-        {saved ? <p className="notice">Saved. Your character is on the roster.</p> : null}
+        {saved ? <p className="notice">Saved. Your character's on the roster.</p> : null}
         <div className="row">
           <Button
             onClick={() => {
@@ -578,7 +578,7 @@ function CancelSession({ row }: { row: Row }) {
       {asking ? (
         <>
           <span className="muted" style={{ fontSize: 13 }}>
-            Call off {stamp(row.startsAt)}? Discord and calendars are told.
+            Call off {stamp(row.startsAt)}? Discord and everyone's calendars hear about it.
           </span>
           <Button
             variant="danger"

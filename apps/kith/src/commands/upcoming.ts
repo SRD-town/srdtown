@@ -136,9 +136,9 @@ async function intentsOf(
 export function renderUpcoming(entries: UpcomingEntry[], asOf: Date, total?: number): string {
   if (entries.length === 0) {
     return [
-      '**Nothing upcoming.**',
-      'Nothing on your rosters has a session scheduled. That is the answer, not an error —',
-      'if you expected something here, the campaign may not have materialised it yet.'
+      '**Nothing coming up.**',
+      "None of your campaigns has a session on the calendar. That's the real answer, not a glitch.",
+      'If you expected something, its campaign may not have put it on the calendar yet.'
     ].join('\n')
   }
 
@@ -215,6 +215,6 @@ function mineOf(mine: UpcomingEntry['mine']): string {
     case 'maybe':
       return 'you: maybe'
     default:
-      return '**you have not said**'
+      return "**you haven't said**"
   }
 }

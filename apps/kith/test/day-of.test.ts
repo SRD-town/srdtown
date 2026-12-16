@@ -114,7 +114,7 @@ describe('the reminder itself', () => {
     expect(payload.content).toContain('**Hell yeah (1)** — Ada')
     expect(payload.content).toContain('**Not heard from (1)** — Bob')
     // It's on by default, so the post doesn't say so.
-    expect(payload.content).not.toContain('**On**')
+    expect(payload.content).not.toContain("**It's on.**")
     expect(payload.content).not.toContain('CANCELLED')
     expect(payload.allowed_mentions.roles).toEqual(['umbra-role'])
 

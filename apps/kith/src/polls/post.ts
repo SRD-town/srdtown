@@ -172,10 +172,10 @@ export async function dmPoll(env: Env, pollId: string, messageId: string): Promi
     targetId: pollId,
     label: 'poll-dm',
     content: [
-      `**${escapeMarkdown(poll.table)}** is looking for another date.`,
+      `**${escapeMarkdown(poll.table)}** needs a new date.`,
       where
-        ? `Pick the ones you can make: ${where}`
-        : "Pick the ones you can make on its post in the table's channel."
+        ? `Tick every one you can make: ${where}`
+        : "Tick every one you can make on its post in the table's channel."
     ].join('\n')
   })
 }
