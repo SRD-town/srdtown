@@ -11,8 +11,11 @@ Kith.town holds code only: never game text, art or rules. Each site brings its o
 | [SalvageUnion.io](https://salvageunion.io) | The Salvage Union SRD as cited pages, a JSON API, a character builder and game manager, and a Discord bot | `kithtown`: ui, astro, worker, api, bot, core, rules, gates |
 | [Duality.town](https://duality.town) | A searchable, linkable reference for the Daggerheart SRD | `kithtown`: ui, astro, worker, api, bot, core, rules, gates |
 | [Kith.town](https://kith.town) | Campaigns and game days for a group, shown in Discord ([`apps/kith`](apps/kith), here); its API ships as `@kithtown/client` | `@kithtown/ui` |
-| [Vellum](https://vellumhud.com) | A character HUD for the table | `@kithtown/ui` |
 | [RANDSUM](https://randsum.dev) | Dice notation and rollers; `@randsum/ui` extends `@kithtown/ui` | `@kithtown/ui` |
+
+<!-- Links to Vellum are hidden for now (Jrvs, 16 Dec 2026). To show it again, put this row back above RANDSUM's:
+| [Vellum](https://vellumhud.com) | A character HUD for the table | `@kithtown/ui` |
+-->
 
 `@kithtown/ui`'s footer carries the Kith.town and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, dev.kith.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
 
@@ -34,7 +37,7 @@ Kith.town holds code only: never game text, art or rules. Each site brings its o
 
 `@kithtown/client` grows in Stage 2 into the whole Kith table integration (the gateway and managed tables).
 
-Every package shares one version, so a site never mixes them. A site that uses most of the framework installs `kithtown`; one that needs a single piece (Vellum takes only the UI) installs that package.
+Every package shares one version, so a site never mixes them. A site that uses most of the framework installs `kithtown`; one that needs a single piece installs that package.
 
 ## The agent plugin
 

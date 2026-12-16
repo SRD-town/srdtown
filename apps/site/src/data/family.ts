@@ -41,6 +41,8 @@ export interface FamilySite {
   readonly pitch: string
   /** The Kith.town packages it runs on, by slug. */
   readonly parts: readonly string[]
+  /** Left off the page for now; drop the flag to show it again. */
+  readonly hidden?: true
 }
 
 /**
@@ -48,7 +50,7 @@ export interface FamilySite {
  * the first two lead a row of their own and the rest share rows of three
  * (site.css).
  */
-export const family: readonly FamilySite[] = [
+const sites: readonly FamilySite[] = [
   {
     name: 'SalvageUnion.io',
     href: 'https://salvageunion.io/',
@@ -82,7 +84,9 @@ export const family: readonly FamilySite[] = [
     theme: 'vellum',
     kind: 'Character HUD',
     pitch: "A heads-up display for a character at the table, built from Kith.town's UI alone.",
-    parts: ['ui']
+    parts: ['ui'],
+    // Links to Vellum are hidden for now (Jrvs, 16 Dec 2026).
+    hidden: true
   },
   {
     name: 'RANDSUM',
@@ -94,3 +98,6 @@ export const family: readonly FamilySite[] = [
     parts: ['ui']
   }
 ]
+
+/** The sites the page shows: all but the hidden ones. */
+export const family: readonly FamilySite[] = sites.filter(site => !site.hidden)
