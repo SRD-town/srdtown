@@ -30,7 +30,9 @@
     "marked": "^18.4.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@types/bun": "1.4.5",
+    "satori": "0.64.3",
     "wrangler": "4.171.0"
   }
 }

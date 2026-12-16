@@ -14,6 +14,7 @@ import Footer from '@kithtown/ui/astro/footer'
 import Page from '@kithtown/ui/astro/page'
 import RollsBy from '@randsum/ui/astro/rolls-by'
 import { repo } from '../data/packages'
+import { OG_PATH } from '../og'
 
 interface Props {
   readonly title?: string | undefined
@@ -46,6 +47,13 @@ const nav = [
     <link rel="canonical" href={new URL(path, Astro.site)} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={new URL(path, Astro.site)} />
+    <meta property="og:image" content={new URL(OG_PATH, Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kith.town: tools for tables" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
