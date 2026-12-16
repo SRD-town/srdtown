@@ -1,5 +1,9 @@
 # @srdtown/core
 
+## 2.10.0
+
+No changes in this release.
+
 ## 2.9.1
 
 ### Patch Changes

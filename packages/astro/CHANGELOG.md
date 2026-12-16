@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 2.10.0
+
+### Minor Changes
+
+- [#213](https://github.com/kith-town/kith-town/pull/213) [`928f0fc`](https://github.com/kith-town/kith-town/commit/928f0fc94577bbd3e43620f9c06ba8daad4f46d7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The service worker (`@kithtown/astro/sw`) can precache a build's every hashed file (`config.precache`, listed by the new `precacheFiles(dir)`), failing the install if one is missing, and can hold a new build's worker while a tab is open in one of the site's apps (`config.holdWhile`) until a page posts `{ type: 'skip-waiting' }`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/api@2.10.0
+  - @kithtown/core@2.10.0
+
 ## 2.9.1
 
 ### Patch Changes
