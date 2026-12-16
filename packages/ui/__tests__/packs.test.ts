@@ -36,6 +36,9 @@ describe('st-licence-tick', () => {
     await tick.updateComplete
     expect(seen).toEqual([true])
     expect(tick.hasAttribute('checked')).toBe(true)
+    tick.removeAttribute('licence')
+    await tick.updateComplete
+    expect(root.textContent).toContain('I made this, or have the right to share it.')
   })
 })
 

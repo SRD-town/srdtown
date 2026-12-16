@@ -36,7 +36,7 @@ export class StLicenceTick extends StElement {
   }
 
   /** The licence the maker shares it under: `CC BY 4.0`. */
-  declare licence: string
+  declare licence: string | null | undefined
   declare checked: boolean
   declare disabled: boolean
 
@@ -60,7 +60,7 @@ export class StLicenceTick extends StElement {
         .checked=${this.checked}
         ?disabled=${this.disabled}
         @change=${(event: Event) => this.#press(event)}
-      /><span class="words" part="label"><slot>${licenceTickText(this.licence)}</slot></span></label
+      /><span class="words" part="label"><slot>${licenceTickText(this.licence ?? '')}</slot></span></label
     >`
   }
 }
