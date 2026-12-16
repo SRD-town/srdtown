@@ -66,6 +66,63 @@ kithtown_hash() {
   { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1" 2>/dev/null || cksum "$1" 2>/dev/null; } | cut -d' ' -f1
 }
 
+# kithtown_pin <artifact>: its sha256 in the repo's .claude/pins (current
+# directory), or nothing. One `<artifact> <sha256>` per line, `#` comments.
+kithtown_pin() {
+  [ -f .claude/pins ] || return 0
+  awk -v a="$1" '$1 == a { print $2; exit }' .claude/pins
+}
+
+# kithtown_bun_want: the Bun version the repo pins (`packageManager`, else
+# `.bun-version`), or nothing.
+kithtown_bun_want() {
+  local want
+  want="$(sed -n 's/.*"packageManager": *"bun@\([^"+]*\)[^"]*".*/\1/p' package.json 2>/dev/null | head -1)"
+  [ -n "$want" ] || want="$(tr -d '[:space:]v' 2>/dev/null <.bun-version)"
+  echo "$want"
+}
+
+# kithtown_bun_artifact <version>: `bun-<version>-<os>-<arch>` for this
+# machine, or nothing on an OS or CPU Bun ships no build for.
+kithtown_bun_artifact() {
+  local os arch
+  case "$(uname -s)" in
+    Linux) os=linux ;;
+    Darwin) os=darwin ;;
+    *) return 0 ;;
+  esac
+  case "$(uname -m)" in
+    x86_64) arch=x64 ;;
+    aarch64 | arm64) arch=aarch64 ;;
+    *) return 0 ;;
+  esac
+  echo "bun-$1-$os-$arch"
+}
+
+# kithtown_bun_prefix: where session-start installs the pinned Bun, keyed by
+# its recorded hash so a re-pinned build is fetched afresh. Nothing when the
+# repo records no build for this machine.
+kithtown_bun_prefix() {
+  local want art sha
+  want="$(kithtown_bun_want)"
+  [ -n "$want" ] || return 0
+  art="$(kithtown_bun_artifact "$want")"
+  [ -n "$art" ] || return 0
+  sha="$(kithtown_pin "$art")"
+  [ -n "$sha" ] || return 0
+  echo "${HOME}/.local/share/kithtown-bun/$want-${sha:0:16}"
+}
+
+# kithtown_pinned_bun: put the Bun session-start installed for this repo first
+# on PATH, so a hook runs the same Bun as the agent's shell. Does nothing when
+# the repo pins none or it is not installed.
+kithtown_pinned_bun() {
+  local prefix
+  prefix="$(kithtown_bun_prefix)"
+  [ -n "$prefix" ] && [ -x "$prefix/bun" ] && export PATH="$prefix:$PATH"
+  return 0
+}
+
 # kithtown_install: `bun install --frozen-lockfile` in the current directory
 # when it has no node_modules (a worktree made mid-session has none). Prints
 # the tail of a failure to stderr and returns 2.

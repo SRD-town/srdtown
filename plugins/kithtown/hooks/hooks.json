@@ -8,6 +8,12 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-start.sh",
             "statusMessage": "Installing the repo's dependencies...",
             "timeout": 600
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-status.sh",
+            "statusMessage": "Checking the branch, its PR and the nightly...",
+            "timeout": 15
           }
         ]
       }

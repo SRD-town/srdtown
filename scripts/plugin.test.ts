@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 
 const ROOT = join(import.meta.dir, '..')
 const PLUGIN = join(ROOT, 'plugins/kithtown')
@@ -87,7 +88,7 @@ describe('manifests', () => {
   test('every hook command names a script that exists', () => {
     const text = readFileSync(join(HOOKS, 'hooks.json'), 'utf8')
     const scripts = [...text.matchAll(/hooks\/([\w-]+\.sh)/g)].map(m => m[1])
-    expect(scripts.length).toBe(3)
+    expect(scripts.length).toBe(4)
     for (const script of scripts) expect(readdirSync(HOOKS)).toContain(script as string)
   })
 })
@@ -339,6 +340,169 @@ describe('session-start', () => {
       '.claude/hooks/session-start.sh': 'exit 0\n'
     })
     expect(hook('session-start', project).stdout).toBe('')
+  })
+
+  describe('pinned binaries', () => {
+    const OS = process.platform === 'darwin' ? 'darwin' : 'linux'
+    const ARCH = process.arch === 'arm64' ? 'aarch64' : 'x64'
+
+    /** A fake Bun 0.0.1 release zip served from a folder, and its sha256. */
+    const release = (): { url: string; sha: string } => {
+      const dir = mkdtempSync(join(tmpdir(), 'kithtown-release-'))
+      temps.push(dir)
+      mkdirSync(join(dir, `bun-${OS}-${ARCH}`))
+      writeFileSync(join(dir, `bun-${OS}-${ARCH}/bun`), '#!/bin/sh\necho 0.0.1\n')
+      mkdirSync(join(dir, 'bun-v0.0.1'))
+      spawnSync(
+        'zip',
+        ['-qr', join(dir, `bun-v0.0.1/bun-${OS}-${ARCH}.zip`), `bun-${OS}-${ARCH}`],
+        {
+          cwd: dir
+        }
+      )
+      const sha = createHash('sha256')
+        .update(readFileSync(join(dir, `bun-v0.0.1/bun-${OS}-${ARCH}.zip`)))
+        .digest('hex')
+      return { url: `file://${dir}`, sha }
+    }
+
+    const run = (sha: string, url: string) => {
+      const home = mkdtempSync(join(tmpdir(), 'kithtown-home-'))
+      temps.push(home)
+      const envFile = join(home, 'env')
+      writeFileSync(envFile, '')
+      const project = repo({
+        'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
+        '.claude/pins': `# pins\nbun-0.0.1-${OS}-${ARCH} ${sha}\n`
+      })
+      const result = hook(
+        'session-start',
+        project,
+        {},
+        {
+          HOME: home,
+          CLAUDE_ENV_FILE: envFile,
+          KITHTOWN_BUN_RELEASES: url
+        }
+      )
+      return { ...result, env: readFileSync(envFile, 'utf8'), home }
+    }
+
+    test('installs the pinned Bun when its sha256 is the recorded one', () => {
+      const { url, sha } = release()
+      const result = run(sha, url)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('Bun 0.0.1 is now first on PATH')
+      expect(result.env).toContain(`${result.home}/.local/share/kithtown-bun/0.0.1`)
+    })
+
+    test('refuses a download whose sha256 is not the recorded one', () => {
+      const { url } = release()
+      const result = run('0'.repeat(64), url)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('refusing to install it')
+      expect(result.env).toBe('')
+    })
+
+    test('fetches nothing for a version with no recorded hash', () => {
+      const project = repo({
+        'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
+        '.claude/pins': 'bun-9.9.9-linux-x64 abc\n'
+      })
+      const result = hook(
+        'session-start',
+        project,
+        {},
+        { KITHTOWN_BUN_RELEASES: 'file:///nonexistent' }
+      )
+      expect(result.stdout).toContain('pins 0.0.1.')
+      expect(result.stdout).not.toContain('Installing')
+    })
+  })
+})
+
+describe('session-status', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd,
+      encoding: 'utf8'
+    })
+
+  /** A clone of a throwaway origin, on `feature`, one commit ahead of main. */
+  const clone = (files: Record<string, string> = {}): string => {
+    const origin = repo({ 'a.txt': 'a\n' })
+    git(origin, 'checkout', '-q', '-b', 'main')
+    git(origin, 'add', '.')
+    git(origin, 'commit', '-qm', 'a')
+    git(origin, 'checkout', '-q', '-b', 'feature')
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-clone-'))
+    temps.push(dir)
+    // Single-branch, as cloud sessions clone: its refspec covers no main.
+    git(tmpdir(), 'clone', '-q', '--single-branch', '--branch', 'feature', origin, dir)
+    git(dir, 'remote', 'set-url', 'origin', origin)
+    for (const [path, body] of Object.entries(files)) {
+      mkdirSync(join(dir, path, '..'), { recursive: true })
+      writeFileSync(join(dir, path), body)
+    }
+    writeFileSync(join(dir, 'b.txt'), 'b\n')
+    git(dir, 'add', '.')
+    git(dir, 'commit', '-qm', 'b')
+    return dir
+  }
+
+  /** A PATH whose `gh` prints `out` and exits `code`. */
+  const ghStub = (out: string, code = 0): string => {
+    const bin = mkdtempSync(join(tmpdir(), 'kithtown-gh-'))
+    temps.push(bin)
+    writeFileSync(join(bin, 'out'), out ? `${out}\n` : '')
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\ncat '${join(bin, 'out')}'\nexit ${code}\n`)
+    spawnSync('chmod', ['+x', join(bin, 'gh')])
+    return `${bin}:${process.env.PATH}`
+  }
+
+  test('prints the branch, ahead/behind main and the open PR', () => {
+    const run = hook(
+      'session-status',
+      clone(),
+      {},
+      { PATH: ghStub('#7 feat: x → main https://x\nmain') }
+    )
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('[status] branch: feature')
+    expect(run.stdout).toContain('vs origin/main (the PR')
+    expect(run.stdout).toContain('1 ahead, 0 behind')
+    expect(run.stdout).toContain('open PR: #7 feat: x')
+    expect(run.stdout).not.toContain('nightly')
+  })
+
+  test('reports the nightly when the repo has one', () => {
+    const project = clone({ '.github/workflows/e2e-nightly.yml': 'name: n\n' })
+    const run = hook(
+      'session-status',
+      project,
+      {},
+      { PATH: ghStub('success 2026-12-16 https://run') }
+    )
+    expect(run.stdout).toContain('nightly (e2e-nightly.yml): success 2026-12-16')
+  })
+
+  test('a failing gh reads as unavailable, and KITHTOWN_BASE wins', () => {
+    const run = hook(
+      'session-status',
+      clone(),
+      {},
+      { PATH: ghStub('', 1), KITHTOWN_BASE: 'origin/main' }
+    )
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('vs origin/main (from $KITHTOWN_BASE')
+    expect(run.stdout).toContain('open PR: unavailable')
+  })
+
+  test('says so with no origin, and stands aside when turned off', () => {
+    expect(hook('session-status', repo()).stdout).toContain('no origin remote')
+    expect(
+      hook('session-status', clone(), {}, { KITHTOWN_HOOKS_OFF: 'session-status' }).stdout
+    ).toBe('')
   })
 })
 

@@ -36,6 +36,7 @@ fi
 cd "$ROOT" || exit 0
 
 [ -f package.json ] || exit 0
+kithtown_pinned_bun
 command -v bun >/dev/null 2>&1 || exit 0
 grep -q '"typecheck"[[:space:]]*:' package.json || exit 0
 
