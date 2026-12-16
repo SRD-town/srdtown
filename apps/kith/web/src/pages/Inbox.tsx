@@ -62,7 +62,7 @@ export function Inbox() {
       ) : null}
       {inbox.isSuccess && items.length === 0 ? (
         <p className="empty">
-          Nothing is waiting on you. <Link to="/agenda">See what's coming</Link>
+          Nothing's waiting on you. Nice. <Link to="/agenda">See what's coming</Link>
         </p>
       ) : null}
       {items.length > 0 ? (
@@ -153,7 +153,7 @@ function InboxEntry({
     case 'survey':
       return shell(
         item.title,
-        <>Only whoever runs the table reads your answers.</>,
+        <>Only whoever runs the table sees your answers.</>,
         <Button
           slot="actions"
           variant="primary"
@@ -295,7 +295,7 @@ function Door({ item, shell, onDone }: EntryProps<'door'>) {
     <Confirm
       open={confirming}
       heading={`Turn ${item.person.name} away?`}
-      message="Their signups stay held, and they are not let into the server."
+      message="Their signups stay on hold, and they don't get into the server."
       confirmLabel="Turn them away"
       cancelLabel="Keep them waiting"
       danger

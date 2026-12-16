@@ -181,7 +181,7 @@ describe('the notice', () => {
 
     await drainJobs(env)
 
-    expect(String(calls[0]?.body.content)).toContain('Nobody could make any of these')
+    expect(String(calls[0]?.body.content)).toContain('Nobody can make any of these')
   })
 
   it('says nothing about a poll somebody already canonised', async () => {

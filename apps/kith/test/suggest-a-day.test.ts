@@ -185,7 +185,7 @@ describe('whose session it is', () => {
     // an access check and is not one: a `custom_id` is a string the client
     // sends, and anybody who can read one post can send another post's id.
     expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
-    expect(json.data.content).toContain('not on a campaign you are on')
+    expect(json.data.content).toContain("isn't on a campaign you're in")
     expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
   })
 })

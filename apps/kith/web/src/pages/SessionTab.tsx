@@ -86,7 +86,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           <p className="muted" style={{ fontSize: 13 }}>
             {q.rule === 'unanimous'
               ? q.met
-                ? "Nobody has said they can't make it."
+                ? "Nobody's said they can't make it."
                 : "Somebody can't make it, so it's on hold."
               : `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`}
             {plan.threadUrl ? (
@@ -172,7 +172,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
               ))}
             </ul>
           ) : (
-            <p className="empty">Nobody is on its roster.</p>
+            <p className="empty">Nobody's on its roster.</p>
           )}
         </div>
       </section>

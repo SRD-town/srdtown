@@ -160,7 +160,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
           </ul>
         ) : (
           <p className="muted">
-            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing is coming up.')}
+            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? "Nothing's coming up.")}
           </p>
         )}
       </div>

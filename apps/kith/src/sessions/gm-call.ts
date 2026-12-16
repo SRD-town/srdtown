@@ -224,7 +224,7 @@ export function gmAskPayload(target: ProjectionTarget, names: string[]): Message
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${session.startsAt}:F>`,
       `${who} can't make it. Call it off, or find another date?`,
       '',
-      '-# Nothing goes out to the table until you choose.'
+      '-# Nobody at the table hears a thing until you pick.'
     ].join('\n'),
     components: [
       {
@@ -383,15 +383,15 @@ export function decisionWords(
   const title = target ? `**${escapeMarkdown(sessionTitle(target))}**` : 'That session'
   switch (result.outcome) {
     case 'cancelled':
-      return `${title} is off. The Discord event is coming down, and the table will be told in their channel within the minute.`
+      return `${title} is off. The Discord event's coming down, and the table hears about it in their channel within the minute.`
     case 'moving':
-      return `Finding another date for ${title}. A poll with the next few evenings is going up in the table's channel within the minute. \`/reschedule\` adds dates of your own.`
+      return `On it: finding another date for ${title}. A poll with the next few evenings goes up in the table's channel within the minute. Got other dates in mind? \`/reschedule\` adds them.`
     case 'already-off':
       return `${title} was already called off.`
     case 'played':
       return `${title} has already been played.`
     case 'moved':
-      return `${title} has moved since this was sent, so this question is out of date. Nothing changed.`
+      return `${title} has moved since this was sent, so this question's stale. Nothing changed.`
     case 'nothing-to-decide':
       return `Everybody's back in for ${title}, so there's nothing to decide. It's on.`
     case 'poll-open':
@@ -399,9 +399,9 @@ export function decisionWords(
     case 'locked':
       return `${title} is locked, so there's no moving it now. You can still call it off.`
     case 'no-dates':
-      return `There are no evenings left to offer for ${title}. Use \`/reschedule\` to suggest dates, or call it off.`
+      return `Kith's out of evenings to offer for ${title}. Use \`/reschedule\` to suggest dates, or call it off.`
     case 'gone':
-      return 'That session is gone.'
+      return "That session's gone."
     case 'not-gm':
       return 'Only the GM can answer this.'
   }

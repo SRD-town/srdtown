@@ -317,7 +317,7 @@ describe('whose session it is', () => {
 
     // The autocomplete only offers your own campaigns, and that is a
     // convenience: session ids are `<slug>-s<n>` and anybody can type one.
-    expect(answer.data.content).toContain('not on a campaign you are on')
+    expect(answer.data.content).toContain("isn't on a campaign you're in")
     expect(answer.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
   })
 
@@ -335,7 +335,7 @@ describe('whose session it is', () => {
     // The modal's custom_id is the only state carried across the round trip, and
     // it is a string the client sends. Trusting it would be trusting the caller
     // with the guard.
-    expect(answer.data.content).toContain('not on a campaign you are on')
+    expect(answer.data.content).toContain("isn't on a campaign you're in")
     expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
   })
 

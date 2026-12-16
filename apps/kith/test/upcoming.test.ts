@@ -160,7 +160,7 @@ describe('what is on the list', () => {
   it('is empty for somebody on no rosters, and that is an answer', async () => {
     await person('nobody')
     expect(await upcomingFor(env, 'nobody', ASOF)).toEqual([])
-    expect(renderUpcoming([], ASOF)).toContain('Nothing upcoming')
+    expect(renderUpcoming([], ASOF)).toContain('Nothing coming up')
   })
 
   it("carries the caller's own intent, and nobody else's", async () => {
@@ -286,7 +286,7 @@ describe('how it reads', () => {
   })
 
   it('calls out that the caller has not said, because that is the ask', () => {
-    expect(renderUpcoming([entry()], ASOF)).toContain('you have not said')
+    expect(renderUpcoming([entry()], ASOF)).toContain("you haven't said")
     expect(renderUpcoming([entry({ mine: 'in' })], ASOF)).toContain('you: in')
   })
 
@@ -329,7 +329,7 @@ describe('the command', () => {
     )
 
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'Nothing upcoming'
+      'Nothing coming up'
     )
   })
 

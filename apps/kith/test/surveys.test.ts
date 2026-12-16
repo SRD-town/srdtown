@@ -167,7 +167,7 @@ describe('sending a survey', () => {
     await dmSurvey(testEnv(), id)
     expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
     expect(dms[0]!.content).toContain(`https://kith.town/surveys/${id}`)
-    expect(dms[0]!.content).toContain('Only whoever runs the table reads your answers')
+    expect(dms[0]!.content).toContain('Only whoever runs the table sees your answers')
   })
 })
 

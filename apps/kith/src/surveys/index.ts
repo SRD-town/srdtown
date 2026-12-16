@@ -302,7 +302,7 @@ export async function dmSurvey(env: Env, surveyId: string): Promise<void> {
       circleId: row.survey.circleId,
       payload: {
         content: [
-          `**${escapeMarkdown(row.table)}: ${escapeMarkdown(row.survey.title)}.** A survey for you. Only whoever runs the table reads your answers.`,
+          `**${escapeMarkdown(row.table)}: ${escapeMarkdown(row.survey.title)}.** A few questions for you. Only whoever runs the table sees your answers.`,
           link
         ].join('\n'),
         components: [],

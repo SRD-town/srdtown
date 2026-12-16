@@ -180,7 +180,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
-          how it runs. Made on a game site too, it is yours there as well, linked to this table.
+          how it runs. Made on a game site too, it's yours there as well, linked to this table.
         </p>
       </form>
     </section>

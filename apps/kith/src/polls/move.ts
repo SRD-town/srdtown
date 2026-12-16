@@ -171,7 +171,7 @@ export function movedNotice(target: ProjectionTarget, wasStartsAt: number): Mess
       `**Moved.** ${escapeMarkdown(sessionTitle(target))}`,
       `~~<t:${wasStartsAt}:F>~~ → <t:${session.startsAt}:F>`,
       '',
-      'The post above is still the place to answer; it shows the new date.'
+      'Answer on the post above, same as before. It shows the new date now.'
     ].join('\n'),
     components: [],
     allowed_mentions: {

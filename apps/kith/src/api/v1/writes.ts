@@ -60,7 +60,7 @@ export async function answerSession(
   note?: string
 ): Promise<{ ok: true } | Refused> {
   const target = await loadProjectionTarget(env, sessionId)
-  if (!target) return { refused: 'unknown', message: 'Kith does not know that session.' }
+  if (!target) return { refused: 'unknown', message: "Kith doesn't know that session." }
   if (!(await atTable(env, target, actor.id))) {
     return { refused: 'not-yours', message: 'That is for the people at that table.' }
   }

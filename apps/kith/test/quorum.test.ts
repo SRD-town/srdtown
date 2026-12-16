@@ -152,7 +152,7 @@ describe('the rule', () => {
     // organiser's call. The post surfaces it; Kith does not act on it.
     expect(line).toContain('Confirmed')
     expect(line).toContain('1 of 3')
-    expect(line).toContain('unless the GM says otherwise')
+    expect(line).toContain("unless the GM says it isn't")
   })
 })
 
@@ -381,9 +381,9 @@ describe('the veto rule', () => {
       .where(eq(schema.sessions.id, SESSION_ID))
 
     const line = quorumLine(quorumOf(await target(), [row('1', null), row('2', null)]))!
-    expect(line).toContain('**On**')
-    expect(line).toContain('Locked: answers are closed')
-    expect(line).not.toContain('press **Out**')
+    expect(line).toContain("**It's on.**")
+    expect(line).toContain('Locked in, so answers are closed')
+    expect(line).not.toContain('hit **Out**')
   })
 
   it('hands back to quorum for a campaign that has not started', async () => {
@@ -401,9 +401,9 @@ describe('the veto rule', () => {
   it('says what silence means, because that is the only thing a reader needs', async () => {
     const line = quorumLine(quorumOf(await target(), [row('1', 'in'), row('2', null)]))!
 
-    expect(line).toContain('**On**')
+    expect(line).toContain("**It's on.**")
     expect(line).toContain('2 on the roster')
-    expect(line).toContain('Silence counts as in')
+    expect(line).toContain('Silence means yes')
   })
 
   it('says a vetoed session cannot run as it stands, and names the next step', async () => {
@@ -411,7 +411,7 @@ describe('the veto rule', () => {
 
     // Not "cancelled". #1 is explicit that when the answer is no the response is
     // a date poll, and nothing here decides anything.
-    expect(line).toContain("Can't run as it stands")
+    expect(line).toContain('Not happening as is')
     expect(line).toContain('one person out of 2')
     expect(line).toContain('date poll')
     expect(line).not.toContain('Cancelled')

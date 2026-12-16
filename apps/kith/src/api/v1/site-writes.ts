@@ -279,7 +279,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       case 'named':
         return c.json({ ok: true as const }, 200)
       case 'not-found':
-        return refuse(c, 'not_found', 'Kith does not know that session.')
+        return refuse(c, 'not_found', "Kith doesn't know that session.")
       case 'not-yours':
         return refuse(c, 'forbidden', 'Naming a session is for its GM or an organiser.')
       case 'not-yet':
