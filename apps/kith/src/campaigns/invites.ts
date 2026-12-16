@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
-import { atTheDoor, checkLater, isProvisional } from '../hub/server-door.ts'
+import { atTheDoor, checkLater, inServer, isProvisional } from '../hub/server-door.ts'
 import { roleJob } from '../hub/game-role.ts'
 import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
@@ -185,7 +185,8 @@ export type Redeemed =
  * A forming table asks the circle's server door as a signup does
  * (`atTheDoor`; `accepted()` seats only those let in). A running table is
  * its GM putting them on the roster, as the Roster tab does, with no door
- * and no role job (the Roster tab arms none).
+ * and no role job (the Roster tab arms none); only somebody the server
+ * turned away, and who isn't in it since, is refused.
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -266,16 +267,41 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   }
 
   // A running table: the link is its GM putting them on the roster, as the
-  // Roster tab does, which asks no door.
+  // Roster tab does, which asks no door. Only a "Not this time" stands, and
+  // not for somebody who is in the server since (as `atTheDoor` reads it).
+  const turnedAway = await d
+    .select({ state: schema.serverRequests.state })
+    .from(schema.serverRequests)
+    .where(
+      and(
+        eq(schema.serverRequests.userId, userId),
+        eq(schema.serverRequests.circleId, target.circleId),
+        eq(schema.serverRequests.state, 'declined')
+      )
+    )
+    .get()
+  if (turnedAway && !(await inServer(env, userId, target.circleId).catch(() => false)))
+    return { ok: false, why: 'door' }
+
   // The seat, decided by SQLite: none past capacity, however many press at once.
-  const players = playersOf(campaignId)
-  const capacity = capacityOf(campaignId)
-  const inserted =
-    await d.run(sql`INSERT INTO ${schema.campaignMembers} (campaign_id, user_id, role)
-    SELECT ${campaignId}, ${userId}, 'player'
-    WHERE ${capacity} IS NULL OR ${players} < ${capacity}
-    ON CONFLICT DO NOTHING`)
-  if (inserted.meta.changes === 0) {
+  // With its audit row in one write, the row only when the seat was taken.
+  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via: 'invite' })
+  const [inserted] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO campaign_members (campaign_id, user_id, role)
+       SELECT ?1, ?2, 'player'
+       WHERE (SELECT capacity FROM campaigns WHERE id = ?1) IS NULL
+          OR (SELECT count(*) FROM campaign_members
+              WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0)
+             < (SELECT capacity FROM campaigns WHERE id = ?1)
+       ON CONFLICT DO NOTHING`
+    ).bind(campaignId, userId),
+    env.DB.prepare(
+      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
+       SELECT ?1, ?2, 'member.add', 'campaign', ?3, ?4 WHERE changes() = 1`
+    ).bind(crypto.randomUUID(), userId, campaignId, detail)
+  ])
+  if (!inserted || inserted.meta.changes === 0) {
     const raced = await d
       .select({ role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
@@ -288,14 +314,6 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       .get()
     return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
-  await d.insert(schema.auditLog).values({
-    id: crypto.randomUUID(),
-    actorUserId: userId,
-    action: 'member.add',
-    targetType: 'campaign',
-    targetId: campaignId,
-    detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
-  })
   return { ok: true, campaignId, outcome: 'seated' }
 }
 
