@@ -28,6 +28,7 @@ import type {
 } from './search'
 import type { NoteTone } from './note'
 import type { StatusTone } from './status'
+import type { VisibilityAudience } from './visibility'
 import type { StInstallEvent } from './install-prompt'
 import type { StampVariant } from './jrvs-works-stamp'
 import type { StThemeEvent, ThemeChoice } from './theme-toggle'
@@ -217,6 +218,24 @@ declare module 'svelte/elements' {
     'st-data-table': Base
     'st-status': Base & {
       readonly tone?: StatusTone
+    }
+    'st-campaign': Base & {
+      readonly 'rail-label'?: string
+    }
+    'st-campaign-head': Base & {
+      readonly heading?: string
+    }
+    'st-seat': Base & {
+      readonly name?: string
+      readonly player?: string
+      readonly detail?: string
+      readonly you?: boolean
+      readonly away?: boolean
+      readonly 'you-label'?: string
+      readonly 'away-label'?: string
+    }
+    'st-visibility': Base & {
+      readonly audience?: VisibilityAudience
     }
     'st-inbox-item': Base & {
       readonly heading?: string

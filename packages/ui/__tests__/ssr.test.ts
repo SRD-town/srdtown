@@ -100,3 +100,20 @@ describe('server rendering', () => {
     expect(tools).toContain('Export all')
   })
 })
+
+describe('campaign pieces on the server', () => {
+  test('the slots attribute hides only the empty parts, and no rail means one column', async () => {
+    const page = await renderElement('st-campaign', { slots: 'default head' }, '<p>Main</p>')
+    expect(page).not.toContain('class="body has-rail"')
+    expect(page).toMatch(/<aside[^>]*hidden/)
+    const seat = await renderElement('st-seat', { name: 'Rook', slots: 'default' }, '<p>HP</p>')
+    expect(seat).toMatch(/<footer[^>]*hidden/)
+    expect(seat).not.toMatch(/class="body"[^>]*hidden/)
+  })
+
+  test('without the slots attribute nothing is hidden', async () => {
+    const page = await renderElement('st-campaign', {}, '<p>Main</p>')
+    expect(page).toContain('class="body has-rail"')
+    expect(page).not.toContain('<main')
+  })
+})

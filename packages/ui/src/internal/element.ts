@@ -106,3 +106,19 @@ export function nextId(prefix: string): string {
   } while (typeof document !== 'undefined' && document.getElementById(id) !== null)
   return id
 }
+
+/**
+ * Whether a slot has content, for an element that hides the part around an
+ * empty slot. In the browser `seen` is what the element found in its light
+ * DOM. Before that (server rendering) the `slots` attribute, which lists the
+ * filled slots by name (`default` for the unnamed one), decides; without it
+ * every slot counts as filled, so nothing is hidden by mistake.
+ */
+export function slotFilled(
+  seen: boolean | undefined,
+  slots: string | undefined,
+  name: string
+): boolean {
+  if (seen !== undefined) return seen
+  return slots === undefined || slots.split(/\s+/).includes(name)
+}
