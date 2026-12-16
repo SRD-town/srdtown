@@ -1,5 +1,6 @@
 // <st-campaign>: the one layout every campaign page shares, on every site and
-// for every role: its head, one row of tabs, the main column and a side rail.
+// for every role: its head with the tabs to the right of the title, the main
+// column and a side rail.
 // What differs by role is what the site puts in each slot, never the layout.
 // The rail sits beside the main column on a wide screen and under it on a
 // narrow one (it wraps by the space it is given; no container query, so the
@@ -38,6 +39,23 @@ export class StCampaign extends StElement {
       .page {
         display: grid;
         gap: var(--_space-4);
+      }
+      /* The tabs sit to the right of the title, on its line; they wrap under
+         it only when the row has no room for both. */
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--_space-3) var(--_space-5);
+      }
+      .top > [part='head'] {
+        flex: 1 1 18rem;
+        min-inline-size: 0;
+      }
+      .top > [part='tabs'] {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        margin-inline-start: auto;
       }
       .body {
         display: flex;
@@ -107,8 +125,10 @@ export class StCampaign extends StElement {
 
   protected override render(): TemplateResult {
     return html`<div class="page" part="page">
+      <div class="top" part="top">
       <div part="head" ?hidden=${!slotFilled(this.hasHead, this.slots, 'head')}><slot name="head"></slot></div>
       <div part="tabs" ?hidden=${!slotFilled(this.hasTabs, this.slots, 'tabs')}><slot name="tabs"></slot></div>
+      </div>
       <div class="body ${slotFilled(this.hasRail, this.slots, 'rail') ? 'has-rail' : ''}" part="body">
         <div class="column" part="main"><slot></slot></div>
         <aside part="rail" aria-label=${this.railLabel} ?hidden=${!slotFilled(this.hasRail, this.slots, 'rail')}><slot name="rail"></slot></aside>
