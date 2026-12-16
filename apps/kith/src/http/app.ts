@@ -187,7 +187,8 @@ export function createApp() {
   app.post('/interactions', async c => {
     const body = await c.req.text()
     const valid = await verifyDiscordRequest({
-      publicKey: c.env.DISCORD_PUBLIC_KEY,
+      // Trimmed: a secret pasted with a trailing newline must not 401 every press.
+      publicKey: c.env.DISCORD_PUBLIC_KEY.trim(),
       signature: c.req.header(SIGNATURE_HEADER) ?? null,
       timestamp: c.req.header(TIMESTAMP_HEADER) ?? null,
       rawBody: body
