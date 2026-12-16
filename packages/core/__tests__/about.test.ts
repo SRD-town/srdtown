@@ -18,8 +18,9 @@ describe('parseAbout', () => {
     expect(about.source).toBe('live')
   })
 
-  test('HTML comments are dropped', () => {
-    expect(parseAbout(`<!-- note -->\n${MD}`).heading).toBe('About Me')
+  test('HTML, comments included, is not part of the shape', () => {
+    expect(() => parseAbout(`<!-- note -->\n${MD}`)).toThrow()
+    expect(() => parseAbout('# H\n\nText <b>bold</b>.')).toThrow()
   })
 
   test('anything but the shape throws', () => {

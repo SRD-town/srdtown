@@ -49,14 +49,11 @@ function runsOf(paragraph: string): AboutRun[] {
 }
 
 /**
- * Parses `about.md`. HTML comments are dropped. Throws when the text breaks the shape: no
- * `# Heading` first, no paragraph, or markup other than a link.
+ * Parses `about.md`. Throws when the text breaks the shape: no `# Heading` first, no
+ * paragraph, or markup other than a link (HTML, comments included, is markup).
  */
 export function parseAbout(markdown: string, source: About['source'] = 'live'): About {
-  const blocks = markdown
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .trim()
-    .split(/\n\s*\n/)
+  const blocks = markdown.trim().split(/\n\s*\n/)
   const heading = /^# (\S[^\n]*)$/.exec(blocks[0] ?? '')?.[1]?.trim()
   if (!heading) throw new Error('about.md must open with one `# Heading` line')
   const paragraphs = blocks.slice(1)
