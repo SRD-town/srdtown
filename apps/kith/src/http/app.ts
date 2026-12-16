@@ -28,7 +28,7 @@ import {
   openKithSession,
   sessionFrom,
   stillHeld,
-  swapOrRenew
+  renewSession
 } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
 import { getUser, rememberUser } from '../db/users.ts'
@@ -93,8 +93,7 @@ export function createApp() {
   })
 
   /**
-   * A session in use is renewed for another full term in its second half, and
-   * a cookie from before the kit's sign-in is swapped for a kit session
+   * A session in use is renewed for another full term in its second half
    * (`src/console/session.ts`), so somebody who keeps coming back is never asked
    * to sign in again. Skipped when the response already sets the session cookie
    * (a sign-in, a sign-out, a deletion), which always has the last word.
@@ -114,11 +113,11 @@ export function createApp() {
     // A response any cache may keep (the public campaign directory) must never
     // carry somebody's session to the next caller.
     if (/\bpublic\b/.test(c.res.headers.get('cache-control') ?? '')) return
-    // Only a session that still stands is renewed or swapped: never one that a
+    // Only a session that still stands is renewed: never one that a
     // deletion has ended. The answer is already made, so a failure here is
     // reported and never turns it into an error; the next request tries again.
-    const fresh = await swapOrRenew(c.env, c.req.header('cookie'), new Date()).catch(error => {
-      console.error('session: could not swap or renew', error)
+    const fresh = await renewSession(c.env, c.req.header('cookie'), new Date()).catch(error => {
+      console.error('session: could not renew', error)
       return undefined
     })
     if (!fresh) return

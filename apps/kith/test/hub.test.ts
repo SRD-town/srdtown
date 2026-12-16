@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE, issueSession } from '../src/console/cookies.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { canSee } from '../src/hub/visibility.ts'
 import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { setWords } from './words-fixture.ts'
@@ -1141,8 +1141,12 @@ describe("the site's views under /api/v1", () => {
   })
 
   it('never hands a renewed session to a response any cache may keep', async () => {
-    const old = `${SESSION_COOKIE}=${await issueSession(hubEnv(), '1001', new Date(Date.now() - 8 * 86_400_000))}`
-    const res = await call('GET', '/api/v1/directory/campaigns', old)
+    const cookie = await as('1001')
+    // In its second half: any other response would renew it.
+    await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
+      .bind(Date.now() + 86_400_000)
+      .run()
+    const res = await call('GET', '/api/v1/directory/campaigns', cookie)
     expect(res.headers.get('cache-control')).toContain('public')
     expect(res.headers.get('set-cookie')).toBeNull()
   })

@@ -86,13 +86,6 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .where(eq(schema.funnelEvents.userId, discordId))
     .returning({ id: schema.funnelEvents.id })
 
-  // The Discord token pair Kith kept before the kit's sign-in (retired, and
-  // dropped in a later release): the most sensitive row it ever held.
-  const tokens = await d
-    .delete(schema.discordTokens)
-    .where(eq(schema.discordTokens.userId, discordId))
-    .returning({ userId: schema.discordTokens.userId })
-
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
   // row below, for a sign-in that raced this one.
@@ -137,7 +130,6 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
       suggestions: suggestions.length,
       interest_claims: claims.length,
       funnel_events: funnel.length,
-      discord_tokens: tokens.length,
       sign_in_accounts: signIn.accounts + raced.accounts,
       sign_in_sessions: signIn.sessions + raced.sessions,
       api_tokens: apiTokens.length,

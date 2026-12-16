@@ -6,19 +6,13 @@ import {
   SESSION_COOKIE,
   STATE_COOKIE,
   issueLoginToken,
-  issueSession,
   readCookie,
-  readLoginToken,
-  readSessionClaim
+  readLoginToken
 } from '../src/console/cookies.ts'
 import { sessionFrom } from '../src/console/session.ts'
+import { signedIn } from './sign-in.ts'
 import { SCOPE } from '../src/console/oauth.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
-import type { Env } from '../src/env.ts'
-
-/** The id an old signed session cookie names, if it is ours and unexpired. */
-const readSession = async (e: Env, cookie: string | undefined, now: Date) =>
-  (await readSessionClaim(e, cookie, now))?.userId
 
 /** The sign-in rows the kit keeps for this Discord id. */
 const signIns = (discordId: string) =>
@@ -87,8 +81,6 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
-  await env.DB.prepare('DELETE FROM retired_session_cookies').run()
-  await env.DB.prepare('DELETE FROM discord_tokens').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
@@ -205,10 +197,6 @@ describe('the callback', () => {
 
     // A kit session, and no Discord token kept to act as them later.
     expect(await signIns('1001')).toBe(1)
-    const tokens = await env.DB.prepare('SELECT count(*) AS n FROM discord_tokens').first<{
-      n: number
-    }>()
-    expect(tokens?.n).toBe(0)
     // The names are a cache, refreshed by every sighting.
     expect(await db(env).select().from(schema.users).get()).toMatchObject({
       discordId: '1001',
@@ -229,50 +217,6 @@ describe('the callback', () => {
 
     expect(response.status).toBe(502)
     expect(await signIns('1001')).toBe(0)
-  })
-})
-
-describe('the session cookie', () => {
-  it('round-trips the person who logged in', async () => {
-    const e = consoleEnv()
-    const cookie = await issueSession(e, '1001', NOW)
-    expect(await readSession(e, cookie, NOW)).toBe('1001')
-  })
-
-  it('refuses one that has been edited', async () => {
-    const e = consoleEnv()
-    const cookie = await issueSession(e, '1001', NOW)
-    const tampered = cookie.replace('1001', '9999')
-
-    // Not "wrong user" — undefined. A tampered cookie, an expired one and a
-    // missing one are all "not logged in".
-    expect(await readSession(e, tampered, NOW)).toBeUndefined()
-  })
-
-  it('refuses one signed with a different secret', async () => {
-    const cookie = await issueSession(consoleEnv(), '1001', NOW)
-    const elsewhere = { ...consoleEnv(), CONSOLE_SESSION_SECRET: 'another-secret' }
-    expect(await readSession(elsewhere, cookie, NOW)).toBeUndefined()
-  })
-
-  it('refuses one that has expired', async () => {
-    const e = consoleEnv()
-    const cookie = await issueSession(e, '1001', NOW)
-    const twoMonthsOn = new Date(NOW.getTime() + 61 * 86_400_000)
-    expect(await readSession(e, cookie, twoMonthsOn)).toBeUndefined()
-  })
-
-  it('refuses nonsense without throwing', async () => {
-    const e = consoleEnv()
-    for (const cookie of [
-      '',
-      'x',
-      'a.b',
-      '1001.9999999999.zz',
-      '1001.9999999999.' + '0'.repeat(64)
-    ]) {
-      expect(await readSession(e, cookie, NOW)).toBeUndefined()
-    }
   })
 })
 
@@ -297,12 +241,13 @@ describe('signing in from Discord', () => {
     expect(await readLoginToken(e, token.replace('1001', '1002'), NOW)).toBeUndefined()
   })
 
-  it('is never mistaken for a session, nor a session for it', async () => {
+  it('is never mistaken for a session', async () => {
     const e = consoleEnv()
-    const token = await issueLoginToken(e, '1001', NOW)
-    const session = await issueSession(e, '1001', NOW)
-    expect(await readSession(e, token, NOW)).toBeUndefined()
-    expect(await readLoginToken(e, session, NOW)).toBeUndefined()
+    await env.DB.prepare(
+      "INSERT INTO users (discord_id, username, feed_token) VALUES ('1001', 'ada', 'ft-1001')"
+    ).run()
+    const token = await issueLoginToken(e, '1001', new Date())
+    expect(await sessionFrom(e, `${SESSION_COOKIE}=${token}`, new Date())).toBeUndefined()
   })
 
   it('the link names the account, and signs in only when pressed', async () => {
@@ -365,12 +310,6 @@ describe('signing in from Discord', () => {
     expect(response.status).toBe(400)
     expect(response.headers.get('set-cookie')).toBeNull()
   })
-
-  it('an old cookie stands only while Kith still holds the person it names', async () => {
-    const e = consoleEnv()
-    const cookie = `${SESSION_COOKIE}=${await issueSession(e, '1001', new Date())}`
-    expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
-  })
 })
 
 describe('staying signed in', () => {
@@ -380,54 +319,44 @@ describe('staying signed in', () => {
     ).run()
   })
 
-  it('swaps an old cookie for a kit session on its next use, even on an asset page', async () => {
+  it('renews a kit session in its second half, even on an asset page', async () => {
     const e = consoleEnv()
-    const old = await issueSession(e, '1001', new Date(Date.now() - 8 * 86_400_000), 'discord')
+    const token = await signedIn(e, '1001')
+    await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
+      .bind(Date.now() + 86_400_000)
+      .run()
     const assets = {
       // Response.redirect's headers are immutable, as ASSETS.fetch's are.
       fetch: async () => Response.redirect('https://kith.test/elsewhere', 302)
     }
     const response = await app.fetch(
       new Request('https://kith.test/some/page', {
-        headers: { cookie: `${SESSION_COOKIE}=${old}` }
+        headers: { cookie: `${SESSION_COOKIE}=${token}` }
       }),
       { ...consoleEnv(), ASSETS: assets }
     )
     expect(response.status).toBe(302)
     const set = response.headers.get('set-cookie') ?? ''
-    const fresh = readCookie(set.split(';')[0], SESSION_COOKIE)
-    expect(fresh).toMatch(/^[0-9a-f]{64}$/)
-    expect(await sessionFrom(e, `${SESSION_COOKIE}=${fresh}`, new Date())).toEqual({
-      userId: '1001'
-    })
+    expect(readCookie(set.split(';')[0], SESSION_COOKIE)).toBe(token)
   })
 
-  it('never revives a session that no longer stands', async () => {
+  it('never renews a session whose person Kith no longer holds', async () => {
+    const token = await signedIn(consoleEnv(), '1001')
+    await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
+      .bind(Date.now() + 86_400_000)
+      .run()
     await env.DB.prepare('DELETE FROM users').run()
-    const old = await issueSession(
-      consoleEnv(),
-      '1001',
-      new Date(Date.now() - 8 * 86_400_000),
-      'discord'
-    )
-    const response = await get('/healthz', `${SESSION_COOKIE}=${old}`)
+    const response = await get('/healthz', `${SESSION_COOKIE}=${token}`)
     expect(response.headers.get('set-cookie')).toBeNull()
-    expect(await signIns('1001')).toBe(0)
   })
 
-  it('never renews or swaps over a sign-out', async () => {
-    await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', '', '', 4102444800)"
-    ).run()
-    const old = await issueSession(consoleEnv(), '1001', new Date(Date.now() - 8 * 86_400_000))
-    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toEqual({
-      userId: '1001'
-    })
+  it('never renews over a sign-out', async () => {
+    const token = await signedIn(consoleEnv(), '1001')
     const response = await app.fetch(
       new Request('https://kith.test/console/logout', {
         method: 'POST',
         redirect: 'manual',
-        headers: { cookie: `${SESSION_COOKIE}=${old}` }
+        headers: { cookie: `${SESSION_COOKIE}=${token}` }
       }),
       consoleEnv()
     )
@@ -435,10 +364,7 @@ describe('staying signed in', () => {
     expect(set).toContain('Max-Age=0')
     expect(set.match(new RegExp(`${SESSION_COOKIE}=`, 'g'))).toHaveLength(1)
     expect(await signIns('1001')).toBe(0)
-    // Signed out with: a request still on its way with it swaps nothing.
-    expect(await sessionFrom(consoleEnv(), `${SESSION_COOKIE}=${old}`, new Date())).toBeUndefined()
-    const after = await get('/healthz', `${SESSION_COOKIE}=${old}`)
+    const after = await get('/healthz', `${SESSION_COOKIE}=${token}`)
     expect(after.headers.get('set-cookie')).toBeNull()
-    expect(await signIns('1001')).toBe(0)
   })
 })
