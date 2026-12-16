@@ -1,0 +1,32 @@
+---
+// /privacy: what {{name}} handles, then the sections every Kith.town family
+// site says the same way (kithtown's privacyBasics). Keep "What it handles" true
+// to the site: add accounts, cookies and storage here as the site grows, and
+// switch signIn to 'kith' once it signs in through Kith.town.
+import { privacyBasics } from 'kithtown'
+import Base from '../layouts/Base.astro'
+
+const basics = privacyBasics({ site: '{{name}}', contact: 'privacy@{{domain}}', signIn: 'none' })
+---
+<Base title="Privacy" description="What {{name}} handles about you, and what it never does.">
+  <div class="prose">
+    <p class="eyebrow">Privacy</p>
+    <h1>Privacy</h1>
+    <p>Last updated: say when.</p>
+    <h2 id="what-it-handles">What it handles</h2>
+    <p>
+      {{name}} serves static pages from Cloudflare, which keeps operational request logs for a few
+      days at most. It sets no cookies. Characters you build stay in your browser's own storage, on
+      your device.
+    </p>
+    {
+      basics.map(section => (
+        <>
+          <h2 id={section.id}>{section.heading}</h2>
+          {section.paragraphs.map(line => <p>{line}</p>)}
+          {section.items ? <ul>{section.items.map(item => <li>{item}</li>)}</ul> : null}
+        </>
+      ))
+    }
+  </div>
+</Base>

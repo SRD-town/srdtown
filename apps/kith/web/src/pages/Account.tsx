@@ -17,9 +17,11 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { leaveFarewell } from '../farewell.ts'
 
 /**
- * The dashboard's Account: who you are signed in as, your calendar feeds,
- * whether the bot may DM you, your API tokens, your game site accounts, and
- * your data. The old
+ * The dashboard's Account: who you are signed in as and your sign-ins, the
+ * email Kith.town may send you, whether the bot may DM you, your calendar
+ * feeds, your API tokens, your game site accounts, and your data. Settings
+ * here hold for SalvageUnion.io and Duality.town too, which sign in through
+ * Kith.town and link here. The old
  * `/profile` address redirects here.
  */
 export function Account() {
@@ -69,26 +71,32 @@ export function Account() {
         </span>
       </div>
 
+      <p className="muted">
+        These settings are yours on Kith.town, SalvageUnion.io and Duality.town at once. Your{' '}
+        <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
+      </p>
+
       {standIn ? <AttachDiscord /> : null}
-
-      <Feeds />
-
-      {standIn ? null : <BotDms />}
+      <EmailSignIn />
 
       <EmailReminders />
 
+      {standIn ? null : <BotDms />}
+
+      <Feeds />
+
       <Tokens />
 
-      <Feedback />
       <SiteAccounts />
+      <Feedback />
 
       <section className="panel">
         <h2 className="panel-head label">You and Kith.town</h2>
         <div className="panel-body">
           <p className="muted">
-            Kith.town keeps your Discord id, name and avatar, your answers and seats, your feed
-            token, and the hashes of your API tokens.{' '}
-            <a href="/privacy">What Kith.town knows about you</a>
+            Kith.town keeps your sign-ins, name and picture, your tables, answers and seats, these
+            settings, your feed token and the hashes of your API tokens. It never sells or shares
+            them. <a href="/privacy">Privacy at Kith.town</a>
           </p>
           <div className="row">
             <Button href="/api/v1/me/data">Download my data</Button>
@@ -578,6 +586,34 @@ function AttachDiscord() {
 }
 
 /**
+ * Your email or Google sign-in, when you have one: the address, and the page
+ * that confirms it, signs out of it or deletes it (`/signed-in`). A password is
+ * changed by resetting it from the sign-in page.
+ */
+function EmailSignIn() {
+  const choice = useEmailReminders()
+  const address = choice.data?.address
+  if (!address) return null
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Email or Google sign-in</h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <p>
+          You sign in as <strong>{address}</strong>.
+        </p>
+        <div className="row">
+          <Button href="/signed-in">Manage this sign-in</Button>
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Confirm the address, or delete this sign-in, on its own page. To change the password of an
+          email account, <a href="/forgot-password/">reset it</a>.
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/**
  * Email reminders: a table's attendance reminders by email too, at the address
  * you sign in with. Off unless you turn them on; your Inbox always has them.
  */
@@ -589,7 +625,7 @@ function EmailReminders() {
   const { address } = choice.data
   return (
     <section className="panel">
-      <h2 className="panel-head label">Email reminders</h2>
+      <h2 className="panel-head label">Email</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <label className="check">
           <input
@@ -610,6 +646,10 @@ function EmailReminders() {
           {address
             ? 'Your Inbox shows them too, with or without this.'
             : 'Sign in with email or Google to get them by email. Your Inbox shows them either way.'}
+        </p>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Besides these, Kith.town emails you only the confirm and reset links you ask for. Never
+          marketing or newsletters, and your address is never shown to other players.
         </p>
         {set.error ? <p className="notice error">{set.error.message}</p> : null}
       </div>
