@@ -13,6 +13,10 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "test": "bun test tests",
+{{#rules}}
+    "rules:extract": "kithtown rules extract",
+    "rules:find": "kithtown rules find --rules-repo={{rulesRepo}} --limit=0",
+{{/rules}}
     "check": "bun node_modules/.bin/kithtown gates --jobs=1"
   },
   "dependencies": {

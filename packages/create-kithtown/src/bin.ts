@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `bun create kithtown <folder> [--name <display name>] [--domain <domain>]`
+ * `bun create kithtown <folder> [--name <display name>] [--domain <domain>] [--rules-repo <repo>]`
  *
  * The folder's name is the domain unless --domain says otherwise, and the display name is
  * the domain unless --name says otherwise.

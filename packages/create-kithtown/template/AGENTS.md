@@ -17,6 +17,16 @@ Worker at https://{{domain}}. `README.md` lists what to fill in first.
   page shell (`kithtown/ui/astro/page`) keeps the footer at the foot of a short
   page, in the flow; a page scrolls only when its content demands it.
 
+{{#rules}}
+## Find a rule
+
+The rules text is gitignored here; the private `{{rulesRepo}}` repo is the
+source. Check it out beside this one (in a cloud session, attach it as a
+second repo), then `bun run rules:find <term>`: it prints `Book p.N: …` per
+hit. Cite the page it prints. Never copy text from `{{rulesRepo}}` into this
+repo, a PR body, an issue or a commit message unless the licence allows it.
+
+{{/rules}}
 ## Critical rules
 
 - The top sections are Reference (`/rules/`), Build (`/build/`) and Campaigns

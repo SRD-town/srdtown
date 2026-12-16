@@ -21,13 +21,18 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function site(): { dir: string; files: string[]; read: (path: string) => string } {
+function site(rulesRepo?: string): {
+  dir: string
+  files: string[]
+  read: (path: string) => string
+} {
   const dir = join(tempDir(), 'moves.town')
   const files = scaffold(TEMPLATE, {
     dir,
     name: 'Moves Town',
     domain: 'moves.town',
-    kithtownVersion: VERSION
+    kithtownVersion: VERSION,
+    rulesRepo
   })
   return { dir, files, read: path => readFileSync(join(dir, path), 'utf8') }
 }
@@ -56,6 +61,18 @@ describe('fill', () => {
   })
 })
 
+describe('fill sections', () => {
+  const text = 'a\n{{#rules}}\nb {{x}}\n{{/rules}}\nc\n'
+  test('kept with the section, dropped without it, markers gone either way', () => {
+    expect(fill(text, { x: '1' }, 'f', new Set(['rules']))).toBe('a\nb 1\nc\n')
+    expect(fill(text, { x: '1' }, 'f')).toBe('a\nc\n')
+  })
+  test('refuses an unknown or unpaired section', () => {
+    expect(() => fill('{{#nope}}\nx\n{{/nope}}\n', {}, 'f')).toThrow('unknown section')
+    expect(() => fill('{{#rules}}\nx\n', {}, 'f')).toThrow('without its pair')
+  })
+})
+
 describe('workerName', () => {
   test('dots become dashes', () => expect(workerName('www.moves.town')).toBe('www-moves-town'))
 })
@@ -76,6 +93,11 @@ describe('parseArgs', () => {
     expect(parsed).toEqual({
       options: { dir: 'site', name: 'Moves Town', domain: 'moves.town', kithtownVersion: '1.0.0' }
     })
+  })
+  test('--rules-repo names the private rules repo', () => {
+    const parsed = parseArgs(['moves.town', '--rules-repo', 'moves-rules'], '1')
+    expect('options' in parsed && parsed.options.rulesRepo).toBe('moves-rules')
+    expect('error' in parseArgs(['moves.town', '--rules-repo', '../x y'], '1')).toBe(true)
   })
   test('a folder that is no domain needs --domain', () => {
     expect(parseArgs(['site'], '1')).toEqual({ error: expect.stringContaining('--domain') })
@@ -195,5 +217,24 @@ describe('scaffold', () => {
     expect(JSON.parse(read(join('.claude', 'settings.json')))).toEqual(JSON.parse(baseline))
     expect(read('CLAUDE.md')).toContain('@AGENTS.md')
     expect(read('AGENTS.md')).toContain('bun review-stamp stamp pass')
+  })
+
+  test('with no rules repo: no rules scripts, folder or section', () => {
+    const { files, read } = site()
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['rules:find']).toBeUndefined()
+    expect(files).not.toContain(join('rules', '.gitkeep'))
+    expect(read('.gitignore')).not.toContain('rules/*')
+    expect(read('AGENTS.md')).not.toContain('Find a rule')
+  })
+
+  test('with a rules repo: rules:find and rules:extract, a gitignored rules/, and how to cite', () => {
+    const { files, read } = site('moves-rules')
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['rules:find']).toBe('kithtown rules find --rules-repo=moves-rules --limit=0')
+    expect(pkg.scripts['rules:extract']).toBe('kithtown rules extract')
+    expect(files).toContain(join('rules', '.gitkeep'))
+    expect(read('.gitignore')).toContain('rules/*\n!rules/.gitkeep')
+    expect(read('AGENTS.md')).toContain('private `moves-rules` repo')
   })
 })
