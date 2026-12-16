@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 2.15.0
+
+### Minor Changes
+
+- [#250](https://github.com/kith-town/kith-town/pull/250) [`670c116`](https://github.com/kith-town/kith-town/commit/670c1162e06584d30ea0d519739a9e8caa15b1c2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Pack elements every game site can share: `st-pack-editor` (the editor shell: heading and save status, the pack's own fields, the game's sections, why it cannot be listed yet, the licence tick and actions), `st-licence-tick` ("I made this, or have the right to share it, under …"; fires `st-tick`) and `st-report-queue` (a site admin's reported and hidden packs; fires `st-moderate`), each with React, Vue and Astro wrappers and Svelte types.
+
+- [#253](https://github.com/kith-town/kith-town/pull/253) [`7dba243`](https://github.com/kith-town/kith-town/commit/7dba24354405e46c2d335232c8dff53bd5c0a9ca) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-select`: a labelled drop-down choice with a hint and an error line, whose choices are `options` (property, or attribute as JSON). With `native` it wraps the site's own `<select>` and draws nothing; `@kithtown/ui/field.css` gives that select the kit's look.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.15.0
+
 ## 2.14.0
 
 ### Minor Changes
