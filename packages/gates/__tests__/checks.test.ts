@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path'
 import {
   baseMigrations,
   blobId,
+  builtinProblems,
+  gatesConfigProblems,
   type Git,
   lineCount,
   listedPaths,
@@ -112,14 +114,27 @@ describe('migrations', () => {
     expect(migrationProblems(base, head({ '0002_b.sql': sql }))).toEqual([])
   })
 
-  test('a missing ref is fetched before it is read', () => {
-    const calls: string[] = []
-    const git: Git = args => {
-      calls.push(args[0] ?? '')
-      return { ok: args[0] !== 'rev-parse', out: '' }
+  test('a missing ref is fetched in a shallow clone only', () => {
+    const run = (shallow: string): string[] => {
+      const calls: string[] = []
+      const git: Git = args => {
+        calls.push(args.join(' '))
+        if (args[1] === '--is-shallow-repository') return { ok: true, out: shallow }
+        return { ok: args[0] !== 'rev-parse', out: '' }
+      }
+      baseMigrations(git, 'db')
+      return calls.map(call => call.split(' ')[0] ?? '')
     }
-    baseMigrations(git, 'db')
-    expect(calls).toEqual(['rev-parse', 'fetch', 'ls-tree'])
+    expect(run('true')).toEqual(['rev-parse', 'rev-parse', 'fetch', 'ls-tree'])
+    expect(run('false')).toEqual(['rev-parse', 'rev-parse', 'ls-tree'])
+  })
+
+  test('only .sql files on the branch count', () => {
+    const git: Git = () => ({
+      ok: true,
+      out: `100644 blob ${'a'.repeat(40)}\tdb/0001_a.sql\n100644 blob ${'b'.repeat(40)}\tdb/README.md`
+    })
+    expect([...(baseMigrations(git, 'db')?.keys() ?? [])]).toEqual(['0001_a.sql'])
   })
 
   test('runMigrations reads the folder against the branch', () => {
@@ -138,13 +153,14 @@ describe('migrations', () => {
     expect(fail.lines).toContain('  0001_a.sql is on main and was changed')
   })
 
-  test('an unreadable branch skips locally and fails in CI; an empty one fails', () => {
+  test('an unreadable branch skips locally and fails in CI; a first migration passes; no folder fails', () => {
     const root = tree({ 'db/0001_a.sql': CREATE })
     const none: Git = () => ({ ok: false, out: '' })
     expect(runMigrations(root, { dir: 'db' }, { ...collect().io, ci: false }, none)).toBe(0)
     expect(runMigrations(root, { dir: 'db' }, { ...collect().io, ci: true }, none)).toBe(1)
     const empty: Git = () => ({ ok: true, out: '' })
-    expect(runMigrations(root, { dir: 'db' }, collect().io, empty)).toBe(1)
+    expect(runMigrations(root, { dir: 'db' }, collect().io, empty)).toBe(0)
+    expect(runMigrations(root, { dir: 'nope' }, collect().io, empty)).toBe(1)
   })
 })
 
@@ -163,6 +179,7 @@ describe('file-size', () => {
         'apps/web/convex/_generated/api.js',
         'packages/a/lib/generated/registry.ts',
         'apps/web/src/routeTree.gen.ts',
+        'packages/client/src/v1.generated.ts',
         'apps/web/src/env.d.ts',
         'apps/web/src/styles.css'
       ])
@@ -280,6 +297,32 @@ describe('test-layout', () => {
       `  apps/b/package.json's test script is "bun test --p"`
     ])
     expect(runTestLayout(root, { floor: 3 }, collect().io)).toBe(1)
+  })
+})
+
+describe('builtins config', () => {
+  test('names each missing or wrong option, and an unknown check', () => {
+    expect(builtinProblems(undefined)).toEqual([])
+    expect(
+      builtinProblems({
+        'file-size': { maxLines: 600, floor: 1, overBudget: { 'a.ts': 'x' } },
+        migrations: {},
+        'test-layout': { floor: -1 },
+        lint: {}
+      })
+    ).toEqual([
+      "builtins['file-size'].max must be a whole number",
+      "builtins['file-size'].overBudget must map paths to whole numbers",
+      "builtins['migrations'].dir must be a folder",
+      "builtins['test-layout'].floor must be a whole number",
+      'builtins: unknown check "lint" (known: migrations, file-size, test-layout)'
+    ])
+  })
+
+  test('a config with bad builtins is a config problem', () => {
+    expect(
+      gatesConfigProblems({ profiles: ['full'], checks: [], builtins: { migrations: {} } as never })
+    ).toEqual(["builtins['migrations'].dir must be a folder"])
   })
 })
 

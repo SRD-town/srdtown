@@ -47,7 +47,7 @@ export {
   walk
 } from './scan'
 export type { BuiltinName, BuiltinOptions } from './checks'
-export { BUILTINS, isBuiltin, runBuiltin } from './checks'
+export { BUILTINS, builtinProblems, isBuiltin, runBuiltin } from './checks'
 export type { FileSizeOptions } from './checks/file-size'
 export { lineCount, runFileSize, scannedFiles, sizeProblems } from './checks/file-size'
 export type { Git } from './checks/git'

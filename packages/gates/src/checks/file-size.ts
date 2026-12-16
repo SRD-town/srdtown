@@ -21,13 +21,13 @@ export interface FileSizeOptions {
   readonly source?: RegExp
   /** Folder names never scanned (tests, test support, generated code). */
   readonly skipDirs?: readonly string[]
-  /** File names never scanned. Default tests, `.gen.` files and `.d.ts`. */
+  /** File names never scanned. Default tests, `.gen.` and `.generated.` files, and `.d.ts`. */
   readonly skipFiles?: RegExp
 }
 
 const SOURCE = /\.(tsx?|m?js)$/
 const SKIP_DIRS = ['__tests__', 'e2e', 'test', 'generated', '_generated', 'node_modules']
-const SKIP_FILES = /\.(test|e2e|gen)\.[^.]+$|\.d\.ts$/
+const SKIP_FILES = /\.(test|e2e|gen|generated)\.[^.]+$|\.d\.ts$/
 
 /** The root-relative paths the check holds to a size. */
 export function scannedFiles(

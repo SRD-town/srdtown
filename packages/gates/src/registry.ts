@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import type { BuiltinOptions } from './checks'
+import { builtinProblems } from './checks'
 
 /** One gate: what it guards, how to fix a failure, and the command that runs it. */
 export interface CheckSpec {
@@ -92,6 +93,7 @@ export function gatesConfigProblems(config: GatesConfig): string[] {
     problems.push('prepare: cmd is empty')
   }
   if (config.prepare && config.prepare.does.trim() === '') problems.push('prepare: does is empty')
+  problems.push(...builtinProblems(config.builtins))
   return problems
 }
 

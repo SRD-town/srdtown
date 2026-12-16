@@ -78,11 +78,15 @@ export function migrationProblems(
 
 /**
  * Name to blob id of each migration on `origin/<branch>`, or null when that ref can't be read.
- * A missing ref (a shallow CI checkout) is fetched one commit deep first.
+ * In a shallow clone (CI's checkout) a missing ref is fetched one commit deep first; a full clone
+ * is never fetched into, so a local run neither reaches the network nor makes the clone shallow.
  */
 export function baseMigrations(git: Git, dir: string, branch = 'main'): Map<string, string> | null {
   const ref = `origin/${branch}`
-  if (!git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok) {
+  if (
+    !git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok &&
+    git(['rev-parse', '--is-shallow-repository']).out === 'true'
+  ) {
     git(['fetch', '--no-tags', '--quiet', '--depth=1', 'origin', `+${branch}:refs/remotes/${ref}`])
   }
   const tree = git(['ls-tree', ref, '--', `${dir.replace(/\/$/, '')}/`])
@@ -90,7 +94,7 @@ export function baseMigrations(git: Git, dir: string, branch = 'main'): Map<stri
   const base = new Map<string, string>()
   for (const line of tree.out.split('\n').filter(Boolean)) {
     const match = line.match(/^\d+ blob ([0-9a-f]+)\t(?:.*\/)?([^/]+)$/)
-    if (match?.[1] && match[2]) base.set(match[2], match[1])
+    if (match?.[1] && match[2]?.endsWith('.sql')) base.set(match[2], match[1])
   }
   return base
 }
@@ -100,7 +104,8 @@ export function baseMigrations(git: Git, dir: string, branch = 'main'): Map<stri
  * survives. Wrangler records each migration it ran by name and never runs it again, while every
  * test database is built from the files' current text, so an edit to a merged migration passes
  * every suite and leaves production on the old schema. Without the base ref it fails in CI and
- * skips with a notice locally. Returns the exit code.
+ * skips with a notice locally; a folder the branch doesn't have yet holds only the new files'
+ * names. An empty folder fails, so a wrong `dir` can't pass by finding nothing. Returns the exit code.
  */
 export function runMigrations(
   root: string,
@@ -127,8 +132,8 @@ export function runMigrations(
     log(`migrations: SKIPPED locally: ${why} (CI runs it).`)
     return 0
   }
-  if (base.size === 0 || head.size === 0) {
-    error(`migrations: found ${base.size} migration(s) on ${branch} and ${head.size} here`)
+  if (head.size === 0) {
+    error(`migrations: found no migration in ${options.dir}: is the folder right?`)
     return 1
   }
   const problems = migrationProblems(base, head, branch)

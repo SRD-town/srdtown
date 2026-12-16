@@ -65,11 +65,11 @@ export default defineGates({
 
 | Check | Holds |
 |-|-|
-| `migrations` | D1 migrations only append: one on `origin/<branch>` (default `main`) is never edited or deleted; a new one is `NNNN_snake_case.sql`, numbered after them, and drops or renames only with a `-- contract:` line. Without the base ref it fails in CI and skips locally. |
+| `migrations` | D1 migrations only append: one on `origin/<branch>` (default `main`) is never edited or deleted; a new one is `NNNN_snake_case.sql`, numbered after them, and drops or renames only with a `-- contract:` line. Without the base ref it fails in CI and skips locally (only a shallow clone is fetched into); a folder the branch lacks yet holds only the new names; an empty folder fails. |
 | `file-size` | No source file (tests and generated code aside) is over `max` lines; each file in `overBudget` is held at its size, and the entry must shrink with it. |
 | `test-layout` | Every `*.test.ts(x)` sits in a `__tests__/` folder, no other file is one `bun test` would run, and with `testScript` every workspace's `test` script is that one. |
 
-The scanning checks list what git sees (tracked, and untracked but not ignored) and fail under their scan `floor`. Each is also a function (`runMigrations`, `runFileSize`, `runTestLayout`) with its parts exported for tests.
+Their options are checked with the rest of the config (`builtinProblems`), so a missing limit is a config error, never a pass. The scanning checks list what git sees (tracked, and untracked but not ignored) and fail under their scan `floor`. Each is also a function (`runMigrations`, `runFileSize`, `runTestLayout`) with its parts exported for tests.
 
 ## Hygiene gates
 
