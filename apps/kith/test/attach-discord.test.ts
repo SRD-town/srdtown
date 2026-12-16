@@ -1,0 +1,267 @@
+import { env } from 'cloudflare:test'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { createApp } from '../src/http/app.ts'
+import { STATE_COOKIE } from '../src/console/cookies.ts'
+import { ATTACH_COOKIE, MERGE_COOKIE } from '../src/console/attach.ts'
+import { PERSON_COLUMNS } from '../src/people-move.ts'
+
+/**
+ * Attaching Discord later (Jrvs, 16 Dec: "Offer to merge"): somebody who
+ * signed up by email attaches their Discord from Account. Everything Kith held
+ * for them moves onto that Discord; when Kith already knew that Discord as
+ * somebody, the two become one only once they say so.
+ */
+const app = createApp()
+const realFetch = globalThis.fetch
+let me: { id: string; username: string; global_name: string }
+
+function testEnv(): Env {
+  return {
+    ...env,
+    SALVAGEUNION: undefined as never,
+    DUALITY_TOWN: undefined as never,
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  } as Env
+}
+
+function call(path: string, init: { method?: string; cookie?: string; body?: unknown } = {}) {
+  return app.fetch(
+    new Request(`https://kith.test${path}`, {
+      method: init.method ?? 'GET',
+      redirect: 'manual',
+      headers: {
+        origin: 'https://kith.test',
+        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(init.cookie ? { cookie: init.cookie } : {})
+      },
+      body: init.body === undefined ? null : JSON.stringify(init.body)
+    }),
+    testEnv()
+  )
+}
+
+const pairOf = (response: Response, name: string) =>
+  response.headers
+    .getSetCookie()
+    .find(line => line.startsWith(`${name}=`))
+    ?.split(';')[0]
+
+async function signUp(): Promise<{ cookie: string; person: string }> {
+  const made = await call('/auth/sign-up/', {
+    method: 'POST',
+    body: { name: 'Bea', email: 'bea@example.com', password: 'a long enough password' }
+  })
+  expect(made.status).toBe(200)
+  const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+  await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = ?').bind(Date.now()).run()
+  return { cookie, person: await personOf(cookie) }
+}
+
+const personOf = async (cookie: string) =>
+  ((await (await call('/api/v1/session', { cookie })).json()) as { user: { id: string } }).user.id
+
+/** Something of theirs on Kith: a circle they own. */
+async function circleOf(cookie: string): Promise<string> {
+  const made = await call('/api/v1/circles', { method: 'POST', cookie, body: { name: 'Folk' } })
+  expect(made.status).toBe(201)
+  return ((await made.json()) as { id: string }).id
+}
+
+const ownerOf = async (circleId: string) =>
+  (
+    await env.DB.prepare('SELECT owner_user_id AS owner FROM circles WHERE id = ?')
+      .bind(circleId)
+      .first<{ owner: string }>()
+  )?.owner
+
+const standIns = async () =>
+  (
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM users WHERE discord_id LIKE 'account:%'"
+    ).first<{ n: number }>()
+  )?.n
+
+/** Kith's Discord sign-in coming back, from Account's Attach Discord or not. */
+const callback = (cookie = '', attach = true) =>
+  call('/console/callback?code=c1&state=s1', {
+    cookie: [`${STATE_COOKIE}=s1`, attach ? `${ATTACH_COOKIE}=1` : '', cookie]
+      .filter(Boolean)
+      .join('; ')
+  })
+
+beforeEach(async () => {
+  me = { id: '1001', username: 'ada', global_name: 'Ada' }
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('/oauth2/token'))
+      return Response.json({ access_token: 'at-1', refresh_token: 'rt-1', expires_in: 604_800 })
+    if (url.includes('/users/@me')) return Response.json(me)
+    return Response.json({})
+  }) as typeof fetch
+  for (const table of [
+    'circle_organisers',
+    'circles',
+    'sign_in_sessions',
+    'sign_in_tokens',
+    'sign_in_attempts',
+    'sign_in_accounts',
+    'users'
+  ])
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
+})
+
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+describe('attaching Discord to an account born by email', () => {
+  it('starts Discord sign-in marked to attach', async () => {
+    const response = await call('/console/login?attach=1&to=/account')
+    expect(response.status).toBe(302)
+    expect(pairOf(response, ATTACH_COOKIE)).toBe(`${ATTACH_COOKIE}=1`)
+  })
+
+  it('moves everything they had onto the Discord, in the same session', async () => {
+    const bea = await signUp()
+    expect(bea.person.startsWith('account:')).toBe(true)
+    const circle = await circleOf(bea.cookie)
+
+    const response = await callback(bea.cookie)
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('/account?attached=discord')
+    // No new session: the one they had now signs in as the Discord.
+    expect(pairOf(response, 'kith_session')).toBeUndefined()
+
+    expect(await personOf(bea.cookie)).toBe('1001')
+    expect(await ownerOf(circle)).toBe('1001')
+    expect(await standIns()).toBe(0)
+    const ada = await env.DB.prepare('SELECT global_name AS name FROM users WHERE discord_id = ?')
+      .bind('1001')
+      .first<{ name: string }>()
+    expect(ada?.name).toBe('Ada')
+  })
+
+  it('offers to merge with the somebody Kith already knew, and merges on yes', async () => {
+    // Ada signed in with Discord before, and owns a circle as that.
+    const adaSignIn = await callback('', false)
+    const ada = pairOf(adaSignIn, 'kith_session') ?? ''
+    expect(await personOf(ada)).toBe('1001')
+    const hers = await circleOf(ada)
+
+    const bea = await signUp()
+    const mine = await circleOf(bea.cookie)
+    const response = await callback(bea.cookie)
+    expect(response.headers.get('location')).toBe('/account?merge=discord')
+    const offerCookie = pairOf(response, MERGE_COOKIE) ?? ''
+    expect(offerCookie).not.toBe('')
+    // Nothing moves until they say so.
+    expect(await personOf(bea.cookie)).toBe(bea.person)
+
+    const both = `${bea.cookie}; ${offerCookie}`
+    const offer = (await (await call('/console/me/merge', { cookie: both })).json()) as {
+      offer: { name: string } | null
+    }
+    expect(offer.offer?.name).toBe('Ada')
+    // Only for the account it was made to.
+    expect(
+      (
+        (await (await call('/console/me/merge', { cookie: `${ada}; ${offerCookie}` })).json()) as {
+          offer: unknown
+        }
+      ).offer
+    ).toBeNull()
+
+    const merged = await call('/console/me/merge', {
+      method: 'POST',
+      cookie: both,
+      body: { merge: true }
+    })
+    expect(await merged.json()).toEqual({ merged: true })
+    expect(await personOf(bea.cookie)).toBe('1001')
+    expect(await personOf(ada)).toBe('1001')
+    expect(await ownerOf(mine)).toBe('1001')
+    expect(await ownerOf(hers)).toBe('1001')
+    expect(await standIns()).toBe(0)
+
+    // One person, so Delete my data takes both ways in.
+    const deleted = await call('/console/me/delete', { method: 'POST', cookie: bea.cookie })
+    expect(deleted.status).toBe(200)
+    const left = await env.DB.prepare('SELECT count(*) AS n FROM sign_in_accounts').first<{
+      n: number
+    }>()
+    expect(left?.n).toBe(0)
+  })
+
+  it('keeps both apart on not now', async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    const answer = await call('/console/me/merge', {
+      method: 'POST',
+      cookie: both,
+      body: { merge: false }
+    })
+    expect(await answer.json()).toEqual({ merged: false })
+    expect(await personOf(bea.cookie)).toBe(bea.person)
+    const linked = await env.DB.prepare(
+      'SELECT count(*) AS n FROM sign_in_accounts WHERE linked_discord_id IS NOT NULL'
+    ).first<{ n: number }>()
+    expect(linked?.n).toBe(0)
+  })
+
+  it('refuses a merge nobody offered, and one from another site', async () => {
+    const bea = await signUp()
+    const refused = await call('/console/me/merge', {
+      method: 'POST',
+      cookie: bea.cookie,
+      body: { merge: true }
+    })
+    expect(refused.status).toBe(409)
+    const elsewhere = await app.fetch(
+      new Request('https://kith.test/console/me/merge', {
+        method: 'POST',
+        headers: { origin: 'https://evil.test', cookie: bea.cookie },
+        body: '{"merge":true}'
+      }),
+      testEnv()
+    )
+    expect(elsewhere.status).toBe(403)
+  })
+
+  it('will not attach a Discord another account attached first', async () => {
+    const bea = await signUp()
+    await env.DB.prepare(
+      "INSERT INTO sign_in_accounts (account_id, name, linked_discord_id, created_at, updated_at) VALUES ('other', 'Cy', '1001', ?1, ?1)"
+    )
+      .bind(Date.now())
+      .run()
+    const response = await callback(bea.cookie)
+    expect(response.status).toBe(409)
+    expect(await personOf(bea.cookie)).toBe(bea.person)
+  })
+})
+
+describe('the person-keyed columns movePerson knows', () => {
+  it('names every column that points at a person', async () => {
+    const tables = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'"
+    ).all<{ name: string }>()
+    const pointing: string[] = []
+    for (const { name } of tables.results) {
+      const keys = await env.DB.prepare(`PRAGMA foreign_key_list(${name})`).all<{
+        table: string
+        to: string
+        from: string
+      }>()
+      for (const key of keys.results)
+        if (key.table === 'users' && key.to === 'discord_id') pointing.push(`${name}.${key.from}`)
+    }
+    const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
+    expect(pointing.filter(column => !known.has(column))).toEqual([])
+  })
+})
