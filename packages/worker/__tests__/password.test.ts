@@ -470,6 +470,16 @@ describe('changing a password', () => {
     expect(res.status).toBe(401)
   })
 
+  test('sends confirm links to one address only so often', async () => {
+    const c = config()
+    const cookie = sessionOf(await signUp(c))
+    const resend = (ip: string) =>
+      answer(call(AUTH_PATHS.changePassword ?? '', { body: { resend: true }, cookie, ip }), c)
+    for (let i = 0; i < LIMITS.forgotAddress.max; i++) await resend(`198.51.100.${i}`)
+    expect((await resend('192.0.2.1')).status).toBe(429)
+    expect(sent).toHaveLength(1 + LIMITS.forgotAddress.max)
+  })
+
   test('sends the confirm link again on request', async () => {
     const c = config()
     const cookie = sessionOf(await signUp(c))

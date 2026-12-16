@@ -1002,6 +1002,9 @@ export function createAuth(config: AuthConfig): Auth {
       if (!email) return json({ errorMessage: 'This account has no email to confirm' }, 409)
       if (found.account.emailVerifiedAt != null)
         return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+      // As many confirm mails to one address as forgot sends it resets, no more.
+      if (await overLimit(config.sql, `verify-address:${email}`, LIMITS.forgotAddress, now()))
+        return json({ errorMessage: 'Too many tries. Wait a while and try again.' }, 429)
       return (await sendLink(url, 'verify', accountId, email))
         ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
         : json({ errorMessage: 'Email isn’t set up on this site yet' }, 503)
