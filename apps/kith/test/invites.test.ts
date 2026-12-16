@@ -11,6 +11,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { gatewayAllows } from '../src/gateway/index.ts'
 import { otherDoorAllows } from '../src/api/doors.ts'
 import { resetSettings } from './reset-settings.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 
 /**
  * A table's invite link: whoever runs the table reads and replaces it; anybody
@@ -183,18 +184,23 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('does not let somebody taken off since the link was made put themselves back', async () => {
+  it('does not let somebody taken off put themselves back, even with a new link', async () => {
     const { code } = await linkFor('gm-1')
     await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
     expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(409)
-    expect(await seat('p-1')).toBeUndefined()
     const fresh = (await (
       await call('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
     ).json()) as Link
-    await env.DB.prepare('UPDATE campaign_invites SET created_at = created_at + 1 WHERE code = ?')
-      .bind(fresh.code)
-      .run()
-    expect((await call('POST', `/invites/${fresh.code}`, await as('p-1'), {})).status).toBe(200)
+    expect((await call('POST', `/invites/${fresh.code}`, await as('p-1'), {})).status).toBe(409)
+    expect(await seat('p-1')).toBeUndefined()
+  })
+
+  it('lets somebody who left on their own come back', async () => {
+    const { code } = await linkFor('gm-1')
+    await call('POST', `/invites/${code}`, await as('new-1'), {})
+    const { removeMember } = await import('../src/campaigns/roster-write.ts')
+    await removeMember(env, 'hollowmere', 'new-1', 'new-1')
+    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
   })
 
   it('has none on a test table, or one Kith does not run', async () => {
@@ -266,7 +272,11 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('seats nobody the circle’s server turned away or hasn’t let in', async () => {
+  it('seats nobody the circle’s server turned away', async () => {
+    // Not in the server: Discord knows no such member.
+    globalThis.fetch = (async () =>
+      Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     await db(env)
       .insert(schema.serverRequests)
       .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })

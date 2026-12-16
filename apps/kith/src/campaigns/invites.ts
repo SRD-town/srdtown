@@ -1,7 +1,11 @@
-import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { joinForming } from './forming-signup.ts'
+import { joinForming, leaveForming } from './forming-signup.ts'
+import { atTheDoor, checkLater, isProvisional } from '../hub/server-door.ts'
+import { roleJob } from '../hub/game-role.ts'
+import { rearm, rearmStatement } from '../jobs/arm.ts'
+import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
 
@@ -109,14 +113,13 @@ export type InviteTarget =
       ok: true
       campaign: { id: string; name: string }
       gm: string | null
-      mintedAt: number
       state: string
       circleId: string
     }
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door' | 'waiting'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -125,7 +128,6 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
   const row = await d
     .select({
       revokedAt: schema.campaignInvites.revokedAt,
-      mintedAt: schema.campaignInvites.createdAt,
       id: schema.campaigns.id,
       name: schema.campaigns.name,
       state: schema.campaigns.state,
@@ -154,7 +156,6 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
     ok: true,
     campaign: { id: row.id, name: row.name },
     gm: gm ? (gm.globalName ?? gm.username ?? null) : null,
-    mintedAt: row.mintedAt,
     state: row.state,
     circleId: circleOf(row)
   }
@@ -172,13 +173,18 @@ export type Redeemed =
 
 /**
  * Take `userId` onto the invite's table as a player. A forming table fills
- * through its signups, as its page's button does (`joinForming`), so the
- * seats and the waitlist stay one queue. A running one seats them on its
- * roster, the last seat decided inside the INSERT so two at once can't both
- * take it. Somebody already on it keeps their seat as it is: a GM stays GM,
- * a ghost stays a ghost. Nobody taken off since this link was made puts
- * themselves back with it, and nobody the circle's server turned away, or
- * hasn't let in yet, is seated (as `accepted()` in lifecycle.ts holds).
+ * through its signups, as its page's button does (`joinForming`, the same
+ * funnel event and Discord role), so the seats and the waitlist stay one
+ * queue; somebody only Interested there is moved to a seat or the queue. A
+ * running one seats them on its roster, the last seat decided inside the
+ * INSERT so two at once can't both take it, and gives them the game's role.
+ * Somebody already on it keeps their seat as it is: a GM stays GM, a ghost
+ * stays a ghost. Nobody whoever runs the table ever took off puts themselves
+ * back with a link. The circle's server door is asked as a signup asks it
+ * (`atTheDoor`): turned away, nobody is seated; still waiting, a forming
+ * table holds their place (`accepted()` seats them once let in) and a running
+ * one asks them to come back once let in, since a roster member who can't see
+ * Discord would count as in every week.
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -204,32 +210,52 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
         eq(schema.auditLog.targetType, 'campaign'),
         eq(schema.auditLog.targetId, campaignId),
         eq(schema.auditLog.action, 'member.remove'),
-        gte(schema.auditLog.createdAt, target.mintedAt),
+        ne(schema.auditLog.actorUserId, userId),
         sql`json_extract(${schema.auditLog.detail}, '$.userId') = ${userId}`
       )
     )
     .get()
   if (removed) return { ok: false, why: 'removed' }
-  const door = await d
-    .select({ state: schema.serverRequests.state })
-    .from(schema.serverRequests)
-    .where(
-      and(
-        eq(schema.serverRequests.userId, userId),
-        eq(schema.serverRequests.circleId, target.circleId),
-        inArray(schema.serverRequests.state, ['pending', 'declined'])
-      )
-    )
-    .get()
-  if (door) return { ok: false, why: 'door' }
+
+  let standing: Awaited<ReturnType<typeof atTheDoor>> | 'unknown'
+  try {
+    standing = await atTheDoor(env, userId, target.circleId)
+  } catch (error) {
+    // Discord slow: as a signup does, go ahead as if still waiting, and ask again in a minute.
+    console.warn('server membership check failed; checking again later', error)
+    await checkLater(env, userId, target.circleId)
+    standing = 'unknown'
+  }
+  if (standing === 'declined') return { ok: false, why: 'door' }
+  const provisional = await isProvisional(env, userId, target.circleId)
 
   if (target.state === 'FORMING') {
+    const claim = await d
+      .select({ state: schema.signups.state })
+      .from(schema.signups)
+      .where(
+        and(
+          eq(schema.signups.targetType, 'campaign_forming'),
+          eq(schema.signups.targetId, campaignId),
+          eq(schema.signups.userId, userId)
+        )
+      )
+      .get()
+    // Interested holds no place: following an invite is asking for one.
+    if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
     const outcome = await joinForming(env, campaignId, userId, 'seat')
-    if (outcome === 'seated' || outcome === 'waitlisted') return { ok: true, campaignId, outcome }
     if (outcome === 'unchanged') return { ok: true, campaignId, outcome: 'already' }
-    return { ok: false, why: 'unknown' }
+    if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
+    await track(env, 'signup.made', {
+      userId,
+      target: campaignTarget(campaignId),
+      detail: outcome
+    })
+    if (!provisional) await rearm(d, [roleJob(userId, campaignId)])
+    return { ok: true, campaignId, outcome }
   }
 
+  if (provisional || standing === 'unknown') return { ok: false, why: 'waiting' }
   // The seat, decided by SQLite: none past capacity, however many press at once.
   const players = sql`(SELECT count(*) FROM ${schema.campaignMembers}
     WHERE ${schema.campaignMembers.campaignId} = ${campaignId}
@@ -254,14 +280,17 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       .get()
     return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
-  await d.insert(schema.auditLog).values({
-    id: crypto.randomUUID(),
-    actorUserId: userId,
-    action: 'member.add',
-    targetType: 'campaign',
-    targetId: campaignId,
-    detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
-  })
+  await d.batch([
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: userId,
+      action: 'member.add',
+      targetType: 'campaign',
+      targetId: campaignId,
+      detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
+    }),
+    rearmStatement(d, [roleJob(userId, campaignId)])
+  ])
   return { ok: true, campaignId, outcome: 'seated' }
 }
 
@@ -272,5 +301,7 @@ export const INVITE_REFUSALS = {
   ended: 'That table has ended, so it isn’t taking players.',
   full: 'That table is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
-  door: 'Whoever runs that table’s circle hasn’t let you into its Discord server. Ask them about it.'
+  door: 'Kith can’t seat you there, because you haven’t been let into its Discord server.',
+  waiting:
+    'Kith has asked for you to be let into the table’s Discord server. Open this link again once you’re in.'
 } as const
