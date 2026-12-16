@@ -38,11 +38,10 @@ rather than mutating an old message.
 ```
 src/
   index.ts            Worker entrypoint — fetch, queue, scheduled
-  http/app.ts         Hono router; signature check before anything else
+  http/app.ts         Hono router; signature check (@kithtown/bot/verify) before anything else
   discord/
-    verify.ts         Ed25519 over `timestamp + body`
     interactions.ts   PING / COMMAND / AUTOCOMPLETE / COMPONENT / MODAL
-    custom-id.ts      Namespaced ids; unknown ids fall through as "retired post"
+    custom-id.ts      Kit customIds under o1; unknown ids fall through as "retired post"
     commands.ts       The whole command surface: four commands
     rest.ts           Bot-token REST client
   db/schema.ts        The footings (users, settings, jobs) and the phase-1 domain

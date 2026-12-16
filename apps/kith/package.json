@@ -22,7 +22,7 @@
     "db:studio": "drizzle-kit studio",
     "stack": "node --experimental-strip-types scripts/stack.ts",
     "commands:register": "bun scripts/register-commands.ts",
-    "commands:clear": "node --experimental-strip-types scripts/register-commands.ts --clear",
+    "commands:clear": "bun scripts/register-commands.ts --clear",
     "build": "bun run --filter @kith/web build",
     "dev:web": "bun run --filter @kith/web dev",
     "contract": "bun scripts/contract.ts",
