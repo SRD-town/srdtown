@@ -1,0 +1,171 @@
+import { and, eq, isNull } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { putMember } from './roster-write.ts'
+
+/**
+ * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
+ * copies it from its Roster tab; whoever opens it, signed in with Discord,
+ * takes a player's seat, with no one to approve them, as a link shared by
+ * hand is that approval. One live code per table (`campaign_invites_live`),
+ * minted on the first ask; a new one revokes the old, and nobody seated is
+ * taken off.
+ */
+
+/** 16 random bytes, base64url: 22 characters nobody guesses. */
+export function mintCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+}
+
+/** What a code looks like, so a malformed one is refused before any read. */
+export const INVITE_CODE = /^[A-Za-z0-9_-]{16,64}$/
+
+/** The table's live invite code, minted on the first ask. */
+export async function inviteOf(env: Env, campaignId: string, actor: string): Promise<string> {
+  const live = await liveCode(env, campaignId)
+  if (live) return live
+  const code = mintCode()
+  const d = db(env)
+  // Two asks at once: the unique index keeps one, and both read it back.
+  const [inserted] = await d.batch([
+    d.insert(schema.campaignInvites).values({ code, campaignId }).onConflictDoNothing().returning(),
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actor,
+      action: 'invite.mint',
+      targetType: 'campaign',
+      targetId: campaignId,
+      detail: {}
+    })
+  ])
+  if (inserted.length > 0) return code
+  const kept = await liveCode(env, campaignId)
+  if (!kept) throw new Error(`no invite kept for ${campaignId}`)
+  return kept
+}
+
+/** A new invite code for the table: the old one stops working, and everybody seated stays. */
+export async function resetInvite(env: Env, campaignId: string, actor: string): Promise<string> {
+  const code = mintCode()
+  const d = db(env)
+  await d.batch([
+    d
+      .update(schema.campaignInvites)
+      .set({ revokedAt: Math.floor(Date.now() / 1000) })
+      .where(
+        and(
+          eq(schema.campaignInvites.campaignId, campaignId),
+          isNull(schema.campaignInvites.revokedAt)
+        )
+      ),
+    d.insert(schema.campaignInvites).values({ code, campaignId }),
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actor,
+      action: 'invite.reset',
+      targetType: 'campaign',
+      targetId: campaignId,
+      detail: {}
+    })
+  ])
+  return code
+}
+
+async function liveCode(env: Env, campaignId: string): Promise<string | undefined> {
+  const row = await db(env)
+    .select({ code: schema.campaignInvites.code })
+    .from(schema.campaignInvites)
+    .where(
+      and(
+        eq(schema.campaignInvites.campaignId, campaignId),
+        isNull(schema.campaignInvites.revokedAt)
+      )
+    )
+    .get()
+  return row?.code
+}
+
+/** What an invite opens onto, or why it opens onto nothing. */
+export type InviteTarget =
+  | { ok: true; campaign: { id: string; name: string }; gm: string | null }
+  | { ok: false; why: 'unknown' | 'revoked' | 'ended' }
+
+/** The table a code seats people at, as its page shows it before anybody joins. */
+export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
+  if (!INVITE_CODE.test(code)) return { ok: false, why: 'unknown' }
+  const d = db(env)
+  const row = await d
+    .select({
+      revokedAt: schema.campaignInvites.revokedAt,
+      id: schema.campaigns.id,
+      name: schema.campaigns.name,
+      state: schema.campaigns.state
+    })
+    .from(schema.campaignInvites)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignInvites.campaignId))
+    .where(eq(schema.campaignInvites.code, code))
+    .get()
+  if (!row) return { ok: false, why: 'unknown' }
+  if (row.revokedAt !== null) return { ok: false, why: 'revoked' }
+  if (row.state === 'CONCLUDED') return { ok: false, why: 'ended' }
+  const gm = await d
+    .select({ username: schema.users.username, globalName: schema.users.globalName })
+    .from(schema.campaignMembers)
+    .innerJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .where(
+      and(eq(schema.campaignMembers.campaignId, row.id), eq(schema.campaignMembers.role, 'gm'))
+    )
+    .orderBy(schema.campaignMembers.joinedAt)
+    .get()
+  return {
+    ok: true,
+    campaign: { id: row.id, name: row.name },
+    gm: gm ? (gm.globalName ?? gm.username ?? null) : null
+  }
+}
+
+/** What following an invite did: seated now, or already on the table (as GM or player). */
+export type Redeemed =
+  | { ok: true; campaignId: string; seated: boolean }
+  | { ok: false; why: 'unknown' | 'revoked' | 'ended' }
+
+/**
+ * Seat `userId` as a player at the invite's table. Somebody already on it
+ * keeps their seat as it is (a GM stays GM); a ghost who follows the link is
+ * playing again, so comes back. The roster change and its audit row land
+ * together, through `putMember`.
+ */
+export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
+  const target = await inviteTarget(env, code)
+  if (!target.ok) return target
+  const campaignId = target.campaign.id
+  const seat = await db(env)
+    .select({ ghost: schema.campaignMembers.ghost })
+    .from(schema.campaignMembers)
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, campaignId),
+        eq(schema.campaignMembers.userId, userId)
+      )
+    )
+    .get()
+  if (seat && seat.ghost !== 1) return { ok: true, campaignId, seated: false }
+  await putMember(
+    env,
+    campaignId,
+    seat ? { userId, ghost: false } : { userId, role: 'player' },
+    userId
+  )
+  return { ok: true, campaignId, seated: true }
+}
+
+/** Each refusal in a player's words. */
+export const INVITE_REFUSALS = {
+  unknown: 'That invite link isn’t one Kith knows. Ask whoever runs the table for theirs.',
+  revoked: 'That invite link was replaced. Ask whoever runs the table for the new one.',
+  ended: 'That table has ended, so it isn’t taking players.'
+} as const

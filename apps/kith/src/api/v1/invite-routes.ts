@@ -1,0 +1,148 @@
+import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import {
+  INVITE_CODE,
+  INVITE_REFUSALS,
+  inviteOf,
+  inviteTarget,
+  redeemInvite,
+  resetInvite
+} from '../../campaigns/invites.ts'
+import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
+import { Id, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { campaignToRun } from './table-routes.ts'
+
+/**
+ * A table's invite link (`src/campaigns/invites.ts`). Whoever runs the table
+ * reads it, minted on the first ask, and replaces it; anybody may read what a
+ * code opens onto, signed in or not, so its page can say whose table it is;
+ * and whoever follows it, signed in, takes a player's seat. Only on
+ * kith.town's own door: the gateway and the token door carry a player's own
+ * answers, and joining a table is not one (`src/api/doors.ts`).
+ */
+const InviteLink = z
+  .object({
+    code: z.string(),
+    url: z.string().openapi({ description: 'The address to share: kith.town/invite/<code>.' })
+  })
+  .openapi('InviteLink')
+
+const InvitePreview = z
+  .object({
+    campaign: z.object({ id: z.string(), name: z.string() }),
+    gm: z.string().nullable().openapi({ description: "Its GM's name, when it has one." })
+  })
+  .openapi('InvitePreview')
+
+const InviteJoined = z
+  .object({
+    campaignId: z.string(),
+    seated: z
+      .boolean()
+      .openapi({ description: 'False when you were already on it: your seat is as it was.' })
+  })
+  .openapi('InviteJoined')
+
+const Code = z.object({ code: z.string().regex(INVITE_CODE) })
+
+const linkRoute = createRoute({
+  method: 'get',
+  path: '/campaigns/{id}/invite',
+  summary: "A table you run: its invite link, made the first time it's asked for",
+  request: { params: Id },
+  responses: {
+    200: json(InviteLink, 'Its invite link'),
+    400: refusal('A malformed id'),
+    401: refusal('Not signed in'),
+    404: refusal('Not a table you run')
+  }
+})
+
+const resetRoute = createRoute({
+  method: 'post',
+  path: '/campaigns/{id}/invite',
+  middleware: [writeGuard] as const,
+  summary: 'Replace a table’s invite link: the old one stops working, nobody seated leaves',
+  request: { params: Id },
+  responses: {
+    200: json(InviteLink, 'Its new invite link'),
+    400: refusal('A malformed id'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('Not a table you run'),
+    415: refusal('Not JSON')
+  }
+})
+
+const previewRoute = createRoute({
+  method: 'get',
+  path: '/invites/{code}',
+  summary: 'The table an invite link seats you at, for anybody holding it',
+  request: { params: Code },
+  responses: {
+    200: json(InvitePreview, 'Its table'),
+    400: refusal('Not an invite code'),
+    404: refusal('No such invite, or one that was replaced'),
+    409: refusal('Its table has ended')
+  }
+})
+
+const joinRoute = createRoute({
+  method: 'post',
+  path: '/invites/{code}',
+  middleware: [writeGuard] as const,
+  summary: 'Follow an invite link: take a player’s seat at its table',
+  request: { params: Code },
+  responses: {
+    200: json(InviteJoined, 'On the table'),
+    400: refusal('Not an invite code'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith'),
+    404: refusal('No such invite, or one that was replaced'),
+    409: refusal('Its table has ended'),
+    415: refusal('Not JSON')
+  }
+})
+
+const NOT_YOURS = 'Kith has no table here that you run.'
+
+const linkOf = (code: string) => ({ code, url: `${CURRENT_ORIGIN}/invite/${code}` })
+
+export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(linkRoute, async c => {
+    const userId = c.get('userId')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    return c.json(linkOf(await inviteOf(c.env, campaign.id, userId)), 200)
+  })
+
+  v1.openapi(resetRoute, async c => {
+    const userId = c.get('userId')!
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    return c.json(linkOf(await resetInvite(c.env, campaign.id, userId)), 200)
+  })
+
+  v1.openapi(previewRoute, async c => {
+    const target = await inviteTarget(c.env, c.req.valid('param').code)
+    if (!target.ok)
+      return refuse(
+        c,
+        target.why === 'ended' ? 'conflict' : 'not_found',
+        INVITE_REFUSALS[target.why]
+      )
+    return c.json({ campaign: target.campaign, gm: target.gm }, 200)
+  })
+
+  v1.openapi(joinRoute, async c => {
+    const userId = c.get('userId')!
+    const joined = await redeemInvite(c.env, c.req.valid('param').code, userId)
+    if (!joined.ok)
+      return refuse(
+        c,
+        joined.why === 'ended' ? 'conflict' : 'not_found',
+        INVITE_REFUSALS[joined.why]
+      )
+    return c.json({ campaignId: joined.campaignId, seated: joined.seated }, 200)
+  })
+}

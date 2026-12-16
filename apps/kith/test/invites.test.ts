@@ -1,0 +1,205 @@
+import { signedIn } from './sign-in.ts'
+import { env } from 'cloudflare:test'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { db, schema } from '../src/db/index.ts'
+import { createApp } from '../src/http/app.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
+import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { gatewayAllows } from '../src/gateway/index.ts'
+import { otherDoorAllows } from '../src/api/doors.ts'
+import { resetSettings } from './reset-settings.ts'
+
+/**
+ * A table's invite link: whoever runs the table reads and replaces it; anybody
+ * holding it sees whose table it is; whoever follows it, signed in, is seated
+ * as a player, and only once.
+ */
+const app = createApp()
+const realFetch = globalThis.fetch
+
+function testEnv() {
+  return {
+    ...env,
+    CONSOLE_SESSION_SECRET: 'a-secret',
+    DISCORD_APPLICATION_ID: 'app-1',
+    DISCORD_CLIENT_SECRET: 'shh',
+    DISCORD_BOT_TOKEN: 'bot-token'
+  } as Env
+}
+
+async function as(userId: string) {
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
+}
+
+function call(method: string, path: string, cookie?: string, body?: unknown) {
+  return app.fetch(
+    new Request(`https://kith.test/api/v1${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {})
+      },
+      body: body === undefined ? null : JSON.stringify(body)
+    }),
+    testEnv()
+  )
+}
+
+type Link = { code: string; url: string }
+
+async function linkFor(who: string): Promise<Link> {
+  const res = await call('GET', '/campaigns/hollowmere/invite', await as(who))
+  expect(res.status).toBe(200)
+  return (await res.json()) as Link
+}
+
+async function seat(userId: string) {
+  return db(env)
+    .select({ role: schema.campaignMembers.role, ghost: schema.campaignMembers.ghost })
+    .from(schema.campaignMembers)
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, 'hollowmere'),
+        eq(schema.campaignMembers.userId, userId)
+      )
+    )
+    .get()
+}
+
+beforeEach(async () => {
+  forgetOrganisers()
+  globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
+  for (const table of [
+    'audit_log',
+    'campaign_invites',
+    'signups',
+    'campaign_members',
+    'campaigns',
+    'games',
+    'sign_in_sessions',
+    'sign_in_accounts',
+    'users',
+    'circle_organisers'
+  ]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
+  }
+  await resetSettings()
+  await env.DB.prepare("UPDATE circles SET owner_user_id = 'owner-1' WHERE id = ?")
+    .bind(FIRST_CIRCLE_ID)
+    .run()
+  for (const id of ['owner-1', 'gm-1', 'p-1', 'new-1', 'ghost-1']) {
+    await db(env)
+      .insert(schema.users)
+      .values({ discordId: id, username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
+  }
+  await db(env)
+    .insert(schema.campaigns)
+    .values([
+      {
+        id: 'hollowmere',
+        name: 'Hollowmere',
+        kind: 'run',
+        circleId: FIRST_CIRCLE_ID,
+        state: 'RUNNING'
+      },
+      { id: 'done', name: 'Done', kind: 'run', circleId: FIRST_CIRCLE_ID, state: 'CONCLUDED' }
+    ])
+  await db(env)
+    .insert(schema.campaignMembers)
+    .values([
+      { campaignId: 'hollowmere', userId: 'gm-1', role: 'gm' },
+      { campaignId: 'hollowmere', userId: 'p-1', role: 'player' },
+      { campaignId: 'hollowmere', userId: 'ghost-1', role: 'player', ghost: 1 },
+      { campaignId: 'done', userId: 'gm-1', role: 'gm' }
+    ])
+})
+
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+describe("a table's invite link", () => {
+  it('is made once for whoever runs the table, and for nobody else', async () => {
+    const first = await linkFor('gm-1')
+    expect(first.url).toBe(`https://kith.town/invite/${first.code}`)
+    expect((await linkFor('owner-1')).code).toBe(first.code)
+    expect((await call('GET', '/campaigns/hollowmere/invite', await as('p-1'))).status).toBe(404)
+    expect((await call('GET', '/campaigns/hollowmere/invite')).status).toBe(401)
+    expect((await call('POST', '/campaigns/hollowmere/invite', await as('p-1'), {})).status).toBe(
+      404
+    )
+  })
+
+  it('shows anybody holding it whose table it is, signed in or not', async () => {
+    const { code } = await linkFor('gm-1')
+    const res = await call('GET', `/invites/${code}`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      campaign: { id: 'hollowmere', name: 'Hollowmere' },
+      gm: 'Name gm-1'
+    })
+    expect((await call('GET', '/invites/not-a-code-of-anybodys')).status).toBe(404)
+    expect((await call('GET', '/invites/x')).status).toBe(400)
+  })
+
+  it('seats whoever follows it as a player, once', async () => {
+    const { code } = await linkFor('gm-1')
+    expect((await call('POST', `/invites/${code}`, undefined, {})).status).toBe(401)
+    let res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ campaignId: 'hollowmere', seated: true })
+    expect(await seat('new-1')).toEqual({ role: 'player', ghost: 0 })
+    res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    expect(await res.json()).toEqual({ campaignId: 'hollowmere', seated: false })
+    const added = await db(env).select().from(schema.auditLog).all()
+    expect(added.map(a => [a.action, a.actorUserId])).toEqual([
+      ['invite.mint', 'gm-1'],
+      ['member.add', 'new-1']
+    ])
+  })
+
+  it('keeps a GM a GM, and brings a ghost back', async () => {
+    const { code } = await linkFor('gm-1')
+    expect(
+      await (await call('POST', `/invites/${code}`, await as('gm-1'), {})).json()
+    ).toMatchObject({ seated: false })
+    expect(await seat('gm-1')).toMatchObject({ role: 'gm' })
+    expect(
+      await (await call('POST', `/invites/${code}`, await as('ghost-1'), {})).json()
+    ).toMatchObject({ seated: true })
+    expect(await seat('ghost-1')).toEqual({ role: 'player', ghost: 0 })
+  })
+
+  it('stops the old link when a new one is made, and keeps everybody seated', async () => {
+    const old = await linkFor('gm-1')
+    await call('POST', `/invites/${old.code}`, await as('new-1'), {})
+    const res = await call('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
+    const fresh = (await res.json()) as Link
+    expect(fresh.code).not.toBe(old.code)
+    expect((await linkFor('gm-1')).code).toBe(fresh.code)
+    const stale = await call('GET', `/invites/${old.code}`)
+    expect(stale.status).toBe(404)
+    expect(((await stale.json()) as { error: { message: string } }).error.message).toMatch(
+      /replaced/
+    )
+    expect((await call('POST', `/invites/${old.code}`, await as('owner-1'), {})).status).toBe(404)
+    expect(await seat('owner-1')).toBeUndefined()
+    expect(await seat('new-1')).toMatchObject({ role: 'player' })
+  })
+
+  it('refuses a table that has ended', async () => {
+    const res = await call('GET', '/campaigns/done/invite', await as('gm-1'))
+    const { code } = (await res.json()) as Link
+    expect((await call('GET', `/invites/${code}`)).status).toBe(409)
+    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+  })
+
+  it('is only on kith.town’s own door', () => {
+    expect(gatewayAllows('POST', '/invites/abcdefghijklmnopqrstuv')).toBe(false)
+    expect(gatewayAllows('GET', '/campaigns/hollowmere/invite')).toBe(false)
+    expect(otherDoorAllows('POST', '/campaigns/hollowmere/invite')).toBe(false)
+  })
+})

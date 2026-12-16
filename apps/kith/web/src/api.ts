@@ -1567,3 +1567,52 @@ export function useServerPeople(circleId: string | undefined, q: string) {
     retry: false
   })
 }
+
+/** A table's invite link, for whoever runs it (Roster tab). */
+export type InviteLink = { code: string; url: string }
+
+export const useInviteLink = (id: string) =>
+  useQuery({
+    queryKey: ['invite-link', id],
+    queryFn: () => api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`),
+    retry: false
+  })
+
+/** Replace a table's invite link: the old one stops working. */
+export function useResetInvite(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`, {
+        method: 'POST',
+        body: {}
+      }),
+    onSuccess: data => client.setQueryData(['invite-link', id], data)
+  })
+}
+
+/** What an invite opens onto, read by anybody holding it. */
+export type InvitePreview = { campaign: { id: string; name: string }; gm: string | null }
+
+export const useInvite = (code: string) =>
+  useQuery({
+    queryKey: ['invite', code],
+    queryFn: () => api<InvitePreview>(`/api/v1/invites/${encodeURIComponent(code)}`),
+    retry: false
+  })
+
+/** Follow an invite: a player's seat at its table. */
+export function useJoinInvite(code: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<{ campaignId: string; seated: boolean }>(`/api/v1/invites/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        body: {}
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['my-tables'] })
+      void client.invalidateQueries({ queryKey: ['me'] })
+    }
+  })
+}
