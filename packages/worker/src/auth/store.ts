@@ -106,7 +106,13 @@ export const SESSION_MS: number = 30 * 24 * 60 * 60 * 1000
  * yet, under their Discord username, so what is saved for them waits until
  * their first sign-in takes it over.
  */
-export const waitingFor = (username: string): string => `pending:${username.trim().toLowerCase()}`
+export const waitingFor = (username: string): string => `${WAITING}${username.trim().toLowerCase()}`
+
+/** What an account made ahead under a username has for its Discord id, before the name. */
+const WAITING = 'pending:'
+
+/** Whether a person's name is a Discord id: not a stand-in, a test account or one made ahead. */
+const isDiscordName = (name: string): boolean => /^\d{1,25}$/.test(name)
 
 /**
  * The id of the account this Discord id signs in to, or `null` for its first.
@@ -477,18 +483,26 @@ export async function personOfAccount(a: Account, central?: string): Promise<str
  * Discord id, the account it signs in to (attached to one born without it
  * first, as sign-in finds it); for `account:<id>`, the account tied to the
  * central site's account `<id>`, else one born here without Discord under that
- * id. Given several names for one person (Kith's, then its older ones), the
- * first found. On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
+ * id. Given several names for one person, a tie's (`account:`) first, as
+ * their hand-off finds it, then the rest in order. On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
  */
 export async function accountIdOfPerson(
   sql: Sql,
   person: string | readonly string[],
   central = 'kith',
   tables: SignInTables = SIGN_IN_TABLES,
-  now: number = Date.now()
+  now: number = Date.now(),
+  /** Their Discord username: an account made ahead under it is theirs (`claimWaiting`, {@link waitingFor}). */
+  username?: string
 ): Promise<string | null> {
-  for (const name of typeof person === 'string' ? [person] : person) {
-    const found = await accountIdOfName(sql, name, central, tables, now)
+  const names = typeof person === 'string' ? [person] : person
+  // A tie first, as a hand-off finds it: their Sign in with Kith lands there.
+  const ordered = [
+    ...names.filter(name => name.startsWith(ACCOUNT_SUBJECT)),
+    ...names.filter(name => !name.startsWith(ACCOUNT_SUBJECT))
+  ]
+  for (const name of ordered) {
+    const found = await accountIdOfName(sql, name, central, tables, now, username)
     if (found !== null) return found
   }
   return null
@@ -499,7 +513,8 @@ async function accountIdOfName(
   person: string,
   central: string,
   tables: SignInTables,
-  now: number
+  now: number,
+  username: string | undefined
 ): Promise<string | null> {
   if (!person.startsWith(ACCOUNT_SUBJECT)) {
     if (person === '' || person.startsWith(TEST_SUBJECT)) return null
@@ -520,7 +535,7 @@ async function accountIdOfName(
         if (/no such table/i.test(String(error))) return null
         throw error
       })
-    return takenOff?.account_id ?? (await accountIdOf(sql, person, undefined, tables))
+    return takenOff?.account_id ?? (await accountIdOf(sql, person, username, tables))
   }
   const id = person.slice(ACCOUNT_SUBJECT.length)
   if (id === '') return null
@@ -538,7 +553,8 @@ async function accountIdOfName(
  * The account here for a person the central site names, and the rooms' name
  * for it: found by any of `names` (Kith's name first, then its older ones), or
  * made ahead under the first, as their first visit would make it, before they
- * ever sign in here: by Discord id, or for `account:<id>`, tied to the central
+ * ever sign in here (one made ahead under their Discord `username` is
+ * theirs, as with `claimWaiting`): by Discord id, or for `account:<id>`, tied to the central
  * site's account `<id>`, which their first hand-off then signs in to. Two made
  * at once: the first stands. Refuses a test account's name, which only its own
  * sign-in makes.
@@ -546,17 +562,21 @@ async function accountIdOfName(
 export async function accountForPerson(
   sql: Sql,
   names: string | readonly string[],
-  profile: { name: string | null; avatarUrl: string | null },
+  profile: { name: string | null; avatarUrl: string | null; username?: string | undefined },
   now: number,
   central = 'kith',
   tables: SignInTables = SIGN_IN_TABLES
 ): Promise<{ accountId: string; person: string }> {
   const all = typeof names === 'string' ? [names] : names
+  const { username, ...saved } = profile
   const found = async (): Promise<{ accountId: string; person: string } | null> => {
-    const accountId = await accountIdOfPerson(sql, all, central, tables, now)
+    const accountId = await accountIdOfPerson(sql, all, central, tables, now, username)
     if (accountId === null) return null
     const account = await accountById(sql, accountId, tables)
-    return account === null ? null : { accountId, person: await personOfAccount(account, central) }
+    if (account === null) return null
+    // Made ahead under their username: theirs, and named by the Discord id that claims it.
+    const claimed = account.discordId?.startsWith(WAITING) ? all.find(isDiscordName) : undefined
+    return { accountId, person: claimed ?? (await personOfAccount(account, central)) }
   }
   const known = await found()
   if (known !== null) return known
@@ -572,7 +592,7 @@ export async function accountForPerson(
           accountId,
           centralId: `${central}:${first.slice(ACCOUNT_SUBJECT.length)}`,
           discordId: null,
-          ...profile
+          ...saved
         },
         now,
         tables
@@ -580,7 +600,7 @@ export async function accountForPerson(
     else
       await saveAccount(
         sql,
-        { accountId, discordId: first, email: null, ...profile },
+        { accountId, discordId: first, email: null, ...saved },
         now,
         false,
         tables

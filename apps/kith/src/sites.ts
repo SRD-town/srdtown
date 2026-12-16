@@ -99,6 +99,13 @@ export const SITES = {
 
 export type Site = keyof typeof SITES
 
+/**
+ * The sites that take a person without Discord (`account:<id>`) in Kith's
+ * calls and from their gateway: each joins once its `KithSite` finds and makes
+ * accounts as people (`accountForPerson`, `withoutDiscord` in `kithtown/worker`).
+ */
+export const TAKES_WITHOUT_DISCORD: ReadonlySet<Site> = new Set<Site>([])
+
 export const SITE_IDS = Object.keys(SITES) as [Site, ...Site[]]
 
 /** What the GM is told of the site: its page there, or why it isn't made. */

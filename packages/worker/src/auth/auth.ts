@@ -1885,6 +1885,14 @@ export function createAuth(config: AuthConfig): Auth {
         ? null
         : await accountIdOf(config.sql, profile.discordId, undefined, tables)
     if (tied !== null && (byDiscord === null || byDiscord === tied || (await namedByTie(tied)))) {
+      // Kept for what it saved, though the Discord now signs in to another account here: reported, to merge by hand.
+      if (byDiscord !== null && byDiscord !== tied)
+        reportError(
+          new Error(`Hand-off: ${centralId} kept on ${tied}, its Discord on ${byDiscord}`),
+          {
+            step: 'hand-off'
+          }
+        )
       await refreshProfile(config.sql, tied, profile, at, tables)
       return tied
     }

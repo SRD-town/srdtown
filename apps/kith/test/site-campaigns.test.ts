@@ -134,6 +134,18 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(again.status).toBe(200)
   })
 
+  it('makes nothing for a GM without Discord until the site takes them, nor for a name Kith has no account for', async () => {
+    await db(env)
+      .insert(schema.signInAccounts)
+      .values({ accountId: 'by-mail', discordId: null, createdAt: AT, updatedAt: AT })
+    const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' }, 'account:by-mail')
+    expect(res.status).toBe(403)
+    const stranger = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' }, 'account:nobody')
+    expect(stranger.status).toBe(403)
+    expect(asked).toEqual([])
+    expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
+  })
+
   it('keeps it hidden and asks nothing for a GM who has never signed in', async () => {
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(res.status).toBe(201)

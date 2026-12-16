@@ -5,7 +5,8 @@ import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
-import type { Site } from '../sites.ts'
+import { type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
+import { isStandIn } from '../people.ts'
 import { kithPersonOf } from '../site-names.ts'
 
 /**
@@ -125,6 +126,9 @@ export async function gatewayFetch(
   if (path === SITE_CAMPAIGNS) {
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
+    // A table its site would refuse to link (its GM no Discord id there) is never made.
+    if (known !== undefined && isStandIn(known) && !TAKES_WITHOUT_DISCORD.has(site))
+      return refuse('forbidden', 'This site does not take Kith.town accounts without Discord yet.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }
 

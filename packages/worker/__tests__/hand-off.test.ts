@@ -618,6 +618,20 @@ describe('tying accounts', () => {
     expect(await accountIdOfPerson(suDb(), 'account:')).toBeNull()
     expect(await accountIdOfPerson(suDb(), 'account:nobody')).toBeNull()
     expect(await accountIdOfPerson(suDb(), [])).toBeNull()
+    // Both known: the tie, where their hand-off lands, before the Discord id.
+    expect(await accountIdOfPerson(suDb(), [WREN, 'account:k1'])).toBe('su-tied')
+  })
+
+  test('an account made ahead under a Discord username is theirs', async () => {
+    seedAccounts(suDb(), { accountId: 'su-ahead', discordId: waitingFor('rook') })
+    const found = await accountForPerson(
+      suDb(),
+      WREN,
+      { name: null, avatarUrl: null, username: 'Rook' },
+      clock
+    )
+    expect(found).toEqual({ accountId: 'su-ahead', person: WREN })
+    expect(await accountIdOfPerson(suDb(), WREN)).toBeNull()
   })
 
   test('a tie that names an account without Discord stays, though Kith gains a Discord another account here has', async () => {
