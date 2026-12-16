@@ -161,6 +161,8 @@ describe('campaign pieces on the server', () => {
     expect(queue).toContain('1 report')
     const editor = await renderElement('st-pack-editor', { refusals: ['Give it a name'] })
     expect(editor).toContain('Give it a name')
+    const tick = await renderElement('st-licence-tick', { licence: 'CC0 1.0', checked: true })
+    expect(tick).toMatch(/<input[^>]*checked/)
   })
 })
 

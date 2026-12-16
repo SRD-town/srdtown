@@ -58,6 +58,7 @@ export class StLicenceTick extends StElement {
         part="box"
         type="checkbox"
         .checked=${this.checked}
+        ?checked=${this.checked}
         ?disabled=${this.disabled}
         @change=${(event: Event) => this.#press(event)}
       /><span class="words" part="label"><slot>${licenceTickText(this.licence ?? '')}</slot></span></label
