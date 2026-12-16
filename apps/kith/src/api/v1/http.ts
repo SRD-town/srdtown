@@ -136,3 +136,13 @@ function foreignWrite(c: Context<V1Env>) {
   if (mediaType !== 'application/json') return refuse(c, 'unsupported', 'Send JSON.')
   return foreignOrigin(c)
 }
+
+/** The request's `waitUntil`, when it has one (a test calling the app directly has none). */
+export function keepAliveOf(c: Context<V1Env>): ((work: Promise<unknown>) => void) | undefined {
+  try {
+    const ctx = c.executionCtx
+    return work => ctx.waitUntil(work)
+  } catch {
+    return undefined
+  }
+}
