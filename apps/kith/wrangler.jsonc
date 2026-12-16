@@ -99,6 +99,24 @@
   // (src/http/game-apps.ts). Cached per upload, so a handful of cuts a month.
   "images": { "binding": "IMAGES" },
 
+  // The game sites' KithSite entrypoints (src/sites.ts): a table made here can
+  // be made there too. Each site checks the `caller` prop; both bind Kith's
+  // KithGateway the other way.
+  "services": [
+    {
+      "binding": "SALVAGEUNION",
+      "service": "su-srd",
+      "entrypoint": "KithSite",
+      "props": { "caller": "kith" }
+    },
+    {
+      "binding": "DUALITY_TOWN",
+      "service": "duality-town",
+      "entrypoint": "KithSite",
+      "props": { "caller": "kith" }
+    }
+  ],
+
   // Cloudflare Email, for the stop sign's email to the organiser
   // (src/hub/safety.ts). Email Routing is on for kith.town and the address is a
   // verified destination; it is the STOP_SIGN_EMAIL_TO secret, not written here.

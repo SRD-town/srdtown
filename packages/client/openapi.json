@@ -6679,6 +6679,14 @@
                     "minLength": 1,
                     "maxLength": 80,
                     "description": "One of the circle's games."
+                  },
+                  "alsoOn": {
+                    "type": "string",
+                    "enum": [
+                      "salvageunion",
+                      "duality-town"
+                    ],
+                    "description": "A game site to make it on too, with your account there: salvageunion.io or Duality Town."
                   }
                 },
                 "required": [
@@ -6700,6 +6708,49 @@
                     "id": {
                       "type": "string",
                       "description": "Its address: /tables/{id} in the dashboard."
+                    },
+                    "also": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "enum": [
+                                "salvageunion",
+                                "duality-town"
+                              ]
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "enum": [
+                                "salvageunion",
+                                "duality-town"
+                              ]
+                            },
+                            "refusal": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "refusal"
+                          ]
+                        }
+                      ],
+                      "description": "Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way)."
                     }
                   },
                   "required": [

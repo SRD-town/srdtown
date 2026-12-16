@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useCircleGames, useMakeTable, useMyTables, type Circle, type TableToRun } from '../api.ts'
+import {
+  GAME_SITES,
+  type GameSite,
+  useCircleGames,
+  useMakeTable,
+  useMyTables,
+  type Circle,
+  type TableToRun
+} from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useCirclesIRun } from './CirclePage.tsx'
@@ -71,14 +79,27 @@ function MakeTable({ circles }: { circles: Circle[] }) {
   // A game is kept only while it is one of the shown circle's games, so one
   // picked in a circle that has since left the list goes with it.
   const gameId = (games.data ?? []).some(g => g.id === pickedGame) ? pickedGame : ''
+  const [alsoOn, setAlsoOn] = useState<GameSite | ''>('')
+  /** A table made here that its game site refused or couldn't be reached for: said, not skipped past. */
+  const [notThere, setNotThere] = useState<{ id: string; refusal: string } | null>(null)
   const make = useMakeTable(circleId)
   const navigate = useNavigate()
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!name.trim()) return
+    setNotThere(null)
     make.mutate(
-      { name: name.trim(), ...(gameId ? { gameId } : {}) },
-      { onSuccess: ({ id }) => void navigate({ to: '/tables/$id', params: { id } }) }
+      { name: name.trim(), ...(gameId ? { gameId } : {}), ...(alsoOn ? { alsoOn } : {}) },
+      {
+        onSuccess: ({ id, also }) => {
+          if (also && 'refusal' in also) {
+            // Made here: the form is cleared, so making it again can't make a second table.
+            setNotThere({ id, refusal: also.refusal })
+            setName('')
+            setAlsoOn('')
+          } else void navigate({ to: '/tables/$id', params: { id } })
+        }
+      }
     )
   }
   return (
@@ -90,6 +111,14 @@ function MakeTable({ circles }: { circles: Circle[] }) {
         {make.isError ? (
           <p className="notice error" role="alert">
             {make.error.message}
+          </p>
+        ) : null}
+        {notThere ? (
+          <p className="notice" role="status">
+            {notThere.refusal}{' '}
+            <Link to="/tables/$id" params={{ id: notThere.id }}>
+              Open the table
+            </Link>
           </p>
         ) : null}
         <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -132,11 +161,26 @@ function MakeTable({ circles }: { circles: Circle[] }) {
               ))}
             </select>
           </div>
+          <div className="field" style={{ flex: '1 1 160px' }}>
+            <label htmlFor="make-also">Also make it on</label>
+            <select
+              id="make-also"
+              value={alsoOn}
+              onChange={e => setAlsoOn(e.target.value as GameSite | '')}
+            >
+              <option value="">Kith only</option>
+              {GAME_SITES.map(site => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <SubmitButton disabled={make.isPending || !name.trim()}>Make it</SubmitButton>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
-          how it runs.
+          how it runs. Made on a game site too, it is yours there as well, linked to this table.
         </p>
       </form>
     </section>

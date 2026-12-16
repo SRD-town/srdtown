@@ -1,0 +1,165 @@
+/**
+ * The game sites a table made on Kith can be made on too (salvageunion.io and
+ * Duality Town). Each site exports a `KithSite` entrypoint; Kith binds it by
+ * service binding (`wrangler.jsonc` `services`, props `{ caller: 'kith' }`)
+ * and asks it to `provision` the table: the site finds or makes the GM's
+ * account there by Discord id, makes its own campaign (a Game on
+ * salvageunion.io), already linked back to this table, and answers its page.
+ *
+ * Kith keeps that page as one of the table's links, so its members find it.
+ * The site is never needed: a site unbound, away or refusing leaves the table
+ * made on Kith, and the GM is told why.
+ */
+import { eq } from 'drizzle-orm'
+import { db, schema } from './db/index.ts'
+import type { Env } from './env.ts'
+import { addLink } from './hub/knowledge.ts'
+import { avatarUrl } from './hub/people.ts'
+
+/** What a site's `KithSite.provision` is given. */
+export interface ProvisionInput {
+  discordId: string
+  username?: string
+  name: string
+  avatarUrl: string | null
+  kithCampaignId: string
+  campaignName: string
+}
+
+/** What it answers: its page for the table, or why not, in words for the GM. */
+export type ProvisionAnswer = { ok: true; url: string } | { ok: false; refusal: string }
+
+/** A site's `KithSite` entrypoint, as Kith's service binding reaches it. */
+export interface KithSiteBinding {
+  provision(input: ProvisionInput): Promise<ProvisionAnswer>
+}
+
+export const SITES = {
+  salvageunion: { name: 'SalvageUnion.io', binding: (env: Env) => env.SALVAGEUNION },
+  'duality-town': { name: 'Duality Town', binding: (env: Env) => env.DUALITY_TOWN }
+} as const
+
+export type Site = keyof typeof SITES
+
+export const SITE_IDS = Object.keys(SITES) as [Site, ...Site[]]
+
+/** What the GM is told of the site: its page there, or why it isn't made. */
+export type AlsoMade = { site: Site; url: string } | { site: Site; refusal: string }
+
+/**
+ * Make the table `campaignId` on `site` too, for `actor`, and keep the page
+ * the site answers as one of its links. Never throws: a site away or refusing
+ * is answered in words.
+ */
+export async function alsoMakeOn(
+  env: Env,
+  site: Site,
+  campaignId: string,
+  actor: string,
+  /** The request's `waitUntil`: a site too slow to answer in time finishes, and is linked, after. */
+  waitUntil: (work: Promise<unknown>) => void = () => undefined
+): Promise<AlsoMade> {
+  const { name, binding } = SITES[site]
+  const away: AlsoMade = {
+    site,
+    refusal: `${name} couldn’t be reached. The table is made on Kith.`
+  }
+  // The sites read a Kith table's id as `kithtown/client` does: 64 characters at most.
+  if (!KITH_ID.test(campaignId))
+    return {
+      site,
+      refusal: `Its name is too long for ${name}. The table is made on Kith; a shorter name can be linked there by hand.`
+    }
+  const bound = binding(env)
+  if (bound === undefined) return away
+  try {
+    const d = db(env)
+    const [user, campaign] = await Promise.all([
+      d
+        .select({
+          username: schema.users.username,
+          globalName: schema.users.globalName,
+          avatar: schema.users.avatar
+        })
+        .from(schema.users)
+        .where(eq(schema.users.discordId, actor))
+        .get(),
+      d
+        .select({ name: schema.campaigns.name })
+        .from(schema.campaigns)
+        .where(eq(schema.campaigns.id, campaignId))
+        .get()
+    ])
+    if (!campaign) return away
+    // The site's work and keeping its page here, as one: finished after the answer if slow.
+    const work = (async (): Promise<AlsoMade> => {
+      const answer = await bound.provision({
+        discordId: actor,
+        ...(user?.username ? { username: user.username } : {}),
+        name: user?.globalName ?? user?.username ?? '',
+        avatarUrl: avatarUrl(actor, user?.avatar ?? null),
+        kithCampaignId: campaignId,
+        campaignName: campaign.name
+      })
+      if (!answer.ok) return { site, refusal: `${name} said: ${answer.refusal}` }
+      if (!isHttps(answer.url)) {
+        console.error(`${site} answered a page that is not https`, answer.url)
+        return {
+          site,
+          refusal: `${name} made the table, but its page there couldn’t be kept here. Find it in your campaigns on ${name}.`
+        }
+      }
+      try {
+        await addLink(
+          env,
+          'campaign',
+          campaignId,
+          { label: name, url: answer.url, kind: 'vtt' },
+          actor
+        )
+      } catch (error) {
+        // Made there; only the link here is missing. The GM still gets the page.
+        console.error(`${site} link not kept`, error)
+      }
+      return { site, url: answer.url }
+    })()
+    try {
+      return await withTimeout(work)
+    } catch (error) {
+      if (!(error instanceof SiteTimeout)) throw error
+      waitUntil(work.catch(late => console.error(`${site} provision failed late`, late)))
+      return {
+        site,
+        refusal: `${name} is taking a while. It will be linked here once it is made there.`
+      }
+    }
+  } catch (error) {
+    // Away, or a read here failing: the table is made on Kith all the same.
+    console.error(`${site} provision failed`, error)
+    return away
+  }
+}
+
+class SiteTimeout extends Error {}
+
+function isHttps(url: unknown): url is string {
+  if (typeof url !== 'string') return false
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/** How long a site may take to make a table before it counts as away. */
+const SITE_TIMEOUT_MS = 15_000
+
+const KITH_ID = /^[A-Za-z0-9_-]{1,64}$/
+
+function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SiteTimeout('site timed out')), SITE_TIMEOUT_MS)
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}

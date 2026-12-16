@@ -9,6 +9,8 @@ import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { CircleGame } from './schemas.ts'
+import { alsoMakeOn, SITE_IDS } from '../../sites.ts'
+import { circleIsStaging } from '../../projection/staging.ts'
 import { circleToRun } from './circle-routes.ts'
 
 /**
@@ -54,7 +56,11 @@ const makeTableRoute = createRoute({
             .max(80)
             .nullable()
             .optional()
-            .openapi({ description: "One of the circle's games." })
+            .openapi({ description: "One of the circle's games." }),
+          alsoOn: z.enum(SITE_IDS).optional().openapi({
+            description:
+              'A game site to make it on too, with your account there: salvageunion.io or Duality Town.'
+          })
         })
         .strict()
     )
@@ -62,7 +68,17 @@ const makeTableRoute = createRoute({
   responses: {
     201: json(
       z.object({
-        id: z.string().openapi({ description: 'Its address: /tables/{id} in the dashboard.' })
+        id: z.string().openapi({ description: 'Its address: /tables/{id} in the dashboard.' }),
+        also: z
+          .union([
+            z.object({ site: z.enum(SITE_IDS), url: z.string() }),
+            z.object({ site: z.enum(SITE_IDS), refusal: z.string() })
+          ])
+          .optional()
+          .openapi({
+            description:
+              'Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way).'
+          })
       }),
       'Made'
     ),
@@ -152,6 +168,16 @@ async function gameIn(env: Env, circleId: string, gameId: string): Promise<boole
   return Boolean(game && circleOf(game) === circleId)
 }
 
+/** The request's `waitUntil`, or none where there is no execution context (a test's `app.fetch`). */
+function waitUntilOf(c: Context<V1Env>): (work: Promise<unknown>) => void {
+  try {
+    const ctx = c.executionCtx
+    return work => ctx.waitUntil(work)
+  } catch {
+    return () => undefined
+  }
+}
+
 function invalid(c: Context<V1Env>, error: unknown) {
   if (error instanceof InvalidGame || error instanceof InvalidCampaign)
     return refuse(c, 'invalid', error.message)
@@ -163,7 +189,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    const { name, kind, gameId } = c.req.valid('json')
+    const { name, kind, gameId, alsoOn } = c.req.valid('json')
     if (gameId && !(await gameIn(c.env, circleId, gameId)))
       return refuse(c, 'invalid', "That isn't one of this circle's games.")
     // A table of a test game is a test table: it posts to Staging, like its game.
@@ -188,7 +214,14 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
         userId,
         circleId
       )
-      return c.json({ id }, 201)
+      if (alsoOn === undefined) return c.json({ id }, 201)
+      // A test table posts only to Staging: it is never made on a live game site.
+      if (testGame || (await circleIsStaging(c.env, circleId)))
+        return c.json(
+          { id, also: { site: alsoOn, refusal: 'A test table is made on Kith only.' } },
+          201
+        )
+      return c.json({ id, also: await alsoMakeOn(c.env, alsoOn, id, userId, waitUntilOf(c)) }, 201)
     } catch (error) {
       return invalid(c, error)
     }

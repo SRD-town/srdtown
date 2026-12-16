@@ -1085,11 +1085,24 @@ export function useCircleGameEdit(id: string) {
 }
 
 /** Makes a forming table in a circle you run; the answer is its id. */
+/** The game sites a table can be made on too. Mirrors `SITES` in src/sites.ts. */
+export const GAME_SITES = [
+  { id: 'salvageunion', name: 'SalvageUnion.io' },
+  { id: 'duality-town', name: 'Duality Town' }
+] as const
+export type GameSite = (typeof GAME_SITES)[number]['id']
+
+/** A table just made, and, when it was asked for, what the game site said. */
+export interface MadeTable {
+  id: string
+  also?: { site: GameSite; url: string } | { site: GameSite; refusal: string }
+}
+
 export function useMakeTable(circleId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name: string; gameId?: string }) =>
-      api<{ id: string }>(`/api/v1/circles/${encodeURIComponent(circleId)}/campaigns`, {
+    mutationFn: (input: { name: string; gameId?: string; alsoOn?: GameSite }) =>
+      api<MadeTable>(`/api/v1/circles/${encodeURIComponent(circleId)}/campaigns`, {
         method: 'POST',
         body: input
       }),

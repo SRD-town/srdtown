@@ -1,4 +1,5 @@
 import type { GuildGovernor } from './do/guild-governor.ts'
+import type { KithSiteBinding } from './sites.ts'
 import type { PollLock } from './do/poll-lock.ts'
 import type { SessionLock } from './do/session-lock.ts'
 
@@ -33,6 +34,12 @@ export interface Env {
    * shares one address: a test posts fewer than 30.
    */
   ERROR_REPORT_LIMIT?: RateLimit
+  /**
+   * The game sites' `KithSite` entrypoints (`src/sites.ts`): a table made here
+   * can be made there too. Optional: unbound, the table is made on Kith alone.
+   */
+  SALVAGEUNION?: KithSiteBinding
+  DUALITY_TOWN?: KithSiteBinding
 
   // Vars
   ENVIRONMENT: 'development' | 'production'

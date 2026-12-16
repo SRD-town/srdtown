@@ -14,7 +14,13 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations }
+          bindings: { TEST_MIGRATIONS: migrations },
+          // The game sites (src/sites.ts) are other Workers, not run here: a test
+          // that needs one sets its own stand-in on the env it passes.
+          serviceBindings: {
+            SALVAGEUNION: () => new Response(null, { status: 503 }),
+            DUALITY_TOWN: () => new Response(null, { status: 503 })
+          }
         }
       })
     ],
