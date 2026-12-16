@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { uploadMedia, useGameWords, useGameWordsEdit, useMyTables, type GameWords } from '../api.ts'
+import { CampaignCard } from '@kithtown/ui/react/campaign-card'
+import {
+  ApiError,
+  uploadMedia,
+  useDirectoryCampaign,
+  useGameWords,
+  useGameWordsEdit,
+  useMyTables,
+  type GameWords
+} from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
@@ -26,6 +35,7 @@ export function TablePage() {
       ) : null}
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+      <Embed id={id} />
     </TableFrame>
   )
 }
@@ -288,4 +298,81 @@ function MediaField({
       {error ? <p className="notice error">{error}</p> : null}
     </div>
   )
+}
+
+/**
+ * The campaign's card, as kith.town's front page drifts it by and as anybody
+ * may put it on their own site, with the code to do that. Only a campaign Kith
+ * shows the world (public, running or signing up) has one.
+ */
+function Embed({ id }: { id: string }) {
+  const card = useDirectoryCampaign(id)
+  const [copied, setCopied] = useState(false)
+  const campaign = card.data?.campaign
+  const code = campaign
+    ? `<iframe src="${location.origin}/embed/${encodeURIComponent(id)}" title="${attribute(campaign.name)} on Kith.town" width="320" height="300" style="border:0"></iframe>`
+    : ''
+  return (
+    <section className="panel">
+      <div className="panel-head label">Its card</div>
+      <div className="panel-body stack" style={{ gap: 14 }}>
+        {campaign ? (
+          <>
+            <p className="muted">
+              Paste this anywhere that takes HTML and the card shows up there, linking back here.
+            </p>
+            <div className="row" style={{ alignItems: 'flex-start', gap: 20 }}>
+              <CampaignCard campaign={campaign} style={{ width: 300, flex: 'none' }} />
+              <div className="stack" style={{ flex: '1 1 260px', gap: 10 }}>
+                <textarea
+                  readOnly
+                  rows={5}
+                  value={code}
+                  aria-label="Embed code"
+                  className="embed-code"
+                />
+                <div className="row">
+                  <Button
+                    onClick={() => {
+                      // A browser that refuses the clipboard still has the code selected above to copy by hand.
+                      navigator.clipboard.writeText(code).then(
+                        () => setCopied(true),
+                        () => setCopied(false)
+                      )
+                    }}
+                  >
+                    Copy embed code
+                  </Button>
+                  {copied ? (
+                    <span className="muted" role="status">
+                      Copied.
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : card.isPending ? null : card.error instanceof ApiError && card.error.status === 404 ? (
+          <p className="muted">
+            Only a public campaign that's running or signing up gets a card. Make it public on
+            Settings and it shows up here.
+          </p>
+        ) : (
+          <div className="notice error">
+            <p>{card.error?.message ?? "Kith couldn't load its card."}</p>
+            <GetJarvis />
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** Text made safe for a double-quoted HTML attribute. */
+function attribute(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }

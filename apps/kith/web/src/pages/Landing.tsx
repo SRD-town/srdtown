@@ -55,7 +55,7 @@ function Top({ about }: { about: boolean }) {
         <img src="/mark.svg" alt="" width="26" height="26" />
         Kith.town
       </Link>
-      {about ? <p className="show-about words-card">An invite-only community of gamers.</p> : null}
+      {about ? <p className="show-about words-card">An invite-only bunch of gamers.</p> : null}
     </header>
   )
 }
@@ -66,8 +66,10 @@ function Empty() {
     <>
       <img className="show-mark" src="/mark.svg" alt="" aria-hidden="true" />
       <div className="show-slide-words" style={{ position: 'relative' }}>
-        <h1>An invite-only community of gamers.</h1>
-        <p className="show-tagline">Most tables show only to the people on them.</p>
+        <h1>An invite-only bunch of gamers.</h1>
+        <p className="show-tagline">
+          Most tables only show to the folks sitting at them. Nothing personal.
+        </p>
       </div>
       <Footer />
     </>

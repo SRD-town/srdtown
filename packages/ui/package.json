@@ -874,6 +874,25 @@
       }
     },
     "./astro/campaign": "./astro/Campaign.astro",
+    "./campaign-card": {
+      "import": {
+        "types": "./dist/campaign-card.d.ts",
+        "default": "./dist/campaign-card.js"
+      }
+    },
+    "./react/campaign-card": {
+      "import": {
+        "types": "./dist/react/campaign-card.d.ts",
+        "default": "./dist/react/campaign-card.js"
+      }
+    },
+    "./vue/campaign-card": {
+      "import": {
+        "types": "./dist/vue/campaign-card.d.ts",
+        "default": "./dist/vue/campaign-card.js"
+      }
+    },
+    "./astro/campaign-card": "./astro/CampaignCard.astro",
     "./campaign-head": {
       "import": {
         "types": "./dist/campaign-head.d.ts",

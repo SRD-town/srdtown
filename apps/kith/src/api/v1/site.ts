@@ -177,6 +177,18 @@ const directoryRoute = createRoute({
   }
 })
 
+const directoryCampaignRoute = createRoute({
+  method: 'get',
+  path: '/directory/campaigns/{slug}',
+  summary: 'One campaign from the directory: what its campaign card shows, for any site to embed',
+  request: { params: z.object({ slug: z.string().min(1).max(80) }) },
+  responses: {
+    200: json(z.object({ asOf: z.number().int(), campaign: PublicCampaign }), 'The campaign'),
+    400: refusal('A malformed slug'),
+    404: refusal('Not in the directory: unknown, members-only, paused or over')
+  }
+})
+
 export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   // The hub lists every circle's tables, so it asks which circles the viewer runs (phase 14).
   // Its role lookups run behind the answer, kept alive past it so their answers are stored for next time.
@@ -325,6 +337,29 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(directoryRoute, async c =>
     c.json(await directory(c.env, origin(c)), 200, DIRECTORY_HEADERS)
   )
+
+  // Any site may ask, so its refusals (404, a malformed slug's 400) are readable from anywhere too.
+  v1.use('/directory/campaigns/:slug', async (c, next) => {
+    await next()
+    c.res.headers.set('Access-Control-Allow-Origin', '*')
+  })
+
+  /** One entry of that list, read the same way, so a card never shows more than the list does. */
+  v1.openapi(directoryCampaignRoute, async c => {
+    const campaign = await directoryCampaign(c.env, origin(c), c.req.valid('param').slug)
+    if (!campaign) return refuse(c, 'not_found', 'Kith shows no campaign here to the public.')
+    return c.json({ asOf: unixNow(), campaign }, 200, DIRECTORY_HEADERS)
+  })
+}
+
+/** One campaign of the public directory by its slug, or none. */
+export async function directoryCampaign(
+  env: V1Env['Bindings'],
+  here: string,
+  slug: string
+): Promise<z.infer<typeof PublicCampaign> | null> {
+  const found = (await publicCampaigns(env, here)).find(p => p.slug === slug)
+  return found ? PublicCampaign.parse(found) : null
 }
 
 /** The public campaigns list and its headers, shared with the one address left of `/api/hub` (src/http/app.ts). */

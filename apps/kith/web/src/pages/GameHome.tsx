@@ -34,8 +34,8 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 const STATE_EYEBROW: Record<string, string> = {
   FORMING: 'New campaign',
   RUNNING: 'Campaign',
-  HIATUS: 'Campaign on hiatus',
-  CONCLUDED: 'Concluded campaign'
+  HIATUS: 'On a break',
+  CONCLUDED: 'Played to the end'
 }
 
 /** A game's home base: `/games/<slug>`, a campaign. */
@@ -256,7 +256,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 <p className="panel-body muted">
                   {listing.state === 'FORMING'
                     ? 'Sessions go on the calendar once the table is set.'
-                    : 'Nothing on the calendar yet.'}
+                    : 'Nothing on the calendar. Yet.'}
                 </p>
               ) : (
                 [...days.entries()].map(([day, list]) => (
@@ -298,7 +298,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 <p className="panel-body muted">
                   {member || canEdit
                     ? 'No pages yet.'
-                    : 'Nothing public yet. The table sees more once they are on it.'}
+                    : "Nothing public yet. Pull up a chair and you'll see more."}
                 </p>
               ) : (
                 pages.map(page => (
@@ -318,7 +318,11 @@ function CampaignBase({ home }: { home: CampaignHome }) {
               slug={home.slug}
               seats={roster}
               title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
-              empty={listing.state === 'FORMING' ? 'Nobody has signed up yet.' : 'No roster yet.'}
+              empty={
+                listing.state === 'FORMING'
+                  ? "Nobody's signed up yet. Be the first."
+                  : 'No roster yet.'
+              }
             />
             <section className="panel">
               <h2 className="panel-head label">Links</h2>

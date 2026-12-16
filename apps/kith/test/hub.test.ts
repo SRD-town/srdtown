@@ -1028,6 +1028,43 @@ describe('the public campaigns feed', () => {
     expect((await feed(await as('1003'))).campaigns).toEqual((await feed()).campaigns)
     expect((await feed()).campaigns.map(c => c.slug)).toEqual(['hollowmere'])
   })
+
+  it('gives one campaign of the list for its card, and nothing the list leaves out', async () => {
+    const one = await call('GET', '/api/v1/directory/campaigns/hollowmere', await as('1003'))
+    expect(one.status).toBe(200)
+    expect(one.headers.get('access-control-allow-origin')).toBe('*')
+    const { campaign } = (await one.json()) as { campaign: Record<string, unknown> }
+    expect(campaign).toEqual((await feed()).campaigns.find(c => c.slug === 'hollowmere'))
+    // Members-only and unknown campaigns have no card, whoever asks.
+    expect((await call('GET', '/api/v1/directory/campaigns/secret', await as('1003'))).status).toBe(
+      404
+    )
+    const nope = await call('GET', '/api/v1/directory/campaigns/nope')
+    expect(nope.status).toBe(404)
+    expect(nope.headers.get('access-control-allow-origin')).toBe('*')
+  })
+
+  it('serves the embeddable card page with the campaign written in, for any site to frame', async () => {
+    const page =
+      '<!doctype html><title>x</title><script type="application/json" id="campaign">null</script>'
+    const assets = {
+      fetch: async (request: Request) =>
+        new URL(request.url).pathname === '/embed'
+          ? new Response(page, { headers: { 'content-type': 'text/html' } })
+          : new Response('no', { status: 404 })
+    }
+    const get = (path: string) =>
+      app.fetch(new Request(`https://kith.test${path}`), { ...hubEnv(), ASSETS: assets })
+    const res = await get('/embed/hollowmere')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-security-policy')).toBe('frame-ancestors *')
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300')
+    const html = await res.text()
+    expect(html).toContain('<title>Hollowmere on Kith.town</title>')
+    const json = /id="campaign">([^<]*)</.exec(html)?.[1] ?? 'null'
+    expect(JSON.parse(json)).toMatchObject({ slug: 'hollowmere', open: true })
+    expect((await get('/embed/secret')).status).toBe(404)
+  })
 })
 
 describe('a pitch made plain for other sites', () => {
