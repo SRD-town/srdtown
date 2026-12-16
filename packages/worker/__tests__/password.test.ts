@@ -55,8 +55,11 @@ const call = (
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   })
 
+/** The answer, once whatever it left running (the forgot email) has finished. */
 async function answer(request: Request, c: AuthConfig): Promise<Response> {
-  const res = await createAuth(c).handle(request)
+  const waiting: Promise<unknown>[] = []
+  const res = await createAuth(c).handle(request, { waitUntil: p => void waiting.push(p) })
+  await Promise.all(waiting)
   if (res === null) throw new Error(`no answer for ${request.url}`)
   return res
 }
@@ -267,6 +270,27 @@ describe('forgetting a password', () => {
     expect(waiting).toHaveLength(1)
     await Promise.all(waiting)
     expect(sent.at(-1)?.subject).toBe('Reset your Test Town password')
+  })
+
+  test('refuses to mail before answering: without the Worker context it is a 500', async () => {
+    const res = await createAuth(config()).handle(
+      call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' } })
+    )
+    expect(res?.status).toBe(500)
+    expect(sent).toHaveLength(0)
+  })
+
+  test('past an address’s limit it stops mailing, but answers the owner as ever', async () => {
+    const c = config()
+    await signUp(c)
+    sent = []
+    const ask = (ip: string) =>
+      answer(call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' }, ip }), c)
+    for (let i = 0; i < LIMITS.forgotAddress.max; i++) await ask(`198.51.100.${i}`)
+    expect(sent).toHaveLength(LIMITS.forgotAddress.max)
+    const owner = await ask('192.0.2.1')
+    expect(owner.status).toBe(204)
+    expect(sent).toHaveLength(LIMITS.forgotAddress.max)
   })
 
   test('answers 503 where no mail is set up', async () => {

@@ -259,8 +259,9 @@ export interface WaitUntil {
 export interface Auth {
   /** The answer for a sign-in request, or `null` for a path that is not one. */
   /**
-   * `ctx`, where given, lets forgot-password send its email after answering, so
-   * the answer takes as long whether an account uses the address or not.
+   * `ctx`: the Worker's. Forgot-password needs it, to send its email after
+   * answering, so the answer takes as long whether an account uses the address
+   * or not; without it that route answers 500.
    */
   handle(request: Request, ctx?: WaitUntil): Promise<Response | null>
   /** Who the request's session cookie signs in, or `null`. Mints nothing. */
@@ -885,19 +886,28 @@ export function createAuth(config: AuthConfig): Auth {
   async function forgotPassword(request: Request, url: URL, ctx?: WaitUntil): Promise<Response> {
     if (!config.password?.mail)
       return json({ errorMessage: 'Password reset isn’t set up on this site yet' }, 503)
+    if (!ctx) {
+      // Mailing before answering would time out which addresses have accounts.
+      reportError(new Error('Forgot-password needs handle(request, ctx)'), {
+        step: 'password-forgot'
+      })
+      return json({ errorMessage: 'Password reset isn’t working right now' }, 500)
+    }
     const email = normalEmail((await bodyOf(request)).email)
     if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
     const over =
       (await limited('forgot-caller', LIMITS.forgotCaller, [callerOf(request)])) ??
-      (await limited('forgot', LIMITS.forgot, [`${callerOf(request)} ${email}`])) ??
-      (await limited('forgot-address', LIMITS.forgotAddress, [email]))
+      (await limited('forgot', LIMITS.forgot, [`${callerOf(request)} ${email}`]))
     if (over !== null) return over
-    const send = async (): Promise<void> => {
-      const found = await passwordAccount(config.sql, tables.accounts, email)
-      if (found !== null) await sendLink(url, 'reset', found.accountId, email)
-    }
-    if (ctx) ctx.waitUntil(send().catch(err => reportError(err, { step: 'password-forgot' })))
-    else await send()
+    const at = now()
+    ctx.waitUntil(
+      (async () => {
+        // Past the address's own limit the mail stops, but the answer is the same.
+        if (await overLimit(config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
+        const found = await passwordAccount(config.sql, tables.accounts, email)
+        if (found !== null) await sendLink(url, 'reset', found.accountId, email)
+      })().catch(err => reportError(err, { step: 'password-forgot' }))
+    )
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 

@@ -95,13 +95,10 @@ export const LINK_MS: Record<LinkKind, number> = {
 }
 
 /**
- * How many links of one kind an account keeps live: as many as forgot lets
- * anyone ask for one address in a reset link's hour (`LIMITS.forgotAddress`),
- * so a stranger asking again never spends the one in its owner's inbox.
+ * A new link of this kind for the account: the token the email carries. Only
+ * expired links go: one still live stays, so a stranger asking again never
+ * spends the one in its owner's inbox (forgot's limits bound how many there are).
  */
-const LIVE_LINKS = 10
-
-/** A new link of this kind for the account: the token the email carries. Expired links go, and the oldest past {@link LIVE_LINKS}. */
 export async function openLink(
   sql: Sql,
   accountId: string,
@@ -113,15 +110,6 @@ export async function openLink(
     'delete from sign_in_tokens where account_id = ? and expires_at <= ?',
     accountId,
     now
-  )
-  // Every link of a kind lasts as long, so the soonest to expire is the oldest.
-  await sql.run(
-    `delete from sign_in_tokens where id in (
-       select id from sign_in_tokens where account_id = ? and kind = ?
-       order by expires_at desc limit -1 offset ?)`,
-    accountId,
-    kind,
-    LIVE_LINKS - 1
   )
   await sql.run(
     'insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, ?, ?)',
@@ -204,7 +192,8 @@ export async function overLimit(
  * The limits each route counts against. Sign-in counts per caller, and per
  * caller and address together; never per address alone, so no one can lock an
  * address's owner out by guessing at it. Forgot also counts per address, as it
- * sends mail there.
+ * sends mail there, but past that limit it only stops mailing, still answering
+ * as ever, so the owner is never told to wait because of someone else.
  */
 export const LIMITS: Record<
   'signInCaller' | 'signIn' | 'signUp' | 'forgotCaller' | 'forgot' | 'forgotAddress' | 'link',

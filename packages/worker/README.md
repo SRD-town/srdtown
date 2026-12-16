@@ -17,7 +17,7 @@ The server half of an SRD site on Cloudflare Workers, one package with an entry 
 | `@kithtown/worker/rooms` | Live tables on Durable Objects with WebSocket hibernation: `RoomHub` (each member's own view, removed members closed), `acceptSocket`, `toRoom` (the Worker names the member, never the browser), `readMessage`, presence, `migrateRoom` for room storage, `dumpRoom`/`loadRoom` for backups that outlast the 30-day recovery, and `archiveRooms`, the nightly run that writes every room's dump to R2 with a manifest |
 
 ```ts
-import { createAuth } from '@kithtown/worker/auth'
+import { cloudflareMailer, createAuth } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 
@@ -33,11 +33,16 @@ const auth = createAuth({
     return null
   },
   // GET /auth/export-account/: the sign-in plus these sections, as one JSON download
-  exportAccount: async who => ({ characters: await listCharacters(who.accountId) })
+  exportAccount: async who => ({ characters: await listCharacters(who.accountId) }),
+  // Email and password (migration: PASSWORD_SIGN_IN_SQL); EMAIL is a `send_email` binding
+  password: {
+    site: 'Duality Town',
+    mail: env.EMAIL ? cloudflareMailer(env.EMAIL, 'sign-in@duality.town', 'Duality Town') : undefined
+  }
 })
 if (url.pathname === ERROR_REPORT_PATH)
   return handleErrorReport(request, { app: 'web', limiter: env.ERROR_REPORT_LIMIT })
-const answer = await auth.handle(request)
+const answer = await auth.handle(request, ctx) // ctx: forgot-password mails after answering
 const who = await auth.identityOf(request)
 ```
 
