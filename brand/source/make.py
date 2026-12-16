@@ -72,9 +72,18 @@ lit_patch('kith-lit-table-paper','<style>.g{fill:#e3d1bc}.i{fill:#22160f}.e{fill
 import shutil
 PUB=os.path.join(HERE,'..','..','apps','kith','public','brand'); os.makedirs(PUB,exist_ok=True)
 for f in os.listdir(OUT): shutil.copy(os.path.join(OUT,f),PUB)
-# app icon tiles: the line icon on a full-bleed ground (the OS rounds the corners)
+# app icons. kith-icon-<t>: no ground at all. kith-icon-plate-<t> (the default, Jrvs 12:35Z Dec 16): the
+# ground fills the frame only, outside it is transparent. kith-icon-tile-<t>: full-bleed ground, for
+# apple-touch-icon (iOS paints transparent corners black).
+def scoop(W,r,d):
+    R=r+d; k=math.sqrt(R*R-d*d); g=lambda v:f'{v:.3f}'.rstrip('0').rstrip('.')
+    return (f'M{g(k)},{g(d)}H{g(W-k)}A{g(R)},{g(R)} 0 0 0 {g(W-d)},{g(k)}V{g(W-k)}A{g(R)},{g(R)} 0 0 0 {g(W-k)},{g(W-d)}'
+            f'H{g(k)}A{g(R)},{g(R)} 0 0 0 {g(d)},{g(W-k)}V{g(k)}A{g(R)},{g(R)} 0 0 0 {g(k)},{g(d)}Z')
+v=files['icon']
 for n,(bg,ink,emb,_) in TR.items():
     if n not in ('coal','paper','ember'): continue
-    v=files['icon']; w(f'kith-icon-tile-{n}',svg(v['viewBox'],f'<rect width="64" height="64" fill="{bg}"/><path fill="{ink}" fill-rule="evenodd" d="{v["ink"]}"/><path fill="{emb}" fill-rule="evenodd" d="{v["ember"]}"/>','Kith.town'))
+    art=f'<path fill="{ink}" fill-rule="evenodd" d="{v["ink"]}"/><path fill="{emb}" fill-rule="evenodd" d="{v["ember"]}"/>'
+    w(f'kith-icon-tile-{n}',svg(v['viewBox'],f'<rect width="64" height="64" fill="{bg}"/>'+art,'Kith.town'))
+    w(f'kith-icon-plate-{n}',svg(v['viewBox'],f'<path fill="{bg}" d="{scoop(64,9,2.8)}"/>'+art,'Kith.town'))
 for f in os.listdir(OUT): shutil.copy(os.path.join(OUT,f),PUB)
 print('auto + lit + public copy done')
