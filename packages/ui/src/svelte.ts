@@ -46,6 +46,7 @@ declare module 'svelte/elements' {
       readonly tone?: BoxTone
       readonly pad?: Space
       readonly flush?: boolean
+      readonly native?: boolean
     }
     'st-stack': Base & { readonly gap?: Space; readonly align?: 'start' | 'center' | 'end' }
     'st-cluster': Base & {

@@ -57,6 +57,11 @@ its classes. `st-kithtown-stamp` and `st-jrvs-works-stamp` take `target` (and
 the Kith.town stamp is always framed, takes `mark-only` for a narrow row, and is
 the footer's `kithtown-stamp` part.
 
+`st-box native` is a site's own panel: the site's element goes in the slot,
+or the host wears the site's classes, and the element draws nothing (no
+border, ground, ink, label tab or padding), so a site whose panels look like
+its own still says they are the kit's box, with no script.
+
 `st-field`, `st-checkbox` and `st-radio` take `native` the same way: the
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
 stay in the page, the host draws nothing and joins no form, and the browser

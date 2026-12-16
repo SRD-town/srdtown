@@ -1,6 +1,13 @@
 // <st-box>: the kit's one surface. A bordered panel on the raised colour, with
 // an optional label tab on top (the "box label" both SRD sites draw). Use it
 // for everything that is not an SRD entity; entities use <st-entity-card>.
+//
+// With `native`, the site's own panel goes in the slot (or the host wears the
+// site's own classes) and the element draws nothing: no border, ground, ink,
+// label tab or padding. The host stays a block (a site's class may set its
+// display), so it keeps a box: an `id` on it is still a link target. A site
+// whose panels have a look of their own says they are the kit's box without
+// the kit's look, and needs no script for it.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, spaceRules } from './internal/element'
@@ -37,6 +44,12 @@ export class StBox extends StElement {
         border: 0;
         border-radius: 0;
       }
+      :host([native]) {
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+      }
       .label {
         display: block;
         padding: var(--_space-2) var(--_space-4);
@@ -60,7 +73,8 @@ export class StBox extends StElement {
     label: { type: String },
     tone: { type: String, reflect: true },
     pad: { type: Number, reflect: true },
-    flush: { type: Boolean, reflect: true }
+    flush: { type: Boolean, reflect: true },
+    native: { type: Boolean, reflect: true }
   }
 
   /** A short heading drawn as a tab across the top. */
@@ -70,14 +84,18 @@ export class StBox extends StElement {
   declare pad: Space | undefined
   /** No border or rounding: for a box that fills its parent. */
   declare flush: boolean
+  /** The site's own panel in the slot; the element draws nothing (no label tab either). */
+  declare native: boolean
 
   constructor() {
     super()
     this.tone = 'raised'
     this.flush = false
+    this.native = false
   }
 
   protected override render(): TemplateResult {
+    if (this.native) return html`<slot></slot>`
     return html`${this.label ? html`<span class="label" part="label">${this.label}</span>` : nothing}<div
         class="body"
         part="body"

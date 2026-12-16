@@ -83,6 +83,16 @@ describe('layout', () => {
     expect(shadow(box).querySelector('slot')).not.toBeNull()
     expect(box.getAttribute('tone')).toBe('sunken')
   })
+
+  test('st-box native draws nothing but its slot, label tab included', async () => {
+    const box = await mount(
+      '<st-box native label="Gear"><div class="site-panel">Body</div></st-box>'
+    )
+    expect(shadow(box).querySelector('[part="label"]')).toBeNull()
+    expect(shadow(box).querySelector('[part="body"]')).toBeNull()
+    expect(shadow(box).querySelector('slot')).not.toBeNull()
+    expect(box.hasAttribute('native')).toBe(true)
+  })
 })
 
 describe('controls', () => {
