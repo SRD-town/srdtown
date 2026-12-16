@@ -137,23 +137,11 @@ async function kithAccount(env: Env, userId: string, now: Date): Promise<string>
  * The session the cookie names is ended: signing out, and signing in again
  * over it (as the kit's own sign-in does).
  */
-export async function endSession(
-  env: Env,
-  cookieHeader: string | undefined,
-  now: Date = new Date()
-): Promise<void> {
+export async function endSession(env: Env, cookieHeader: string | undefined): Promise<void> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw || !KIT_TOKEN.test(raw)) return
   const id = await sha256Hex(raw)
-  // Until `retired_session_cookies` is dropped, an old cookie swapped for this
-  // session is marked signed out too: should the release before this one be
-  // rolled back to, it would otherwise swap that cookie for the session again.
-  await env.DB.batch([
-    env.DB.prepare(
-      'update retired_session_cookies set retired_at = min(retired_at, ?), signed_out = 1 where session_id = ?'
-    ).bind(Math.floor(now.getTime() / 1000), id),
-    env.DB.prepare(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`).bind(id)
-  ])
+  await env.DB.prepare(`delete from ${SIGN_IN_TABLES.sessions} where id = ?`).bind(id).run()
 }
 
 /**
