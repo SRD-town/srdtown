@@ -214,7 +214,7 @@ async function mySurvey(env: V1Env['Bindings'], surveyId: string, userId: string
 export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(listRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await tableSurveys(c.env, campaign.id), 200)
@@ -249,7 +249,7 @@ export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(mineRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const mine = await mySurvey(c.env, c.req.valid('param').id, userId)
     return mine ? c.json(mine, 200) : refuse(c, 'not_found', NOT_ASKED)
   })

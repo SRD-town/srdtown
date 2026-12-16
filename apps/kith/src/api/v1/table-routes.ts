@@ -187,13 +187,13 @@ const NOT_YOURS = 'Kith.town has no table here that you run.'
 export function tableRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(tablesRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json({ tables: await tablesOf(c.env, userId) }, 200)
   })
 
   v1.openapi(wordsRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await gameWordsOf(c.env, campaign), 200)

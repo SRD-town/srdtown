@@ -35,13 +35,13 @@ const putRoute = createRoute({
 export function dmRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(getRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const user = await db(c.env)
       .select({ botDms: schema.users.botDms })
       .from(schema.users)
       .where(eq(schema.users.discordId, userId))
       .get()
-    if (!user) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!user) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json({ botDms: user.botDms === 1 }, 200)
   })
 
@@ -53,7 +53,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       .set({ botDms: botDms ? 1 : 0, updatedAt: sql`(unixepoch())` })
       .where(eq(schema.users.discordId, userId))
       .returning({ botDms: schema.users.botDms })
-    if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json({ botDms: updated[0]!.botDms === 1 }, 200)
   })
 }

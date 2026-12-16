@@ -153,7 +153,7 @@ async function planOf(env: Env, sessionId: string) {
 export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(sessionPlanRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     const plan = await planOf(c.env, id)

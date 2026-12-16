@@ -229,7 +229,7 @@ function plan(c: Context<V1Env>, found: CampaignPlan | undefined) {
 export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(planRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     return plan(c, await planOf(c.env, campaign.id, userId))

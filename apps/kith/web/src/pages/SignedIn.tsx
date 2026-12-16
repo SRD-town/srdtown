@@ -5,6 +5,8 @@ import { useState } from 'react'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
+  /** Their Discord id, or `account:<id>` for an account with none (the stand-in). */
+  person: string
   name: string | null
   email?: string
   emailVerified?: boolean
@@ -21,7 +23,7 @@ async function post(path: string, body: unknown = {}): Promise<Response> {
 /**
  * An account made with an email address or Google: who it is, confirming the
  * address, signing out and deleting it. It signs its holder in to the game
- * sites (Sign in with Kith); Kith's own pages come to it later.
+ * sites (Sign in with Kith) and is a person on Kith.town once confirmed.
  */
 export function SignedIn() {
   const client = useQueryClient()
@@ -62,7 +64,13 @@ export function SignedIn() {
   const who = session.data
   // Where a game site's sign-in resumes once the address is confirmed.
   const to = sitePathOf(new URLSearchParams(window.location.search).get('to'))
-  const waiting = to !== null && who.email !== undefined && who.emailVerified !== true
+  // As the server's rule (`unconfirmedSession`): only an account without a
+  // Discord of its own waits on its address.
+  const waiting =
+    to !== null &&
+    who.person.startsWith('account:') &&
+    who.email !== undefined &&
+    who.emailVerified !== true
   if (to !== null && !waiting) {
     window.location.replace(to)
     return <main className="page" aria-busy="true" />

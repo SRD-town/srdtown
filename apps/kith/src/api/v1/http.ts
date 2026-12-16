@@ -77,7 +77,7 @@ export const originGuard: MiddlewareHandler<V1Env> = async (c, next) => {
 export const writeGuard: MiddlewareHandler<V1Env> = async (c, next) => {
   const refusedWrite = foreignWrite(c)
   if (refusedWrite) return refusedWrite
-  if (!c.get('userId')) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+  if (!c.get('userId')) return refuse(c, 'unauthenticated', 'Sign in first.')
   await next()
   return undefined
 }
@@ -106,7 +106,7 @@ export function refused(c: Context<V1Env>, outcome: Refused) {
 export const uploadGuard: MiddlewareHandler<V1Env> = async (c, next) => {
   const refusedOrigin = foreignOrigin(c)
   if (refusedOrigin) return refusedOrigin
-  if (!c.get('userId')) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+  if (!c.get('userId')) return refuse(c, 'unauthenticated', 'Sign in first.')
   await next()
   return undefined
 }

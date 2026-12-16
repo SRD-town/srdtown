@@ -114,7 +114,7 @@ async function settingsOf(env: Env, circleId: string) {
 export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(settingsRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await settingsOf(c.env, circleId), 200)
@@ -136,7 +136,7 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(changesRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const { cursor, limit } = c.req.valid('query')
@@ -150,7 +150,7 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(signupsRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     if (circleId !== HOME_CIRCLE) return refuse(c, 'not_found', NO_FUNNEL)
@@ -162,7 +162,7 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(doorRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     return c.json({ asOf: now(), rows: await doorRows(c.env, circleId) }, 200)

@@ -92,7 +92,7 @@ const avatarUrl = (id: string, avatar: string | null | undefined) =>
 export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(partsRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     if (c.get('via') !== 'site')
       return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
@@ -131,7 +131,7 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(peopleRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     if (c.get('via') !== 'site')
       return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)

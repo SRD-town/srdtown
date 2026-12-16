@@ -62,7 +62,7 @@ export function Invite() {
             </Button>
           ) : (
             <Button variant="primary" href={signInHref()}>
-              Sign in with Discord to join
+              Sign in to join
             </Button>
           )}
         </>

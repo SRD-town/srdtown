@@ -60,7 +60,7 @@ export function tokenRoutes(v1: OpenAPIHono<V1Env>) {
     const refused = notHere(c)
     if (refused) return refused
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json({ tokens: await tokensOf(c.env, userId) }, 200)
   })
 
@@ -72,7 +72,7 @@ export function tokenRoutes(v1: OpenAPIHono<V1Env>) {
     if (made.ok) return c.json({ ...made.view, token: made.token }, 201)
     if (made.reason === 'too-many')
       return refuse(c, 'conflict', `You have ${MAX_TOKENS} tokens already. Revoke one first.`)
-    return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    return refuse(c, 'unauthenticated', 'Sign in first.')
   })
 
   v1.openapi(revokeRoute, async c => {

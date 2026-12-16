@@ -36,7 +36,7 @@ export function Account() {
         <p className="muted">Sign in to see your games and what Kith.town keeps about you.</p>
         <div className="row">
           <Button variant="primary" href={signInHref()}>
-            Sign in with Discord
+            Sign in
           </Button>
         </div>
       </main>
