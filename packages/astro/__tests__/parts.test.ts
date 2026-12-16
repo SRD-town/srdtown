@@ -990,6 +990,21 @@ describe('llmsFile', () => {
     expect(llmsFile(llms)).toBe(`# Tool\n\n${RULE}`)
   })
 
+  test('leaves the agent rule out, and keeps the text as it is, only when asked', () => {
+    const text = '# Tool\n\n## Agent use\n\nAgents are welcome: roll through the API.\n'
+    expect(llmsFile({ text, pages: 'Pages', agentUse: false }, ['https://tool.example/'])).toBe(
+      `${text}\n## Pages\n\n- https://tool.example/\n`
+    )
+    expect(llmsFile({ text, pages: 'Pages', agentUse: false })).toBe(text)
+    const doc = { title: 'Tool', summary: 'A tool.', sections: [] }
+    expect(llmsFile({ text: doc, pages: 'Pages', agentUse: false })).toBe('# Tool\n\n> A tool.\n')
+    const own = { ...doc, sections: [{ heading: 'Agent use', text: 'Agents welcome.' }] }
+    expect(llmsFile({ text: own, pages: 'Pages', agentUse: false })).toBe(
+      '# Tool\n\n> A tool.\n\n## Agent use\n\nAgents welcome.\n'
+    )
+    expect(llmsFile({ text, pages: 'Pages', agentUse: true })).toBe(`# Tool\n\n${RULE}`)
+  })
+
   test('takes llmstxt.org parts, with or without pages', () => {
     const doc = { title: 'Tool', summary: 'A tool.', sections: [] }
     expect(llmsFile(doc, ['https://tool.example/'])).toBe(`# Tool\n\n> A tool.\n\n${RULE}`)
