@@ -71,6 +71,12 @@ export interface WorkerConfig {
   /** How long (ms) one request may take while the worker installs. */
   installTimeout: number
   /**
+   * Where the build puts its hashed files, as a path (`/_astro/`, Astro's default; `/assets/` for
+   * `build.assets: 'assets'`). Install follows the references a page, script or stylesheet makes
+   * to files there. Default `/_astro/`.
+   */
+  assets?: string | undefined
+  /**
    * Files fetched on install into the hashed-file cache, every one of them, or the install fails
    * and is retried: a build's whole list of chunks, so an app opens offline in any part of it,
    * not only the parts its pages name. {@link precacheFiles} reads the list from the built site.
@@ -254,14 +260,20 @@ export function serviceWorker(
    * The hashed files a page, script or stylesheet names. Fonts are in every stylesheet for every
    * script; only the Latin WOFF2 files are taken, the ones an English page loads.
    */
+  const ASSET_DIR = config.assets ?? '/_astro/'
+  const assetRef = new RegExp(
+    `["'(=](${ASSET_DIR.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}[\\w.@~/-]+\\.[a-z0-9]+|\\.\\.?/[\\w.@~/-]+\\.[a-z0-9]+)`,
+    'g'
+  )
   const referenced = (text: string, base: URL) => {
     const found: URL[] = []
-    const relative = base.pathname.startsWith('/_astro/')
-    for (const match of text.matchAll(/["'(=]((?:\/_astro\/|\.\/)[\w.@~-]+\.[a-z0-9]+)/g)) {
+    const relative = base.pathname.startsWith(ASSET_DIR)
+    for (const match of text.matchAll(assetRef)) {
       const ref = match[1] ?? ''
-      if (ref.startsWith('./') && !relative) continue
+      // A relative reference is read only from a hashed file, and must land back in the folder.
+      if (ref.startsWith('.') && !relative) continue
       const url = new URL(ref, base)
-      if (!url.pathname.startsWith('/_astro/')) continue
+      if (!url.pathname.startsWith(ASSET_DIR)) continue
       if (
         /\.(woff2?|ttf|otf|eot)$/.test(url.pathname) &&
         !/-latin-\d[^/]*\.woff2$/.test(url.pathname)
@@ -595,6 +607,8 @@ export function serviceWorkerSource(options: ServiceWorkerSourceOptions): string
   }
   if (!/^[a-z0-9]+$/i.test(options.config.prefix))
     throw new Error('serviceWorkerSource: config.prefix must be letters and digits')
+  if (options.config.assets !== undefined && !ASSETS_PATH.test(options.config.assets))
+    throw new Error("serviceWorkerSource: config.assets must be a folder path, like '/assets/'")
   return [
     `// ${oneLine(options.site)} service worker, build ${oneLine(options.config.version)}. Source: @kithtown/astro/sw.`,
     `(${serviceWorker.toString()})(`,
@@ -606,6 +620,9 @@ export function serviceWorkerSource(options: ServiceWorkerSourceOptions): string
   ].join('\n')
 }
 
+/** A hashed-files folder as a site path: `/assets/`, `/app/_astro/`; never `/` alone. */
+const ASSETS_PATH = /^(\/[\w.@~-]+)+\/$/
+
 /** What {@link precacheFiles} takes. */
 export interface PrecacheFilesOptions {
   /**
@@ -616,6 +633,12 @@ export interface PrecacheFilesOptions {
   include?: RegExp | undefined
   /** Files to leave out, by the same path. */
   exclude?: RegExp | undefined
+  /**
+   * The hashed-file folder the default `include` reads, as `config.assets` names it. Default
+   * `/_astro/`. The paths listed are `dir`'s own, so a site with an Astro `base` lists with
+   * `include` and adds its base.
+   */
+  assets?: string | undefined
 }
 
 /**
@@ -630,14 +653,35 @@ export async function precacheFiles(
 ): Promise<string[]> {
   const { readdir } = await import('node:fs/promises')
   const { join, relative, sep } = await import('node:path')
-  const include = options.include ?? /^_astro\/(.+\.(js|css)|[^/]*-latin-\d[^/]*\.woff2)$/
+  const assets = options.assets ?? '/_astro/'
+  if (!ASSETS_PATH.test(assets))
+    throw new Error("precacheFiles: assets must be a folder path, like '/assets/'")
+  const folder = assets.slice(1, -1)
+  const include =
+    options.include ??
+    new RegExp(
+      `^${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\/(.+\\.(js|css)|[^/]*-latin-\\d[^/]*\\.woff2)$`
+    )
   const found: string[] = []
+  let matched = 0
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue
     // `parentPath` from Node 20.12; `path` before it.
     const parent = entry.parentPath ?? (entry as { path?: string }).path ?? dir
     const path = relative(dir, join(parent, entry.name)).split(sep).join('/')
-    if (include.test(path) && !options.exclude?.test(path)) found.push(`/${path}`)
+    if (!include.test(path)) continue
+    matched += 1
+    if (!options.exclude?.test(path)) found.push(`/${path}`)
+  }
+  // A named folder that isn't there is a wrong `assets`, not an empty build: say so. The
+  // default may be absent (a build with no scripts and inlined CSS writes no `_astro/`).
+  if (options.assets !== undefined && !options.include && !matched) {
+    const { stat } = await import('node:fs/promises')
+    const there = await stat(join(dir, folder)).then(
+      info => info.isDirectory(),
+      () => false
+    )
+    if (!there) throw new Error(`precacheFiles: no ${assets} folder under ${dir}`)
   }
   return found.sort()
 }
