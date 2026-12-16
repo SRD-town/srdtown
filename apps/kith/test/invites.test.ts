@@ -281,7 +281,8 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('seats nobody the circle’s server turned away', async () => {
+  it('signs up nobody the circle’s server turned away for a forming table', async () => {
+    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING' WHERE id = 'hollowmere'").run()
     // Not in the server: Discord knows no such member.
     globalThis.fetch = (async () =>
       Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
@@ -291,7 +292,7 @@ describe("a table's invite link", () => {
       .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
     const { code } = await linkFor('gm-1')
     expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
-    expect(await seat('new-1')).toBeUndefined()
+    expect(await db(env).select().from(schema.signups).all()).toEqual([])
   })
 
   it('is only on kith.town’s own door', () => {

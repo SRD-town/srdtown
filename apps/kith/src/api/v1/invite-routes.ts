@@ -39,9 +39,9 @@ const InvitePreview = z
 const InviteJoined = z
   .object({
     campaignId: z.string(),
-    outcome: z.enum(['seated', 'waitlisted', 'already']).openapi({
+    outcome: z.enum(['seated', 'waitlisted', 'held', 'already']).openapi({
       description:
-        "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; already: on it before, left as it was."
+        "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was."
     })
   })
   .openapi('InviteJoined')

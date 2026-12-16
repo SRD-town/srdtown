@@ -1606,7 +1606,7 @@ export function useJoinInvite(code: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }>(
+      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }>(
         `/api/v1/invites/${encodeURIComponent(code)}`,
         {
           method: 'POST',

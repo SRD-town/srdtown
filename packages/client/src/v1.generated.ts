@@ -7234,10 +7234,10 @@ export type components = {
         InviteJoined: {
             campaignId: string;
             /**
-             * @description seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; already: on it before, left as it was.
+             * @description seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was.
              * @enum {string}
              */
-            outcome: "seated" | "waitlisted" | "already";
+            outcome: "seated" | "waitlisted" | "held" | "already";
         };
         CampaignRecord: {
             sessions: {

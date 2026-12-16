@@ -164,11 +164,12 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
 /**
  * What following an invite did: `seated` now (on a forming table, a seat
  * among its signups, taken onto the roster when it starts), `waitlisted`
- * behind a forming table's full seats, or `already` on it (as GM, player or
+ * behind a forming table's full seats, `held` while Kith waits for them to
+ * be let into the circle's Discord server, or `already` on it (as GM, player or
  * ghost; a forming table's signup), left as it was.
  */
 export type Redeemed =
-  | { ok: true; campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }
+  | { ok: true; campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }
   | { ok: false; why: Refusal }
 
 /**
@@ -184,8 +185,7 @@ export type Redeemed =
  * A forming table asks the circle's server door as a signup does
  * (`atTheDoor`; `accepted()` seats only those let in). A running table is
  * its GM putting them on the roster, as the Roster tab does, with no door
- * and no role job (the Roster tab arms none). Turned away by the server
- * ("Not this time"), nobody is seated.
+ * and no role job (the Roster tab arms none).
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -258,25 +258,15 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       target: campaignTarget(campaignId),
       detail: outcome
     })
-    if (!(await isProvisional(env, userId, target.circleId)))
-      await rearm(d, [roleJob(userId, campaignId)])
+    // Still waiting at the server's door: the place is held, and seated once let in.
+    if (await isProvisional(env, userId, target.circleId))
+      return { ok: true, campaignId, outcome: 'held' }
+    await rearm(d, [roleJob(userId, campaignId)])
     return { ok: true, campaignId, outcome }
   }
 
   // A running table: the link is its GM putting them on the roster, as the
-  // Roster tab does, which asks no door. Only a "Not this time" stands.
-  const turnedAway = await d
-    .select({ state: schema.serverRequests.state })
-    .from(schema.serverRequests)
-    .where(
-      and(
-        eq(schema.serverRequests.userId, userId),
-        eq(schema.serverRequests.circleId, target.circleId),
-        eq(schema.serverRequests.state, 'declined')
-      )
-    )
-    .get()
-  if (turnedAway) return { ok: false, why: 'door' }
+  // Roster tab does, which asks no door.
   // The seat, decided by SQLite: none past capacity, however many press at once.
   const players = playersOf(campaignId)
   const capacity = capacityOf(campaignId)
@@ -334,5 +324,5 @@ export const INVITE_REFUSALS = {
   ended: 'That table has ended, so it isn’t taking players.',
   full: 'That table is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
-  door: 'Kith can’t seat you there, because you haven’t been let into its Discord server.'
+  door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.'
 } as const
