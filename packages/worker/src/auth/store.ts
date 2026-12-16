@@ -20,6 +20,10 @@ export interface Account extends SignIn {
   passwordEmail?: string | null | undefined
   /** When a link sent to that address was opened, or `null`. */
   emailVerifiedAt?: number | null | undefined
+  /** The Google account it signs in with, where the site has `GOOGLE_SIGN_IN_SQL`'s column and one is attached. */
+  googleId?: string | null | undefined
+  /** Whether it has a password, where the site has `PASSWORD_SIGN_IN_SQL`'s columns. */
+  hasPassword?: boolean | undefined
 }
 
 interface AccountRow {
@@ -30,6 +34,9 @@ interface AccountRow {
   /** Only where the site added `PASSWORD_SIGN_IN_SQL`'s columns. */
   password_email?: string | null
   email_verified_at?: number | null
+  password_hash?: string | null
+  /** Only where the site added `GOOGLE_SIGN_IN_SQL`'s column. */
+  google_id?: string | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -42,6 +49,8 @@ function accountOf(row: AccountRow): Account {
     ...(row.test_email ? { testEmail: row.test_email } : {}),
     ...(row.password_email ? { passwordEmail: row.password_email } : {}),
     ...(row.password_email ? { emailVerifiedAt: row.email_verified_at ?? null } : {}),
+    ...(row.google_id ? { googleId: row.google_id } : {}),
+    ...(row.password_hash !== undefined ? { hasPassword: row.password_hash !== null } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
     email: row.email
@@ -259,4 +268,96 @@ export async function forgetAccount(
   // Sessions first, so a `sessions` table declared without `on delete cascade` never blocks it.
   await sql.run(`delete from ${sessions} where account_id = ?`, accountId)
   await sql.run(`delete from ${accounts} where account_id = ?`, accountId)
+}
+
+/** The sign-in a provider brings, attached to an account: a column of `accounts`. */
+export type LinkColumn = 'discord_id' | 'google_id'
+
+/** What attaching a sign-in to an account came to. */
+export type Attached = 'attached' | 'already' | 'taken' | 'has-other'
+
+/**
+ * Attaches a provider's id to the account, which must hold none of that kind:
+ * `taken` when another account signs in with it, `has-other` when this one
+ * already signs in with a different one. Never merges two accounts.
+ */
+export async function attachSignIn(
+  sql: Sql,
+  column: LinkColumn,
+  accountId: string,
+  id: string,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<Attached> {
+  const { accounts } = signInTables(tables)
+  const owner = await sql.first<{ account_id: string }>(
+    `select account_id from ${accounts} where ${column} = ?`,
+    id
+  )
+  if (owner !== null) return owner.account_id === accountId ? 'already' : 'taken'
+  const mine = await sql.first<Record<LinkColumn, string | null>>(
+    `select ${column} from ${accounts} where account_id = ?`,
+    accountId
+  )
+  const held = mine?.[column] ?? null
+  // An account made ahead under a username holds a `pending:` stand-in, never a real id.
+  if (held !== null && !held.startsWith('pending:')) return 'has-other'
+  try {
+    await sql.run(
+      `update ${accounts} set ${column} = ?, updated_at = ? where account_id = ?`,
+      id,
+      now,
+      accountId
+    )
+  } catch {
+    // Another account took it in the meantime: the unique index refused.
+    return 'taken'
+  }
+  return 'attached'
+}
+
+/** The id of the account a Google account signs in to, or `null` for its first. */
+export async function googleAccountIdOf(
+  sql: Sql,
+  googleId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts} where google_id = ?`,
+    googleId
+  )
+  return row?.account_id ?? null
+}
+
+/** A Google sign-in's profile, saved: a new account the first time, refreshed after. */
+export async function saveGoogleAccount(
+  sql: Sql,
+  account: {
+    accountId: string
+    googleId: string
+    name: string | null
+    avatarUrl: string | null
+    email: string | null
+  },
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  const { accounts } = signInTables(tables)
+  await sql.run(
+    `insert into ${accounts}
+       (account_id, discord_id, google_id, name, avatar_url, email, created_at, updated_at)
+     values (?, null, ?, ?, ?, ?, ?, ?)
+     on conflict (account_id) do update set
+       name = coalesce(${accounts}.name, excluded.name),
+       avatar_url = coalesce(${accounts}.avatar_url, excluded.avatar_url),
+       email = coalesce(${accounts}.email, excluded.email),
+       updated_at = excluded.updated_at`,
+    account.accountId,
+    account.googleId,
+    account.name,
+    account.avatarUrl,
+    account.email,
+    now,
+    now
+  )
 }

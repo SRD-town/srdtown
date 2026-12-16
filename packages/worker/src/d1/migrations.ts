@@ -79,3 +79,20 @@ create index if not exists sign_in_attempts_by_window on sign_in_attempts(window
 
 /** {@link passwordSignInSql} for the `accounts` table `SIGN_IN_SQL` makes. */
 export const PASSWORD_SIGN_IN_SQL: string = passwordSignInSql()
+
+/**
+ * Google sign-in's column (`AuthConfig.google`), for a database whose accounts
+ * table is `accounts`; {@link googleSignInSql} names another. Run it once, in
+ * its own migration.
+ */
+export function googleSignInSql(accounts = 'accounts'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Google sign-in: the Google account's \`sub\`, one account each.
+alter table ${accounts} add column google_id text;
+create unique index if not exists ${accounts}_by_google_id on ${accounts}(google_id);
+`
+}
+
+/** {@link googleSignInSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const GOOGLE_SIGN_IN_SQL: string = googleSignInSql()

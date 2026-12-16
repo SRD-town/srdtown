@@ -34,7 +34,14 @@
  * Every other route asks `identityOf` who is calling.
  */
 
-import { Discord, generateCodeVerifier, generateState, OAuth2RequestError } from 'arctic'
+import {
+  decodeIdToken,
+  Discord,
+  Google,
+  generateCodeVerifier,
+  generateState,
+  OAuth2RequestError
+} from 'arctic'
 import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
@@ -58,9 +65,12 @@ import {
   storedHash,
   useLink
 } from './password'
-import type { Account, SignInTables } from './store'
+import type { Account, Attached, LinkColumn, SignInTables } from './store'
 import {
   accountIdOf,
+  attachSignIn,
+  googleAccountIdOf,
+  saveGoogleAccount,
   closeSession,
   forgetAccount,
   openSession,
@@ -94,6 +104,9 @@ export interface AuthPaths {
   resetPassword?: string | undefined
   verifyEmail?: string | undefined
   changePassword?: string | undefined
+  /** Google sign-in (`AuthConfig.google`); unnamed, `AUTH_PATHS`'s. */
+  googleSignIn?: string | undefined
+  googleCallback?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -111,8 +124,16 @@ export const AUTH_PATHS: AuthPaths = {
   forgotPassword: '/auth/password/forgot/',
   resetPassword: '/auth/password/reset/',
   verifyEmail: '/auth/email/verify/',
-  changePassword: '/auth/password/change/'
+  changePassword: '/auth/password/change/',
+  googleSignIn: '/auth/google/sign-in/',
+  googleCallback: '/auth/google/callback/'
 }
+
+/** The Google routes, which answer only where `AuthConfig.google` is set. */
+const GOOGLE_ROUTES = [
+  'googleSignIn',
+  'googleCallback'
+] as const satisfies readonly (keyof AuthPaths)[]
 
 /** The password routes, which answer only where `AuthConfig.password` is set. */
 const PASSWORD_ROUTES = [
@@ -179,6 +200,11 @@ export interface SessionAnswer {
   email?: string | undefined
   /** Whether that address is confirmed (a link sent to it was opened). */
   emailVerified?: boolean | undefined
+  /**
+   * How the account signs in, for an account page that offers to attach the
+   * rest. `google` and `password` only where the site has their columns.
+   */
+  methods?: { discord: boolean; google?: boolean; password?: boolean } | undefined
 }
 
 /** Email-and-password sign-in, for a site that turns it on. */
@@ -255,6 +281,19 @@ export interface AuthConfig {
    * columns and tables. Every route is rate-limited per caller and per address.
    */
   password?: PasswordConfig | undefined
+  /**
+   * Google sign-in (OpenID Connect with PKCE): `GET google/sign-in?to=`, back
+   * through `google/callback`. Needs `GOOGLE_SIGN_IN_SQL`'s column. Its
+   * redirect URI is this origin's `paths.googleCallback`, listed in the Google
+   * client. Unset, the routes are not answered.
+   */
+  google?: { clientId: string; clientSecret: string } | undefined
+  /**
+   * Called when attaching Discord changes who an account is to the rooms
+   * (`account:<id>` becomes its Discord id), so the site moves what it keyed
+   * on the old one. A failure is reported; the attachment stands.
+   */
+  onPersonChange?: ((accountId: string, from: string, to: string) => Promise<void>) | undefined
   now?: (() => number) | undefined
 }
 
@@ -332,7 +371,16 @@ interface OAuthCookie {
   state: string
   verifier: string
   to: string
+  /** Attach this sign-in to the signed-in account instead of signing in with it. */
+  link?: boolean
 }
+
+/**
+ * The cookie a page reads after `?link=1` (not HttpOnly, a minute): `attached`,
+ * `already`, `taken` (another account signs in with it), `has-other` (this
+ * account has a different one), `signed-out` or `failed`.
+ */
+const LINKED_COOKIE = 'linked'
 
 /** Discord sign-in for one site. */
 export function createAuth(config: AuthConfig): Auth {
@@ -349,12 +397,20 @@ export function createAuth(config: AuthConfig): Auth {
         name,
         given[name] ?? (config.password ? AUTH_PATHS[name] : undefined)
       ])
+    ),
+    ...Object.fromEntries(
+      GOOGLE_ROUTES.map(name => [
+        name,
+        given[name] ?? (config.google ? AUTH_PATHS[name] : undefined)
+      ])
     )
   }
   const tables = signInTables(config.tables ?? SIGN_IN_TABLES)
   const frontDoor = config.frontDoor ?? '/'
   const sessionCookie = `${config.cookiePrefix}_session`
   const oauthCookie = `${config.cookiePrefix}_oauth`
+  const googleCookie = `${config.cookiePrefix}_google`
+  const linkedCookie = `${config.cookiePrefix}_${LINKED_COOKIE}`
   const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
@@ -474,13 +530,18 @@ export function createAuth(config: AuthConfig): Auth {
     const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
     const verifier = generateCodeVerifier()
     const to = sitePath(url.searchParams.get('to'), frontDoor)
+    const link = url.searchParams.get('link') === '1'
     const authorize = discord.createAuthorizationURL(state, verifier, [
       ...(config.scopes ?? ['identify', 'email'])
     ])
     return redirect(authorize.href, [
-      setCookie(url, oauthCookie, base64urlJson({ state, verifier, to }), OAUTH_TTL_S, {
-        path: oauthPath
-      })
+      setCookie(
+        url,
+        oauthCookie,
+        base64urlJson({ state, verifier, to, ...(link ? { link } : {}) }),
+        OAUTH_TTL_S,
+        { path: oauthPath }
+      )
     ])
   }
 
@@ -488,8 +549,45 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, oauthCookie)
     const value = raw ? (fromBase64urlJson(raw) as Partial<OAuthCookie> | null) : null
     return value && typeof value.state === 'string' && typeof value.verifier === 'string'
-      ? { state: value.state, verifier: value.verifier, to: String(value.to ?? '') }
+      ? {
+          state: value.state,
+          verifier: value.verifier,
+          to: String(value.to ?? ''),
+          ...(value.link === true ? { link: true } : {})
+        }
       : null
+  }
+
+  /** The link outcome cookie a page reads once. */
+  const linked = (url: URL, outcome: Attached | 'signed-out' | 'failed'): string =>
+    setCookie(url, linkedCookie, outcome, FAILED_TTL_S, { httpOnly: false })
+
+  /**
+   * `?link=1`'s end: the provider's id attached to the account this browser is
+   * signed in to, its session kept. Never signs in or merges anyone.
+   */
+  async function attachTo(
+    request: Request,
+    column: LinkColumn,
+    id: string
+  ): Promise<Attached | 'signed-out'> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null) return 'signed-out'
+    const before = await personOf(found.account)
+    const outcome = await attachSignIn(
+      config.sql,
+      column,
+      found.account.accountId,
+      id,
+      now(),
+      tables
+    )
+    if (outcome === 'attached' && column === 'discord_id' && before !== id)
+      await config
+        .onPersonChange?.(found.account.accountId, before, id)
+        .catch(err => reportError(err, { step: 'person-change' }))
+    return outcome
   }
 
   /**
@@ -562,6 +660,8 @@ export function createAuth(config: AuthConfig): Auth {
       })
       if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
       const user = (await res.json()) as DiscordUser
+      if (saved.link)
+        return redirect(to, [clear, linked(url, await attachTo(request, 'discord_id', user.id))])
       const token = await signInAs(
         request,
         user,
@@ -577,7 +677,7 @@ export function createAuth(config: AuthConfig): Auth {
       const reason =
         err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
       reportError(err, { step: 'discord-sign-in', message: `Discord sign-in failed${reason}` })
-      return redirect(to, [clear, ...failed(url, true)])
+      return redirect(to, [clear, ...(saved.link ? [linked(url, 'failed')] : failed(url, true))])
     }
   }
 
@@ -597,7 +697,13 @@ export function createAuth(config: AuthConfig): Auth {
             email: found.account.passwordEmail,
             emailVerified: found.account.emailVerifiedAt != null
           }
-        : {})
+        : {}),
+      methods: {
+        discord:
+          found.account.discordId !== null && !found.account.discordId.startsWith('pending:'),
+        ...(config.google ? { google: Boolean(found.account.googleId) } : {}),
+        ...(config.password ? { password: found.account.hasPassword === true } : {})
+      }
     }
     return json(
       answer,
@@ -1040,6 +1146,119 @@ export function createAuth(config: AuthConfig): Auth {
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 
+  const googleClient = (url: URL): Google | null =>
+    config.google
+      ? new Google(
+          config.google.clientId,
+          config.google.clientSecret,
+          `${url.origin}${paths.googleCallback ?? AUTH_PATHS.googleCallback}`
+        )
+      : null
+
+  /** `GET google/sign-in?to=&link=`: to Google, PKCE and state in a cookie. */
+  function googleSignIn(url: URL): Response {
+    const google = googleClient(url)
+    if (google === null) return new Response('Sign-in is not configured here', { status: 503 })
+    const state = generateState()
+    const verifier = generateCodeVerifier()
+    const to = sitePath(url.searchParams.get('to'), frontDoor)
+    const link = url.searchParams.get('link') === '1'
+    const authorize = google.createAuthorizationURL(state, verifier, ['openid', 'email', 'profile'])
+    // Always the chooser: a shared computer must not sign in as whoever used it last.
+    authorize.searchParams.set('prompt', 'select_account')
+    return redirect(authorize.href, [
+      setCookie(
+        url,
+        googleCookie,
+        base64urlJson({ state, verifier, to, ...(link ? { link } : {}) }),
+        OAUTH_TTL_S,
+        { path: oauthPath }
+      )
+    ])
+  }
+
+  /** Google's ID token claims read. */
+  interface GoogleClaims {
+    sub?: unknown
+    email?: unknown
+    email_verified?: unknown
+    name?: unknown
+    picture?: unknown
+  }
+
+  /**
+   * `GET google/callback`: the code traded for an ID token, straight from
+   * Google's token endpoint over TLS (so its claims are Google's, OpenID
+   * Connect §3.1.3.7), then the account signed in to (made the first time),
+   * or with `link`, attached to the signed-in one. Never joined by email.
+   */
+  async function googleCallback(request: Request, url: URL): Promise<Response> {
+    const raw = readCookie(request, googleCookie)
+    const value = raw ? (fromBase64urlJson(raw) as Partial<OAuthCookie> | null) : null
+    const clear = setCookie(url, googleCookie, '', 0, { path: oauthPath })
+    const to = sitePath(typeof value?.to === 'string' ? value.to : null, frontDoor)
+    const link = value?.link === true
+    const fail = (): Response =>
+      redirect(to, [clear, ...(link ? [linked(url, 'failed')] : failed(url, true))])
+    const code = url.searchParams.get('code')
+    const google = googleClient(url)
+    if (
+      !code ||
+      !google ||
+      typeof value?.state !== 'string' ||
+      typeof value.verifier !== 'string' ||
+      value.state !== url.searchParams.get('state')
+    )
+      return fail()
+    try {
+      const tokens = await google.validateAuthorizationCode(code, value.verifier)
+      const claims = decodeIdToken(tokens.idToken()) as GoogleClaims
+      if (typeof claims.sub !== 'string' || claims.sub === '')
+        throw new Error('Google gave no subject')
+      const googleId = claims.sub
+      if (link)
+        return redirect(to, [clear, linked(url, await attachTo(request, 'google_id', googleId))])
+      const at = now()
+      const known = await googleAccountIdOf(config.sql, googleId, tables)
+      const save = (accountId: string) =>
+        saveGoogleAccount(
+          config.sql,
+          {
+            accountId,
+            googleId,
+            name: typeof claims.name === 'string' && claims.name ? claims.name.slice(0, 64) : null,
+            avatarUrl: typeof claims.picture === 'string' ? claims.picture : null,
+            email:
+              claims.email_verified === true && typeof claims.email === 'string'
+                ? claims.email.toLowerCase()
+                : null
+          },
+          at,
+          tables
+        )
+      let accountId = known ?? crypto.randomUUID()
+      try {
+        await save(accountId)
+      } catch (error) {
+        // A first sign-in racing another (two tabs): the other made the account.
+        const made = known === null ? await googleAccountIdOf(config.sql, googleId, tables) : null
+        if (made === null) throw error
+        accountId = made
+      }
+      const token = await openFresh(request, accountId, at)
+      return redirect(to, [
+        clear,
+        setCookie(url, sessionCookie, token, SESSION_MS / 1000),
+        ...failed(url, false)
+      ])
+    } catch (err) {
+      const reason =
+        err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
+      reportError(err, { step: 'google-sign-in', message: `Google sign-in failed${reason}` })
+      return fail()
+    }
+  }
+
   return {
     async handle(request, ctx) {
       const url = new URL(request.url)
@@ -1090,6 +1309,12 @@ export function createAuth(config: AuthConfig): Auth {
         case 'verifyEmail':
           if (!config.password) return null
           return post ? guarded(() => verifyEmail(request)) : postOnly()
+        case 'googleSignIn':
+          if (!config.google) return null
+          return get ? googleSignIn(url) : null
+        case 'googleCallback':
+          if (!config.google) return null
+          return get ? googleCallback(request, url) : null
         case 'changePassword':
           if (!config.password) return null
           return post ? guarded(() => changePassword(request, url)) : postOnly()

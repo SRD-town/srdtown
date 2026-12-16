@@ -1,4 +1,6 @@
 export {
+  GOOGLE_SIGN_IN_SQL,
+  googleSignInSql,
   PASSWORD_SIGN_IN_SQL,
   passwordSignInSql,
   SIGN_IN_SQL,
