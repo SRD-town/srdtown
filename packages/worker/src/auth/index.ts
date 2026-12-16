@@ -5,6 +5,7 @@ export type {
   AuthPaths,
   DiscordUser,
   Identity,
+  PasswordConfig,
   SessionAnswer
 } from './auth'
 export { activityOrigin, AUTH_PATHS, createAuth, discordAvatar } from './auth'
@@ -25,3 +26,15 @@ export {
   testSecret,
   waitingFor
 } from './store'
+export type { AuthMail, Limit, LinkKind, Mailer, SendEmailBinding } from './password'
+export {
+  checkPassword,
+  cloudflareMailer,
+  hashPassword,
+  LIMITS,
+  LINK_MS,
+  normalEmail,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  passwordProblem
+} from './password'

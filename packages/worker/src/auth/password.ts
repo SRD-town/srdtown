@@ -1,0 +1,319 @@
+/**
+ * Email-and-password sign-in's parts: the stored hash, the address's shape,
+ * reset and verify links, rate limits, and the emails. `createAuth` puts them
+ * behind its routes (`AuthConfig.password`); the tables are
+ * `PASSWORD_SIGN_IN_SQL`'s.
+ */
+
+import type { Sql } from '../d1/sql'
+import { randomToken, sha256Hex } from './crypto'
+
+const encoder = new TextEncoder()
+
+const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+
+/** Workers cap PBKDF2 at 100 000 iterations. */
+const ITERATIONS = 100_000
+const SCHEME = 'pbkdf2-sha256'
+
+/** The shortest password taken (NIST SP 800-63B's floor). */
+export const PASSWORD_MIN = 8
+/** The longest: past this, stretching it is a cost an attacker picks. */
+export const PASSWORD_MAX = 256
+
+async function pbkdf2(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  iterations: number
+): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
+    'deriveBits'
+  ])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    key,
+    256
+  )
+  return hex(new Uint8Array(bits))
+}
+
+const fromHex = (text: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(text.match(/../g) ?? [], pair => Number.parseInt(pair, 16))
+
+/** Two strings compared in time that depends on their length alone. */
+export function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+/** A password's stored form: `pbkdf2-sha256$<iterations>$<salt hex>$<hash hex>`, a fresh salt each time. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  return `${SCHEME}$${ITERATIONS}$${hex(salt)}$${await pbkdf2(password, salt, ITERATIONS)}`
+}
+
+/** A stored hash no password matches, checked against when there is no account, so both take as long. */
+const NO_ACCOUNT = `${SCHEME}$${ITERATIONS}$${'00'.repeat(16)}$${'00'.repeat(32)}`
+
+/** Whether the password is the one `stored` was made from. `null` (no account) costs the same and fails. */
+export async function checkPassword(password: string, stored: string | null): Promise<boolean> {
+  const [scheme, rounds, salt, hash] = (stored ?? NO_ACCOUNT).split('$')
+  const iterations = Number(rounds)
+  if (scheme !== SCHEME || !salt || !hash || !Number.isInteger(iterations) || iterations < 1)
+    return false
+  const made = await pbkdf2(password, fromHex(salt), Math.min(iterations, ITERATIONS))
+  return sameText(made, hash) && stored !== null
+}
+
+/** The address as accounts keep it (trimmed, lowercased), or `null` when it is not one. */
+export function normalEmail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const email = raw.trim().toLowerCase()
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null
+}
+
+/** Why a new password is refused, or `null` when it is taken. */
+export function passwordProblem(password: unknown): string | null {
+  if (typeof password !== 'string') return 'Choose a password'
+  // Counted in characters, so an emoji is one.
+  const length = [...password].length
+  if (length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters`
+  if (length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters`
+  return null
+}
+
+/** What a link in an email does. */
+export type LinkKind = 'reset' | 'verify'
+
+/** How long each link works. */
+export const LINK_MS: Record<LinkKind, number> = {
+  reset: 60 * 60 * 1000,
+  verify: 7 * 24 * 60 * 60 * 1000
+}
+
+/** A new link of this kind for the account: the token the email carries. Its kind's earlier links go. */
+export async function openLink(
+  sql: Sql,
+  accountId: string,
+  kind: LinkKind,
+  now: number
+): Promise<string> {
+  const token = randomToken()
+  await sql.run(
+    'delete from sign_in_tokens where account_id = ? and (kind = ? or expires_at <= ?)',
+    accountId,
+    kind,
+    now
+  )
+  await sql.run(
+    'insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, ?, ?)',
+    await sha256Hex(token),
+    accountId,
+    kind,
+    now + LINK_MS[kind]
+  )
+  return token
+}
+
+/**
+ * The account a live link of this kind names, used up: it works once. `null`
+ * for one that is unknown, of the other kind, spent or expired.
+ */
+export async function useLink(
+  sql: Sql,
+  token: unknown,
+  kind: LinkKind,
+  now: number
+): Promise<string | null> {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null
+  const id = await sha256Hex(token)
+  const row = await sql.first<{ account_id: string }>(
+    'select account_id from sign_in_tokens where id = ? and kind = ? and expires_at > ?',
+    id,
+    kind,
+    now
+  )
+  if (row === null) return null
+  await sql.run('delete from sign_in_tokens where id = ?', id)
+  return row.account_id
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** One rate limit: at most `max` in each window of `windowMs`. */
+export interface Limit {
+  max: number
+  windowMs: number
+}
+
+/**
+ * Counts one attempt under `key`; `true` when it is over the limit. A fixed
+ * window: the count starts again once the window has passed.
+ */
+export async function overLimit(
+  sql: Sql,
+  key: string,
+  limit: Limit,
+  now: number
+): Promise<boolean> {
+  const stale = now - limit.windowMs
+  // Now and then, the counts no window still needs go, so the table stays small.
+  if (Math.random() < 0.01)
+    await sql.run('delete from sign_in_attempts where window_start <= ?', now - DAY_MS)
+  await sql.run(
+    `insert into sign_in_attempts (key, window_start, count) values (?, ?, 1)
+     on conflict (key) do update set
+       count = case when window_start <= ? then 1 else count + 1 end,
+       window_start = case when window_start <= ? then excluded.window_start else window_start end`,
+    key,
+    now,
+    stale,
+    stale
+  )
+  const row = await sql.first<{ count: number }>(
+    'select count from sign_in_attempts where key = ?',
+    key
+  )
+  return (row?.count ?? 0) > limit.max
+}
+
+/** The limits each route counts against, per caller's address and per email. */
+export const LIMITS: Record<'signIn' | 'signUp' | 'forgot' | 'link', Limit> = {
+  signIn: { max: 10, windowMs: 15 * 60 * 1000 },
+  signUp: { max: 5, windowMs: 60 * 60 * 1000 },
+  forgot: { max: 3, windowMs: 60 * 60 * 1000 },
+  link: { max: 20, windowMs: 15 * 60 * 1000 }
+}
+
+/** An email the sign-in sends. */
+export interface AuthMail {
+  to: string
+  subject: string
+  text: string
+  html: string
+}
+
+/** Sends {@link AuthMail}: a site hands in {@link cloudflareMailer}, or its own. */
+export type Mailer = (mail: AuthMail) => Promise<void>
+
+/** A Cloudflare Email Sending binding's `send`, the part used. */
+export interface SendEmailBinding {
+  send(message: {
+    from: string | { email: string; name: string }
+    to: string
+    subject: string
+    text: string
+    html: string
+  }): Promise<unknown>
+}
+
+/** A {@link Mailer} over Cloudflare Email Sending (`send_email` binding), from the site's own address. */
+export function cloudflareMailer(binding: SendEmailBinding, from: string, name: string): Mailer {
+  return async mail => {
+    await binding.send({ from: { email: from, name }, ...mail })
+  }
+}
+
+const escapeHtml = (text: string): string =>
+  text.replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c
+  )
+
+/** The email carrying a reset or verify link. */
+export function linkMail(kind: LinkKind, to: string, site: string, link: string): AuthMail {
+  const reset = kind === 'reset'
+  const subject = reset ? `Reset your ${site} password` : `Confirm your email for ${site}`
+  const lead = reset
+    ? `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`
+    : `Open this link to confirm this address for your ${site} account. It works for a week.`
+  const tail = reset
+    ? `If it wasn't you, ignore this email: your password stays as it is.`
+    : `If you didn't make an account on ${site}, ignore this email.`
+  return {
+    to,
+    subject,
+    text: `${lead}\n\n${link}\n\n${tail}\n`,
+    html: `<p>${escapeHtml(lead)}</p><p><a href="${escapeHtml(link)}">${reset ? 'Choose a new password' : 'Confirm my email'}</a></p><p>${escapeHtml(tail)}</p>`
+  }
+}
+
+/** The account an address signs in to, with its stored hash, or `null`. */
+export async function passwordAccount(
+  sql: Sql,
+  accounts: string,
+  email: string
+): Promise<{ accountId: string; hash: string | null } | null> {
+  const row = await sql.first<{ account_id: string; password_hash: string | null }>(
+    `select account_id, password_hash from ${accounts} where password_email = ?`,
+    email
+  )
+  return row === null ? null : { accountId: row.account_id, hash: row.password_hash }
+}
+
+/** A new account that signs in by email and password: no Discord id until one is attached. */
+export async function savePasswordAccount(
+  sql: Sql,
+  accounts: string,
+  account: { accountId: string; email: string; hash: string; name: string },
+  now: number
+): Promise<void> {
+  await sql.run(
+    `insert into ${accounts}
+       (account_id, discord_id, name, avatar_url, email, password_email, password_hash, created_at, updated_at)
+     values (?, null, ?, null, ?, ?, ?, ?, ?)`,
+    account.accountId,
+    account.name,
+    account.email,
+    account.email,
+    account.hash,
+    now,
+    now
+  )
+}
+
+/** The account's stored password hash, `null` when it has none. */
+export async function storedHash(
+  sql: Sql,
+  accounts: string,
+  accountId: string
+): Promise<string | null> {
+  const row = await sql.first<{ password_hash: string | null }>(
+    `select password_hash from ${accounts} where account_id = ?`,
+    accountId
+  )
+  return row?.password_hash ?? null
+}
+
+/** A new password for the account. */
+export async function setPassword(
+  sql: Sql,
+  accounts: string,
+  accountId: string,
+  hash: string,
+  now: number
+): Promise<void> {
+  await sql.run(
+    `update ${accounts} set password_hash = ?, updated_at = ? where account_id = ?`,
+    hash,
+    now,
+    accountId
+  )
+}
+
+/** The account's sign-in address confirmed: a link sent to it was opened. */
+export async function markVerified(
+  sql: Sql,
+  accounts: string,
+  accountId: string,
+  now: number
+): Promise<void> {
+  await sql.run(
+    `update ${accounts} set email_verified_at = coalesce(email_verified_at, ?) where account_id = ?`,
+    now,
+    accountId
+  )
+}

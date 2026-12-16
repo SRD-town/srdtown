@@ -38,3 +38,44 @@ alter table accounts add column test_email text;
 alter table accounts add column secret text;
 create unique index if not exists accounts_by_test_email on accounts(test_email);
 `
+
+/**
+ * Email-and-password sign-in's columns and tables (`AuthConfig.password`),
+ * for a database whose accounts table is `accounts`; {@link passwordSignInSql}
+ * names another. Not `if not exists` for the columns (SQLite has none): run it
+ * once, in its own migration.
+ *
+ *   - `password_email`: the address the account signs in with, lowercased.
+ *   - `password_hash`: `pbkdf2-sha256$<iterations>$<salt>$<hash>`, salted per account.
+ *   - `email_verified_at`: when a link sent to that address was opened.
+ *   - `sign_in_tokens`: reset and verify links, kept only as their SHA-256.
+ *   - `sign_in_attempts`: counts per window, for the rate limits.
+ */
+export function passwordSignInSql(accounts = 'accounts'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Email-and-password sign-in.
+alter table ${accounts} add column password_email text;
+alter table ${accounts} add column password_hash text;
+alter table ${accounts} add column email_verified_at integer;
+create unique index if not exists ${accounts}_by_password_email on ${accounts}(password_email);
+
+create table if not exists sign_in_tokens (
+  id text primary key,
+  account_id text not null references ${accounts}(account_id) on delete cascade,
+  kind text not null,
+  expires_at integer not null
+);
+create index if not exists sign_in_tokens_by_account on sign_in_tokens(account_id);
+
+create table if not exists sign_in_attempts (
+  key text primary key,
+  window_start integer not null,
+  count integer not null
+);
+create index if not exists sign_in_attempts_by_window on sign_in_attempts(window_start);
+`
+}
+
+/** {@link passwordSignInSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const PASSWORD_SIGN_IN_SQL: string = passwordSignInSql()

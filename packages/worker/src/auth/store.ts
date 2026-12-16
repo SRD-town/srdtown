@@ -16,6 +16,10 @@ export interface SignIn {
 
 export interface Account extends SignIn {
   accountId: string
+  /** The address it signs in with by password, where the site has `PASSWORD_SIGN_IN_SQL`'s columns and one is set. */
+  passwordEmail?: string | null | undefined
+  /** When a link sent to that address was opened, or `null`. */
+  emailVerifiedAt?: number | null | undefined
 }
 
 interface AccountRow {
@@ -23,6 +27,9 @@ interface AccountRow {
   discord_id: string | null
   /** Only where the site added the test seam's columns (`TEST_SIGN_IN_SQL`). */
   test_email?: string | null
+  /** Only where the site added `PASSWORD_SIGN_IN_SQL`'s columns. */
+  password_email?: string | null
+  email_verified_at?: number | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -33,6 +40,8 @@ function accountOf(row: AccountRow): Account {
     accountId: row.account_id,
     discordId: row.discord_id,
     ...(row.test_email ? { testEmail: row.test_email } : {}),
+    ...(row.password_email ? { passwordEmail: row.password_email } : {}),
+    ...(row.password_email ? { emailVerifiedAt: row.email_verified_at ?? null } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
     email: row.email
