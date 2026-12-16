@@ -68,6 +68,12 @@
         "default": "./dist/astro/urlset/index.js"
       }
     },
+    "./astro/og": {
+      "import": {
+        "types": "./dist/astro/og/index.d.ts",
+        "default": "./dist/astro/og/index.js"
+      }
+    },
     "./astro/Head.astro": "./files/astro/astro/Head.astro",
     "./bot": {
       "import": {
@@ -1195,8 +1201,10 @@
   },
   "peerDependencies": {
     "@lit-labs/ssr": ">=3",
+    "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.0 >=5",
     "react": ">=18",
+    "satori": ">=0.64",
     "svelte": ">=5",
     "vue": ">=3.3"
   },
@@ -1204,10 +1212,16 @@
     "@lit-labs/ssr": {
       "optional": true
     },
+    "@resvg/resvg-js": {
+      "optional": true
+    },
     "astro": {
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "satori": {
       "optional": true
     },
     "svelte": {

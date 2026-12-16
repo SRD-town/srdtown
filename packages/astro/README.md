@@ -30,6 +30,25 @@ What it does:
 
 - **Files beside the pages.** `/api/info.json` (from the game config, through `@kithtown/api`), `/llms.txt`, and every `[path, body]` that `files` yields are written into the build and answered by the dev server. A path listed twice, one that would replace a page or a `public/` file, or one that would hide an exact server route refuses the build. `/api/info.json` is meant to be read from other origins: the dev server sends it CORS-open, and in production the host adds the header (a `_headers` line on Cloudflare: `/api/info.json` then `  Access-Control-Allow-Origin: *`).
 - **Link previews.** `previews.list()` names each image's path and what it shows; `previews.render()` draws it (Satori and resvg, say). The build draws them a few at a time (`concurrency`, default 8); the dev server draws one on request.
+  `@kithtown/astro/og` draws them ahead, in Node, so no Worker ever runs Satori: the kit does the drawing, the site supplies its look.
+
+  ```ts
+  import { h, linkPreviews, packageFile } from '@kithtown/astro/og'
+
+  const font = (file: string) => packageFile(`@fontsource/montserrat/files/${file}`, import.meta.url)
+
+  kithtown({
+    previews: linkPreviews({
+      list: () => previews(), // [path, what it shows] pairs
+      template: {
+        fonts: () => [{ name: 'Montserrat', data: font('montserrat-latin-700-normal.woff'), weight: 700 }],
+        draw: p => h('div', { display: 'flex', width: '100%', height: '100%', fontFamily: 'Montserrat' }, p.title)
+      }
+    })
+  })
+  ```
+
+  `draw` returns a tree of `h()` and `img()` elements (or React elements), styled inline as Satori reads CSS: flexbox, no classes. Images go in as data URIs (`dataUri`, `packageFile`); `tint` fills a mask image with one colour, as CSS `mask` does on the page. Every image is 1200 by 630 (`PREVIEW_WIDTH`, `PREVIEW_HEIGHT`) unless the template sets `width` and `height`. The site adds `satori` and `@resvg/resvg-js` to its devDependencies.
 - **Sitemap.** Astro's own (`@astrojs/sitemap`, so don't add it again), keeping out `/404`, `/500`, `/offline`, the routes in `exclude` (exact, or a prefix ending `/*`), and anything with a file extension. `lastmod` and `customSitemaps` pass through. `sitemap: false` writes none.
   Pages a server answers (an app's public pages) get their own urlset from `@kithtown/astro/urlset` (`urlsetXml`, pure, for a Worker), in the build's shape, listed through `customSitemaps`.
 - **Redirects.** Merged into Astro's `redirects`, after a check: a source is a path, a destination is a path or an http(s) URL, none goes to itself or to another redirect (a chain), and, after the build, each one on the site lands on a page it serves. Redirects already in `astro.config` are checked with them.
