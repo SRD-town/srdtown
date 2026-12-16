@@ -1,5 +1,12 @@
 # @srdtown/api
 
+## 2.14.0
+
+### Patch Changes
+
+- Updated dependencies [[`6c1fbf1`](https://github.com/kith-town/kith-town/commit/6c1fbf19c5880ba3a982e2a4401c4584c2e6997c)]:
+  - @kithtown/core@2.14.0
+
 ## 2.13.0
 
 ### Minor Changes
