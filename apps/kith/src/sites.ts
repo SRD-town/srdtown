@@ -29,9 +29,19 @@ export interface ProvisionInput {
 /** What it answers: its page for the table, or why not, in words for the GM. */
 export type ProvisionAnswer = { ok: true; url: string } | { ok: false; refusal: string }
 
+/**
+ * What a site's `KithSite.adopt` is given (`src/backport.ts`): the GM, the
+ * campaign as the site names it (a Game on salvageunion.io, a campaign on
+ * Duality Town) and the Kith table made for it.
+ */
+export type AdoptInput =
+  | { discordId: string; gameId: string; kithCampaignId: string }
+  | { discordId: string; campaignId: string; kithCampaignId: string }
+
 /** A site's `KithSite` entrypoint, as Kith's service binding reaches it. */
 export interface KithSiteBinding {
   provision(input: ProvisionInput): Promise<ProvisionAnswer>
+  adopt(input: AdoptInput): Promise<ProvisionAnswer>
 }
 
 export const SITES = {
@@ -140,9 +150,9 @@ export async function alsoMakeOn(
   }
 }
 
-class SiteTimeout extends Error {}
+export class SiteTimeout extends Error {}
 
-function isHttps(url: unknown): url is string {
+export function isHttps(url: unknown): url is string {
   if (typeof url !== 'string') return false
   try {
     return new URL(url).protocol === 'https:'
@@ -154,12 +164,13 @@ function isHttps(url: unknown): url is string {
 /** How long a site may take to make a table before it counts as away. */
 const SITE_TIMEOUT_MS = 15_000
 
-const KITH_ID = /^[A-Za-z0-9_-]{1,64}$/
+/** A Kith table id the sites take (their own check, as they make it). */
+export const KITH_ID = /^[A-Za-z0-9_-]{1,64}$/
 
-function withTimeout<T>(work: Promise<T>): Promise<T> {
+export function withTimeout<T>(work: Promise<T>, ms: number = SITE_TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new SiteTimeout('site timed out')), SITE_TIMEOUT_MS)
+    timer = setTimeout(() => reject(new SiteTimeout('site timed out')), ms)
   })
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }

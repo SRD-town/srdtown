@@ -4,9 +4,10 @@ import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
+import { sweepBackports } from '../backport.ts'
 
 /**
- * The clock. One cron expression, every minute, and the four logical schedules
+ * The clock. One cron expression, every minute, and the five logical schedules
  * derived from the time it fired — because Workers Free caps an *account* at
  * five cron triggers and this account has other Workers holding most of them.
  * Dispatching by time costs nothing: the minute tick runs anyway.
@@ -14,7 +15,7 @@ import { reconcile } from '../google/sync.ts'
 import { pruneFunnel } from '../obs/funnel.ts'
 import { pruneViews } from '../obs/views.ts'
 
-export type Tick = 'drain' | 'horizon' | 'watch-renew' | 'reconcile'
+export type Tick = 'drain' | 'horizon' | 'watch-renew' | 'reconcile' | 'backports'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -24,6 +25,7 @@ export function ticksDueAt(when: Date): Tick[] {
   if (minute === 0) ticks.push('horizon')
   if (hour === 4 && minute === 0) ticks.push('watch-renew')
   if (hour === 5 && minute === 30) ticks.push('reconcile')
+  if (minute === 45) ticks.push('backports')
   return ticks
 }
 
@@ -76,6 +78,12 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // merely slow. Never messages — a change it finds goes through the same
         // handlers, and those decide what is worth saying.
         await reconcile(env)
+        break
+
+      case 'backports':
+        // Game-site campaigns brought onto Kith whose GM signed in while their
+        // site was away (src/backport.ts). Hourly, apart from the other ticks.
+        await sweepBackports(env, new Date(event.scheduledTime))
         break
     }
   }

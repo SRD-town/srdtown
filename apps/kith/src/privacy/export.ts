@@ -49,7 +49,8 @@ export async function exportUserData(
     serverRequests,
     pollResponses,
     circlesYouOrganise,
-    signIn
+    signIn,
+    siteBackports
   ] = await Promise.all([
     d
       .select()
@@ -112,6 +113,20 @@ export async function exportUserData(
         )
       )
       .where(eq(schema.signInAccounts.discordId, discordId))
+      .all(),
+    // Their campaigns on the game sites, brought onto Kith (src/backport.ts).
+    d
+      .select({
+        site: schema.siteBackports.site,
+        siteCampaignId: schema.siteBackports.siteCampaignId,
+        campaignId: schema.siteBackports.campaignId,
+        state: schema.siteBackports.state,
+        refusal: schema.siteBackports.refusal,
+        createdAt: schema.siteBackports.createdAt,
+        settledAt: schema.siteBackports.settledAt
+      })
+      .from(schema.siteBackports)
+      .where(eq(schema.siteBackports.gmUserId, discordId))
       .all()
   ])
 
@@ -132,6 +147,7 @@ export async function exportUserData(
     serverRequests,
     pollResponses,
     circlesYouOrganise,
+    siteBackports,
     signIn: signIn[0]
       ? {
           name: signIn[0].name,

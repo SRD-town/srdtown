@@ -19,4 +19,8 @@ describe('the clock', () => {
     expect(ticksDueAt(new Date('2026-09-13T05:30:00Z'))).toEqual(['drain', 'reconcile'])
     expect(ticksDueAt(new Date('2026-09-13T05:00:00Z'))).toEqual(['drain', 'horizon'])
   })
+
+  it('sweeps the game sites’ back-ported tables at a quarter to every hour', () => {
+    expect(ticksDueAt(new Date('2026-09-13T05:45:00Z'))).toEqual(['drain', 'backports'])
+  })
 })

@@ -1426,3 +1426,39 @@ export const surveyAnswers = sqliteTable(
   },
   t => [primaryKey({ columns: [t.surveyId, t.userId] })]
 )
+
+/**
+ * A campaign made on a game site before Kith joined it, brought onto Kith as a
+ * table in its GM's own circle (`src/backport.ts`). Linked there only once the
+ * GM has signed in to Kith: `waiting` until then, `linked` once the site linked
+ * it, `refused` with the site's reason when it would not (the table stays,
+ * unlinked). One per site campaign and per table.
+ */
+export const siteBackports = sqliteTable(
+  'site_backports',
+  {
+    site: text('site', { enum: ['salvageunion', 'duality-town'] }).notNull(),
+    /** The campaign as its site names it: a Game id on salvageunion.io, a campaign id on Duality Town. */
+    siteCampaignId: text('site_campaign_id').notNull(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .unique()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    /** Its GM's Discord id. Not a foreign key: most have never signed in. */
+    gmUserId: text('gm_user_id').notNull(),
+    state: text('state', { enum: ['waiting', 'linked', 'refused'] })
+      .notNull()
+      .default('waiting'),
+    refusal: text('refusal'),
+    /** Unix seconds a try took it up; a try cut off lets go after ten minutes. */
+    /** When its GM first signed in and it became theirs (shown, run by them); never shown before. */
+    uncoveredAt: integer('uncovered_at'),
+    claimedAt: integer('claimed_at'),
+    createdAt: integer('created_at').notNull().default(now),
+    settledAt: integer('settled_at')
+  },
+  t => [
+    primaryKey({ columns: [t.site, t.siteCampaignId] }),
+    index('site_backports_gm_idx').on(t.gmUserId, t.state)
+  ]
+)

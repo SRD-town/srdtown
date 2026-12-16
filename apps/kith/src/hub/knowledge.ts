@@ -320,7 +320,7 @@ function requiredText(value: unknown, key: string, max: number): string {
   return trimmed
 }
 
-function httpsUrl(value: unknown): string {
+export function httpsUrl(value: unknown): string {
   if (typeof value !== 'string') throw new InvalidKnowledge('url is required')
   let parsed: URL
   try {
