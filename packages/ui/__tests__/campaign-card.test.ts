@@ -301,7 +301,7 @@ describe('memberCampaign', () => {
     channel: { guildId: '11', channelId: '22' },
     recent: [
       { number: 5, recaps: [] },
-      { number: 4, recaps: [{ body: 'We crossed the glass.' }, { body: 'Another view.' }] }
+      { number: 4, recaps: [{ body: 'An early word.' }, { body: 'We crossed the glass.' }] }
     ]
   }
 
