@@ -1,5 +1,14 @@
 # @srdtown/worker
 
+## 2.17.0
+
+### Patch Changes
+
+- [#271](https://github.com/kith-town/kith-town/pull/271) [`ba11119`](https://github.com/kith-town/kith-town/commit/ba11119a36cb80e9213886fe5074fb7bc035dfb7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `answerKithSession`: when Kith takes the answer but the table can't be read back, the table it returns moves the tally to match the new answer as well as `myIntent`.
+- Updated dependencies [[`ba11119`](https://github.com/kith-town/kith-town/commit/ba11119a36cb80e9213886fe5074fb7bc035dfb7)]:
+  - @kithtown/client@2.17.0
+  - @kithtown/core@2.17.0
+
 ## 2.16.0
 
 ### Minor Changes
