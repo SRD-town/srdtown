@@ -15,7 +15,7 @@ import { RosterMembers } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
- * A table's Roster tab: who is on it, as GM or player, and their character.
+ * A table's Party tab: who is on it, as GM or player, and their character.
  * Whoever runs the table (`canAct` on the campaign) adds, changes and removes
  * people, through the console's own `putMember` and `removeMember`, so each
  * change and its audit row land together. Anybody else is told there is no

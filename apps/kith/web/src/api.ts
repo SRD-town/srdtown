@@ -955,7 +955,7 @@ export function useCampaignTransition(id: string) {
   })
 }
 
-/** A table's roster, for its Roster tab. Mirrors `RosterMembers` in src/api/v1/schemas.ts. */
+/** A table's roster, for its Party tab. Mirrors `RosterMembers` in src/api/v1/schemas.ts. */
 export interface RosterMember {
   person: Person
   role: 'gm' | 'player'
@@ -1565,7 +1565,7 @@ export function useServerPeople(circleId: string | undefined, q: string) {
   })
 }
 
-/** A table's invite link, for whoever runs it (Roster tab). */
+/** A table's invite link, for whoever runs it (Party tab). */
 export type InviteLink = { code: string; url: string }
 
 export const useInviteLink = (id: string) =>

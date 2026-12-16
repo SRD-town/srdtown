@@ -19,7 +19,7 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { TableFrame } from './TablePage.tsx'
 
 /**
- * A table's Roster tab: who is on it, as GM or player, and the character each
+ * A table's Party tab: who is on it, as GM or player, and the character each
  * plays. Whoever runs the table changes it; taking somebody off keeps what they
  * answered and attended. Ghosts (an old player still holding the role, or a bot)
  * keep their seat under Ghosts, where nothing that reaches the table finds them.
