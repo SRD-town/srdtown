@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import type { CampaignCardData, StCampaignCard } from '../src/campaign-card'
-import '../src/campaign-card'
+import type { CampaignCardData, MemberTable, StCampaignCard } from '../src/campaign-card'
+import { memberCampaign } from '../src/campaign-card'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {
@@ -272,5 +272,66 @@ describe('st-campaign-card', () => {
     const html = await renderElement('st-campaign-card', { campaign: JSON.stringify(GAME) })
     expect(html).toContain('The Salt Road')
     expect(html).toContain('2 seats open')
+  })
+
+  test("member: a tally stands in for names, and a nameless channel gets the site's words", async () => {
+    const { attendance: _, ...unnamed } = MEMBER
+    const card = await mount(
+      {
+        ...unnamed,
+        tally: { in: 3, maybe: 0, out: 1 },
+        channel: { url: 'https://discord.com/channels/1/2' }
+      },
+      'variant="member" channel-name-label="Our channel"'
+    )
+    expect(root(card).querySelector('[part="next"]')?.textContent).toContain('3 in, 1 out')
+    expect(root(card).querySelector('.who')).toBeNull()
+    expect(root(card).querySelector('[part="channel"] strong')?.textContent).toBe('Our channel')
+  })
+})
+
+describe('memberCampaign', () => {
+  const TABLE: MemberTable = {
+    campaignId: 'c1',
+    name: 'The Salt Road',
+    url: 'https://kith.town/table/campaign/c1',
+    runs: false,
+    next: { startsAt: 100, canAnswer: true, myIntent: null, tally: { in: 2, maybe: 1, out: 0 } },
+    upcoming: [{ startsAt: 200 }, { startsAt: 300 }],
+    channel: { guildId: '11', channelId: '22' },
+    recent: [
+      { number: 5, recaps: [] },
+      { number: 4, recaps: [{ body: 'We crossed the glass.' }, { body: 'Another view.' }] }
+    ]
+  }
+
+  test("is a player's card: next session, tally, their open answer, channel, dates and newest recap", () => {
+    const card = memberCampaign(TABLE)
+    expect(card).toMatchObject({
+      slug: 'c1',
+      name: 'The Salt Road',
+      url: TABLE.url,
+      next: 100,
+      role: 'player',
+      tally: { in: 2, maybe: 1, out: 0 },
+      answer: null,
+      channel: { url: 'https://discord.com/channels/11/22' },
+      upcoming: [200, 300],
+      recap: { session: 4, text: 'We crossed the glass.' }
+    })
+  })
+
+  test('a GM of a table with nothing set up; no answer when they cannot give one', () => {
+    const card = memberCampaign({ ...TABLE, runs: true, next: null, channel: null, recent: [] })
+    expect(card.role).toBe('gm')
+    expect(card.next).toBeNull()
+    expect(card.answer).toBeUndefined()
+    expect(card.channel).toBeNull()
+    expect(card.recap).toBeNull()
+    const seatless = memberCampaign({
+      ...TABLE,
+      next: { startsAt: 100, canAnswer: false, myIntent: 'in', tally: { in: 1, maybe: 0, out: 0 } }
+    })
+    expect(seatless.answer).toBeUndefined()
   })
 })

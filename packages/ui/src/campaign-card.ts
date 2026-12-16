@@ -62,6 +62,8 @@ export interface CampaignCardData {
   readonly session?: number | null | undefined
   /** Who is at the table and their answer for the next session. */
   readonly attendance?: readonly CampaignCardSeat[] | undefined
+  /** How many said each answer, when the names are not given (`attendance` wins). */
+  readonly tally?: CampaignCardTally | undefined
   /**
    * The reader's own answer for the next session. `null` is no answer yet;
    * left out, the reader cannot answer (no session, or not seated) and the
@@ -87,9 +89,16 @@ export interface CampaignCardSeat {
   readonly answer: CampaignCardAnswer | null
 }
 
+/** How many answered in, maybe and out. */
+export interface CampaignCardTally {
+  readonly in: number
+  readonly maybe: number
+  readonly out: number
+}
+
 export interface CampaignCardChannel {
-  /** "the-long-haul", without the #. */
-  readonly name: string
+  /** "the-long-haul", without the #; left out, the card says `channel-name-label`. */
+  readonly name?: string | null | undefined
   /** The Discord server it is on. */
   readonly server?: string | null | undefined
   readonly url: string
@@ -514,6 +523,7 @@ export class StCampaignCard extends StElement {
     outLabel: { type: String, attribute: 'out-label' },
     channelLabel: { type: String, attribute: 'channel-label' },
     channelOpenLabel: { type: String, attribute: 'channel-open-label' },
+    channelNameLabel: { type: String, attribute: 'channel-name-label' },
     noChannelLabel: { type: String, attribute: 'no-channel-label' },
     comingLabel: { type: String, attribute: 'coming-label' },
     recapLabel: { type: String, attribute: 'recap-label' },
@@ -570,6 +580,8 @@ export class StCampaignCard extends StElement {
   declare channelLabel: string
   /** The link to the channel. */
   declare channelOpenLabel: string
+  /** The channel's name when the campaign gives none. */
+  declare channelNameLabel: string
   /** To a GM, when the table has no channel. */
   declare noChannelLabel: string
   /** Over the sessions after the next. */
@@ -606,6 +618,7 @@ export class StCampaignCard extends StElement {
     this.outLabel = 'Out'
     this.channelLabel = 'Discord'
     this.channelOpenLabel = 'Open'
+    this.channelNameLabel = "The table's channel"
     this.noChannelLabel =
       'No channel yet. Pick one on Kith and rolls, reminders and recaps go there.'
     this.comingLabel = 'Coming up'
@@ -741,8 +754,10 @@ export class StCampaignCard extends StElement {
       </div>`
     }
     const seats = game.attendance ?? []
+    const tally = game.tally
     const counts = ANSWERS.flatMap(a => {
-      const n = seats.filter(seat => seat.answer === a).length
+      const n =
+        seats.length === 0 && tally ? tally[a] : seats.filter(seat => seat.answer === a).length
       return n > 0 ? [`${n} ${this.#word(a).toLowerCase()}`] : []
     })
     const sub = [
@@ -804,7 +819,7 @@ export class StCampaignCard extends StElement {
       <div class="channel">
         ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>`}
         <span
-          ><strong>${channel.name}</strong>${
+          ><strong>${channel.name || this.channelNameLabel}</strong>${
             channel.server ? html`<span class="muted"> · ${channel.server}</span>` : nothing
           }</span
         >
@@ -863,6 +878,64 @@ export class StCampaignCard extends StElement {
     return html`<span class="by" part="by"
       >${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK}></path></svg>`}${this.byLabel}</span
     >`
+  }
+}
+
+/**
+ * A table on Kith as a game site's Worker reads it (`ManagedTable` from
+ * `@kithtown/client`'s `managedTable`): the fields `memberCampaign` reads.
+ */
+export interface MemberTable {
+  readonly campaignId: string
+  readonly name: string
+  readonly url: string
+  readonly runs: boolean
+  readonly next: {
+    readonly startsAt: number
+    readonly canAnswer: boolean
+    readonly myIntent: CampaignCardAnswer | null
+    readonly tally: CampaignCardTally
+  } | null
+  readonly upcoming?: readonly { readonly startsAt: number }[] | undefined
+  readonly channel: { readonly guildId: string; readonly channelId: string } | null
+  readonly recent: readonly {
+    readonly number: number | null
+    readonly recaps: readonly { readonly body: string }[]
+  }[]
+}
+
+/**
+ * A site's Kith table as the member card's `campaign`: next session, tally,
+ * the reader's answer (when they may give one), channel, the sessions after
+ * it and the newest recap. The public fields it has no word for are left
+ * empty; the member card does not draw them.
+ */
+export function memberCampaign(table: MemberTable): CampaignCardData {
+  const next = table.next
+  const played = table.recent.find(session => session.recaps.length > 0)
+  const recap = played?.recaps[0]
+  const channel = table.channel
+  return {
+    slug: table.campaignId,
+    name: table.name,
+    state: 'RUNNING',
+    open: false,
+    system: null,
+    tagline: null,
+    url: table.url,
+    imageUrl: null,
+    logoUrl: null,
+    next: next?.startsAt ?? null,
+    players: 0,
+    capacity: null,
+    role: table.runs ? 'gm' : 'player',
+    tally: next?.tally,
+    answer: next?.canAnswer ? next.myIntent : undefined,
+    channel: channel
+      ? { url: `https://discord.com/channels/${channel.guildId}/${channel.channelId}` }
+      : null,
+    upcoming: table.upcoming?.map(session => session.startsAt),
+    recap: played && recap ? { session: played.number, text: recap.body } : null
   }
 }
 
