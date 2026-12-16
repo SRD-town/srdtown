@@ -285,9 +285,9 @@ export type Attached = 'attached' | 'already' | 'taken' | 'has-other' | 'waiting
  * `taken` when another account signs in with it, `has-other` when this one
  * already signs in with a different one. Never merges two accounts.
  *
- * `move`, when given, runs once the checks pass and before the id is written:
- * a throw leaves nothing attached (`failed`). Should the write then lose a race
- * (another tab attached first), `undo` runs and the answer says who won.
+ * `after`, when given, runs once the id is written (only by the request that
+ * wrote it, so a second tab never runs it twice). Should it throw, the id is
+ * taken off again and the answer is `failed`: nothing is left half done.
  */
 export async function attachSignIn(
   sql: Sql,
@@ -298,16 +298,19 @@ export async function attachSignIn(
   tables: SignInTables = SIGN_IN_TABLES,
   options: {
     waitingUnder?: string | undefined
-    move?: (() => Promise<void>) | undefined
-    undo?: (() => Promise<void>) | undefined
+    after?: (() => Promise<void>) | undefined
   } = {}
 ): Promise<Attached> {
   const { accounts } = signInTables(tables)
-  const owner = await sql.first<{ account_id: string }>(
-    `select account_id from ${accounts} where ${column} = ?`,
-    id
-  )
-  if (owner !== null) return owner.account_id === accountId ? 'already' : 'taken'
+  const ownerOf = async (): Promise<string | null> =>
+    (
+      await sql.first<{ account_id: string }>(
+        `select account_id from ${accounts} where ${column} = ?`,
+        id
+      )
+    )?.account_id ?? null
+  const owner = await ownerOf()
+  if (owner !== null) return owner === accountId ? 'already' : 'taken'
   if (options.waitingUnder !== undefined) {
     const ahead = await sql.first<{ account_id: string }>(
       `select account_id from ${accounts} where discord_id = ?`,
@@ -315,19 +318,7 @@ export async function attachSignIn(
     )
     if (ahead !== null && ahead.account_id !== accountId) return 'waiting'
   }
-  const mine = await sql.first<Record<LinkColumn, string | null>>(
-    `select ${column} from ${accounts} where account_id = ?`,
-    accountId
-  )
-  const held = mine?.[column] ?? null
-  // An account made ahead under a username holds a `pending:` stand-in, never a real id.
-  if (held !== null && !held.startsWith('pending:')) return 'has-other'
-  try {
-    await options.move?.()
-  } catch {
-    return 'failed'
-  }
-  let written: { account_id: string } | null = null
+  let written: { account_id: string } | null
   try {
     // Only while the column is still empty: a second tab cannot replace the first's.
     written = await sql.first<{ account_id: string }>(
@@ -338,16 +329,28 @@ export async function attachSignIn(
       now,
       accountId
     )
-  } catch {
-    // Another account took it in the meantime: the unique index refused.
+  } catch (error) {
+    // Another account took it in the meantime: the unique index refused. Anything else is real.
+    if (!/unique/i.test(String(error))) throw error
+    written = null
   }
-  if (written !== null) return 'attached'
-  await options.undo?.().catch(() => undefined)
-  const won = await sql.first<{ account_id: string }>(
-    `select account_id from ${accounts} where ${column} = ?`,
-    id
-  )
-  return won === null ? 'has-other' : won.account_id === accountId ? 'already' : 'taken'
+  if (written === null) {
+    const won = await ownerOf()
+    return won === null ? 'has-other' : won === accountId ? 'already' : 'taken'
+  }
+  if (options.after) {
+    try {
+      await options.after()
+    } catch {
+      await sql.run(
+        `update ${accounts} set ${column} = null where account_id = ? and ${column} = ?`,
+        accountId,
+        id
+      )
+      return 'failed'
+    }
+  }
+  return 'attached'
 }
 
 /** The id of the account a Google account signs in to, or `null` for its first. */

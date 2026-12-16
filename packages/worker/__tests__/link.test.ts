@@ -199,8 +199,16 @@ describe('attaching a sign-in to the account', () => {
     expect(viaDiscord?.account).toBe(before?.account ?? 'none')
   })
 
-  test('refuses a Discord another account signs in with, joining nothing', async () => {
+  test('refuses to attach Discord where the site cannot move what it keyed on the old name', async () => {
     const c = config()
+    const session = await emailAccount(c)
+    const res = await discord(c, '?link=1', session)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
+    expect((await who(c, session))?.methods?.discord).toBe(false)
+  })
+
+  test('refuses a Discord another account signs in with, joining nothing', async () => {
+    const c = config({ onPersonChange: async () => undefined })
     const other = await who(c, cookie(await discord(c), 'tt_session'))
     const session = await emailAccount(c)
     const res = await discord(c, '?link=1', session)
@@ -251,7 +259,7 @@ describe('attaching a sign-in to the account', () => {
   })
 
   test('on a claimWaiting site, Discord made ahead for the player is taken over by signing in, not attached', async () => {
-    const c = config({ claimWaiting: true })
+    const c = config({ claimWaiting: true, onPersonChange: async () => undefined })
     await c.sql.run(
       "insert into accounts (account_id, discord_id, created_at, updated_at) values ('ahead', 'pending:wren', 0, 0)"
     )

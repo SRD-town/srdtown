@@ -133,8 +133,12 @@ export const AUTH_PATHS: AuthPaths = {
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com']
 
 /** Whether an ID token's `aud` (a string or a list) names this client. */
-const audienceIs = (aud: unknown, clientId: string): boolean =>
-  aud === clientId || (Array.isArray(aud) && aud.includes(clientId))
+const audienceIs = (aud: unknown, azp: unknown, clientId: string): boolean =>
+  aud === clientId ||
+  (Array.isArray(aud) &&
+    aud.includes(clientId) &&
+    // Several audiences: OpenID Connect has the authorized party be this client.
+    (aud.length === 1 || azp === clientId))
 
 /** The Google routes, which answer only where `AuthConfig.google` is set. */
 const GOOGLE_ROUTES = [
@@ -588,23 +592,28 @@ export function createAuth(config: AuthConfig): Auth {
     if (found === null) return 'signed-out'
     const { accountId } = found.account
     const before = await personOf(found.account)
+    // Attaching Discord changes who the account is to the rooms. The site moves
+    // what it keyed on the old name; a site that cannot is not allowed to attach.
+    const changes =
+      column === 'discord_id' &&
+      (found.account.discordId === null || found.account.discordId.startsWith('pending:')) &&
+      before !== id
     const hook = config.onPersonChange
-    // Attaching Discord changes who the account is to the rooms: the site moves
-    // what it keyed on the old name first, and nothing is attached if it cannot.
-    const moves = column === 'discord_id' && before !== id && hook !== undefined
-    const run = async (from: string, to: string): Promise<void> => {
-      try {
-        await hook?.(accountId, from, to)
-      } catch (err) {
-        reportError(err, { step: 'person-change' })
-        throw err
-      }
+    if (changes && hook === undefined) {
+      reportError(new Error('Attaching Discord needs AuthConfig.onPersonChange'), {
+        step: 'person-change'
+      })
+      return 'failed'
     }
-    return attachSignIn(config.sql, column, accountId, id, now(), tables, {
-      waitingUnder: column === 'discord_id' && config.claimWaiting ? username : undefined,
-      move: moves ? () => run(before, id) : undefined,
-      undo: moves ? () => run(id, before) : undefined
-    })
+    try {
+      return await attachSignIn(config.sql, column, accountId, id, now(), tables, {
+        waitingUnder: column === 'discord_id' && config.claimWaiting ? username : undefined,
+        after: changes ? () => hook?.(accountId, before, id) ?? Promise.resolve() : undefined
+      })
+    } catch (err) {
+      reportError(err, { step: 'attach-sign-in' })
+      return 'failed'
+    }
   }
 
   /**
@@ -1201,6 +1210,7 @@ export function createAuth(config: AuthConfig): Auth {
   interface GoogleClaims {
     iss?: unknown
     aud?: unknown
+    azp?: unknown
     sub?: unknown
     email?: unknown
     email_verified?: unknown
@@ -1238,7 +1248,7 @@ export function createAuth(config: AuthConfig): Auth {
       // Unsigned is allowed over TLS from the token endpoint; a wrong issuer or audience never is.
       if (
         !GOOGLE_ISSUERS.includes(String(claims.iss)) ||
-        !audienceIs(claims.aud, config.google?.clientId ?? '')
+        !audienceIs(claims.aud, claims.azp, config.google?.clientId ?? '')
       )
         throw new Error('Google gave a token for someone else')
       if (typeof claims.sub !== 'string' || claims.sub === '')
