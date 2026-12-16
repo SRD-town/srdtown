@@ -62,15 +62,21 @@
  * Every other route asks `identityOf` who is calling.
  */
 
-import { Discord, generateCodeVerifier, generateState, OAuth2RequestError } from 'arctic'
+import {
+  decodeIdToken,
+  Discord,
+  Google,
+  generateCodeVerifier,
+  generateState,
+  OAuth2RequestError
+} from 'arctic'
 import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
-import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
+import { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
 import type { Limit, LinkKind, Mailer } from './password'
 import {
   checkPassword,
-  dropLinks,
   hashPassword,
   LIMITS,
   linkMail,
@@ -86,7 +92,7 @@ import {
   storedHash,
   useLink
 } from './password'
-import type { Account, Session, SignInTables } from './store'
+import type { Account, Attached, LinkColumn, Session, SignInTables } from './store'
 import {
   accountById,
   accountIdOf,
@@ -96,6 +102,11 @@ import {
   refreshProfile,
   saveTiedAccount,
   tieAccount,
+  attachSignIn,
+  detachSignIn,
+  googleAccountIdOf,
+  linkedAccountIdOf,
+  saveGoogleAccount,
   closeSession,
   forgetAccount,
   openSession,
@@ -106,7 +117,8 @@ import {
   SIGN_IN_TABLES,
   signInTables,
   testAccountIdOf,
-  testSecret
+  testSecret,
+  waitingFor
 } from './store'
 import { activityOrigin } from '../activity/mappings'
 
@@ -132,6 +144,11 @@ export interface AuthPaths {
   changePassword?: string | undefined
   /** The hand-off between sibling sites (`AuthConfig.handOff`); unnamed, `AUTH_PATHS.handOff`. */
   handOff?: string | undefined
+  /** Google sign-in (`AuthConfig.google`); unnamed, `AUTH_PATHS`'s. */
+  googleSignIn?: string | undefined
+  googleCallback?: string | undefined
+  /** Taking an attached sign-in off (with `password` or `google`); unnamed, `AUTH_PATHS.detach`. */
+  detach?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -150,8 +167,27 @@ export const AUTH_PATHS: AuthPaths = {
   resetPassword: '/auth/password/reset/',
   verifyEmail: '/auth/email/verify/',
   changePassword: '/auth/password/change/',
-  handOff: '/auth/hand-off/'
+  handOff: '/auth/hand-off/',
+  googleSignIn: '/auth/google/sign-in/',
+  googleCallback: '/auth/google/callback/',
+  detach: '/auth/detach/'
 }
+
+/** Who issues Google's ID tokens. */
+const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com']
+
+/** Whether an ID token's `aud` (a string or a list) names this client. */
+const audienceIs = (aud: unknown, azp: unknown, clientId: string): boolean =>
+  // Where an authorized party is named, it is this client (OpenID Connect §3.1.3.7).
+  (azp === undefined || azp === clientId) &&
+  (aud === clientId ||
+    (Array.isArray(aud) && aud.includes(clientId) && (aud.length === 1 || azp === clientId)))
+
+/** The Google routes, which answer only where `AuthConfig.google` is set. */
+const GOOGLE_ROUTES = [
+  'googleSignIn',
+  'googleCallback'
+] as const satisfies readonly (keyof AuthPaths)[]
 
 /** The password routes, which answer only where `AuthConfig.password` is set. */
 const PASSWORD_ROUTES = [
@@ -183,6 +219,12 @@ export interface Identity {
    * route that trusts the address (mails it, shows it) checks this first.
    */
   emailVerified?: boolean | undefined
+  /**
+   * The account's real Discord id, wherever it signs in with one: born with it
+   * (then the same as `discordId`) or attached later, which leaves `discordId`
+   * as `account:<id>`. `null` with none. What goes to Discord, bots and Kith.
+   */
+  discord?: string | null | undefined
 }
 
 /**
@@ -218,6 +260,11 @@ export interface SessionAnswer {
   email?: string | undefined
   /** Whether that address is confirmed (a link sent to it was opened). */
   emailVerified?: boolean | undefined
+  /**
+   * How the account signs in, for an account page that offers to attach the
+   * rest. `google` and `password` only where the site has their columns.
+   */
+  methods?: { discord: boolean; google?: boolean; password?: boolean } | undefined
 }
 
 /** Email-and-password sign-in, for a site that turns it on. */
@@ -264,8 +311,14 @@ export interface HandOffConfig {
 export interface HandOffProfile {
   /** The account's id on the site that gave the pass. */
   account: string
-  /** Its Discord id, where it has one. */
+  /** Its Discord id, where it was born with one. */
   discordId: string | null
+  /**
+   * A Discord attached to it, born without one. Only ever a route: the site
+   * sends a visitor with one it knows to Discord sign-in, and never ties or
+   * saves it (a new password on the giving site can take it off).
+   */
+  attachedDiscord?: string | null | undefined
   name: string | null
   avatarUrl: string | null
 }
@@ -331,7 +384,8 @@ export interface AuthConfig {
   /**
    * Email-and-password sign-in: create account, sign in, forgot and reset
    * password, confirm email, change password. Needs `PASSWORD_SIGN_IN_SQL`'s
-   * columns and tables. Every route is rate-limited per caller and per address.
+   * columns and tables, and `LINKED_DISCORD_SQL`'s column. Every route is
+   * rate-limited per caller and per address.
    */
   password?: PasswordConfig | undefined
   /**
@@ -341,6 +395,13 @@ export interface AuthConfig {
    * under their username is taken over, never left behind.
    */
   handOff?: HandOffConfig | undefined
+  /**
+   * Google sign-in (OpenID Connect with PKCE): `GET google/sign-in?to=`, back
+   * through `google/callback`. Needs `GOOGLE_SIGN_IN_SQL`'s and `LINKED_DISCORD_SQL`'s columns. Its
+   * redirect URI is this origin's `paths.googleCallback`, listed in the Google
+   * client. Unset, the routes are not answered.
+   */
+  google?: { clientId: string; clientSecret: string } | undefined
   now?: (() => number) | undefined
 }
 
@@ -378,6 +439,15 @@ const SPENT = '0'.repeat(43)
 /** The longest name a hand-off may bring. */
 const NAME_MAX = 100
 /** An avatar a hand-off brought: an `https:` address of a sane length, else `null`. */
+/** Whether a picture address is one Google serves account pictures from. */
+function isGooglePicture(url: string): boolean {
+  try {
+    return new URL(url).hostname.endsWith('.googleusercontent.com')
+  } catch {
+    return false
+  }
+}
+
 function httpsUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 512) return null
   try {
@@ -453,6 +523,8 @@ interface OAuthCookie {
   state: string
   verifier: string
   to: string
+  /** Attach this sign-in to the signed-in account instead of signing in with it. */
+  link?: boolean
 }
 
 /** What a site keeps while its visitor is away at the sibling it asked. */
@@ -489,6 +561,27 @@ function siblingAt(handOff: HandOffConfig | undefined, name: string | null, here
   url.hash = ''
   return url
 }
+/**
+ * The cookie a page reads after `?link=1` (not HttpOnly, a minute): `attached`,
+ * `already`, `taken` (another account signs in with it), `has-other` (this
+ * account has a different one), `waiting`, `signed-out`, `stale` (signed in
+ * too long ago: sign in again first) or `failed`. A plain sign-in sets it to
+ * `taken-off` when the Google or Discord was taken off its account by a new
+ * password: the owner signs in another way and attaches it again.
+ */
+const LINKED_COOKIE = 'linked'
+
+/** How long after signing in a browser may attach or detach a sign-in. */
+const FRESH_S = 10 * 60
+
+/** How long a Google or Discord taken off by a new password makes no new account. */
+const TAKEN_OFF_MS = 30 * 24 * 60 * 60 * 1000
+
+/** A sign-in with a Google or Discord a new password took off its account. */
+class TakenOff extends Error {}
+
+/** A sign-in whose way in came off (or whose password changed) while it was opening. */
+class NoLongerHeld extends Error {}
 
 /** Discord sign-in for one site. */
 export function createAuth(config: AuthConfig): Auth {
@@ -506,7 +599,14 @@ export function createAuth(config: AuthConfig): Auth {
         given[name] ?? (config.password ? AUTH_PATHS[name] : undefined)
       ])
     ),
-    handOff: given.handOff ?? (config.handOff ? AUTH_PATHS.handOff : undefined)
+    handOff: given.handOff ?? (config.handOff ? AUTH_PATHS.handOff : undefined),
+    detach: given.detach ?? (config.password || config.google ? AUTH_PATHS.detach : undefined),
+    ...Object.fromEntries(
+      GOOGLE_ROUTES.map(name => [
+        name,
+        given[name] ?? (config.google ? AUTH_PATHS[name] : undefined)
+      ])
+    )
   }
   const tables = signInTables(config.tables ?? SIGN_IN_TABLES)
   const frontDoor = config.frontDoor ?? '/'
@@ -521,6 +621,55 @@ export function createAuth(config: AuthConfig): Auth {
   // or without its closing slash, and a cookie for `/a/b/` is not sent to `/a/b`.
   const handOffPath = paths.handOff === undefined ? '/' : directoryOf(paths.handOff)
   const oauthPath = directoryOf(paths.callback)
+  const googleCookie = `${config.cookiePrefix}_google`
+  /** The Google state cookie's path: its callback's folder, wherever the site puts it. */
+  const googlePath = directoryOf(paths.googleCallback ?? AUTH_PATHS.googleCallback ?? '/')
+  const linkedCookie = `${config.cookiePrefix}_${LINKED_COOKIE}`
+  const freshCookie = `${config.cookiePrefix}_fresh`
+
+  /**
+   * Set beside every new session, where the site keeps one-time tokens: proof,
+   * for {@link FRESH_S}, that this browser just signed in, which attaching or
+   * detaching a sign-in asks for. A random token the server holds (hashed)
+   * with its account and expiry, so a stolen session cookie cannot forge one.
+   */
+  async function freshSet(url: URL, accountId: string): Promise<string[]> {
+    if (!config.password && !config.google) return []
+    const token = randomToken()
+    const at = now()
+    try {
+      await config.sql.run(
+        "delete from sign_in_tokens where account_id = ? and kind = 'fresh' and expires_at <= ?",
+        accountId,
+        at
+      )
+      await config.sql.run(
+        "insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, 'fresh', ?)",
+        await sha256Hex(token),
+        accountId,
+        at + FRESH_S * 1000
+      )
+    } catch (err) {
+      // The sign-in stands; only attaching waits for the next one.
+      reportError(err, { step: 'fresh-sign-in' })
+      return []
+    }
+    return [setCookie(url, freshCookie, token, FRESH_S)]
+  }
+
+  /** Whether this browser signed in to this account within {@link FRESH_S}, by the server's clock. */
+  async function isFresh(request: Request, accountId: string): Promise<boolean> {
+    const fresh = readCookie(request, freshCookie)
+    if (!fresh || !/^[0-9a-f]{64}$/.test(fresh)) return false
+    const row = await config.sql.first<{ account_id: string }>(
+      "select account_id from sign_in_tokens where id = ? and kind = 'fresh' and account_id = ? and expires_at > ?",
+      await sha256Hex(fresh),
+      accountId,
+      now()
+    )
+    return row !== null
+  }
+
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
     (config.adminIds ?? '')
@@ -548,8 +697,15 @@ export function createAuth(config: AuthConfig): Auth {
     name: a.name,
     avatarUrl: a.avatarUrl,
     admin: a.discordId !== null && admins.has(a.discordId),
-    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {})
+    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {}),
+    discord: realDiscord(a)
   })
+
+  /** The real Discord id the account signs in with, born with it or attached; `null` with none. */
+  function realDiscord(a: Account): string | null {
+    if (a.discordId !== null && !a.discordId.startsWith('pending:')) return a.discordId
+    return a.linkedDiscordId ?? null
+  }
 
   const callbackOrigin = (url: URL): string =>
     config.callbackOrigin?.replace(/\/$/, '') || url.origin
@@ -639,13 +795,18 @@ export function createAuth(config: AuthConfig): Auth {
     const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
     const verifier = generateCodeVerifier()
     const to = sitePath(url.searchParams.get('to'), frontDoor)
+    const link = url.searchParams.get('link') === '1'
     const authorize = discord.createAuthorizationURL(state, verifier, [
       ...(config.scopes ?? ['identify', 'email'])
     ])
     return redirect(authorize.href, [
-      setCookie(url, oauthCookie, base64urlJson({ state, verifier, to }), OAUTH_TTL_S, {
-        path: oauthPath
-      })
+      setCookie(
+        url,
+        oauthCookie,
+        base64urlJson({ state, verifier, to, ...(link ? { link } : {}) }),
+        OAUTH_TTL_S,
+        { path: oauthPath }
+      )
     ])
   }
 
@@ -653,8 +814,63 @@ export function createAuth(config: AuthConfig): Auth {
     const raw = readCookie(request, oauthCookie)
     const value = raw ? (fromBase64urlJson(raw) as Partial<OAuthCookie> | null) : null
     return value && typeof value.state === 'string' && typeof value.verifier === 'string'
-      ? { state: value.state, verifier: value.verifier, to: String(value.to ?? '') }
+      ? {
+          state: value.state,
+          verifier: value.verifier,
+          to: String(value.to ?? ''),
+          ...(value.link === true ? { link: true } : {})
+        }
       : null
+  }
+
+  /** The link outcome cookie a page reads once. */
+  const linked = (url: URL, outcome: Attached | 'signed-out' | 'stale' | 'taken-off'): string =>
+    setCookie(url, linkedCookie, outcome, FAILED_TTL_S, { httpOnly: false })
+
+  /**
+   * `?link=1`'s end: the provider's id attached to the account this browser is
+   * signed in to, its session kept. Never signs in or merges anyone.
+   */
+  async function attachTo(
+    request: Request,
+    column: LinkColumn,
+    id: string,
+    username?: string
+  ): Promise<Attached | 'signed-out' | 'stale'> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null) return 'signed-out'
+    const { accountId, discordId } = found.account
+    if (!(await isFresh(request, accountId))) return 'stale'
+    // An account born with Discord has one already; a pending stand-in is not one.
+    if (column === 'linked_discord_id' && discordId !== null && !discordId.startsWith('pending:'))
+      return discordId === id ? 'already' : 'has-other'
+    try {
+      const outcome = await attachSignIn(
+        config.sql,
+        column,
+        accountId,
+        id,
+        now(),
+        tables,
+        // A Discord a new password took off attaches back to its account,
+        // never pointed at an account made ahead (whose claim it refuses).
+        column === 'linked_discord_id' &&
+          config.claimWaiting &&
+          (await takenOff('linked_discord_id', id)) !== accountId
+          ? username
+          : undefined
+      )
+      // Attached again: no longer a sign-in a new password took off.
+      if (outcome === 'attached')
+        await config.sql
+          .run('delete from sign_in_tokens where id = ?', await takenOffKey(column, id))
+          .catch(() => undefined)
+      return outcome
+    } catch (err) {
+      reportError(err, { step: 'attach-sign-in' })
+      return 'failed'
+    }
   }
 
   /**
@@ -666,10 +882,40 @@ export function createAuth(config: AuthConfig): Auth {
     request: Request,
     user: DiscordUser,
     keepEmail: boolean
-  ): Promise<string> {
+  ): Promise<{ token: string; accountId: string }> {
     const at = now()
+    // Discord attached to an account born by email or Google signs in there, as it is.
+    if (config.password || config.google) {
+      const linked = await linkedAccountIdOf(config.sql, user.id, tables).catch(err => {
+        // Without LINKED_DISCORD_SQL nothing can be attached: Discord sign-in still works.
+        reportError(err, { step: 'linked-discord', message: 'Run LINKED_DISCORD_SQL' })
+        return missingColumn(err)
+      })
+      if (linked !== null) {
+        if (config.claimWaiting) {
+          // Made ahead for this player after Discord was attached elsewhere: a GM's to sort out.
+          const ahead = await accountIdOf(config.sql, waitingFor(user.username), undefined, tables)
+          if (ahead !== null)
+            reportError(new Error('An account waits for a Discord attached to another account'), {
+              step: 'linked-discord-waiting',
+              waiting: ahead,
+              linked
+            })
+        }
+        const token = await openWhileHeld(request, linked, at, async () => {
+          return (await linkedAccountIdOf(config.sql, user.id, tables)) === linked
+        })
+        return { token, accountId: linked }
+      }
+    }
     const username = config.claimWaiting ? user.username : undefined
     const known = await accountIdOf(config.sql, user.id, username, tables)
+    // Before any account takes it as born, an account made ahead included.
+    if (
+      (config.password || config.google) &&
+      (known === null || (await accountIdOf(config.sql, user.id, undefined, tables)) === null)
+    )
+      await refuseTakenOff('linked_discord_id', user.id)
     const save = (accountId: string) =>
       saveAccount(
         config.sql,
@@ -694,7 +940,41 @@ export function createAuth(config: AuthConfig): Auth {
       accountId = made
       await save(accountId)
     }
-    return openFresh(request, accountId, at)
+    if (known === null && (config.password || config.google)) {
+      // Attached to another account while this one was being made: that one wins.
+      const linked = await linkedAccountIdOf(config.sql, user.id, tables).catch(missingColumn)
+      if (linked !== null && linked !== accountId) {
+        await forgetAccount(config.sql, accountId, tables)
+        const token = await openWhileHeld(request, linked, at, async () => {
+          return (await linkedAccountIdOf(config.sql, user.id, tables)) === linked
+        })
+        return { token, accountId: linked }
+      }
+    }
+    return { token: await openFresh(request, accountId, at), accountId }
+  }
+
+  /**
+   * A session opened through a sign-in that may be detached meanwhile: opened,
+   * then the sign-in checked again, and closed (an error) if it came off.
+   */
+  async function openWhileHeld(
+    request: Request,
+    accountId: string,
+    at: number,
+    held: () => Promise<boolean>
+  ): Promise<string> {
+    const token = await openSession(config.sql, accountId, at, tables)
+    if (!(await held())) {
+      await closeSession(config.sql, token, tables)
+      throw new NoLongerHeld('The sign-in was detached while signing in')
+    }
+    const earlier = readCookie(request, sessionCookie)
+    if (earlier)
+      await closeSession(config.sql, earlier, tables).catch(err =>
+        reportError(err, { step: 'close-earlier-session' })
+      )
+    return token
   }
 
   /** A new session for the account; then the one the request's cookie named is closed. */
@@ -719,7 +999,7 @@ export function createAuth(config: AuthConfig): Auth {
     const discord = discordClient(url)
     // Cancelled on Discord's page, or a stale or forged round trip.
     if (!code || saved === null || saved.state !== url.searchParams.get('state') || !discord)
-      return redirect(to, [clear, ...failed(url, true)])
+      return redirect(to, [clear, ...(saved?.link ? [linked(url, 'failed')] : failed(url, true))])
     try {
       const tokens = await discord.validateAuthorizationCode(code, saved.verifier)
       const res = await fetch('https://discord.com/api/v10/users/@me', {
@@ -727,7 +1007,12 @@ export function createAuth(config: AuthConfig): Auth {
       })
       if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
       const user = (await res.json()) as DiscordUser
-      const token = await signInAs(
+      if (saved.link)
+        return redirect(to, [
+          clear,
+          linked(url, await attachTo(request, 'linked_discord_id', user.id, user.username))
+        ])
+      const { token, accountId } = await signInAs(
         request,
         user,
         !(config.scopes ?? ['identify', 'email']).includes('email')
@@ -735,14 +1020,16 @@ export function createAuth(config: AuthConfig): Auth {
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),
+        ...(await freshSet(url, accountId)),
         ...failed(url, false)
       ])
     } catch (err) {
       // Discord's refusal is named (`invalid_client` is a wrong secret), not just its stack.
       const reason =
         err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
+      if (err instanceof TakenOff) return redirect(to, [clear, linked(url, 'taken-off')])
       reportError(err, { step: 'discord-sign-in', message: `Discord sign-in failed${reason}` })
-      return redirect(to, [clear, ...failed(url, true)])
+      return redirect(to, [clear, ...(saved.link ? [linked(url, 'failed')] : failed(url, true))])
     }
   }
 
@@ -762,7 +1049,12 @@ export function createAuth(config: AuthConfig): Auth {
             email: found.account.passwordEmail,
             emailVerified: found.account.emailVerifiedAt != null
           }
-        : {})
+        : {}),
+      methods: {
+        discord: realDiscord(found.account) !== null,
+        ...(config.google ? { google: Boolean(found.account.googleId) } : {}),
+        ...(config.password ? { password: found.account.hasPassword === true } : {})
+      }
     }
     return json(
       answer,
@@ -771,15 +1063,23 @@ export function createAuth(config: AuthConfig): Auth {
     )
   }
 
-  const closed = (request: Request, url: URL): Response =>
-    new Response(null, {
-      status: 204,
-      headers: { 'set-cookie': sessionSet(request, url, '', 0), 'cache-control': 'no-store' }
-    })
+  const closed = (request: Request, url: URL): Response => {
+    const headers = new Headers({ 'cache-control': 'no-store' })
+    headers.append('set-cookie', sessionSet(request, url, '', 0))
+    if (readCookie(request, freshCookie))
+      headers.append('set-cookie', setCookie(url, freshCookie, '', 0))
+    return new Response(null, { status: 204, headers })
+  }
 
   async function signOut(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
     if (raw) await closeSession(config.sql, raw, tables)
+    // A recent sign-in no longer counts once this browser signs out.
+    const fresh = readCookie(request, freshCookie)
+    if (fresh)
+      await config.sql
+        .run("delete from sign_in_tokens where id = ? and kind = 'fresh'", await sha256Hex(fresh))
+        .catch(err => reportError(err, { step: 'sign-out-fresh' }))
     return closed(request, url)
   }
 
@@ -885,8 +1185,10 @@ export function createAuth(config: AuthConfig): Auth {
     let token: string
     try {
       // The Activity asks `identify` only: a saved email stays.
-      token = await signInAs(request, user, true)
+      token = (await signInAs(request, user, true)).token
     } catch (err) {
+      if (err instanceof TakenOff)
+        return json({ errorMessage: 'Sign in on the site, then attach this Discord again' }, 409)
       reportError(err, { step: 'activity-sign-in', message: 'Activity sign-in could not be saved' })
       return json({ errorMessage: 'Sign-in failed' }, 500)
     }
@@ -929,7 +1231,10 @@ export function createAuth(config: AuthConfig): Auth {
     const token = await openFresh(request, accountId, at)
     return new Response(null, {
       status: 204,
-      headers: { 'set-cookie': sessionSet(request, url, token, SESSION_MS / 1000) }
+      headers: [
+        ['set-cookie', sessionSet(request, url, token, SESSION_MS / 1000)],
+        ...(await freshSet(url, accountId)).map(c => ['set-cookie', c] as [string, string])
+      ]
     })
   }
 
@@ -984,9 +1289,16 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   /** A signed-in answer: the new session in its cookie, and where to go next. */
-  const signedInAs = (request: Request, url: URL, token: string, to: unknown): Response =>
+  const signedInAs = async (
+    request: Request,
+    url: URL,
+    accountId: string,
+    token: string,
+    to: unknown
+  ): Promise<Response> =>
     json({ to: sitePath(typeof to === 'string' ? to : null, frontDoor) }, 200, [
-      sessionSet(request, url, token, SESSION_MS / 1000)
+      sessionSet(request, url, token, SESSION_MS / 1000),
+      ...(await freshSet(url, accountId))
     ])
 
   /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
@@ -1057,7 +1369,7 @@ export function createAuth(config: AuthConfig): Auth {
     // Counted with resends, so signing up again and again cannot flood the address.
     if (!(await overLimit(config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
       await sendLink(url, 'verify', accountId, email)
-    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+    return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
   }
 
   /**
@@ -1079,7 +1391,16 @@ export function createAuth(config: AuthConfig): Auth {
     const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
     if (!ok || found === null)
       return json({ errorMessage: 'That email and password don’t match an account' }, 401)
-    return signedInAs(request, url, await openFresh(request, found.accountId, now()), body.to)
+    // A new password set while this was being checked leaves no session.
+    const token = await openWhileHeld(request, found.accountId, now(), async () => {
+      return (await storedHash(config.sql, tables.accounts, found.accountId)) === found.hash
+    }).catch(err => {
+      if (err instanceof NoLongerHeld) return null
+      throw err
+    })
+    if (token === null)
+      return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+    return signedInAs(request, url, found.accountId, token, body.to)
   }
 
   /**
@@ -1116,8 +1437,8 @@ export function createAuth(config: AuthConfig): Auth {
 
   /**
    * `POST password/reset {token, password, to?}`: the new password set, every
-   * session of the account closed (whoever else was in is out), and this
-   * browser signed in. Opening the emailed link also confirms the address.
+   * session of the account closed and any attached Google or Discord taken off
+   * (whoever else was in stays out), and this browser signed in. Opening the emailed link also confirms the address.
    */
   async function resetPassword(request: Request, url: URL): Promise<Response> {
     const body = await bodyOf(request)
@@ -1131,13 +1452,92 @@ export function createAuth(config: AuthConfig): Auth {
     const accountId = await useLink(config.sql, body.token, 'reset', at)
     if (accountId === null)
       return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
-    // Sessions close first: should a later step fail, no one who was in stays in.
-    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    await shutOut(accountId)
     await setPassword(config.sql, tables.accounts, accountId, hash, at)
-    await dropLinks(config.sql, accountId, 'reset')
-    await dropPasses(accountId)
+    // A sign-in that checked the old password meanwhile is out too.
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
     await markVerified(config.sql, tables.accounts, accountId, at)
-    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+    return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
+  }
+
+  /**
+   * Everyone who was in, out, before a new password. Sessions close first, so
+   * a later failure leaves no one in; then attached Google and Discord come off
+   * (whoever attached them may be who is shut out; a sign-in through one that
+   * lands in between is closed by its own re-check), and for {@link TAKEN_OFF_MS}
+   * signing in with one makes no new account but asks to attach it again.
+   * Then reset links, recent sign-ins and hand-off passes are spent, and the
+   * sessions closed once more. A tie to a sibling stays: only a Discord the
+   * account was born with ever makes one (`tiedAccount`).
+   */
+  async function shutOut(accountId: string): Promise<void> {
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    const at = now()
+    for (const column of ['google_id', 'linked_discord_id'] as const) {
+      if (column === 'google_id' && !config.google) continue
+      const row = await config.sql
+        .first<Record<string, string | null>>(
+          `select ${column} as id from ${tables.accounts} where account_id = ?`,
+          accountId
+        )
+        .catch(missingColumn)
+      // Only what was attached: an account born with Google keeps it.
+      const born = column === 'google_id' ? ' and password_email is not null' : ''
+      if (!row?.id) continue
+      // The record first: should the clearing fail, nothing was taken off unrecorded.
+      const key = await takenOffKey(column, row.id)
+      await config.sql.run('delete from sign_in_tokens where id = ?', key)
+      await config.sql.run(
+        "insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, 'taken-off', ?)",
+        key,
+        accountId,
+        at + TAKEN_OFF_MS
+      )
+      const done = await config.sql.first<{ account_id: string }>(
+        `update ${tables.accounts} set ${column} = null where account_id = ?${born} returning account_id`,
+        accountId
+      )
+      if (done === null) await config.sql.run('delete from sign_in_tokens where id = ?', key)
+    }
+    await config.sql.run(
+      "delete from sign_in_tokens where account_id = ? and kind in ('reset', 'fresh')",
+      accountId
+    )
+    await dropPasses(accountId)
+    // Again: a sign-in through one of those that landed meanwhile is out too.
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+  }
+
+  /** Throws when `err` is not a table the site never made (no `sign_in_tokens`: nothing taken off). */
+  function missingTable(err: unknown): null {
+    if (!/no such table/i.test(String(err))) throw err
+    return null
+  }
+
+  /** Throws when `err` is not a column the site never added. */
+  function missingColumn(err: unknown): null {
+    if (!/no such column/i.test(String(err))) throw err
+    return null
+  }
+
+  const takenOffKey = (column: LinkColumn, id: string): Promise<string> =>
+    sha256Hex(`taken-off:${column}:${id}`)
+
+  /** The account a new password lately took this sign-in off, or `null`. */
+  async function takenOff(column: LinkColumn, id: string): Promise<string | null> {
+    const row = await config.sql
+      .first<{ account_id: string }>(
+        "select account_id from sign_in_tokens where id = ? and kind = 'taken-off' and expires_at > ?",
+        await takenOffKey(column, id),
+        now()
+      )
+      .catch(missingTable)
+    return row?.account_id ?? null
+  }
+
+  /** Throws {@link TakenOff} when a new password took this sign-in off its account lately. */
+  async function refuseTakenOff(column: LinkColumn, id: string): Promise<void> {
+    if ((await takenOff(column, id)) !== null) throw new TakenOff()
   }
 
   /**
@@ -1165,7 +1565,8 @@ export function createAuth(config: AuthConfig): Auth {
 
   /**
    * `POST password/change {current, password}`, signed in: the current password
-   * checked, the new one set, and every other session of the account closed.
+   * checked, the new one set, attached Google and Discord taken off, and every
+   * session closed (this browser gets a new one).
    * `POST {resend: true}` instead sends the confirm link again.
    */
   async function changePassword(request: Request, url: URL): Promise<Response> {
@@ -1197,21 +1598,18 @@ export function createAuth(config: AuthConfig): Auth {
     if (problem !== null) return json({ errorMessage: problem }, 400)
     const at = now()
     const hash = await hashPassword(body.password as string)
-    // Every session closes first, this one too (a copy of its cookie may be
-    // why the password changes), so none can take a pass in between; this
-    // browser gets a new one.
-    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    // Every session closes, this one too (a copy of its cookie may be why the
+    // password changes); this browser gets a new one.
+    await shutOut(accountId)
     await setPassword(config.sql, tables.accounts, accountId, hash, at)
-    await dropLinks(config.sql, accountId, 'reset')
-    await dropPasses(accountId)
+    // A sign-in that checked the old password meanwhile is out too.
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
     const token = await openSession(config.sql, accountId, at, tables)
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'cache-control': 'no-store',
-        'set-cookie': sessionSet(request, url, token, SESSION_MS / 1000)
-      }
-    })
+    const headers = new Headers({ 'cache-control': 'no-store' })
+    headers.append('set-cookie', sessionSet(request, url, token, SESSION_MS / 1000))
+    // The current password was just given: as recent a sign-in as any.
+    for (const cookie of await freshSet(url, accountId)) headers.append('set-cookie', cookie)
+    return new Response(null, { status: 204, headers })
   }
 
   /** Whether the request's cookie names a live session here. Renews nothing. */
@@ -1398,9 +1796,11 @@ export function createAuth(config: AuthConfig): Auth {
       const discordId = typeof body.discordId === 'string' ? body.discordId : null
       if (discordId !== null && !SNOWFLAKE.test(discordId))
         throw new Error(`${saved.from}'s hand-off named a Discord id that is not one`)
+      const attached = typeof body.attachedDiscord === 'string' ? body.attachedDiscord : null
       profile = {
         account: body.account,
         discordId,
+        attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
         name: typeof body.name === 'string' && body.name.length <= NAME_MAX ? body.name : null,
         avatarUrl: httpsUrl(body.avatarUrl)
       }
@@ -1438,6 +1838,24 @@ export function createAuth(config: AuthConfig): Auth {
    * rooms (`account:<id>`) never changes under it.
    * `discord` where a first visit must sign in with Discord (`claimWaiting`).
    */
+  /**
+   * Whether a Discord id belongs, here, to an account born without it: attached
+   * to one, or lately taken off one by a new password (its sign-in says so).
+   */
+  async function signsInHereByDiscord(discordId: string): Promise<boolean> {
+    if (!config.password && !config.google) return false
+    return (
+      (await attachedHere(discordId)) || (await takenOff('linked_discord_id', discordId)) !== null
+    )
+  }
+
+  /** Whether a Discord id is attached here to an account born without it. */
+  async function attachedHere(discordId: string): Promise<boolean> {
+    if (!config.password && !config.google) return false
+    // Only a site without LINKED_DISCORD_SQL reads as none; any other failure throws.
+    return (await linkedAccountIdOf(config.sql, discordId, tables).catch(missingColumn)) !== null
+  }
+
   async function tiedAccount(
     centralId: string,
     profile: HandOffProfile,
@@ -1466,12 +1884,35 @@ export function createAuth(config: AuthConfig): Auth {
       return byDiscord
     }
     if (profile.discordId !== null && config.claimWaiting) return 'discord'
+    // Attached here to an account born without it: that account is the
+    // player's, but an attached Discord never ties (a new password takes it
+    // off, and a tie would outlast it), so they sign in with it here instead.
+    // Taken off an account here by a new password: Discord sign-in says so.
+    if (profile.discordId !== null && (await signsInHereByDiscord(profile.discordId)))
+      return 'discord'
+    // Attached to the account there: where that Discord is someone here, the
+    // player signs in with it, rather than land in a new, empty account.
+    const attached = profile.discordId === null ? (profile.attachedDiscord ?? null) : null
+    if (
+      attached !== null &&
+      (config.claimWaiting ||
+        (await accountIdOf(config.sql, attached, undefined, tables)) !== null ||
+        (await signsInHereByDiscord(attached)))
+    )
+      return 'discord'
     const accountId = crypto.randomUUID()
     try {
       await saveTiedAccount(config.sql, { accountId, centralId, ...profile }, at, tables)
+      // Attached to another account here meanwhile (another tab): that one wins.
+      if (profile.discordId !== null && (await attachedHere(profile.discordId))) {
+        await forgetAccount(config.sql, accountId, tables)
+        return 'discord'
+      }
       return accountId
     } catch (error) {
       // A first hand-off racing another (two tabs): the other made the account.
+      // The other was forgotten for a Discord attached meanwhile: so is this one.
+      if (profile.discordId !== null && (await attachedHere(profile.discordId))) return 'discord'
       const made = await accountIdOfCentral(config.sql, centralId, tables)
       if (made === null) throw error
       return made
@@ -1521,16 +1962,193 @@ export function createAuth(config: AuthConfig): Auth {
       return refused()
     const account = await accountById(config.sql, pass.accountId, tables)
     if (account === null || isWaiting(account.discordId)) return refused()
+    // Only a Discord the account was born with: an attached one can be taken
+    // off here by a new password, and the sibling would keep it.
     const discordId = account.discordId
+    const attached = account.linkedDiscordId ?? null
     const answer: HandOffProfile = {
       account: account.accountId,
       discordId: discordId !== null && SNOWFLAKE.test(discordId) ? discordId : null,
+      attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
       name: account.name,
       avatarUrl: account.avatarUrl
     }
     return new Response(JSON.stringify(answer), {
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
     })
+  }
+
+  const googleClient = (url: URL): Google | null =>
+    config.google
+      ? new Google(
+          config.google.clientId,
+          config.google.clientSecret,
+          `${url.origin}${paths.googleCallback ?? AUTH_PATHS.googleCallback}`
+        )
+      : null
+
+  /** `GET google/sign-in?to=&link=`: to Google, PKCE and state in a cookie. */
+  function googleSignIn(url: URL): Response {
+    const google = googleClient(url)
+    if (google === null) return new Response('Sign-in is not configured here', { status: 503 })
+    const state = generateState()
+    const verifier = generateCodeVerifier()
+    const to = sitePath(url.searchParams.get('to'), frontDoor)
+    const link = url.searchParams.get('link') === '1'
+    const authorize = google.createAuthorizationURL(state, verifier, ['openid', 'email', 'profile'])
+    // Always the chooser: a shared computer must not sign in as whoever used it last.
+    authorize.searchParams.set('prompt', 'select_account')
+    return redirect(authorize.href, [
+      setCookie(
+        url,
+        googleCookie,
+        base64urlJson({ state, verifier, to, ...(link ? { link } : {}) }),
+        OAUTH_TTL_S,
+        { path: googlePath }
+      )
+    ])
+  }
+
+  /** Google's ID token claims read. */
+  interface GoogleClaims {
+    iss?: unknown
+    aud?: unknown
+    azp?: unknown
+    sub?: unknown
+    email?: unknown
+    email_verified?: unknown
+    name?: unknown
+    picture?: unknown
+  }
+
+  /**
+   * `GET google/callback`: the code traded for an ID token, straight from
+   * Google's token endpoint over TLS (so its claims are Google's, OpenID
+   * Connect §3.1.3.7), then the account signed in to (made the first time),
+   * or with `link`, attached to the signed-in one. Never joined by email.
+   */
+  async function googleCallback(request: Request, url: URL): Promise<Response> {
+    const raw = readCookie(request, googleCookie)
+    const value = raw ? (fromBase64urlJson(raw) as Partial<OAuthCookie> | null) : null
+    const clear = setCookie(url, googleCookie, '', 0, { path: googlePath })
+    const to = sitePath(typeof value?.to === 'string' ? value.to : null, frontDoor)
+    const link = value?.link === true
+    const fail = (): Response =>
+      redirect(to, [clear, ...(link ? [linked(url, 'failed')] : failed(url, true))])
+    const code = url.searchParams.get('code')
+    const google = googleClient(url)
+    if (
+      !code ||
+      !google ||
+      typeof value?.state !== 'string' ||
+      typeof value.verifier !== 'string' ||
+      value.state !== url.searchParams.get('state')
+    )
+      return fail()
+    try {
+      const tokens = await google.validateAuthorizationCode(code, value.verifier)
+      const claims = decodeIdToken(tokens.idToken()) as GoogleClaims
+      // Unsigned is allowed over TLS from the token endpoint; a wrong issuer or audience never is.
+      if (
+        !GOOGLE_ISSUERS.includes(String(claims.iss)) ||
+        !audienceIs(claims.aud, claims.azp, config.google?.clientId ?? '')
+      )
+        throw new Error('Google gave a token for someone else')
+      if (typeof claims.sub !== 'string' || claims.sub === '')
+        throw new Error('Google gave no subject')
+      const googleId = claims.sub
+      if (link)
+        return redirect(to, [clear, linked(url, await attachTo(request, 'google_id', googleId))])
+      const at = now()
+      const known = await googleAccountIdOf(config.sql, googleId, tables)
+      if (known === null) await refuseTakenOff('google_id', googleId)
+      const save = (accountId: string) =>
+        saveGoogleAccount(
+          config.sql,
+          {
+            accountId,
+            googleId,
+            name: typeof claims.name === 'string' && claims.name ? claims.name.slice(0, 64) : null,
+            avatarUrl: httpsUrl(claims.picture),
+            email:
+              claims.email_verified === true && typeof claims.email === 'string'
+                ? claims.email.toLowerCase()
+                : null
+          },
+          at,
+          tables
+        )
+      // Attached to an account born another way: its profile is that way's,
+      // untouched. Only an account whose picture is Google's (or none) follows it.
+      const own = known === null ? null : await accountById(config.sql, known, tables)
+      const attached =
+        own !== null &&
+        (own.discordId !== null ||
+          Boolean(own.passwordEmail) ||
+          Boolean(own.testEmail) ||
+          (own.avatarUrl !== null && !isGooglePicture(own.avatarUrl)))
+      let accountId = known ?? crypto.randomUUID()
+      try {
+        if (!attached) await save(accountId)
+      } catch (error) {
+        // A first sign-in racing another (two tabs): the other made the account.
+        const made = known === null ? await googleAccountIdOf(config.sql, googleId, tables) : null
+        if (made === null) throw error
+        accountId = made
+      }
+      const owner = accountId
+      const token = await openWhileHeld(request, owner, at, async () => {
+        return (await googleAccountIdOf(config.sql, googleId, tables)) === owner
+      })
+      return redirect(to, [
+        clear,
+        setCookie(url, sessionCookie, token, SESSION_MS / 1000),
+        ...(await freshSet(url, accountId)),
+        ...failed(url, false)
+      ])
+    } catch (err) {
+      const reason =
+        err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
+      if (err instanceof TakenOff) return redirect(to, [clear, linked(url, 'taken-off')])
+      reportError(err, { step: 'google-sign-in', message: `Google sign-in failed${reason}` })
+      return fail()
+    }
+  }
+
+  /**
+   * `POST detach {method: 'discord' | 'google'}`, signed in within the last
+   * few minutes: an attached sign-in taken off, unless it is the account's
+   * only way in (409). Discord the account was born with never comes off.
+   */
+  async function detach(request: Request): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null) return json({ errorMessage: 'Not signed in' }, 401)
+    if (!(await isFresh(request, found.account.accountId)))
+      return json({ errorMessage: 'Sign in again to change how you sign in' }, 403)
+    const method = (await bodyOf(request)).method
+    const column: LinkColumn | null =
+      method === 'discord'
+        ? 'linked_discord_id'
+        : method === 'google' && config.google
+          ? 'google_id'
+          : null
+    if (column === null) return json({ errorMessage: 'Nothing to take off' }, 400)
+    const outcome = await detachSignIn(config.sql, column, found.account.accountId, now(), tables, {
+      google: config.google !== undefined,
+      password: config.password !== undefined
+    })
+    if (outcome === 'last')
+      return json({ errorMessage: 'This is the only way you sign in. Add another first.' }, 409)
+    if (outcome === 'none') return json({ errorMessage: 'Nothing to take off' }, 404)
+    // Whoever signed in through it is signed out: only this browser stays.
+    await config.sql.run(
+      `delete from ${tables.sessions} where account_id = ? and id != ?`,
+      found.account.accountId,
+      await sha256Hex(raw ?? '')
+    )
+    await dropPasses(found.account.accountId)
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 
   return {
@@ -1590,6 +2208,15 @@ export function createAuth(config: AuthConfig): Auth {
         case 'verifyEmail':
           if (!config.password) return null
           return post ? ownPage(() => verifyEmail(request)) : postOnly()
+        case 'detach':
+          if (!config.password && !config.google) return null
+          return post ? guarded(() => detach(request)) : postOnly()
+        case 'googleSignIn':
+          if (!config.google) return null
+          return get ? googleSignIn(url) : null
+        case 'googleCallback':
+          if (!config.google) return null
+          return get ? googleCallback(request, url) : null
         case 'changePassword':
           if (!config.password) return null
           return post ? ownPage(() => changePassword(request, url)) : postOnly()

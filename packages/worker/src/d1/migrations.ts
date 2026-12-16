@@ -114,3 +114,47 @@ create unique index if not exists ${accounts}_by_central_id on ${accounts}(centr
 
 /** {@link handOffTieSql} for the `accounts` table `SIGN_IN_SQL` makes. */
 export const HAND_OFF_TIE_SQL: string = handOffTieSql()
+
+/**
+ * Google sign-in's column (`AuthConfig.google`), for a database whose accounts
+ * table is `accounts`; {@link googleSignInSql} names another. Run it once, in
+ * its own migration.
+ */
+export function googleSignInSql(accounts = 'accounts'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Google sign-in: the Google account's \`sub\`, one account each.
+alter table ${accounts} add column google_id text;
+create unique index if not exists ${accounts}_by_google_id on ${accounts}(google_id);
+`
+}
+
+/** {@link googleSignInSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const GOOGLE_SIGN_IN_SQL: string = googleSignInSql()
+
+/**
+ * The column a Discord account attached to an account born without one (by
+ * email or Google) signs in through, so the account stays `account:<id>` to
+ * the rooms. Needed with `AuthConfig.password` or `AuthConfig.google`; run it
+ * once, in its own migration. {@link linkedDiscordSql} names another table.
+ */
+export function linkedDiscordSql(accounts = 'accounts'): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Discord attached to an account born by email or Google.
+alter table ${accounts} add column linked_discord_id text;
+create unique index if not exists ${accounts}_by_linked_discord_id on ${accounts}(linked_discord_id);
+
+-- One-time tokens (also made by PASSWORD_SIGN_IN_SQL): here, proof of a recent sign-in.
+create table if not exists sign_in_tokens (
+  id text primary key,
+  account_id text not null references ${accounts}(account_id) on delete cascade,
+  kind text not null,
+  expires_at integer not null
+);
+create index if not exists sign_in_tokens_by_account on sign_in_tokens(account_id);
+`
+}
+
+/** {@link linkedDiscordSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const LINKED_DISCORD_SQL: string = linkedDiscordSql()

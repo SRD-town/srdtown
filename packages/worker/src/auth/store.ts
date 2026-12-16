@@ -20,6 +20,15 @@ export interface Account extends SignIn {
   passwordEmail?: string | null | undefined
   /** When a link sent to that address was opened, or `null`. */
   emailVerifiedAt?: number | null | undefined
+  /** The Google account it signs in with, where the site has `GOOGLE_SIGN_IN_SQL`'s column and one is attached. */
+  googleId?: string | null | undefined
+  /**
+   * The Discord account attached to an account born without one: it signs in
+   * with it, but stays `account:<id>` to the rooms. Where the site has `LINKED_DISCORD_SQL`.
+   */
+  linkedDiscordId?: string | null | undefined
+  /** Whether it has a password, where the site has `PASSWORD_SIGN_IN_SQL`'s columns. */
+  hasPassword?: boolean | undefined
 }
 
 interface AccountRow {
@@ -30,6 +39,11 @@ interface AccountRow {
   /** Only where the site added `PASSWORD_SIGN_IN_SQL`'s columns. */
   password_email?: string | null
   email_verified_at?: number | null
+  password_hash?: string | null
+  /** Only where the site added `GOOGLE_SIGN_IN_SQL`'s column. */
+  google_id?: string | null
+  /** Only where the site added `LINKED_DISCORD_SQL`'s column. */
+  linked_discord_id?: string | null
   name: string | null
   avatar_url: string | null
   email: string | null
@@ -42,6 +56,9 @@ function accountOf(row: AccountRow): Account {
     ...(row.test_email ? { testEmail: row.test_email } : {}),
     ...(row.password_email ? { passwordEmail: row.password_email } : {}),
     ...(row.password_email ? { emailVerifiedAt: row.email_verified_at ?? null } : {}),
+    ...(row.google_id ? { googleId: row.google_id } : {}),
+    ...(row.linked_discord_id ? { linkedDiscordId: row.linked_discord_id } : {}),
+    ...(row.password_hash !== undefined ? { hasPassword: row.password_hash !== null } : {}),
     name: row.name,
     avatarUrl: row.avatar_url,
     email: row.email
@@ -417,4 +434,180 @@ export async function saveTiedAccount(
     now,
     now
   )
+}
+
+/** The sign-in a provider brings, attached to an account: a column of `accounts`. */
+export type LinkColumn = 'linked_discord_id' | 'google_id'
+
+/**
+ * What attaching a sign-in to an account came to. `waiting`: an account was
+ * made ahead under this Discord username (`waitingFor`, on a `claimWaiting`
+ * site), so the player signs in with Discord to take it over instead.
+ */
+export type Attached = 'attached' | 'already' | 'taken' | 'has-other' | 'waiting' | 'failed'
+
+/** The account a Discord id signs in to through `linked_discord_id`, or `null`. */
+export async function linkedAccountIdOf(
+  sql: Sql,
+  discordId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts} where linked_discord_id = ?`,
+    discordId
+  )
+  return row?.account_id ?? null
+}
+
+/**
+ * Attaches a provider's id to the account, which must hold none of that kind:
+ * `taken` when another account signs in with it, `has-other` when this one
+ * already signs in with a different one. Never merges two accounts, and never
+ * changes who the account is to the rooms: Discord attached to an account born
+ * without it goes in `linked_discord_id`, not `discord_id`.
+ */
+export async function attachSignIn(
+  sql: Sql,
+  column: LinkColumn,
+  accountId: string,
+  id: string,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES,
+  waitingUnder?: string
+): Promise<Attached> {
+  const { accounts } = signInTables(tables)
+  // A Discord id signs in through either column, so both are searched.
+  const where =
+    column === 'linked_discord_id' ? 'discord_id = ? or linked_discord_id = ?' : 'google_id = ?'
+  const ownerOf = async (): Promise<string | null> =>
+    (
+      await sql.first<{ account_id: string }>(
+        `select account_id from ${accounts} where ${where}`,
+        ...(column === 'linked_discord_id' ? [id, id] : [id])
+      )
+    )?.account_id ?? null
+  const owner = await ownerOf()
+  if (owner !== null) return owner === accountId ? 'already' : 'taken'
+  if (waitingUnder !== undefined) {
+    const ahead = await sql.first<{ account_id: string }>(
+      `select account_id from ${accounts} where discord_id = ?`,
+      waitingFor(waitingUnder)
+    )
+    if (ahead !== null && ahead.account_id !== accountId) return 'waiting'
+  }
+  let written: { account_id: string } | null
+  try {
+    // Only while the column is still empty: a second tab cannot replace the first's.
+    // Nor while an account born with this Discord appeared since the check above.
+    written = await sql.first<{ account_id: string }>(
+      `update ${accounts} set ${column} = ?, updated_at = ?
+       where account_id = ? and ${column} is null${
+         column === 'linked_discord_id'
+           ? ` and not exists (select 1 from ${accounts} where discord_id = ?)`
+           : ''
+       }
+       returning account_id`,
+      id,
+      now,
+      accountId,
+      ...(column === 'linked_discord_id' ? [id] : [])
+    )
+  } catch (error) {
+    // Another account took it in the meantime: the unique index refused. Anything else is real.
+    if (!/unique/i.test(String(error))) throw error
+    written = null
+  }
+  if (written !== null) return 'attached'
+  const won = await ownerOf()
+  return won === null ? 'has-other' : won === accountId ? 'already' : 'taken'
+}
+
+/** The id of the account a Google account signs in to, or `null` for its first. */
+export async function googleAccountIdOf(
+  sql: Sql,
+  googleId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts} where google_id = ?`,
+    googleId
+  )
+  return row?.account_id ?? null
+}
+
+/**
+ * A Google sign-in's profile, saved: a new account the first time; after, its
+ * picture follows Google's (the old address stops working), while its name and
+ * email stay as first saved.
+ */
+export async function saveGoogleAccount(
+  sql: Sql,
+  account: {
+    accountId: string
+    googleId: string
+    name: string | null
+    avatarUrl: string | null
+    email: string | null
+  },
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  const { accounts } = signInTables(tables)
+  await sql.run(
+    `insert into ${accounts}
+       (account_id, discord_id, google_id, name, avatar_url, email, created_at, updated_at)
+     values (?, null, ?, ?, ?, ?, ?, ?)
+     on conflict (account_id) do update set
+       name = coalesce(${accounts}.name, excluded.name),
+       avatar_url = coalesce(excluded.avatar_url, ${accounts}.avatar_url),
+       email = coalesce(${accounts}.email, excluded.email),
+       updated_at = excluded.updated_at
+     where ${accounts}.google_id = excluded.google_id`,
+    account.accountId,
+    account.googleId,
+    account.name,
+    account.avatarUrl,
+    account.email,
+    now,
+    now
+  )
+}
+
+/** What detaching a sign-in came to. `last`: it is the only way the account signs in. */
+export type Detached = 'detached' | 'none' | 'last'
+
+/**
+ * Takes an attached sign-in off the account, unless the account would then
+ * have no way to sign in. Discord the account was born with never comes off.
+ */
+export async function detachSignIn(
+  sql: Sql,
+  column: LinkColumn,
+  accountId: string,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES,
+  /** Which of the optional columns the site has: only those are read. */
+  has: { google: boolean; password: boolean } = { google: true, password: true }
+): Promise<Detached> {
+  const { accounts } = signInTables(tables)
+  const others = [
+    "(discord_id is not null and discord_id not like 'pending:%')",
+    ...(column === 'linked_discord_id' ? [] : ['linked_discord_id is not null']),
+    ...(column === 'google_id' || !has.google ? [] : ['google_id is not null']),
+    ...(has.password ? ['password_hash is not null'] : [])
+  ].join(' or ')
+  // The check and the change in one statement, so two at once cannot take off both.
+  const done = await sql.first<{ account_id: string }>(
+    `update ${accounts} set ${column} = null, updated_at = ?
+     where account_id = ? and ${column} is not null and (${others})
+     returning account_id`,
+    now,
+    accountId
+  )
+  if (done !== null) return 'detached'
+  const row = await sql.first<Record<LinkColumn, string | null>>(
+    `select ${column} from ${accounts} where account_id = ?`,
+    accountId
+  )
+  return row?.[column] ? 'last' : 'none'
 }
