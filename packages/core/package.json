@@ -24,6 +24,12 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       }
+    },
+    "./privacy": {
+      "import": {
+        "types": "./dist/privacy.d.ts",
+        "default": "./dist/privacy.js"
+      }
     }
   },
   "scripts": {
