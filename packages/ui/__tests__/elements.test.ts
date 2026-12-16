@@ -26,6 +26,7 @@ import type { StSelect } from '../src/select'
 import '../src/select'
 import '../src/footer'
 import '../src/jrvs-works-stamp'
+import '../src/tip-jar'
 import '../src/kithtown-stamp'
 import '../src/note'
 import '../src/offline-banner'
@@ -2152,10 +2153,34 @@ describe('account, app and footer', () => {
     }
   })
 
+  test('st-tip-jar links to the Ko-fi with a mug and its words, and hides with no address', async () => {
+    const plain = await mount('<st-tip-jar></st-tip-jar>')
+    expect(shadow(plain).querySelector('a')?.getAttribute('href')).toBe(
+      'https://ko-fi.com/C3Z82382ZC'
+    )
+    const unset = await mount('<st-tip-jar href=""></st-tip-jar>')
+    expect(unset.hasAttribute('unset')).toBe(true)
+    expect(shadow(unset).querySelector('a')).toBeNull()
+    const set = await mount(
+      '<st-tip-jar href="https://ko-fi.com/example" target="_blank"></st-tip-jar>'
+    )
+    expect(set.hasAttribute('unset')).toBe(false)
+    const link = shadow(set).querySelector('a')
+    expect(link?.getAttribute('href')).toBe('https://ko-fi.com/example')
+    expect(link?.getAttribute('rel')).toBe('noopener')
+    expect(link?.textContent?.trim()).toBe('Tip jar')
+    expect(shadow(set).querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    const named = await mount(
+      '<st-tip-jar href="https://ko-fi.com/example" label="Buy me a coffee"></st-tip-jar>'
+    )
+    expect(shadow(named).querySelector('a')?.textContent?.trim()).toBe('Buy me a coffee')
+  })
+
   test('st-footer carries the Kith.town stamp, between the slotted stamps and JRVS.works', async () => {
     const footer = await mount('<st-footer><a href="/about/">About</a></st-footer>')
     const row = shadow(footer).querySelector('.stamps')
     expect([...(row?.children ?? [])].map(child => child.localName)).toEqual([
+      'st-tip-jar',
       'slot',
       'st-kithtown-stamp',
       'st-jrvs-works-stamp'
