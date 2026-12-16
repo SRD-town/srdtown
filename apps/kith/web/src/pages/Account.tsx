@@ -10,7 +10,8 @@ import { leaveFarewell } from '../farewell.ts'
 
 /**
  * The dashboard's Account: who you are signed in as, your calendar feeds,
- * whether the bot may DM you, your API tokens, and your data. The old
+ * whether the bot may DM you, your API tokens, your game site accounts, and
+ * your data. The old
  * `/profile` address redirects here.
  */
 export function Account() {
@@ -64,6 +65,7 @@ export function Account() {
       <Tokens />
 
       <Feedback />
+      <SiteAccounts />
 
       <section className="panel">
         <h2 className="panel-head label">You and Kith.town</h2>
@@ -425,6 +427,59 @@ function Tokens() {
         }}
         onStCancel={() => setRevoking(null)}
       />
+    </section>
+  )
+}
+
+/** One game site, as `/console/me/sites` answers it (`src/sites.ts`, `SiteAccount`). */
+type SiteRow =
+  | { site: string; name: string; held: boolean; url: string }
+  | { site: string; name: string; unreachable: true }
+
+/**
+ * Your accounts on the game sites. Each site keeps its own account, signed in
+ * with the same Discord; Kith only asks each whether it holds one, and links
+ * to the page there that downloads or deletes it. Deleting your Kith data
+ * leaves them, and the reverse.
+ */
+function SiteAccounts() {
+  const sites = useQuery({
+    queryKey: ['site-accounts'],
+    queryFn: () => api<{ sites: SiteRow[] }>('/console/me/sites'),
+    retry: false
+  })
+  if (!sites.data)
+    return sites.isError ? <p className="notice error">{sites.error.message}</p> : null
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Your game site accounts</h2>
+      <div className="panel-body">
+        <p className="muted">
+          Each game site keeps its own account, signed in with the same Discord. Download or delete
+          one on its site; deleting your Kith.town data below leaves them as they are.
+        </p>
+        <ul className="plan-list">
+          {sites.data.sites.map(row => (
+            <li key={row.site}>
+              <strong>{row.name}</strong>
+              <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
+                <span className="muted">
+                  {'unreachable' in row
+                    ? 'Couldn’t be reached just now'
+                    : row.held
+                      ? 'You have an account'
+                      : 'No account'}
+                </span>
+                {'unreachable' in row || !row.held ? null : (
+                  <Button variant="quiet" href={row.url}>
+                    Download or delete
+                  </Button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }

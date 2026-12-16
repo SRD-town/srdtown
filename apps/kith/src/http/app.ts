@@ -48,6 +48,7 @@ import { storedWatch } from '../google/watch.ts'
 import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
+import { siteAccounts } from '../sites.ts'
 
 /**
  * The browser's kit session closed: on signing out, and as a new one opens on
@@ -546,6 +547,18 @@ export function createApp() {
     // person copying it has no way to tell.
     const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin)
     return panel ? c.json(panel) : c.json({ error: 'Kith.town does not know you yet.' }, 404)
+  })
+
+  /**
+   * The person's accounts on the game sites (Account, "Your game site
+   * accounts"): each site asked by its service binding whether this Discord
+   * id has an account there. Off the session cookie only, like the feeds.
+   */
+  app.get('/console/me/sites', async c => {
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
+    if (!session)
+      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
+    return c.json({ sites: await siteAccounts(c.env, session.userId) })
   })
 
   app.post('/console/me/feeds/rotate', async c => {

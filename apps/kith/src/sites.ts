@@ -76,6 +76,8 @@ export interface KithSiteBinding {
     discordId: string
     kithCampaignId: string
   }): Promise<{ seated: boolean; gm: string | null }>
+  /** Whether this Discord id has an account there, and the page where its owner manages it. Reads only. */
+  account(input: { discordId: string }): Promise<{ held: boolean; url: string }>
 }
 
 export const SITES = {
@@ -311,4 +313,36 @@ export function withTimeout<T>(work: Promise<T>, ms: number = SITE_TIMEOUT_MS): 
     timer = setTimeout(() => reject(new SiteTimeout('site timed out')), ms)
   })
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * One game site, as the Account page lists it: whether the person has an
+ * account there and the page where they download or delete it, or that the
+ * site could not be asked. Sign-in stays each site's own; this only points.
+ */
+export type SiteAccount =
+  | { site: Site; name: string; held: boolean; url: string }
+  | { site: Site; name: string; unreachable: true }
+
+/** How long the Account page waits on a site before saying it could not be reached. */
+const ACCOUNT_TIMEOUT_MS = 3_000
+
+/** Every game site's answer for `discordId`, in `SITES` order. Never throws. */
+export function siteAccounts(env: Env, discordId: string): Promise<SiteAccount[]> {
+  return Promise.all(
+    SITE_IDS.map(async (site): Promise<SiteAccount> => {
+      const { name, binding } = SITES[site]
+      const unreachable = { site, name, unreachable: true } as const
+      const bound = binding(env)
+      if (bound === undefined) return unreachable
+      try {
+        const answer = await withTimeout(bound.account({ discordId }), ACCOUNT_TIMEOUT_MS)
+        if (typeof answer?.held !== 'boolean' || !isHttps(answer.url)) return unreachable
+        return { site, name, held: answer.held, url: answer.url }
+      } catch (error) {
+        console.error(`${site} account lookup failed`, error)
+        return unreachable
+      }
+    })
+  )
 }
