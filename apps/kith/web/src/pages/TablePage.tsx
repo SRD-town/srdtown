@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
+import { Campaign } from '@kithtown/ui/react/campaign'
 import { CampaignCard } from '@kithtown/ui/react/campaign-card'
 import {
   ApiError,
@@ -40,7 +41,12 @@ export function TablePage() {
   )
 }
 
-/** A table's head and its tabs, around whichever tab is open. */
+/**
+ * A table's head and its tabs, around whichever tab is open: the layout every
+ * campaign page in the Kith.town family shares (`<st-campaign>`), in the
+ * dashboard's own look. The tabs sit to the right of the table's name; the
+ * table opens on Sessions, which Kith.town keeps for every site.
+ */
 export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
   const table = (useMyTables().data ?? []).find(t => t.id === id)
   // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
@@ -54,46 +60,51 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
   })
   return (
     <main className="page dash-page">
-      <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-            Tables
+      <Campaign className="kith-campaign" railLabel="The table">
+        <div slot="head" className="kith-campaign-head">
+          <div className="stack" style={{ gap: 4 }}>
+            <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
+              Tables
+            </Link>
+            <h1>{table?.name ?? 'A table'}</h1>
+          </div>
+          <Link to="/games/$slug" params={{ slug: id }} className="btn">
+            Open its page
           </Link>
-          <h1>{table?.name ?? 'A table'}</h1>
         </div>
-        <Link to="/games/$slug" params={{ slug: id }} className="btn">
-          Open its page
-        </Link>
-      </div>
-      <nav aria-label="Table" className="table-tabs">
-        {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
-        <Link
-          to="/tables/$id"
-          params={{ id }}
-          {...(onSessions ? { 'aria-current': 'page' as const } : {})}
-        >
-          Sessions
-        </Link>
-        <Link to="/tables/$id/roster" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Roster
-        </Link>
-        <Link to="/tables/$id/record" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Record
-        </Link>
-        <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Surveys
-        </Link>
-        <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Reminders
-        </Link>
-        <Link to="/tables/$id/page" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Page
-        </Link>
-        <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Settings
-        </Link>
-      </nav>
-      {children}
+        <nav slot="tabs" aria-label="Table" className="table-tabs">
+          {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
+          {/* Exact: the router counts this link as open on every tab below it otherwise. */}
+          <Link
+            to="/tables/$id"
+            params={{ id }}
+            activeOptions={{ exact: true }}
+            {...(onSessions ? { 'aria-current': 'page' as const } : {})}
+          >
+            Sessions
+          </Link>
+          {/* Party, as every campaign page in the family names its people: who is seated, as GM or player. */}
+          <Link to="/tables/$id/roster" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Party
+          </Link>
+          <Link to="/tables/$id/record" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Record
+          </Link>
+          <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Surveys
+          </Link>
+          <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Reminders
+          </Link>
+          <Link to="/tables/$id/page" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Page
+          </Link>
+          <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Settings
+          </Link>
+        </nav>
+        <div className="stack kith-campaign-main">{children}</div>
+      </Campaign>
     </main>
   )
 }

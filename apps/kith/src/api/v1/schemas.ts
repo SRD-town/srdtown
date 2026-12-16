@@ -665,7 +665,7 @@ export const CampaignPlan = z
   .openapi('CampaignPlan')
 export type CampaignPlan = z.infer<typeof CampaignPlan>
 
-/** A table's roster, for its Roster tab. */
+/** A table's roster, for its Party tab. */
 export const RosterMembers = z
   .object({
     members: z.array(

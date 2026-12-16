@@ -150,7 +150,7 @@ function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: string, exce
 
 const NOT_YOURS = 'Kith has no table here that you run.'
 const NO_INVITES =
-  'A test table, or one Kith doesn’t run, has no invite link. Add its players on the Roster tab.'
+  'A test table, or one Kith.town doesn’t run, has no invite link. Add its players on the Party tab.'
 
 /** An invite's refusal: one that isn't there is not found; one that is there but won't seat you, a conflict. */
 const refuseInvite = (c: Context<V1Env>, why: Refusal) =>

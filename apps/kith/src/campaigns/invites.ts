@@ -13,7 +13,7 @@ import { isStandIn } from '../people.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
- * copies it from its Roster tab; whoever opens it, signed in with Discord,
+ * copies it from its Party tab; whoever opens it, signed in with Discord,
  * takes a player's seat, with no one to approve them, as a link shared by
  * hand is that approval (on a forming table, a seat among its signups). One live code per table (`campaign_invites_live`),
  * minted on the first ask; a new one revokes the old, and nobody seated is

@@ -2186,6 +2186,37 @@ a.month-session:hover {
 .panel fieldset > legend {
   padding: 0 0 8px;
 }
+/* A table's page: the family's campaign layout (st-campaign) in the dashboard's
+   look. Its name and the way to its public page lead the head; the tabs sit to
+   the right of the name on the same row and wrap under it when there is no room. */
+st-campaign.kith-campaign {
+  display: block;
+  font: inherit;
+  color: inherit;
+}
+st-campaign.kith-campaign::part(head) {
+  flex: 0 1 auto;
+}
+.kith-campaign-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+}
+.kith-campaign-head h1 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.kith-campaign-head > .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.kith-campaign-main {
+  gap: 28px;
+  /* A grid item in the kit's column: held to it, as the page's flex column held it. */
+  min-inline-size: 0;
+}
 .table-tabs {
   display: flex;
   flex-wrap: wrap;

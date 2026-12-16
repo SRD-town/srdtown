@@ -10,7 +10,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
 /**
- * A table's Roster tab: who is on it, changed by its GMs and whoever runs its
+ * A table's Party tab: who is on it, changed by its GMs and whoever runs its
  * circle, and nobody else; a GM can't take away their own say over it.
  */
 const app = createApp()
@@ -127,7 +127,7 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-describe("a table's Roster tab", () => {
+describe("a table's Party tab", () => {
   const ids = (r: Roster) => r.members.map(m => `${m.person.id}:${m.role}`)
 
   it('shows who is on it to its GM and its circle, and to nobody else', async () => {

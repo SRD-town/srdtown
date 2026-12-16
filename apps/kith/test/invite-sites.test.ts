@@ -12,7 +12,7 @@ import type { SeatInput } from '../src/sites.ts'
 import { resetSettings } from './reset-settings.ts'
 
 /**
- * One invite path: a seat taken on Kith (its invite, its Roster tab) is taken
+ * One invite path: a seat taken on Kith (its invite, its Party tab) is taken
  * on every linked game site's campaign too, and a site's own invite, followed
  * there, seats its player on Kith through the gateway, and on the other sites.
  */
@@ -173,7 +173,7 @@ describe('one invite path through Kith', () => {
     expect(seats).toEqual([])
   })
 
-  it('seats a new player the GM adds on the Roster tab on the sites, but not a ghost or a GM', async () => {
+  it('seats a new player the GM adds on the Party tab on the sites, but not a ghost or a GM', async () => {
     await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
     expect(seats.map(s => s.input.discordId)).toEqual(['p-1', 'p-1'])
     seats = []
