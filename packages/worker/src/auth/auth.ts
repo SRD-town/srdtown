@@ -83,7 +83,8 @@ import {
   SIGN_IN_TABLES,
   signInTables,
   testAccountIdOf,
-  testSecret
+  testSecret,
+  waitingFor
 } from './store'
 
 /** The sign-in's addresses. Matched with or without a closing slash. */
@@ -691,7 +692,19 @@ export function createAuth(config: AuthConfig): Auth {
         reportError(err, { step: 'linked-discord', message: 'Run LINKED_DISCORD_SQL' })
         return null
       })
-      if (linked !== null) return { token: await openFresh(request, linked, at), accountId: linked }
+      if (linked !== null) {
+        if (config.claimWaiting) {
+          // Made ahead for this player after Discord was attached elsewhere: a GM's to sort out.
+          const ahead = await accountIdOf(config.sql, waitingFor(user.username), undefined, tables)
+          if (ahead !== null)
+            reportError(new Error('An account waits for a Discord attached to another account'), {
+              step: 'linked-discord-waiting',
+              waiting: ahead,
+              linked
+            })
+        }
+        return { token: await openFresh(request, linked, at), accountId: linked }
+      }
     }
     const username = config.claimWaiting ? user.username : undefined
     const known = await accountIdOf(config.sql, user.id, username, tables)
@@ -1407,7 +1420,10 @@ export function createAuth(config: AuthConfig): Auth {
           ? 'google_id'
           : null
     if (column === null) return json({ errorMessage: 'Nothing to take off' }, 400)
-    const outcome = await detachSignIn(config.sql, column, found.account.accountId, now(), tables)
+    const outcome = await detachSignIn(config.sql, column, found.account.accountId, now(), tables, {
+      google: config.google !== undefined,
+      password: config.password !== undefined
+    })
     if (outcome === 'last')
       return json({ errorMessage: 'This is the only way you sign in. Add another first.' }, 409)
     if (outcome === 'none') return json({ errorMessage: 'Nothing to take off' }, 404)

@@ -324,6 +324,24 @@ describe('attaching a sign-in to the account', () => {
     expect((await detach('discord')).status).toBe(409)
   })
 
+  test('detaches on a site with email sign-in alone', async () => {
+    const c = config({
+      sql: testDatabase({ sql: [SIGN_IN_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL] }),
+      google: undefined
+    })
+    const session = await emailAccount(c)
+    await discord(c, '?link=1', session)
+    const res = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.detach}`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, cookie: session, 'content-type': 'application/json' },
+        body: JSON.stringify({ method: 'discord' })
+      }),
+      c
+    )
+    expect(res.status).toBe(204)
+  })
+
   test('signed out, it attaches nothing and says so', async () => {
     const c = config()
     const res = await google(c, '?link=1')

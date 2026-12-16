@@ -422,14 +422,16 @@ export async function detachSignIn(
   column: LinkColumn,
   accountId: string,
   now: number,
-  tables: SignInTables = SIGN_IN_TABLES
+  tables: SignInTables = SIGN_IN_TABLES,
+  /** Which of the optional columns the site has: only those are read. */
+  has: { google: boolean; password: boolean } = { google: true, password: true }
 ): Promise<Detached> {
   const { accounts } = signInTables(tables)
   const others = [
     "(discord_id is not null and discord_id not like 'pending:%')",
     ...(column === 'linked_discord_id' ? [] : ['linked_discord_id is not null']),
-    ...(column === 'google_id' ? [] : ['google_id is not null']),
-    'password_hash is not null'
+    ...(column === 'google_id' || !has.google ? [] : ['google_id is not null']),
+    ...(has.password ? ['password_hash is not null'] : [])
   ].join(' or ')
   // The check and the change in one statement, so two at once cannot take off both.
   const done = await sql.first<{ account_id: string }>(
