@@ -7,8 +7,8 @@ import '@kithtown/ui/sign-in.css'
  * their hand-off sends as `?site=` (`HAND_OFF_SITES` in src/hand-off-sites.ts).
  * The page then reads as that game's: its players never need Kith itself.
  */
-/** The hand-off's address (`HAND_OFF_PATH` in src/console/hand-off.ts). */
-const HAND_OFF = '/auth/hand-off/'
+/** The confirm-your-address page (`EMAIL_PAGES.verify` in src/console/hand-off.ts). */
+const VERIFY_PAGE = '/verify-email/'
 
 const SITES: Readonly<Record<string, string>> = {
   salvageunion: 'SalvageUnion.io',
@@ -44,10 +44,11 @@ export function SignInPage({ view }: { view: SignInView }) {
         forgotHref="/forgot-password/"
         paths={{ discord: '/console/login' }}
         onStSignedIn={event => {
-          // An account a game site sent here gets no pass until its address is
-          // confirmed: it goes by its own page, which waits for that, or goes
-          // straight on.
-          if (!event.detail.to.startsWith(HAND_OFF)) return
+          // An account by email is nobody on Kith.town, and gets no game site
+          // pass, until its address is confirmed: every sign-in goes by its
+          // page, which waits for that, or goes straight on.
+          // Confirming the address is where its page goes once signed in.
+          if (event.detail.to.startsWith(VERIFY_PAGE)) return
           event.preventDefault()
           window.location.assign(`/signed-in/?${new URLSearchParams({ to: event.detail.to })}`)
         }}

@@ -131,7 +131,7 @@ const plain = (words: string) =>
 export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(inboxRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(Inbox.parse(await inboxOf(c.env, userId, new Date())), 200)
   })
 

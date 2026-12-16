@@ -21,9 +21,9 @@ const dataRoute = createRoute({
 export function accountRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(dataRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const data = await exportUserData(c.env, userId, new Date())
-    if (!data) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!data) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(data, 200, {
       'content-disposition': 'attachment; filename="kith-data.json"',
       'cache-control': 'no-store'

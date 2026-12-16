@@ -160,18 +160,15 @@ export function circleRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(makeRoute, async c => {
     const userId = c.get('userId')!
     const made = await makeCircle(c.env, userId, c.req.valid('json').name)
-    if (!made.ok && made.reason === 'unknown')
-      return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!made.ok && made.reason === 'unknown') return refuse(c, 'unauthenticated', 'Sign in first.')
     if (!made.ok) return refuse(c, 'conflict', `You own ${MAX_OWNED_CIRCLES} circles already.`)
     const circle = await circleFor(c.env, made.id, userId)
-    return circle
-      ? c.json(circle, 201)
-      : refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    return circle ? c.json(circle, 201) : refuse(c, 'unauthenticated', 'Sign in first.')
   })
 
   v1.openapi(connectRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const row = await db(c.env)
@@ -186,7 +183,7 @@ export function circleRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(peopleRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await circlePeople(c.env, circleId), 200)
@@ -194,7 +191,7 @@ export function circleRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(organisersRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const { owner, people } = await circlePeople(c.env, circleId)

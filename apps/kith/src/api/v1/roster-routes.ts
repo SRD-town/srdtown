@@ -160,7 +160,7 @@ function roster(c: Context<V1Env>, members: Awaited<ReturnType<typeof rosterOf>>
 export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(membersRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     return roster(c, await rosterOf(c.env, campaign.id))

@@ -59,7 +59,7 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
         </Link>
       ) : me ? (
         <Button variant="primary" size="sm" href={signInHref()}>
-          Sign in with Discord
+          Sign in
         </Button>
       ) : null}
     </header>

@@ -219,7 +219,7 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
 export function peopleRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(peopleRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(await peopleOf(c.env, userId, new Date()), 200)
   })
 }

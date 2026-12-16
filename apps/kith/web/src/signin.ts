@@ -1,11 +1,11 @@
 /**
- * Where "Sign in with Discord" goes. `next` brings the person back to the page
- * they pressed it on; the Worker only honours a same-origin path. It is always
- * sent, because a login with no `next` is the slash command's and lands in the
- * organiser console.
+ * Where "Sign in" goes: the shared sign-in page (email, Google or Discord).
+ * `to` brings the person back to the page they pressed it on; only a
+ * same-origin path is honoured. It is always sent, so a sign-in lands back on
+ * Kith.town's page rather than the account page.
  */
 export function signInHref(next: string = currentPath()): string {
-  return `/console/login?next=${encodeURIComponent(next)}`
+  return `/sign-in/?to=${encodeURIComponent(next)}`
 }
 
 function currentPath(): string {

@@ -344,7 +344,7 @@ function Footer({
           {hint ? <span className="muted show-hint">Playing in one of these?</span> : null}
           {action ?? (
             <Button variant="primary" href={signInHref()}>
-              Sign in with Discord
+              Sign in
             </Button>
           )}
         </div>

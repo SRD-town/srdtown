@@ -569,8 +569,7 @@ export function createApp() {
    */
   app.post('/console/me/delete', async c => {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
-    if (!session)
-      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
+    if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
 
     const receipt = await deleteUserData(c.env, session.userId)
     // The cookie goes with the row it authenticated. Leaving it set would mean a
@@ -589,8 +588,7 @@ export function createApp() {
    */
   app.get('/console/me/feeds', async c => {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
-    if (!session)
-      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
+    if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
 
     // The request's own origin, so a copied URL works on the environment it was
     // copied from. A hardcoded host is wrong everywhere but one place, and the
@@ -606,15 +604,13 @@ export function createApp() {
    */
   app.get('/console/me/sites', async c => {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
-    if (!session)
-      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
+    if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
     return c.json({ sites: await siteAccounts(c.env, session.userId) })
   })
 
   app.post('/console/me/feeds/rotate', async c => {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
-    if (!session)
-      return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
+    if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
 
     const rotated = await rotateFeedToken(c.env, session.userId)
     if (!rotated) return c.json({ error: 'Kith.town does not know you yet.' }, 404)

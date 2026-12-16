@@ -229,7 +229,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(gamesRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await gamesOf(c.env, circleId), 200)

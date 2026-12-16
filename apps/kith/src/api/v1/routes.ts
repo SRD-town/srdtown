@@ -275,15 +275,15 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
 
   v1.openapi(meRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const me = await meFor(c.env, userId)
-    if (!me) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!me) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(me, 200)
   })
 
   v1.openapi(circleRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circle = await circleFor(c.env, c.req.valid('param').id, userId)
     // Somebody else's circle and no circle at all answer the same.
     if (!circle) return refuse(c, 'not_found', 'No such circle.')
@@ -292,13 +292,13 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
 
   v1.openapi(agendaRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(await agendaOf(c.env, userId, new Date()), 200)
   })
 
   v1.openapi(campaignsRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json({ campaigns: await campaignsOf(c.env, userId) }, 200)
   })
 
@@ -340,7 +340,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
 
   v1.openapi(sessionRoute, async c => {
     const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const session = await sessionOf(c.env, c.req.valid('param').id, userId)
     if (!session) return refuse(c, 'not_found', 'No such session.')
     return c.json(session, 200)
@@ -354,7 +354,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
 
   v1.openapi(rsvpRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const { intent, note } = c.req.valid('json')
     const outcome = await answerSession(c.env, id, actor, intent, note)
@@ -365,7 +365,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
 
   v1.openapi(pollResponseRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const outcome = await answerDates(c.env, id, actor, c.req.valid('json').dates)
     if ('refused' in outcome) return refused(c, outcome)

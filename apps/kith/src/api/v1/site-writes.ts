@@ -251,7 +251,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(signupRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const writer = await freshViewerIn(c.env, actor.id, await circleOfCampaign(c.env, id))
     const outcome = await signUpForming(c.env, id, actor, c.req.valid('json').action, writer)
@@ -290,7 +290,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       return refuse(
         c,
         'rate_limited',
-        "Kith.town can't take a name for this right now. Sign in with Discord instead."
+        "Kith.town can't take a name for this right now. Sign in instead."
       )
     }
     return c.json({ ok: true as const, username }, 200)
@@ -298,7 +298,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(titleRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     // The organiser check inside is fresh, not the site's cached flag.
     switch (
       await nameSession(c.env, c.req.valid('param').id, c.req.valid('json').title, actor.id)
@@ -320,7 +320,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(stopRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const game = await gameFor(
       c.env,
       c.req.valid('param').slug,
@@ -333,7 +333,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(suggestionRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const game = await gameFor(
       c.env,
       c.req.valid('param').slug,
@@ -366,7 +366,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(characterRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
-    if (!actor) return refuse(c, 'unauthenticated', 'Sign in with Discord first.')
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const listing = await listingFor(
       c.env,
       'campaign',
