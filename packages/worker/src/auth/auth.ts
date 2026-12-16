@@ -857,15 +857,23 @@ export function createAuth(config: AuthConfig): Auth {
     )
   }
 
-  const closed = (request: Request, url: URL): Response =>
-    new Response(null, {
-      status: 204,
-      headers: { 'set-cookie': sessionSet(request, url, '', 0), 'cache-control': 'no-store' }
-    })
+  const closed = (request: Request, url: URL): Response => {
+    const headers = new Headers({ 'cache-control': 'no-store' })
+    headers.append('set-cookie', sessionSet(request, url, '', 0))
+    if (readCookie(request, freshCookie))
+      headers.append('set-cookie', setCookie(url, freshCookie, '', 0))
+    return new Response(null, { status: 204, headers })
+  }
 
   async function signOut(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, sessionCookie)
     if (raw) await closeSession(config.sql, raw, tables)
+    // A recent sign-in no longer counts once this browser signs out.
+    const fresh = readCookie(request, freshCookie)
+    if (fresh)
+      await config.sql
+        .run("delete from sign_in_tokens where id = ? and kind = 'fresh'", await sha256Hex(fresh))
+        .catch(err => reportError(err, { step: 'sign-out-fresh' }))
     return closed(request, url)
   }
 

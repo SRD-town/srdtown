@@ -408,6 +408,24 @@ describe('attaching a sign-in to the account', () => {
     ).toContain('detached while signing in')
   })
 
+  test('signing out ends the recent sign-in too', async () => {
+    const c = config()
+    const session = await emailAccount(c)
+    const out = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.signOut}`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, cookie: session }
+      }),
+      c
+    )
+    expect(out.status).toBe(204)
+    expect(cookie(out, 'tt_fresh')).toBe('tt_fresh=')
+    const left = await c.sql.first<{ n: number }>(
+      "select count(*) as n from sign_in_tokens where kind = 'fresh'"
+    )
+    expect(left?.n).toBe(0)
+  })
+
   test('signed out, it attaches nothing and says so', async () => {
     const c = config()
     const res = await google(c, '?link=1')
