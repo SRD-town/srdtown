@@ -2,7 +2,15 @@ import { spawn } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
-/** One gate: what it guards, how to fix a failure, and the command that runs it. */
+/** Where a gate that runs in-process (`run`) prints, and the folder it checks. */
+export interface CheckContext {
+  /** The repo root: the folder holding the gates config. */
+  readonly root: string
+  readonly log: (line: string) => void
+  readonly error: (line: string) => void
+}
+
+/** One gate: what it guards, how to fix a failure, and the command (or function) that runs it. */
 export interface CheckSpec {
   /** Stable id: a positional argument, `--skip=` value and table row. */
   readonly id: string
@@ -10,7 +18,13 @@ export interface CheckSpec {
   readonly guards: string
   /** How to fix a failure, one line, printed under the failure banner. */
   readonly fix: string
-  readonly cmd: readonly [string, ...string[]]
+  /** The command that runs it. Give this or `run`, not both. */
+  readonly cmd?: readonly [string, ...string[]]
+  /**
+   * Runs it in-process instead of a command: the kit's built-in gates (`fileSize`, `migrations`, …)
+   * are these. Returns the exit code; a throw counts as exit 1 and prints its message.
+   */
+  readonly run?: (context: CheckContext) => number | Promise<number>
   /** Working directory relative to the root; the root when absent. */
   readonly cwd?: string
   /** Runs alone before the others, because it writes files they read. */
@@ -79,7 +93,12 @@ export function gatesConfigProblems(config: GatesConfig): string[] {
     for (const area of check.areas ?? []) {
       if (!areas.has(area)) problems.push(`${check.id}: unknown area "${area}"`)
     }
-    if (check.cmd.length === 0 || check.cmd[0] === '') problems.push(`${check.id}: cmd is empty`)
+    if (check.cmd && check.run) problems.push(`${check.id}: give cmd or run, not both`)
+    else if (
+      check.run === undefined &&
+      (!check.cmd || check.cmd.length === 0 || check.cmd[0] === '')
+    )
+      problems.push(`${check.id}: cmd is empty`)
     if (check.blocks !== undefined && !check.first) problems.push(`${check.id}: blocks needs first`)
   }
   if (config.prepare && (config.prepare.cmd.length === 0 || config.prepare.cmd[0] === '')) {
@@ -189,12 +208,38 @@ export interface CheckResult {
   readonly output: string
 }
 
+/** How `--list` shows what a check runs. */
+const commandOf = (check: CheckSpec): string =>
+  check.cmd ? check.cmd.join(' ') : `built in (kithtown-gates ${check.id})`
+
+/** Runs an in-process check, collecting what it prints; a throw is exit 1. */
+async function runInProcess(
+  check: CheckSpec & { run: NonNullable<CheckSpec['run']> },
+  root: string,
+  seconds: () => number
+): Promise<CheckResult> {
+  const lines: string[] = []
+  const push = (line: string): void => {
+    lines.push(line)
+  }
+  let code: number
+  try {
+    code = await check.run({ root: join(root, check.cwd ?? '.'), log: push, error: push })
+  } catch (caught) {
+    push(caught instanceof Error ? caught.message : String(caught))
+    code = 1
+  }
+  return { id: check.id, code, seconds: seconds(), output: lines.join('\n').trimEnd() }
+}
+
 /** Runs one check, collecting its output; a command that can't start exits 127. */
 export function runCheck(check: CheckSpec, root: string): Promise<CheckResult> {
   const started = performance.now()
   const seconds = (): number => (performance.now() - started) / 1000
+  const { run, cmd } = check
+  if (run) return runInProcess({ ...check, run }, root, seconds)
   return new Promise(resolve => {
-    const [command, ...args] = check.cmd
+    const [command, ...args] = cmd ?? ['']
     const chunks: Buffer[] = []
     const child = spawn(command, args, {
       cwd: join(root, check.cwd ?? '.'),
@@ -211,7 +256,7 @@ export function runCheck(check: CheckSpec, root: string): Promise<CheckResult> {
         id: check.id,
         code: 127,
         seconds: seconds(),
-        output: `could not start \`${check.cmd.join(' ')}\`: ${error.message}`
+        output: `could not start \`${commandOf(check)}\`: ${error.message}`
       })
     })
     child.on('close', (code, signal) => {
@@ -353,7 +398,7 @@ export async function runGates(
     const width = Math.max(0, ...config.checks.map(c => c.id.length))
     for (const c of config.checks) {
       log(`${c.id.padEnd(width)}  [${c.profiles.join(' ')}]  ${c.guards}`)
-      log(`${' '.repeat(width)}  cmd: ${c.cmd.join(' ')}`)
+      log(`${' '.repeat(width)}  cmd: ${commandOf(c)}`)
       log(`${' '.repeat(width)}  fix: ${c.fix}`)
     }
     if (config.prepare)

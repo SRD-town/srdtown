@@ -38,6 +38,30 @@ kithtown-gates hygiene               # the kit's own gates, below
 - `assertScanFloor`, `scanFloorProblem`: a scanning gate proves it scanned the tree it was written for, so a renamed folder can't leave it green having checked nothing.
 - `RuleSet`, `evaluate`, `formatFailures`, `runRuleSets`, `isExempt`, `exemptionProblems`: rule sets where every rule must find nothing, and every exemption carries a written reason.
 
+## Built-in gates
+
+A check runs a command (`cmd`) or a function in-process (`run`). The kit's built-in gates are `run` checks: each factory returns a whole registry entry, so a site configures one in `gates.config.ts` and keeps no script of its own. Each takes `profiles` and, optionally, `areas`, `id`, `guards` and `fix`.
+
+```ts
+import { defineGates, fileSize, testLayout } from '@kithtown/gates'
+
+const ALL = ['full', 'fast', 'ci']
+export default defineGates({
+  profiles: ALL,
+  checks: [
+    fileSize({ max: 600, overBudget: { 'src/big.ts': 655 }, floor: 400, profiles: ALL }),
+    testLayout({ floor: 300, script: 'bun test', profiles: ALL })
+  ]
+})
+```
+
+| Gate | Holds |
+|-|-|
+| `fileSize` | No source file over `max` lines (600); a file already over is held at its size in `overBudget`, and an entry with slack fails. Tests and generated files are not held. |
+| `testLayout` | Every `*.test.ts(x)` sits in `__tests__/`, no other file `bun test` would run, and (with `script`) every workspace's `test` script is that one. |
+
+A scanning gate takes a `floor` (see `assertScanFloor`). Files are read with `git ls-files`, tracked and new.
+
 ## Hygiene gates
 
 - `noRulesText`: no file under `rules/` (where a site checks out the private rules text) is tracked by git.
