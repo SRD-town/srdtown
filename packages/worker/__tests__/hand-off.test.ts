@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, SessionAnswer } from '../src/auth'
 import { AUTH_PATHS, createAuth, openSession, PASS_MS, waitingFor } from '../src/auth'
-import { HAND_OFF_SQL, HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
+import { markVerified, openLink } from '../src/auth/password'
+import { HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, SIGN_IN_SQL } from '../src/d1'
 import { seedAccounts, testDatabase } from '../src/d1/testing'
 
 /** Two family sites, each its own Worker and database: `su` and `kith`. */
@@ -592,5 +593,67 @@ describe('turned off', () => {
     const plain = { ...su, handOff: undefined }
     const res = await createAuth(plain).handle(new Request(`${SU}/auth/hand-off/?from=kith`))
     expect(res).toBeNull()
+  })
+})
+
+describe('email accounts', () => {
+  const post = (c: AuthConfig, path: string, body: unknown, cookie = '') =>
+    createAuth(c).handle(
+      new Request(`${KITH}${path}`, {
+        method: 'POST',
+        headers: { origin: KITH, 'content-type': 'application/json', cookie },
+        body: JSON.stringify(body)
+      })
+    )
+  const withPassword = () => {
+    kith = site('kith', KITH, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL]
+      }),
+      password: { site: 'Kith' }
+    }).config
+  }
+  async function signUp(): Promise<{ session: string; account: string }> {
+    const res = await post(kith, AUTH_PATHS.signUp ?? '', {
+      email: 'wren@example.com',
+      password: 'correct horse',
+      name: 'Wren'
+    })
+    if (res === null) throw new Error('no answer')
+    const session = cookieNamed(res, 'kith_session')
+    const who = await createAuth(kith).handle(
+      new Request(`${KITH}${AUTH_PATHS.session}`, { headers: { cookie: session } })
+    )
+    if (who === null) throw new Error('no session answer')
+    return { session, account: ((await who.json()) as SessionAnswer).account }
+  }
+
+  test('an unconfirmed address is not carried on; a confirmed one is', async () => {
+    withPassword()
+    const { session, account } = await signUp()
+    const before = await handedOff(session)
+    expect(new URL(location(before.give)).searchParams.get('none')).toBe('1')
+    expect(cookieNamed(before.back, 'su_session')).toBe('')
+    await markVerified(kith.sql, 'accounts', account, clock)
+    const after = await handedOff(session)
+    const who = await whoOnSu(cookieNamed(after.back, 'su_session'))
+    expect(who?.person).toMatch(/^account:/)
+  })
+
+  test('a password reset spends the passes not yet redeemed', async () => {
+    withPassword()
+    const { session, account } = await signUp()
+    await markVerified(kith.sql, 'accounts', account, clock)
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+    const handOff = cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    const give = await answer(kith, location(leave), session)
+    const token = await openLink(kith.sql, account, 'reset', clock)
+    const reset = await post(kith, AUTH_PATHS.resetPassword ?? '', {
+      token,
+      password: 'a whole new one'
+    })
+    expect(reset?.status).toBe(200)
+    const back = await answer(su, location(give), handOff)
+    expect(cookieNamed(back, 'su_session')).toBe('')
   })
 })

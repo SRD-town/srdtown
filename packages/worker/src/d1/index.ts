@@ -2,6 +2,8 @@ export {
   HAND_OFF_SQL,
   HAND_OFF_TIE_SQL,
   handOffTieSql,
+  PASSWORD_SIGN_IN_SQL,
+  passwordSignInSql,
   SIGN_IN_SQL,
   TEST_SIGN_IN_SQL
 } from './migrations'
