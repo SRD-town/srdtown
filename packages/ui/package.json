@@ -854,7 +854,83 @@
     "./button.css": "./css/button.css",
     "./field.css": "./css/field.css",
     "./choice.css": "./css/choice.css",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./campaign": {
+      "import": {
+        "types": "./dist/campaign.d.ts",
+        "default": "./dist/campaign.js"
+      }
+    },
+    "./react/campaign": {
+      "import": {
+        "types": "./dist/react/campaign.d.ts",
+        "default": "./dist/react/campaign.js"
+      }
+    },
+    "./vue/campaign": {
+      "import": {
+        "types": "./dist/vue/campaign.d.ts",
+        "default": "./dist/vue/campaign.js"
+      }
+    },
+    "./astro/campaign": "./astro/Campaign.astro",
+    "./campaign-head": {
+      "import": {
+        "types": "./dist/campaign-head.d.ts",
+        "default": "./dist/campaign-head.js"
+      }
+    },
+    "./react/campaign-head": {
+      "import": {
+        "types": "./dist/react/campaign-head.d.ts",
+        "default": "./dist/react/campaign-head.js"
+      }
+    },
+    "./vue/campaign-head": {
+      "import": {
+        "types": "./dist/vue/campaign-head.d.ts",
+        "default": "./dist/vue/campaign-head.js"
+      }
+    },
+    "./astro/campaign-head": "./astro/CampaignHead.astro",
+    "./seat": {
+      "import": {
+        "types": "./dist/seat.d.ts",
+        "default": "./dist/seat.js"
+      }
+    },
+    "./react/seat": {
+      "import": {
+        "types": "./dist/react/seat.d.ts",
+        "default": "./dist/react/seat.js"
+      }
+    },
+    "./vue/seat": {
+      "import": {
+        "types": "./dist/vue/seat.d.ts",
+        "default": "./dist/vue/seat.js"
+      }
+    },
+    "./astro/seat": "./astro/Seat.astro",
+    "./visibility": {
+      "import": {
+        "types": "./dist/visibility.d.ts",
+        "default": "./dist/visibility.js"
+      }
+    },
+    "./react/visibility": {
+      "import": {
+        "types": "./dist/react/visibility.d.ts",
+        "default": "./dist/react/visibility.js"
+      }
+    },
+    "./vue/visibility": {
+      "import": {
+        "types": "./dist/vue/visibility.d.ts",
+        "default": "./dist/vue/visibility.js"
+      }
+    },
+    "./astro/visibility": "./astro/Visibility.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

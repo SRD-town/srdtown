@@ -2,6 +2,18 @@ import { defineConfig } from 'bunup'
 
 export default defineConfig({
   entry: [
+    'src/vue/visibility.ts',
+    'src/react/visibility.ts',
+    'src/visibility.ts',
+    'src/vue/seat.ts',
+    'src/react/seat.ts',
+    'src/seat.ts',
+    'src/vue/campaign-head.ts',
+    'src/react/campaign-head.ts',
+    'src/campaign-head.ts',
+    'src/vue/campaign.ts',
+    'src/react/campaign.ts',
+    'src/campaign.ts',
     'src/account-menu.ts',
     'src/backup-tools.ts',
     'src/box.ts',

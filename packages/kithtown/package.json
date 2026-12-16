@@ -965,6 +965,82 @@
     "./ui/button.css": "./files/ui/css/button.css",
     "./ui/field.css": "./files/ui/css/field.css",
     "./ui/choice.css": "./files/ui/css/choice.css",
+    "./ui/campaign": {
+      "import": {
+        "types": "./dist/ui/campaign/index.d.ts",
+        "default": "./dist/ui/campaign/index.js"
+      }
+    },
+    "./ui/react/campaign": {
+      "import": {
+        "types": "./dist/ui/react/campaign/index.d.ts",
+        "default": "./dist/ui/react/campaign/index.js"
+      }
+    },
+    "./ui/vue/campaign": {
+      "import": {
+        "types": "./dist/ui/vue/campaign/index.d.ts",
+        "default": "./dist/ui/vue/campaign/index.js"
+      }
+    },
+    "./ui/astro/campaign": "./files/ui/astro/Campaign.astro",
+    "./ui/campaign-head": {
+      "import": {
+        "types": "./dist/ui/campaign-head/index.d.ts",
+        "default": "./dist/ui/campaign-head/index.js"
+      }
+    },
+    "./ui/react/campaign-head": {
+      "import": {
+        "types": "./dist/ui/react/campaign-head/index.d.ts",
+        "default": "./dist/ui/react/campaign-head/index.js"
+      }
+    },
+    "./ui/vue/campaign-head": {
+      "import": {
+        "types": "./dist/ui/vue/campaign-head/index.d.ts",
+        "default": "./dist/ui/vue/campaign-head/index.js"
+      }
+    },
+    "./ui/astro/campaign-head": "./files/ui/astro/CampaignHead.astro",
+    "./ui/seat": {
+      "import": {
+        "types": "./dist/ui/seat/index.d.ts",
+        "default": "./dist/ui/seat/index.js"
+      }
+    },
+    "./ui/react/seat": {
+      "import": {
+        "types": "./dist/ui/react/seat/index.d.ts",
+        "default": "./dist/ui/react/seat/index.js"
+      }
+    },
+    "./ui/vue/seat": {
+      "import": {
+        "types": "./dist/ui/vue/seat/index.d.ts",
+        "default": "./dist/ui/vue/seat/index.js"
+      }
+    },
+    "./ui/astro/seat": "./files/ui/astro/Seat.astro",
+    "./ui/visibility": {
+      "import": {
+        "types": "./dist/ui/visibility/index.d.ts",
+        "default": "./dist/ui/visibility/index.js"
+      }
+    },
+    "./ui/react/visibility": {
+      "import": {
+        "types": "./dist/ui/react/visibility/index.d.ts",
+        "default": "./dist/ui/react/visibility/index.js"
+      }
+    },
+    "./ui/vue/visibility": {
+      "import": {
+        "types": "./dist/ui/vue/visibility/index.d.ts",
+        "default": "./dist/ui/vue/visibility/index.js"
+      }
+    },
+    "./ui/astro/visibility": "./files/ui/astro/Visibility.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
