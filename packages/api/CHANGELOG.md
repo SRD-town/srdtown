@@ -1,5 +1,12 @@
 # @srdtown/api
 
+## 2.21.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.21.0
+
 ## 2.20.0
 
 ### Minor Changes
