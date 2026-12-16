@@ -50,6 +50,12 @@
         "default": "./dist/urlset.js"
       }
     },
+    "./og": {
+      "import": {
+        "types": "./dist/og.d.ts",
+        "default": "./dist/og.js"
+      }
+    },
     "./Head.astro": "./astro/Head.astro"
   },
   "scripts": {
@@ -67,14 +73,25 @@
     "@kithtown/core": "workspace:^"
   },
   "peerDependencies": {
-    "astro": "^7.4.0"
+    "@resvg/resvg-js": "^2.6.2",
+    "astro": "^7.4.0",
+    "satori": ">=0.64"
   },
   "peerDependenciesMeta": {
+    "@resvg/resvg-js": {
+      "optional": true
+    },
     "astro": {
+      "optional": true
+    },
+    "satori": {
       "optional": true
     }
   },
   "devDependencies": {
-    "astro": "^7.4.0"
+    "@fontsource/schibsted-grotesk": "5.3.0",
+    "@resvg/resvg-js": "2.6.2",
+    "astro": "^7.4.0",
+    "satori": "0.64.3"
   }
 }
