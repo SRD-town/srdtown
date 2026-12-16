@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 2.12.0
+
+### Minor Changes
+
+- [#212](https://github.com/kith-town/kith-town/pull/212) [`5ae3f56`](https://github.com/kith-town/kith-town/commit/5ae3f56f125aedc9ced22d260f2ef613d3199940) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Campaign layout pieces every game site renders in its own style: `st-campaign` (head, tabs, main column and side rail), `st-campaign-head` (name, role chip, facts, actions), `st-seat` (one seat at the table, with `you` and `away`) and `st-visibility` (GM only or Shared), each with React, Vue and Astro wrappers.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.12.0
+
 ## 2.11.0
 
 ### Patch Changes
