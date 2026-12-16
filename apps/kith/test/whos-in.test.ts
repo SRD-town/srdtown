@@ -86,13 +86,13 @@ async function said(
  *
  * The size is the point of the test that uses this; the round trips are not, and
  * three hundred and sixty of them put a five-second test within a slow runner of
- * its own timeout. Fifteen rows a statement (six bound columns each) keeps every insert inside D1's
+ * its own timeout. Twelve rows a statement (seven bound columns each) keeps every insert inside D1's
  * hundred-bound-parameter ceiling.
  */
 async function bigRoster(campaignId: string, sessionId: string, size: number) {
   const everyone = Array.from({ length: size }, (_, i) => i)
-  for (let from = 0; from < size; from += 15) {
-    const chunk = everyone.slice(from, from + 15)
+  for (let from = 0; from < size; from += 12) {
+    const chunk = everyone.slice(from, from + 12)
     await db(env)
       .insert(schema.users)
       .values(

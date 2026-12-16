@@ -23,7 +23,7 @@ import { db, schema } from '../db/index.ts'
  * can still say what to take down.
  */
 export interface PublicationRef {
-  surface: 'discord' | 'google'
+  surface: 'discord' | 'google' | 'email'
   kind: 'event' | 'message' | 'thread'
   targetId: string
   /**

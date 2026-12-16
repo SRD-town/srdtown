@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
+import { emailedTo } from '../notify/email-reminders.ts'
 import { isStandIn, STAND_IN } from '../people.ts'
 
 /**
@@ -110,6 +111,14 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     .delete(schema.apiTokens)
     .where(eq(schema.apiTokens.userId, discordId))
     .returning({ id: schema.apiTokens.id })
+
+  // The record of reminders Kith emailed them.
+  const emailed = (await emailedTo(env, discordId)).map(row => row.id)
+  // In bites D1 will bind.
+  for (let from = 0; from < emailed.length; from += 90)
+    await d
+      .delete(schema.publications)
+      .where(inArray(schema.publications.id, emailed.slice(from, from + 90)))
 
   // Their answers to their GMs' surveys.
   const surveyAnswers = await d

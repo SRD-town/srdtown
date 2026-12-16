@@ -109,6 +109,7 @@ beforeEach(async () => {
     return Response.json({})
   }) as typeof fetch
   for (const table of [
+    'publications',
     'attendance',
     'sessions',
     'feed_aliases',
@@ -339,6 +340,16 @@ describe('attaching Discord to an account born by email', () => {
     // Nothing moves until they say so.
     expect(await personOf(bea.cookie)).toBe(bea.person)
 
+    // A reminder emailed to the email account: theirs still, merged.
+    await env.DB.prepare(
+      "INSERT INTO publications (id, surface, kind, target_id, remote_id, state) VALUES (?1, 'email', 'message', 's1', 'sent', 'published')"
+    )
+      .bind(`email:message:s1:day-of:1:${bea.person}`)
+      .run()
+    // Email reminders, turned on as the email account: still on, merged.
+    await env.DB.prepare('UPDATE users SET email_reminders = 1 WHERE discord_id = ?')
+      .bind(bea.person)
+      .run()
     const both = `${bea.cookie}; ${offerCookie}`
     const offer = (await (await call('/console/me/merge', { cookie: both })).json()) as {
       offer: { name: string } | null
@@ -364,6 +375,14 @@ describe('attaching Discord to an account born by email', () => {
     expect(await ownerOf(mine)).toBe('1001')
     expect(await ownerOf(hers)).toBe('1001')
     expect(await standIns()).toBe(0)
+    const reminders = await env.DB.prepare(
+      "SELECT email_reminders AS on_ FROM users WHERE discord_id = '1001'"
+    ).first<{ on_: number }>()
+    expect(reminders?.on_).toBe(1)
+    const emailed = await env.DB.prepare(
+      "SELECT id FROM publications WHERE surface = 'email'"
+    ).all<{ id: string }>()
+    expect(emailed.results).toEqual([{ id: 'email:message:s1:day-of:1:1001' }])
 
     // One person, so Delete my data takes both ways in.
     const deleted = await call('/console/me/delete', { method: 'POST', cookie: bea.cookie })

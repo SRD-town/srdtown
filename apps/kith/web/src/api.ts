@@ -214,6 +214,7 @@ export function useIntent() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['agenda'] })
       void client.invalidateQueries({ queryKey: ['home'] })
+      void client.invalidateQueries({ queryKey: ['inbox'] })
     }
   })
 }
@@ -562,6 +563,12 @@ export type InboxItem =
     })
   | (InboxBase & { kind: 'door'; person: Person; tables: string[] })
   | (InboxBase & { kind: 'recap'; session: InboxSession })
+  | (InboxBase & {
+      kind: 'answer'
+      session: InboxSession
+      intent: 'in' | 'maybe' | null
+      countedIn: boolean
+    })
   | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
   | (InboxBase & {
       kind: 'stop-sign'
@@ -914,6 +921,27 @@ export const useBotDms = () =>
     queryFn: () => api<{ botDms: boolean }>('/api/v1/me/dms'),
     retry: false
   })
+
+/** Email reminders: on or off (off unless turned on), and the address they go to. */
+export const useEmailReminders = () =>
+  useQuery({
+    queryKey: ['email-reminders'],
+    queryFn: () =>
+      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders'),
+    retry: false
+  })
+
+export function useSetEmailReminders() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (emailReminders: boolean) =>
+      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders', {
+        method: 'PUT',
+        body: { emailReminders }
+      }),
+    onSuccess: now => client.setQueryData(['email-reminders'], now)
+  })
+}
 
 export function useSetBotDms() {
   const client = useQueryClient()

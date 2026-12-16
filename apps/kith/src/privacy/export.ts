@@ -2,6 +2,7 @@ import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { signInAccountOf } from '../console/session.ts'
+import { emailedTo } from '../notify/email-reminders.ts'
 
 /**
  * Everything Kith holds about one person, as they would read it back
@@ -27,6 +28,7 @@ export async function exportUserData(
       avatar: schema.users.avatar,
       dmState: schema.users.dmState,
       botDms: schema.users.botDms,
+      emailReminders: schema.users.emailReminders,
       createdAt: schema.users.createdAt,
       updatedAt: schema.users.updatedAt
     })
@@ -163,6 +165,11 @@ export async function exportUserData(
     circlesYouOrganise,
     siteBackports,
     feedback,
+    // Which reminders Kith emailed them, so none went twice (email reminders, Account).
+    emailedReminders: (await emailedTo(env, discordId)).map(row => ({
+      sessionId: row.targetId,
+      sentAt: row.publishedAt
+    })),
     signIn: signIn[0]
       ? {
           name: signIn[0].name,

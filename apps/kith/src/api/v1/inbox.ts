@@ -1,4 +1,6 @@
-import { and, desc, eq, gte, inArray, isNull, lte, max } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
+import { dayOfAt } from '../../attendance/day-of.ts'
+import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
@@ -50,6 +52,7 @@ export async function inboxOf(env: Env, userId: string, now: Date): Promise<z.in
       onHold(env, userId, seconds),
       atTheDoor(env, userId, acts),
       recapsDue(env, userId, seconds),
+      unanswered(env, userId, seconds),
       safety(env, userId, seconds, acts),
       surveys(env, userId)
     ])
@@ -241,6 +244,111 @@ async function atTheDoor(
   }
   return out
 }
+
+/**
+ * A running table's reminder, kept here: from the moment its day-of reminder
+ * goes (`dayOfAt`: the table's hour on the day, or an hour before an earlier
+ * start) until it starts, for everybody it is for (`attendanceRows`: the
+ * roster, a forming table's claimants, anybody who left a maybe) who hasn't
+ * said they can't make it; a yes still sees it, to back out on the day. Somebody without Discord, or its DMs, still sees it.
+ * Worded by the rule: under the veto rule silence is in, so the item says so
+ * and offers only Can't make it.
+ */
+async function unanswered(env: Env, userId: string, seconds: number): Promise<Item[]> {
+  const d = db(env)
+  const horizon = seconds + DAY_OF_HORIZON_SECONDS
+  const soon = and(
+    // Not while it is on hold: its GM is deciding, and "you're in" would be wrong.
+    inArray(schema.sessions.state, ['SCHEDULED', 'CONFIRMED']),
+    gte(schema.sessions.startsAt, seconds),
+    lte(schema.sessions.startsAt, horizon)
+  )
+  const [seats, claims, answers] = await Promise.all([
+    d
+      .select({ id: schema.campaignMembers.campaignId })
+      .from(schema.campaignMembers)
+      .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.ghost, 0)))
+      .all(),
+    d
+      .select({ id: schema.signups.targetId })
+      .from(schema.signups)
+      .where(
+        and(
+          eq(schema.signups.userId, userId),
+          eq(schema.signups.targetType, 'campaign_forming'),
+          eq(schema.signups.state, 'in')
+        )
+      )
+      .all(),
+    // Only this week's: a long-time player's every answer would not fit one query.
+    d
+      .select({ id: schema.attendance.sessionId })
+      .from(schema.attendance)
+      .innerJoin(schema.sessions, eq(schema.sessions.id, schema.attendance.sessionId))
+      .where(and(eq(schema.attendance.userId, userId), soon))
+      .all()
+  ])
+  const campaignIds = [...new Set([...seats, ...claims].map(row => row.id))].slice(0, 80)
+  const sessionIds = answers.map(row => row.id).slice(0, 10)
+  if (campaignIds.length === 0 && sessionIds.length === 0) return []
+  const nights = await d
+    .select({ session: schema.sessions, campaign: schema.campaigns })
+    .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
+    .where(
+      and(
+        soon,
+        or(
+          campaignIds.length ? inArray(schema.sessions.campaignId, campaignIds) : undefined,
+          sessionIds.length ? inArray(schema.sessions.id, sessionIds) : undefined
+        )
+      )
+    )
+    .all()
+
+  const staged = new Map<string, Promise<boolean>>()
+  const stagingCircle = (circleId: string) => {
+    let answer = staged.get(circleId)
+    if (!answer) {
+      answer = circleIsStaging(env, circleId)
+      staged.set(circleId, answer)
+    }
+    return answer
+  }
+  const items: Item[] = []
+  for (const night of nights) {
+    const target = night as ProjectionTarget
+    const circleId = circleOf(night.campaign)
+    // A test table stays organisers-only, here as on the site.
+    if (night.campaign.staging === 1 || (await stagingCircle(circleId))) continue
+    const from = await dayOfAt(env, night.session.startsAt, circleId, night.campaign.dayOfHour)
+    if (seconds < from) continue
+    const rows = await attendanceRows(env, night.session.id)
+    const mine = rows.find(row => row.userId === userId)
+    // Somebody who said in still sees it, to back out on the day.
+    if (!mine || mine.intent === 'out') continue
+    const countedIn =
+      mine.intent === 'in' || (mine.onRoster && quorumOf(target, rows).rule === 'unanimous')
+    items.push({
+      kind: 'answer' as const,
+      id: `answer:${night.session.id}`,
+      at: from,
+      circleId,
+      table: { id: night.campaign.id, name: night.campaign.name },
+      session: {
+        id: night.session.id,
+        title: sessionTitle(target),
+        startsAt: night.session.startsAt
+      },
+      intent: mine.intent,
+      countedIn
+    })
+  }
+  return items
+}
+
+/** The day-of reminder goes on the session's own day: nothing further out is asked. */
+const DAY_OF_HORIZON_SECONDS = 2 * 86_400
 
 async function recapsDue(env: Env, userId: string, seconds: number): Promise<Item[]> {
   const d = db(env)

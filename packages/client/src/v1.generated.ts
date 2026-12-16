@@ -2872,6 +2872,113 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/email-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Kith emails you attendance reminders, and where */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your choice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailReminders"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Turn email reminders on or off */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        emailReminders: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your choice now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailReminders"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No address to send them to */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dms": {
         parameters: {
             query?: never;
@@ -7323,6 +7430,30 @@ export type components = {
             };
         } | {
             /** @enum {string} */
+            kind: "answer";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            session: {
+                id: string;
+                title: string;
+                startsAt: number;
+            };
+            /**
+             * @description Your answer so far.
+             * @enum {string|null}
+             */
+            intent: "in" | "maybe" | null;
+            /** @description You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered. */
+            countedIn: boolean;
+        } | {
+            /** @enum {string} */
             kind: "survey";
             /** @description Stable for as long as the item waits: kind and what it is about. */
             id: string;
@@ -7596,6 +7727,10 @@ export type components = {
                 [key: string]: string;
             } | null;
             answeredAt: number | null;
+        };
+        EmailReminders: {
+            emailReminders: boolean;
+            address: string | null;
         };
         BotDms: {
             botDms: boolean;

@@ -42,6 +42,12 @@ export const users = sqliteTable('users', {
    */
   botDms: integer('bot_dms').notNull().default(1),
   /**
+   * Whether Kith emails them a table's attendance reminders, at the address
+   * they sign in with (`src/notify/email-reminders.ts`). 0 unless they turned
+   * it on on Account (Jrvs, 16 Dec: off by default).
+   */
+  emailReminders: integer('email_reminders').notNull().default(0),
+  /**
    * Whether Discord says this account is a bot: 1 or 0 once asked, null until
    * then (`src/campaigns/ghosts.ts`). A bot put on a roster is made a ghost there.
    */
@@ -610,7 +616,7 @@ export const publications = sqliteTable(
   {
     /** Derived: `<surface>:<kind>:<target_id>`. Two claims for one thing collide. */
     id: text('id').primaryKey(),
-    surface: text('surface', { enum: ['discord', 'google'] }).notNull(),
+    surface: text('surface', { enum: ['discord', 'google', 'email'] }).notNull(),
     /**
      * `thread` joins these in phase 3. There is no CHECK on this column, so
      * widening it is a TypeScript change and not a migration — which is worth

@@ -214,6 +214,21 @@ export const InboxItem = z
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
     z
       .object({
+        kind: z.literal('answer'),
+        ...inboxBase,
+        session: InboxSession,
+        intent: z.enum(['in', 'maybe']).nullable().openapi({ description: 'Your answer so far.' }),
+        countedIn: z.boolean().openapi({
+          description:
+            "You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered."
+        })
+      })
+      .openapi({
+        description:
+          "A running table's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+      }),
+    z
+      .object({
         kind: z.literal('survey'),
         ...inboxBase,
         surveyId: z.string(),

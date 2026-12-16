@@ -10,6 +10,7 @@ import { dmDayOf, postDayOfOnce } from '../attendance/day-of-post.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { checkJeopardy, jeopardyLabel } from '../attendance/jeopardy.ts'
 import { sendReminder } from '../attendance/reminders.ts'
+import { emailDayOf } from '../notify/email-reminders.ts'
 import { assumeAttendance, registerRows } from '../attendance/assume.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import { attendanceRows } from '../attendance/rows.ts'
@@ -167,6 +168,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       // Only a running campaign's session is reminded this way; a game day's has
       // its own post.
       if (!isDayOf(target)) return
+
+      // By email first, for whoever turned it on: a table with no Discord
+      // channel gets no post below, and stops there.
+      await emailDayOf(env, target)
 
       const messageId = await postDayOfOnce(env, target)
       if (!messageId) return

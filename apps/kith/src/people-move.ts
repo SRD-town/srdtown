@@ -84,6 +84,18 @@ export async function movePerson(
       JSON.stringify(from)
     )
   )
+  // The reminders Kith emailed them, by the label's person suffix
+  // (`src/notify/email-reminders.ts`), so their export and delete still find
+  // them; one both already had goes.
+  statements.push(
+    env.DB.prepare(
+      `UPDATE OR IGNORE publications SET id = substr(id, 1, length(id) - length(?2)) || ?1
+       WHERE surface = 'email' AND substr(id, -length(?2) - 1) = ':' || ?2`
+    ).bind(to, from),
+    env.DB.prepare(
+      `DELETE FROM publications WHERE surface = 'email' AND substr(id, -length(?1) - 1) = ':' || ?1`
+    ).bind(from)
+  )
   // Merged: the stand-in's calendar links keep answering, for the one person,
   // until a rotate on Account. (A new password that later takes the Discord
   // off again leaves them; rotating is how to stop an old link.)
@@ -96,6 +108,14 @@ export async function movePerson(
   // Merged: what could not move (a seat or answer `to` already had) goes
   // with `from`'s own row.
   if (merge) {
+    // A choice either of them made to hear more stays made.
+    statements.push(
+      env.DB.prepare(
+        `UPDATE users SET email_reminders = max(email_reminders,
+           coalesce((SELECT email_reminders FROM users WHERE discord_id = ?2), 0))
+         WHERE discord_id = ?1`
+      ).bind(to, from)
+    )
     // Still somebody: else the batch fails here (the key cannot be null).
     statements.push(
       env.DB.prepare(

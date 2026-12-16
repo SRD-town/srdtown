@@ -11,6 +11,7 @@ import { claim, record } from '../projection/publications.ts'
 import { remindDm, remindInThread } from './render.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import { isStandIn } from '../people.ts'
+import { emailReminder } from '../notify/email-reminders.ts'
 
 /**
  * The ladder. Three nudges before a session, at hours taken from `settings`.
@@ -114,6 +115,10 @@ export async function sendReminder(
    * outcome, because for a DM there is nothing else worth remembering.
    */
   for (const row of silent) {
+    // By email too, for whoever turned that on (Account): its own ledger row,
+    // so it neither waits on nor repeats with the DM below.
+    await emailReminder(env, target, row.userId, hours, row.onRoster ? rule : 'quorum')
+
     const ref = {
       surface: 'discord',
       kind: 'message',

@@ -1,0 +1,227 @@
+import { and, eq, isNotNull, like, or } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { signInAccountOf } from '../console/session.ts'
+import { claim, record, recordFailure } from '../projection/publications.ts'
+import { circleIsStaging, isStaging } from '../projection/staging.ts'
+import { takesIntent } from '../sessions/lifecycle.ts'
+import { inWords, nudge } from '../attendance/render.ts'
+import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
+
+const SITE = 'https://kith.town'
+const DEFAULT_FROM = 'kith@kith.town'
+
+/** The start, in the circle's own zone: the one its day-of reminder keeps. */
+async function localTime(env: Env, seconds: number, circleId: string): Promise<string> {
+  const timeZone = await settingOr<string>(
+    env,
+    SETTING_KEYS.timezone,
+    SETTING_DEFAULTS.timezone,
+    circleId
+  )
+  return new Date(seconds * 1000).toLocaleString('en-US', {
+    timeZone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short'
+  })
+}
+
+/**
+ * Email reminders (Jrvs, 16 Dec: "Yes, off by default, configurable in
+ * settings"): the attendance ladder's nudge, by email, to whoever turned them
+ * on on Account. Beside the DM, not instead of it: somebody with Discord can
+ * have both, and somebody without has the email and their Inbox.
+ *
+ * The address is the one they sign in with: an email account's own, once
+ * confirmed, or the one Google gave. Kith asks for no other.
+ */
+export async function reminderAddressOf(env: Env, person: string): Promise<string | null> {
+  const accounts = await db(env)
+    .select({
+      passwordEmail: schema.signInAccounts.passwordEmail,
+      verifiedAt: schema.signInAccounts.emailVerifiedAt,
+      googleId: schema.signInAccounts.googleId,
+      email: schema.signInAccounts.email
+    })
+    .from(schema.signInAccounts)
+    .where(
+      and(
+        signInAccountOf(person),
+        or(
+          isNotNull(schema.signInAccounts.passwordEmail),
+          isNotNull(schema.signInAccounts.googleId)
+        )
+      )
+    )
+    .all()
+  for (const account of accounts)
+    if (account.passwordEmail && account.verifiedAt !== null) return account.passwordEmail
+  for (const account of accounts) if (account.googleId && account.email) return account.email
+  return null
+}
+
+/** Whether they turned email reminders on, and where those would go. */
+export async function emailRemindersOf(
+  env: Env,
+  person: string
+): Promise<{ on: boolean; address: string | null } | undefined> {
+  const user = await db(env)
+    .select({ on: schema.users.emailReminders })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, person))
+    .get()
+  if (!user) return undefined
+  return { on: user.on === 1, address: await reminderAddressOf(env, person) }
+}
+
+/**
+ * One email, once per person and label: claimed in the publications ledger
+ * before the send, so a retried run never sends twice (one that errored is not
+ * tried again: it may have gone). Never throws: an email that fails must not
+ * stop the post or the DMs beside it. Only to whoever turned them on, never on
+ * a locked night, and never from a test game.
+ */
+async function emailOnce(
+  env: Env,
+  target: ProjectionTarget,
+  person: string,
+  label: string,
+  subject: string,
+  lines: readonly string[]
+): Promise<'sent' | 'off' | 'failed'> {
+  try {
+    if (!env.EMAIL) return 'off'
+    if (!takesIntent(target.session)) return 'off'
+    if (isStaging(target) || (await circleIsStaging(env, targetCircle(target)))) return 'off'
+    const choice = await emailRemindersOf(env, person)
+    if (!choice?.on || !choice.address) return 'off'
+    const ref = {
+      surface: 'email',
+      kind: 'message',
+      targetId: target.session.id,
+      label: `${label}:${person}`
+    } as const
+    const { mine } = await claim(env, ref)
+    if (!mine) return 'off'
+    try {
+      await env.EMAIL.send({
+        from: { name: 'Kith.town', email: env.EMAIL_FROM ?? DEFAULT_FROM },
+        to: choice.address,
+        subject,
+        text: [
+          ...lines,
+          '',
+          `You get these because you turned on email reminders. Turn them off on your Account page: ${SITE}/account`
+        ].join('\n')
+      })
+    } catch (error) {
+      // Kept claimed: a send that errored may still have gone (a timeout), and
+      // a reminder twice is worse than one missed. Their Inbox still has it.
+      await recordFailure(env, ref, String(error).slice(0, 200))
+      throw error
+    }
+    await record(env, ref, 'sent')
+    return 'sent'
+  } catch (error) {
+    console.error('reminder email failed', target.session.id, person, error)
+    return 'failed'
+  }
+}
+
+/** One rung of the ladder (a one-off's lead-time reminders), by email. Never throws. */
+export async function emailReminder(
+  env: Env,
+  target: ProjectionTarget,
+  person: string,
+  hours: number,
+  rule: RuleKind
+): Promise<'sent' | 'off' | 'failed'> {
+  try {
+    if (!env.EMAIL) return 'off'
+    const title = sessionTitle(target)
+    const when = await localTime(env, target.session.startsAt, targetCircle(target))
+    return await emailOnce(
+      env,
+      target,
+      person,
+      `reminder-${hours}`,
+      `${title}: ${inWords(hours)}`,
+      [
+        `${title}, ${inWords(hours)}: ${when}.`,
+        nudge(rule).replaceAll('**', ''),
+        '',
+        `Answer on your Kith.town agenda: ${SITE}/agenda`
+      ]
+    )
+  } catch (error) {
+    console.error('reminder email failed', target.session.id, person, error)
+    return 'failed'
+  }
+}
+
+/**
+ * A running table's reminder, on the day (`session.day-of`), by email: to
+ * everybody it is for who hasn't said they can't make it, worded for each as
+ * the rule reads them. Sent before the table's Discord post, which a table
+ * without a channel never gets. Not while the evening is on hold (somebody
+ * can't make it and its GM is deciding): "you're in" would be wrong. Never
+ * throws: the post and DMs come after it.
+ */
+export async function emailDayOf(env: Env, target: ProjectionTarget): Promise<string[]> {
+  if (!target.campaign || !env.EMAIL || target.session.state === 'JEOPARDY') return []
+  try {
+    const rows = await attendanceRows(env, target.session.id)
+    const { rule } = quorumOf(target, rows)
+    const title = sessionTitle(target)
+    const when = await localTime(env, target.session.startsAt, targetCircle(target))
+    const sent: string[] = []
+    for (const row of rows) {
+      if (row.intent === 'out') continue
+      const theirs = row.onRoster ? rule : 'quorum'
+      const ask =
+        row.intent === 'in'
+          ? "You're in. Can't make it after all? Say so in your Kith.town inbox."
+          : `${nudge(theirs).replaceAll('**', '')} Answer in your Kith.town inbox.`
+      const outcome = await emailOnce(
+        env,
+        target,
+        row.userId,
+        `day-of:${target.session.startsAt}`,
+        `${title} is today`,
+        [`${title} is today: ${when}.`, ask, '', `${SITE}/inbox`]
+      )
+      if (outcome === 'sent') sent.push(row.userId)
+    }
+    return sent
+  } catch (error) {
+    console.error('day-of email failed', target.session.id, error)
+    return []
+  }
+}
+
+/**
+ * The ledger rows of the reminders emailed to a person (label `...:<person>`),
+ * for Download my data and Delete my data.
+ */
+export const emailedTo = (env: Env, person: string) =>
+  db(env)
+    .select({
+      id: schema.publications.id,
+      targetId: schema.publications.targetId,
+      publishedAt: schema.publications.publishedAt
+    })
+    .from(schema.publications)
+    .where(
+      and(
+        eq(schema.publications.surface, 'email'),
+        like(schema.publications.id, `%:${person.replace(/[%_]/g, '')}`)
+      )
+    )
+    .all()
