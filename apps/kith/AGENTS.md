@@ -116,7 +116,7 @@ bun run test         # builds the site, then vitest
   `.claude/skills/`, Kith's own `cutover` (phase 0's one-sitting cutover).
 - No MCP servers are declared. Prefer a hosted connector (a remote endpoint added by
   URL) to a local stdio server, and keep any secret it needs in 1Password under
-  `op://JrvsWorks/kith-*`, never in the repo.
+  `op://Kith/kith-*`, never in the repo.
 - Review runs on the owner's machine with `/code-review`, never on a model token in
   CI. CI's `review / Review` check only verifies the stamp `bun review-stamp` writes.
 
