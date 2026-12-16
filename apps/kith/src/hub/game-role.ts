@@ -8,7 +8,8 @@ import { addGuildMemberRole, asDiscordFailure, isMissingPermission } from '../di
 import type { ArmedJob } from '../jobs/arm.ts'
 
 /**
- * A campaign's Discord role, for somebody who signed up for it on the site.
+ * A campaign's Discord role, for somebody who signed up for it on the site,
+ * or whom its invite link seated on a running table (already in the server).
  *
  * Jrvs, 2026-12-09: marking yourself In or Interested on a game should put you
  * in that game's corner of the Discord, with its role, and point you at its

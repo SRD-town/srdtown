@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
-import { atTheDoor, checkLater, isProvisional } from '../hub/server-door.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { atTheDoor, checkLater, inServer, isProvisional, requestOf } from '../hub/server-door.ts'
 import { roleJob } from '../hub/game-role.ts'
 import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
@@ -119,7 +120,15 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door' | 'waiting'
+export type Refusal =
+  | 'unknown'
+  | 'revoked'
+  | 'ended'
+  | 'full'
+  | 'removed'
+  | 'door'
+  | 'waiting'
+  | 'retry'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -187,8 +196,8 @@ export type Redeemed =
  * can share it, and a new one revokes it.
  * A forming table asks the circle's server door as a signup does
  * (`atTheDoor`; `accepted()` seats only those let in). A running table
- * seats them at once, so it asks the same door and seats only somebody in
- * the server or let in; one still waiting is told to come back.
+ * seats them at once, so it seats only somebody in the circle's server
+ * (and not turned away), and arms its role; anyone else is told why.
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -269,16 +278,20 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   }
 
   // A running table seats them on its roster at once, so only somebody in the
-  // circle's server (or let in) takes a seat: a roster member who can't see
-  // Discord would count as "in" every week. Discord slow or away: the benefit
-  // of the doubt, as a forming table's door gives it, and asked again soon.
-  try {
-    const standing = await atTheDoor(env, userId, target.circleId)
-    if (standing === 'declined') return { ok: false, why: 'door' }
-    if (standing === 'pending') return { ok: false, why: 'waiting' }
-  } catch (error) {
-    console.warn('server membership check failed; checking again later', error)
-    await checkLater(env, userId, target.circleId)
+  // circle's server takes a seat (a roster member who can't see Discord would
+  // count as "in" every week), and its role goes to them now. Nobody is asked
+  // to let them in: a running table's door is whoever runs it, in Discord.
+  if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {
+    if ((await requestOf(env, userId, target.circleId))?.state === 'declined')
+      return { ok: false, why: 'door' }
+    let member: boolean
+    try {
+      member = await inServer(env, userId, target.circleId)
+    } catch (error) {
+      console.warn('server membership check failed', error)
+      return { ok: false, why: 'retry' }
+    }
+    if (!member) return { ok: false, why: 'waiting' }
   }
 
   // The seat, decided by SQLite: none past capacity, however many press at once.
@@ -345,5 +358,6 @@ export const INVITE_REFUSALS = {
   removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
   door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.',
   waiting:
-    'Kith has asked to let you into its Discord server. Follow the link again once you’re in.'
+    'That table plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',
+  retry: 'Kith couldn’t reach Discord to check its server just now. Try again in a minute.'
 } as const

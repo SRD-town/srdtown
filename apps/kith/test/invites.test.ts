@@ -310,6 +310,16 @@ describe("a table's invite link", () => {
     expect(jobs.map(j => j.payload)).toContainEqual({ userId: 'new-1', campaignId: 'hollowmere' })
   })
 
+  it('seats nobody on a running table while Discord can’t say whether they’re in its server', async () => {
+    globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    const { code } = await linkFor('gm-1')
+    const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    expect(res.status).toBe(409)
+    expect(JSON.stringify(await res.json())).toContain('Try again in a minute')
+    expect(await seat('new-1')).toBeUndefined()
+  })
+
   it('seats nobody on a running table while they still wait at the server’s door', async () => {
     globalThis.fetch = (async () =>
       Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
@@ -320,7 +330,7 @@ describe("a table's invite link", () => {
     const { code } = await linkFor('gm-1')
     const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(409)
-    expect(JSON.stringify(await res.json())).toContain('Follow the link again')
+    expect(JSON.stringify(await res.json())).toContain('follow the link again')
     expect(await seat('new-1')).toBeUndefined()
   })
 
