@@ -1,5 +1,20 @@
 # srdtown
 
+## 2.11.0
+
+### Patch Changes
+
+- Updated dependencies [[`2bb37e1`](https://github.com/kith-town/kith-town/commit/2bb37e120306678b23365506f950efb02fec669e), [`4e25668`](https://github.com/kith-town/kith-town/commit/4e256681de42f2f657b3ed1d6262cefc4d671f0d)]:
+  - @kithtown/astro@2.11.0
+  - @kithtown/api@2.11.0
+  - @kithtown/bot@2.11.0
+  - @kithtown/client@2.11.0
+  - @kithtown/core@2.11.0
+  - @kithtown/gates@2.11.0
+  - @kithtown/rules@2.11.0
+  - @kithtown/ui@2.11.0
+  - @kithtown/worker@2.11.0
+
 ## 2.10.0
 
 ### Patch Changes

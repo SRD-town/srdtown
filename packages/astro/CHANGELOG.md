@@ -1,5 +1,19 @@
 # @srdtown/astro
 
+## 2.11.0
+
+### Minor Changes
+
+- [#216](https://github.com/kith-town/kith-town/pull/216) [`2bb37e1`](https://github.com/kith-town/kith-town/commit/2bb37e120306678b23365506f950efb02fec669e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The service worker takes `config.appShell`: one page in `shell` that boots every app in `apps`. An app's addresses then come from the network with no time limit and, offline, get this build's copy of that page, never a copy kept from a visit.
+
+- [#215](https://github.com/kith-town/kith-town/pull/215) [`4e25668`](https://github.com/kith-town/kith-town/commit/4e256681de42f2f657b3ed1d6262cefc4d671f0d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The service worker takes `config.assets`, the folder a build puts its hashed files in (default `/_astro/`), for sites that set Astro's `build.assets`; `precacheFiles(dir, { assets })` reads the same folder. Install now also follows references into its subfolders, and `precacheFiles` throws when a folder passed as `assets` is not in the build at all, rather than listing nothing.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/api@2.11.0
+  - @kithtown/core@2.11.0
+
 ## 2.10.0
 
 ### Minor Changes
