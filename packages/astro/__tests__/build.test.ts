@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { agentUseSection } from '@kithtown/api'
 import { build } from 'astro'
 import kithtown, { BuildRefusal, type KithTownOptions } from '../src'
 import { game } from './game'
@@ -192,7 +193,7 @@ describe('an Astro build with kithtown()', () => {
       ]
     })
     expect(await read(outDir, 'llms.txt')).toBe(
-      '# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n'
+      `# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n\n${agentUseSection()}`
     )
     expect(await readdir(join(outDir, 'api')).catch(() => [])).toEqual([])
     expect(await read(outDir, 'sitemap-0.xml')).toContain('<loc>https://tool.example/</loc>')

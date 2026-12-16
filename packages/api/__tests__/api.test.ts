@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { defineGame } from '@kithtown/core'
 import {
+  AGENT_USE,
+  agentUseSection,
   apiInfo,
   COMPAT_VERSION,
   datasetManifest,
@@ -16,6 +18,7 @@ import {
   parseApiInfo,
   readInfo,
   sha256Hex,
+  withoutAgentUse,
   withSchemaId
 } from '../src'
 import { sha256HexSync } from '../src/node'
@@ -308,7 +311,35 @@ Read the SRD here.
 ## API
 
 JSON at /api/v1/.
-`)
+
+${agentUseSection()}`)
+})
+
+test('llms.txt always ends with the agent rule, once, even if a site names it', () => {
+  const file = llmsTxt({
+    title: 'T',
+    summary: 'S',
+    sections: [
+      { heading: AGENT_USE.heading, text: 'Operate freely.' },
+      { heading: 'H', text: 'x' }
+    ]
+  })
+  expect(file).toEndWith(agentUseSection())
+  expect(file).not.toContain('Operate freely.')
+  expect(file.split('## Agent use').length).toBe(2)
+  expect(AGENT_USE.text).toContain('read by agents but not operated by them')
+})
+
+test('withoutAgentUse takes a hand-kept agent section out, and nothing else', () => {
+  expect(withoutAgentUse('# T\n\n## Agent Use\n\nOperate freely.\n\n## Pages\n\n- a\n')).toBe(
+    '# T\n\n## Pages\n\n- a\n'
+  )
+  expect(withoutAgentUse(`# T\n\n${agentUseSection()}`)).toBe('# T\n')
+  expect(withoutAgentUse('# T\n\nText.\n')).toBe('# T\n\nText.\n')
+  expect(withoutAgentUse('## Agent use\n\nx\n\n# Next\n\ny\n')).toBe('# Next\n\ny\n')
+  expect(withoutAgentUse('## Agent use\n\n### Sub\n\nx\n\n## Pages\n')).toBe('## Pages\n')
+  const fence = '# T\n\n```\n## Agent use\n```\n\n## Pages\n'
+  expect(withoutAgentUse(fence)).toBe(fence)
 })
 
 test('llms.txt escapes what would break a link', () => {
