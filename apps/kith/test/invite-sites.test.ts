@@ -24,14 +24,18 @@ const NEW = '300000000000000001'
 let seats: { site: string; input: SeatInput }[] = []
 /** Who each site says is seated on its campaign linked to a Kith table. */
 let vouched: string[] = []
+/** Who runs the site's campaign there. */
+let siteGm: string | null = 'gm-1'
 const site = (name: string) =>
   ({
     seat: async (input: SeatInput) => {
       seats.push({ site: name, input })
       return { ok: true, url: `https://${name}.test/c/1` }
     },
-    seated: async (input: { discordId: string; kithCampaignId: string }) =>
-      vouched.includes(`${name}:${input.kithCampaignId}:${input.discordId}`)
+    seated: async (input: { discordId: string; kithCampaignId: string }) => ({
+      seated: vouched.includes(`${name}:${input.kithCampaignId}:${input.discordId}`),
+      gm: siteGm
+    })
   }) as never
 
 function testEnv() {
@@ -100,6 +104,7 @@ async function onKith(userId: string) {
 beforeEach(async () => {
   seats = []
   vouched = [`salvageunion:hollowmere:${NEW}`]
+  siteGm = 'gm-1'
   forgetOrganisers()
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
@@ -215,6 +220,14 @@ describe('one invite path through Kith', () => {
       ['duality-town', 'p-1'],
       ['salvageunion', 'p-1']
     ])
+  })
+
+  it("takes no seat once the site campaign's GM no longer runs the Kith table", async () => {
+    siteGm = 'p-1'
+    expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(404)
+    siteGm = null
+    expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(404)
+    expect(await onKith(NEW)).toBeUndefined()
   })
 
   it('takes no seat from a site that has nobody seated there', async () => {

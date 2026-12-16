@@ -16,6 +16,8 @@ import type { Env } from './env.ts'
 import { addLink } from './hub/knowledge.ts'
 import { avatarUrl } from './hub/people.ts'
 import { takesInvites } from './campaigns/invites.ts'
+import { canAct } from './hub/visibility.ts'
+import { circleOf } from './circles/index.ts'
 
 /** What a site's `KithSite.provision` is given. */
 export interface ProvisionInput {
@@ -61,10 +63,14 @@ export interface KithSiteBinding {
   seat(input: SeatInput): Promise<ProvisionAnswer>
   /**
    * Whether `discordId` is seated, there, on a campaign linked to the Kith
-   * table `kithCampaignId`: how Kith checks a site's word before its gateway
-   * seats somebody here (`PUT /campaigns/{id}/seat`).
+   * table `kithCampaignId`, and who runs that campaign there (its GM's Discord
+   * id): how Kith checks a site's word before its gateway seats somebody here
+   * (`PUT /campaigns/{id}/seat`).
    */
-  seated(input: { discordId: string; kithCampaignId: string }): Promise<boolean>
+  seated(input: {
+    discordId: string
+    kithCampaignId: string
+  }): Promise<{ seated: boolean; gm: string | null }>
 }
 
 export const SITES = {
@@ -251,8 +257,10 @@ const SITE_TIMEOUT_MS = 15_000
 
 /**
  * Whether `site` vouches that `discordId` is seated on its campaign linked to
- * the Kith table `campaignId`. Asked of the site Kith binds, so only that
- * site's own Worker answers; away, slow or failing is a no.
+ * the Kith table `campaignId`, and that campaign's GM there still runs the
+ * table here (`canAct`): a site's invite is its GM's say-so only while they
+ * run the Kith table too. Asked of the site Kith binds, so only that site's
+ * own Worker answers; away, slow or failing is a no.
  */
 export async function siteVouches(
   env: Env,
@@ -263,7 +271,15 @@ export async function siteVouches(
   const bound = SITES[site].binding(env)
   if (bound === undefined || !KITH_ID.test(campaignId)) return false
   try {
-    return (await withTimeout(bound.seated({ discordId, kithCampaignId: campaignId }))) === true
+    const answer = await withTimeout(bound.seated({ discordId, kithCampaignId: campaignId }))
+    if (answer?.seated !== true || typeof answer.gm !== 'string') return false
+    const campaign = await db(env)
+      .select({ circleId: schema.campaigns.circleId })
+      .from(schema.campaigns)
+      .where(eq(schema.campaigns.id, campaignId))
+      .get()
+    if (!campaign) return false
+    return await canAct(env, answer.gm, { circleId: circleOf(campaign), campaignId })
   } catch (error) {
     console.error(`${site} could not vouch for a seat`, campaignId, error)
     return false
