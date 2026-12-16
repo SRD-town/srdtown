@@ -61,6 +61,11 @@
       // A campaign card for other sites to embed (src/http/embed.ts).
       "/embed/*",
       "/me",
+      // Sign in with Kith: the game sites' hand-off, and the sign-in page their
+      // button sends a signed-out visitor to (src/console/hand-off.ts).
+      "/auth/*",
+      "/sign-in",
+      "/sign-in/",
       // The token door answers on api.kith.town (src/api/token-door.ts): its
       // root and /v1 must reach the Worker. On kith.town the Worker hands "/"
       // straight back to the assets.

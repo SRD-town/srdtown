@@ -30,6 +30,34 @@
  *     followed by the site's own preview suffix.
  *   - `testSignIn`: `POST test-sign-in {email, password, flow}`, accounts with
  *     no Discord, for end-to-end tests. Never on in production.
+ *   - `handOff`: signed in on one family site, signed in on its siblings, by a
+ *     link through `hand-off` (below). Each site keeps its own accounts and
+ *     sessions; each account is tied to the one it was first handed on from.
+ *
+ * The hand-off is OAuth's code flow with PKCE between two sites, each its own
+ * Worker, with no secret shared. A link from site A to site B goes to B's
+ * `GET hand-off?from=a&to=/path`:
+ *
+ *   1. B, signed out, keeps a state and a PKCE verifier in a short cookie and
+ *      sends the browser to A's `GET hand-off?for=b&state&challenge`.
+ *   2. A, signed in with Discord, keeps a one-minute pass bound to `b` and the
+ *      challenge, and sends the browser back to B's `hand-off?from=a&state&code`
+ *      (signed out: `none=1` for the code). A sends a pass only to a sibling it lists.
+ *      Where B's link was its "Sign in with A" button (`sign-in=1`), a visitor
+ *      signed out on A signs in there first, on `handOff.signInPage`, which
+ *      wears B's brand, and the hand-off resumes from there.
+ *   3. B checks the state against its cookie, then redeems the code with A
+ *      from its Worker: `POST hand-off {code, verifier, for}` answers the
+ *      account's Discord id, name and avatar, and spends the pass.
+ *   4. B signs in the account tied to A's (`central_id`, `HAND_OFF_TIE_SQL`):
+ *      on a first visit, the account A's Discord id already signs in to here,
+ *      tied now, or a new one. It lands on `to`; anything that fails lands
+ *      there signed out.
+ *
+ * A code is spent once, within a minute, and only with the verifier B keeps in
+ * its HttpOnly cookie. The state cookie means a browser only ever lands signed
+ * in to a hand-off it started; a code that comes back to a browser that did not
+ * start it (someone else's link) is spent at once, so it redeems nothing later.
  *
  * Every other route asks `identityOf` who is calling.
  */
@@ -39,9 +67,16 @@ import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
-import type { Account, SignInTables } from './store'
+import type { Account, Session, SignInTables } from './store'
 import {
+  accountById,
   accountIdOf,
+  accountIdOfCentral,
+  issuePass,
+  redeemPass,
+  refreshProfile,
+  saveTiedAccount,
+  tieAccount,
   closeSession,
   forgetAccount,
   openSession,
@@ -69,6 +104,8 @@ export interface AuthPaths {
   activity?: string | undefined
   /** The test seam (`AuthConfig.testSignIn`); unnamed, `AUTH_PATHS.testSignIn`. */
   testSignIn?: string | undefined
+  /** The hand-off between sibling sites (`AuthConfig.handOff`); unnamed, `AUTH_PATHS.handOff`. */
+  handOff?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -80,7 +117,8 @@ export const AUTH_PATHS: AuthPaths = {
   deleteAccount: '/auth/delete-account/',
   exportAccount: '/auth/export-account/',
   activity: '/auth/activity/',
-  testSignIn: '/auth/test-sign-in/'
+  testSignIn: '/auth/test-sign-in/',
+  handOff: '/auth/hand-off/'
 }
 
 /** Who a Worker route's caller is. The family's Identity contract. */
@@ -124,6 +162,46 @@ export interface SessionAnswer {
   /** Who the account is to the site's rooms: {@link Identity.discordId}. */
   person: string
   /** Discord's display name and avatar, for the header. */
+  name: string | null
+  avatarUrl: string | null
+}
+
+/**
+ * The family sites a site hands its visitors on to, and takes them from
+ * (`AuthConfig.handOff`). Each lists the others, never itself.
+ */
+export interface HandOffConfig {
+  /** This site's name to its siblings, e.g. `su`. */
+  self: string
+  /**
+   * The one sibling whose accounts this site takes (`kith`): only a hand-off
+   * from it signs anyone in here, and this site's accounts are tied to its.
+   * Unset, the site only gives passes (the central site). A site never takes
+   * from more than one, so a Discord id only ever comes from the central
+   * site's own Discord sign-in, never passed along from a third site.
+   */
+  trusts?: string | undefined
+  /**
+   * Each sibling's hand-off address, by its name:
+   * `{ kith: 'https://kith.town/auth/hand-off/' }`. Only `https:` addresses
+   * are used, and `http://localhost` only while this site is itself on localhost.
+   */
+  sites: Readonly<Record<string, string>>
+  /**
+   * Where a visitor signed out here signs in, when a sibling's "Sign in with"
+   * button sent them (`sign-in=1`): a path on this site, given `site` (the
+   * sibling's name, so the page wears its brand) and `to` (the hand-off, to
+   * resume once signed in). Unset, such a visitor goes back signed out.
+   */
+  signInPage?: string | undefined
+}
+
+/** What a site's `POST hand-off` answers for a pass redeemed: who the visitor is there. */
+export interface HandOffProfile {
+  /** The account's id on the site that gave the pass. */
+  account: string
+  /** Its Discord id, where it has one. */
+  discordId: string | null
   name: string | null
   avatarUrl: string | null
 }
@@ -186,6 +264,13 @@ export interface AuthConfig {
    * no Discord. Needs `TEST_SIGN_IN_SQL`'s columns. Never on in production.
    */
   testSignIn?: boolean | undefined
+  /**
+   * The hand-off to and from sibling sites (`paths.handOff`). Needs
+   * `HAND_OFF_SQL`'s table. With `claimWaiting`, a visitor this site has no
+   * account for yet signs in with Discord instead, so an account made ahead
+   * under their username is taken over, never left behind.
+   */
+  handOff?: HandOffConfig | undefined
   now?: (() => number) | undefined
 }
 
@@ -197,6 +282,34 @@ export interface Auth {
 }
 
 const OAUTH_TTL_S = 10 * 60
+/**
+ * How long a hand-off may take, from leaving for the sibling to coming back:
+ * long enough to sign in there, even to make an account.
+ */
+const HAND_OFF_TTL_S = 30 * 60
+/** A Discord id: a snowflake. */
+const SNOWFLAKE = /^\d{1,20}$/
+/** A session token or pass code: 32 random bytes, hex. */
+const TOKEN = /^[0-9a-f]{64}$/
+/** An OAuth state or PKCE verifier, as arctic makes them (base64url). */
+const NONCE = /^[A-Za-z0-9_-]{16,128}$/
+/** The verifier a site sends to spend a pass it will not use: no challenge is its hash. */
+const SPENT = '0'.repeat(43)
+/** The longest name a hand-off may bring. */
+const NAME_MAX = 100
+/** An avatar a hand-off brought: an `https:` address of a sane length, else `null`. */
+function httpsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 512) return null
+  try {
+    return new URL(raw).protocol === 'https:' ? raw : null
+  } catch {
+    return null
+  }
+}
+/** A sibling's account id, as it may be tied here. */
+const ACCOUNT = /^[A-Za-z0-9_-]{1,64}$/
+/** An account made ahead for someone who has not signed in (`waitingFor`): it is nobody yet. */
+const isWaiting = (discordId: string | null): boolean => discordId?.startsWith('pending:') ?? false
 const FAILED_TTL_S = 60
 /** Between a preview's host and the random state, in a round trip handed on. */
 const STATE_HOST = '~'
@@ -213,6 +326,10 @@ function sameText(a: string, b: string): boolean {
 
 /** How a test account (no Discord) is named to the rooms. */
 const TEST_SUBJECT = 'test:'
+/** How any other account with no Discord (one a hand-off made) is named to the rooms. */
+const ACCOUNT_SUBJECT = 'account:'
+/** How long a site waits on a sibling's Worker. */
+const SIBLING_TIMEOUT_MS = 5000
 
 export { activityOrigin }
 
@@ -223,6 +340,12 @@ export { activityOrigin }
  */
 const activityCookie = (name: string, value: string, maxAgeS: number): string =>
   `${name}=${value}; Path=/; Max-Age=${maxAgeS}; HttpOnly; SameSite=None; Secure; Partitioned`
+
+/** The directory a path is in, with its closing slash: `/auth/hand-off/` is in `/auth/`. */
+function directoryOf(path: string): string {
+  const bare = path.endsWith('/') ? path.slice(0, -1) : path
+  return bare.slice(0, bare.lastIndexOf('/') + 1) || '/'
+}
 
 /** The path with its closing slash, given or not. */
 const withSlash = (path: string): string => `${path.replace(/\/$/, '')}/`
@@ -254,6 +377,39 @@ interface OAuthCookie {
   to: string
 }
 
+/** What a site keeps while its visitor is away at the sibling it asked. */
+interface HandOffCookie {
+  state: string
+  verifier: string
+  /** The sibling's name. */
+  from: string
+  to: string
+}
+
+/**
+ * The sibling's hand-off address, when `name` is one this site lists and the
+ * address is one it will use (`https:`, or `http://localhost`); else `null`.
+ */
+function siblingAt(handOff: HandOffConfig | undefined, name: string | null, here: URL): URL | null {
+  if (!handOff || name === null || name === handOff.self) return null
+  if (!Object.hasOwn(handOff.sites, name)) return null
+  const raw = handOff.sites[name]
+  if (typeof raw !== 'string') return null
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
+  const local =
+    url.protocol === 'http:' && url.hostname === 'localhost' && here.hostname === 'localhost'
+  if (url.protocol !== 'https:' && !local) return null
+  if (url.username || url.password) return null
+  url.search = ''
+  url.hash = ''
+  return url
+}
+
 /** Discord sign-in for one site. */
 export function createAuth(config: AuthConfig): Auth {
   const given = config.paths ?? AUTH_PATHS
@@ -263,13 +419,22 @@ export function createAuth(config: AuthConfig): Auth {
     exportAccount:
       given.exportAccount ?? (config.exportAccount ? AUTH_PATHS.exportAccount : undefined),
     activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
-    testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined)
+    testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined),
+    handOff: given.handOff ?? (config.handOff ? AUTH_PATHS.handOff : undefined)
   }
   const tables = signInTables(config.tables ?? SIGN_IN_TABLES)
   const frontDoor = config.frontDoor ?? '/'
   const sessionCookie = `${config.cookiePrefix}_session`
   const oauthCookie = `${config.cookiePrefix}_oauth`
-  const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
+  /**
+   * One cookie per hand-off, named by its state, so two at once (two tabs)
+   * never overwrite each other. Only a state as arctic makes it names one.
+   */
+  const handOffCookie = (state: string): string => `${config.cookiePrefix}_handoff_${state}`
+  // The hand-off's directory, as the OAuth cookie's: the path is matched with
+  // or without its closing slash, and a cookie for `/a/b/` is not sent to `/a/b`.
+  const handOffPath = paths.handOff === undefined ? '/' : directoryOf(paths.handOff)
+  const oauthPath = directoryOf(paths.callback)
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
     (config.adminIds ?? '')
@@ -286,7 +451,10 @@ export function createAuth(config: AuthConfig): Auth {
 
   /** The rooms' name for an account: its Discord id, or a test account's stand-in. */
   const personOf = async (a: Account): Promise<string> =>
-    a.discordId ?? `${TEST_SUBJECT}${await sha256Hex(a.testEmail ?? a.accountId)}`
+    a.discordId ??
+    (a.testEmail
+      ? `${TEST_SUBJECT}${await sha256Hex(a.testEmail)}`
+      : `${ACCOUNT_SUBJECT}${a.accountId}`)
 
   const identityFor = async (a: Account): Promise<Identity> => ({
     accountId: a.accountId,
@@ -672,6 +840,283 @@ export function createAuth(config: AuthConfig): Auth {
     })
   }
 
+  /** Whether the request's cookie names a live session here. Renews nothing. */
+  async function signedInHere(request: Request): Promise<Session | null> {
+    const raw = readCookie(request, sessionCookie)
+    return raw ? await readSession(config.sql, raw, now(), false, tables) : null
+  }
+
+  /** `GET hand-off`: whichever step the query names. */
+  function handOffGet(request: Request, url: URL): Promise<Response> {
+    const query = url.searchParams
+    if (query.has('for')) return giveHandOff(request, url)
+    if (query.has('state')) return arrive(request, url)
+    return leaveForSibling(request, url)
+  }
+
+  /**
+   * Step 1, on the site the link goes to: `?from=<sibling>&to=<path>`. Signed in
+   * here already, or from a sibling this site does not list: straight to `to`.
+   */
+  async function leaveForSibling(request: Request, url: URL): Promise<Response> {
+    const to = sitePath(url.searchParams.get('to'), frontDoor)
+    const from = url.searchParams.get('from')
+    const sibling = siblingAt(config.handOff, from, url)
+    if (
+      sibling === null ||
+      from === null ||
+      config.handOff === undefined ||
+      from !== config.handOff.trusts
+    )
+      return redirect(to)
+    if ((await signedInHere(request)) !== null) return redirect(to)
+    const state = generateState()
+    const verifier = generateCodeVerifier()
+    sibling.searchParams.set('for', config.handOff.self)
+    sibling.searchParams.set('state', state)
+    sibling.searchParams.set('challenge', await sha256Hex(verifier))
+    // A "Sign in with" button, not a link: a sibling may ask the visitor to sign in.
+    if (url.searchParams.get('sign-in') === '1') sibling.searchParams.set('sign-in', '1')
+    const saved: HandOffCookie = { state, verifier, from, to }
+    return redirect(sibling.href, [
+      setCookie(url, handOffCookie(state), base64urlJson(saved), HAND_OFF_TTL_S, {
+        path: handOffPath
+      })
+    ])
+  }
+
+  /**
+   * Step 2, on the site the visitor is signed in to: `?for=<sibling>&state&challenge`.
+   * A pass for a Discord account goes back to the sibling; anyone else goes
+   * back with `none`. A sibling this site does not list gets nothing.
+   */
+  async function giveHandOff(request: Request, url: URL): Promise<Response> {
+    const query = url.searchParams
+    const audience = query.get('for')
+    const back = siblingAt(config.handOff, audience, url)
+    const state = query.get('state') ?? ''
+    const challenge = query.get('challenge') ?? ''
+    if (back === null || audience === null || !NONCE.test(state) || !TOKEN.test(challenge))
+      return new Response('Not a hand-off this site gives', { status: 400 })
+    back.searchParams.set('from', config.handOff?.self ?? '')
+    back.searchParams.set('state', state)
+    const found = await signedInHere(request)
+    if (found !== null && !isWaiting(found.account.discordId)) {
+      const code = await issuePass(
+        config.sql,
+        { accountId: found.account.accountId, audience, challenge },
+        now(),
+        tables
+      )
+      back.searchParams.set('code', code)
+    } else {
+      const page = config.handOff?.signInPage
+      if (found === null && page !== undefined && query.get('sign-in') === '1') {
+        const resume = `${url.pathname}${url.search}`
+        return redirect(
+          `${sitePath(page, frontDoor)}?${new URLSearchParams({ site: audience, to: resume })}`
+        )
+      }
+      back.searchParams.set('none', '1')
+    }
+    return redirect(back.href)
+  }
+
+  function readHandOff(request: Request, state: string): HandOffCookie | null {
+    if (!NONCE.test(state)) return null
+    const raw = readCookie(request, handOffCookie(state))
+    const value = raw ? (fromBase64urlJson(raw) as Partial<HandOffCookie> | null) : null
+    return value &&
+      typeof value.state === 'string' &&
+      typeof value.verifier === 'string' &&
+      typeof value.from === 'string'
+      ? {
+          state: value.state,
+          verifier: value.verifier,
+          from: value.from,
+          to: String(value.to ?? '')
+        }
+      : null
+  }
+
+  /**
+   * Step 3 and 4, back on the site the link went to: `?state&code` (or `none`).
+   * The code is redeemed with the sibling the cookie names, never one the query
+   * names, and the visitor lands on `to`, signed in where it all held.
+   */
+  async function arrive(request: Request, url: URL): Promise<Response> {
+    const state = url.searchParams.get('state') ?? ''
+    const saved = readHandOff(request, state)
+    // Only this hand-off's own cookie is cleared; another tab's stays.
+    const clear = NONCE.test(state)
+      ? setCookie(url, handOffCookie(state), '', 0, { path: handOffPath })
+      : setCookie(url, handOffCookie('none'), '', 0, { path: handOffPath })
+    const to = sitePath(saved?.to, frontDoor)
+    const code = url.searchParams.get('code') ?? ''
+    const sibling = siblingAt(config.handOff, saved?.from ?? null, url)
+    if (
+      saved === null ||
+      sibling === null ||
+      config.handOff === undefined ||
+      saved.from !== config.handOff.trusts ||
+      !sameText(saved.state, state) ||
+      !TOKEN.test(code)
+    ) {
+      // A pass this browser did not ask for (another's state, or none): spent
+      // now, so the code, if it is ever seen, redeems nothing.
+      if (TOKEN.test(code))
+        await spend(siblingAt(config.handOff, config.handOff?.trusts ?? null, url), code)
+      return redirect(to, [clear])
+    }
+    let profile: HandOffProfile
+    // Saved as `<sibling>:<its account id>`, so two siblings' ids never meet.
+    const central = `${saved.from}:`
+    try {
+      const res = await fetch(sibling.href, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ code, verifier: saved.verifier, for: config.handOff.self }),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(SIBLING_TIMEOUT_MS)
+      })
+      if (!res.ok) throw new Error(`${saved.from}'s hand-off answered ${res.status}`)
+      const body = (await res.json()) as Partial<HandOffProfile> | null
+      if (typeof body?.account !== 'string' || !ACCOUNT.test(body.account))
+        throw new Error(`${saved.from}'s hand-off named no account`)
+      const discordId = typeof body.discordId === 'string' ? body.discordId : null
+      if (discordId !== null && !SNOWFLAKE.test(discordId))
+        throw new Error(`${saved.from}'s hand-off named a Discord id that is not one`)
+      profile = {
+        account: body.account,
+        discordId,
+        name: typeof body.name === 'string' && body.name.length <= NAME_MAX ? body.name : null,
+        avatarUrl: httpsUrl(body.avatarUrl)
+      }
+    } catch (err) {
+      reportError(err, { step: 'hand-off', message: 'Hand-off from a sibling site failed' })
+      return redirect(to, [clear])
+    }
+    try {
+      const at = now()
+      const centralId = `${central}${profile.account}`
+      const accountId = await tiedAccount(centralId, profile, at)
+      if (accountId === 'discord') {
+        // An account made ahead waits for its owner's username, which only
+        // Discord gives: a first visit to such a site signs in with Discord.
+        if (discordClient(url) === null) return redirect(to, [clear])
+        return redirect(`${paths.signIn}?${new URLSearchParams({ to })}`, [clear])
+      }
+      const token = await openFresh(request, accountId, at)
+      return redirect(to, [clear, setCookie(url, sessionCookie, token, SESSION_MS / 1000)])
+    } catch (err) {
+      reportError(err, { step: 'hand-off', message: 'Hand-off sign-in could not be saved' })
+      return redirect(to, [clear])
+    }
+  }
+
+  /**
+   * The account here tied to the sibling's: the account its Discord id signs in
+   * to here, tied now if it was not; else the one already tied; else a new one.
+   * A blank name or avatar from the sibling never wipes a saved one, and a
+   * Discord id is never added to an account that has none, so its name to the
+   * rooms (`account:<id>`) never changes under it.
+   * `discord` where a first visit must sign in with Discord (`claimWaiting`).
+   */
+  async function tiedAccount(
+    centralId: string,
+    profile: HandOffProfile,
+    at: number
+  ): Promise<string | 'discord'> {
+    const tied = await accountIdOfCentral(config.sql, centralId, tables)
+    const byDiscord =
+      profile.discordId === null
+        ? null
+        : await accountIdOf(config.sql, profile.discordId, undefined, tables)
+    if (tied !== null && (byDiscord === null || byDiscord === tied)) {
+      await refreshProfile(config.sql, tied, profile, at, tables)
+      return tied
+    }
+    if (byDiscord !== null) {
+      // The Discord id is who it is: an earlier tie moves to the account that
+      // signs in with it (a sibling account deleted and made again, or one
+      // that has since added Discord). The account left untied is reported,
+      // so what it holds can be merged by hand.
+      if (tied !== null)
+        reportError(new Error(`Hand-off: ${centralId} moved from ${tied} to ${byDiscord}`), {
+          step: 'hand-off'
+        })
+      await tieAccount(config.sql, byDiscord, centralId, tables)
+      await refreshProfile(config.sql, byDiscord, profile, at, tables)
+      return byDiscord
+    }
+    if (profile.discordId !== null && config.claimWaiting) return 'discord'
+    const accountId = crypto.randomUUID()
+    try {
+      await saveTiedAccount(config.sql, { accountId, centralId, ...profile }, at, tables)
+      return accountId
+    } catch (error) {
+      // A first hand-off racing another (two tabs): the other made the account.
+      const made = await accountIdOfCentral(config.sql, centralId, tables)
+      if (made === null) throw error
+      return made
+    }
+  }
+
+  /** A pass redeemed with no verifier that can match it, so the sibling spends it. */
+  async function spend(sibling: URL | null, code: string): Promise<void> {
+    if (sibling === null || config.handOff === undefined) return
+    await fetch(sibling.href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ code, verifier: SPENT, for: config.handOff.self }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(SIBLING_TIMEOUT_MS)
+    }).catch(err => reportError(err, { step: 'hand-off', message: 'Could not spend a pass' }))
+  }
+
+  /**
+   * `POST hand-off {code, verifier, for}`: a sibling's Worker redeeming a pass
+   * this site gave. Spent whatever the answer; answered only for the sibling it
+   * was given to, with the verifier whose challenge it holds.
+   */
+  async function redeem(request: Request): Promise<Response> {
+    const refused = (): Response => json({ errorMessage: 'No such pass' }, 401)
+    const body = (await request.json().catch(() => null)) as {
+      code?: unknown
+      verifier?: unknown
+      for?: unknown
+    } | null
+    const { code, verifier } = body ?? {}
+    const audience = body?.for
+    if (
+      typeof code !== 'string' ||
+      typeof verifier !== 'string' ||
+      typeof audience !== 'string' ||
+      !TOKEN.test(code) ||
+      !NONCE.test(verifier)
+    )
+      return json({ errorMessage: 'code, verifier and for' }, 400)
+    const pass = await redeemPass(config.sql, code, now(), tables)
+    if (
+      pass === null ||
+      pass.audience !== audience ||
+      !sameText(pass.challenge, await sha256Hex(verifier))
+    )
+      return refused()
+    const account = await accountById(config.sql, pass.accountId, tables)
+    if (account === null || isWaiting(account.discordId)) return refused()
+    const discordId = account.discordId
+    const answer: HandOffProfile = {
+      account: account.accountId,
+      discordId: discordId !== null && SNOWFLAKE.test(discordId) ? discordId : null,
+      name: account.name,
+      avatarUrl: account.avatarUrl
+    }
+    return new Response(JSON.stringify(answer), {
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+    })
+  }
+
   return {
     async handle(request) {
       const url = new URL(request.url)
@@ -707,6 +1152,16 @@ export function createAuth(config: AuthConfig): Auth {
         case 'testSignIn':
           if (!config.testSignIn) return null
           return post ? guarded(() => testSignIn(request, url)) : postOnly()
+        case 'handOff':
+          if (!config.handOff) return null
+          // A site that takes hand-offs from the central site gives none: it
+          // keeps no passes, and answers neither step of giving.
+          if (config.handOff.trusts !== undefined && (post || url.searchParams.has('for')))
+            return new Response('Not Found', { status: 404 })
+          // The POST is the sibling's Worker, which sends no Origin: the
+          // pass's verifier is what it shows instead.
+          if (get) return handOffGet(request, url)
+          return post ? redeem(request) : postOnly('GET, POST')
         default:
           return null
       }

@@ -181,6 +181,8 @@ async function forgetSignIn(
     .where(eq(schema.signInAccounts.discordId, discordId))
     .get()
   if (!account) return { accounts: 0, sessions: 0 }
+  // Any Sign in with Kith pass still waiting for a site goes too (none is counted: it lives a minute).
+  await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, account.accountId))
   const sessions = await d
     .delete(schema.signInSessions)
     .where(eq(schema.signInSessions.accountId, account.accountId))

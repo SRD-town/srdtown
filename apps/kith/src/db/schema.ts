@@ -969,6 +969,23 @@ export const signInSessions = sqliteTable(
 )
 
 /**
+ * Sign in with Kith's passes (`@kithtown/worker/auth`, `HAND_OFF_SQL`): one a
+ * game site asked for, kept a minute until that site's Worker redeems it. Only
+ * the code's SHA-256 is kept. A pass names no table here but the account's id.
+ */
+export const signInPasses = sqliteTable(
+  'sign_in_passes',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    audience: text('audience').notNull(),
+    challenge: text('challenge').notNull(),
+    expiresAt: integer('expires_at').notNull()
+  },
+  t => [index('sign_in_passes_by_expiry').on(t.expiresAt)]
+)
+
+/**
  * A day that is being organised, as opposed to a session of a campaign.
  *
  * This is what a winning date *produces*. A game day is the open-invite thing —

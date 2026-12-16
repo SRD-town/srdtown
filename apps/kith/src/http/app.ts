@@ -32,6 +32,7 @@ import {
   renewSession
 } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
+import { HAND_OFF_PATH, handOffAuth, SIGN_IN_PAGE } from '../console/hand-off.ts'
 import { getUser, rememberUser } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
@@ -267,6 +268,41 @@ export function createApp() {
    * hand somebody a callback URL carrying their own code and have the victim's
    * browser log in as them.
    */
+  /**
+   * Sign in with Kith (`src/console/hand-off.ts`): a game site's visitor comes
+   * here for a pass and goes back with it; the site's Worker redeems it here.
+   */
+  app.on(['GET', 'POST'], [HAND_OFF_PATH, HAND_OFF_PATH.replace(/\/$/, '')], async c => {
+    // Back from a sign-in that did not finish (`signin=cancelled`, `failed`):
+    // the site's ask to sign in is answered, so the visitor goes back to the
+    // site signed out instead of round to Discord again.
+    const url = new URL(c.req.url)
+    if (c.req.method === 'GET' && url.searchParams.has('signin')) {
+      url.searchParams.delete('sign-in')
+      url.searchParams.delete('signin')
+    }
+    const request = c.req.method === 'GET' ? new Request(url, c.req.raw) : c.req.raw
+    // A pass only for somebody Kith still holds (their users row as well as
+    // the session), as every Kith page asks: anyone else asks signed out.
+    if (request.method === 'GET' && !(await sessionFrom(c.env, c.req.header('cookie'), new Date())))
+      request.headers.delete('cookie')
+    const answer = await handOffAuth(c.env).handle(request)
+    return answer ?? c.text('Not Found', 404)
+  })
+
+  /**
+   * The sign-in page a game site's "Sign in with Kith" sends a signed-out
+   * visitor to (`SIGN_IN_PAGE`), with `site` and `to`. For now Discord's: the
+   * shared sign-in page, which names the site it came from, takes its place.
+   */
+  app.get(SIGN_IN_PAGE, c => {
+    const to = safeNext(c.req.query('to'))
+    return c.redirect(
+      to ? `/console/login?${new URLSearchParams({ next: to })}` : '/console/login',
+      302
+    )
+  })
+
   app.get('/console/login', async c => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
     // what the callback checks before a code is worth anything.
@@ -341,6 +377,16 @@ export function createApp() {
     return c.redirect(safeNext(typeof form.next === 'string' ? form.next : undefined) ?? '/', 303)
   })
 
+  /**
+   * A sign-in a game site's "Sign in with Kith" started that did not finish:
+   * back to the hand-off, marked, so the visitor returns to the site signed
+   * out rather than stopping on a Kith error page. Undefined for any other.
+   */
+  const handOffResume = (cookies: string | undefined): string | undefined => {
+    const next = nextFromCookie(readCookie(cookies, NEXT_COOKIE))
+    return next?.startsWith(HAND_OFF_PATH) ? withQuery(next, 'signin', 'failed') : undefined
+  }
+
   app.get('/console/callback', async c => {
     const code = c.req.query('code')
     const returned = c.req.query('state')
@@ -362,6 +408,8 @@ export function createApp() {
 
     if (!code || !returned || !expected || returned !== expected) {
       c.header('set-cookie', clear(STATE_COOKIE))
+      const resume = handOffResume(c.req.header('cookie'))
+      if (resume) return c.redirect(resume, 302)
       return c.html(
         errorPage(
           "That sign-in didn't check out",
@@ -393,7 +441,9 @@ export function createApp() {
       )
       // Deleted their data while this sign-in was on its way: nothing to sign in to.
       if (!opened) {
+        const resume = handOffResume(c.req.header('cookie'))
         c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+        if (resume) return c.redirect(resume, 302)
         return c.html(
           errorPage('That account was just deleted', 'Sign in again to start afresh.'),
           409
@@ -410,6 +460,11 @@ export function createApp() {
       console.error('console login failed', error)
       await track(c.env, 'signin.failed', { detail: String(error).slice(0, 200) })
       c.header('set-cookie', clear(STATE_COOKIE))
+      const resume = handOffResume(c.req.header('cookie'))
+      if (resume) {
+        c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+        return c.redirect(resume, 302)
+      }
       return c.html(
         errorPage("Discord didn't finish that sign-in", 'Try signing in again in a moment.'),
         502
