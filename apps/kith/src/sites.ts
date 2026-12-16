@@ -46,7 +46,10 @@ export type AdoptInput =
  * Kith table `kithCampaignId`. The site seats them, as a player, on its own
  * campaign linked to that table (finding or making their account there by
  * Discord id), or answers why not: most often that nothing there is linked.
- * Seating somebody already seated changes nothing.
+ * Seating somebody already seated changes nothing. Kith asks `seated` first
+ * and passes the `gm` it answered once Kith has checked they run the table
+ * here: the site seats only in that GM's campaign, so a link whose GM no
+ * longer runs the table here takes nobody in.
  */
 export interface SeatInput {
   discordId: string
@@ -54,6 +57,8 @@ export interface SeatInput {
   name: string
   avatarUrl: string | null
   kithCampaignId: string
+  /** The site campaign's GM, as `seated` named them and Kith checked. */
+  gm: string
 }
 
 /** A site's `KithSite` entrypoint, as Kith's service binding reaches it. */
@@ -219,17 +224,28 @@ export function seatOnSites(
         .from(schema.users)
         .where(eq(schema.users.discordId, userId))
         .get()
-      const input: SeatInput = {
+      const input = {
         discordId: userId,
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(userId, user?.avatar ?? null),
         kithCampaignId: campaignId
       }
+      const scope = { circleId: circleOf(campaign), campaignId }
       await Promise.all(
         bound.map(async site => {
           try {
-            const answer = await withTimeout(SITES[site].binding(env)!.seat(input))
+            const binding = SITES[site].binding(env)!
+            // Only into a campaign whose GM there still runs this table here.
+            const there = await withTimeout(
+              binding.seated({ discordId: userId, kithCampaignId: campaignId })
+            )
+            if (there.seated) return
+            if (typeof there.gm !== 'string' || !(await canAct(env, there.gm, scope))) {
+              console.log(`${site} has no campaign of this table's GMs for ${campaignId}`)
+              return
+            }
+            const answer = await withTimeout(binding.seat({ ...input, gm: there.gm }))
             if (!answer.ok)
               console.log(`${site} seated nobody for ${campaignId}: ${answer.refusal}`)
           } catch (error) {

@@ -190,12 +190,28 @@ describe('one invite path through Kith', () => {
     await call('PUT', '/campaigns/hollowmere/members/300000000000000002', await as('gm-1'), {
       role: 'player'
     })
-    expect(seats.map(s => s.input.discordId)).toEqual([
-      NEW,
-      NEW,
-      '300000000000000002',
-      '300000000000000002'
+    // A site that has them seated already is not asked again.
+    expect(seats.map(s => `${s.site}:${s.input.discordId}`)).toEqual([
+      `duality-town:${NEW}`,
+      'salvageunion:300000000000000002',
+      'duality-town:300000000000000002'
     ])
+  })
+
+  it('seats only in a site campaign whose GM there runs this table here, and names that GM', async () => {
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    expect(seats.map(s => s.input.gm)).toEqual(['gm-1', 'gm-1'])
+    seats = []
+    for (const gm of ['p-1', null]) {
+      siteGm = gm
+      await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+      await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    }
+    expect(seats).toEqual([])
+    siteGm = 'gm-1'
+    await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    expect(seats).toHaveLength(2)
   })
 
   it('seats nobody on the sites for a test table', async () => {
