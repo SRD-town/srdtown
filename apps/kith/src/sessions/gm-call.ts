@@ -28,6 +28,7 @@ import { rearm } from '../jobs/arm.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
 import { cancelSession } from './lifecycle.ts'
 import type { MessagePayload } from '../attendance/render.ts'
+import { isStandIn, mention } from '../people.ts'
 
 /**
  * Somebody on the roster can't make it. The GM decides what that means.
@@ -100,6 +101,7 @@ const UNSETTLED = new Set(['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
 export type AskOutcome =
   | 'asked-by-dm'
   | 'asked-in-channel'
+  | 'asked-in-inbox'
   | 'already-asked'
   | 'no-gm'
   | 'no-veto'
@@ -142,6 +144,12 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
     })
   } catch (error) {
     if (!isClosedDm(error)) return failed(env, ref, error)
+    // A GM without Discord decides in their Inbox, where an evening on hold
+    // waits for them: the evening stays on hold, as a DM would leave it.
+    if (isStandIn(gm)) {
+      await record(env, ref, 'inbox')
+      return 'asked-in-inbox'
+    }
     // Their DMs are closed to the bot. Ask in the organisers' own channel
     // instead, naming them; never in front of the table. The buttons answer to
     // the GM alone either way.
@@ -155,7 +163,7 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
         await throughGovernor(env, guildId, () =>
           postMessage(env, channelId, {
             ...payload,
-            content: `<@${gm}> ${payload.content}`,
+            content: `${mention(gm)} ${payload.content}`,
             allowed_mentions: { parse: [], roles: [], users: [gm] }
           })
         )

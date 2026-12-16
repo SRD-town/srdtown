@@ -239,6 +239,33 @@ describe('asking the GM', () => {
     expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
   })
 
+  it('leaves a GM without Discord to decide in their Inbox, asking Discord nothing', async () => {
+    const standIn = 'account:6c0ffee0-0000-4000-8000-000000000000'
+    await db(env).insert(schema.users).values({
+      discordId: standIn,
+      globalName: 'Bea',
+      feedToken: 'tokbea',
+      dmState: 'closed',
+      bot: 0
+    })
+    await db(env)
+      .update(schema.campaignMembers)
+      .set({ userId: standIn })
+      .where(eq(schema.campaignMembers.userId, 'gm-1'))
+    await setSetting(env, SETTING_KEYS.approvalsChannelId, 'approvals-1', FIRST_CIRCLE_ID)
+    await vetoAndAsk()
+
+    expect(posted).toEqual([])
+    // Still on hold, with no date poll on the way: the GM picks.
+    expect(await stateOf()).toBe('JEOPARDY')
+    const job = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${SESSION_ID}`))
+      .get()
+    expect(job).toBeUndefined()
+  })
+
   it('falls back to a date poll for a campaign with no GM', async () => {
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
     await vetoAndAsk()

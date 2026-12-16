@@ -4,7 +4,8 @@ import type { Env } from '../env.ts'
 import { HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { deleteUserData } from '../privacy/delete.ts'
 import { exportUserData } from '../privacy/export.ts'
-import { SIGN_IN_TABLES, STAND_IN } from './session.ts'
+import { STAND_IN } from '../people.ts'
+import { SIGN_IN_TABLES } from './session.ts'
 
 /**
  * Sign in with Kith: Kith is the central account, and the game sites (vassal

@@ -9,6 +9,7 @@ import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
+import { isStandIn } from '../people.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
@@ -327,7 +328,12 @@ export async function joinAsPlayer(
   // circle's server takes a seat (a roster member who can't see Discord would
   // count as "in" every week), and its role goes to them now. Nobody is asked
   // to let them in: a running table's door is whoever runs it, in Discord.
-  if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {
+  // Somebody without Discord plays through Kith.town and needs no server, but
+  // a "Not this time" still stands for them.
+  if (isStandIn(userId)) {
+    if ((await requestOf(env, userId, target.circleId))?.state === 'declined')
+      return { ok: false, why: 'door' }
+  } else if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {
     // In the server is in, however they got there; a "Not this time" counts only outside it.
     const declined = async () =>
       (await requestOf(env, userId, target.circleId))?.state === 'declined'

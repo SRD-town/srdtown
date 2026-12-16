@@ -13,6 +13,7 @@ import {
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
 import { mintFeedToken } from '../db/users.ts'
+import { isStandIn, STAND_IN } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -52,17 +53,6 @@ async function standing(
   )
   return row ? { id, discordId: row.person, expiresAt: row.expires_at } : undefined
 }
-
-/**
- * The prefix of a person who signs in without a Discord of their own (by
- * email or Google): `account:` and their sign-in account's id, the kit's
- * stand-in (`Identity.discordId`), which no Discord id can equal. Kith keys
- * them by it, as it keys everybody else by their Discord id.
- */
-export const STAND_IN = 'account:'
-
-/** Whether the person is a stand-in: Discord never hears of them. */
-export const isStandIn = (person: string): boolean => person.startsWith(STAND_IN)
 
 /** The sign-in account of a person: by its Discord id, or a stand-in's by its own id. */
 export const signInAccountOf = (person: string): SQL =>

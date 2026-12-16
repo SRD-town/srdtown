@@ -2,7 +2,8 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
-import { isStandIn, STAND_IN, signInAccountOf } from '../console/session.ts'
+import { signInAccountOf } from '../console/session.ts'
+import { isStandIn, STAND_IN } from '../people.ts'
 
 /**
  * Everything Kith holds that is keyed to one Discord id, in one place.
