@@ -214,6 +214,13 @@ describe('moving a table to another circle', () => {
       .run()
     expect((await move(id, mech)).status).toBe(409)
     await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = '1002'").run()
+    await env.DB.prepare(
+      "INSERT INTO interest_claims (id, target_type, target_id, username) VALUES ('ic-1', 'campaign_forming', ?, 'grace')"
+    )
+      .bind(id)
+      .run()
+    expect((await move(id, mech)).status).toBe(409)
+    await env.DB.prepare("DELETE FROM interest_claims WHERE id = 'ic-1'").run()
     expect((await move(id, mech)).status).toBe(200)
     // The old circle's Changes keep a line saying it left.
     const left = await env.DB.prepare(
@@ -240,5 +247,15 @@ describe('moving a table to another circle', () => {
       .bind(id)
       .first()
     expect(row).toEqual({ circle_id: all })
+  })
+
+  it('keeps a test table a test, wherever it goes', async () => {
+    const all = await circleOn('Every game', '777000000000000012')
+    const mech = await circleOn('Mech crew', '777000000000000013')
+    const id = await table(all, 'Salvage run')
+    await env.DB.prepare('UPDATE campaigns SET staging = 1 WHERE id = ?').bind(id).run()
+    expect((await move(id, mech)).status).toBe(200)
+    const row = await env.DB.prepare('SELECT staging FROM campaigns WHERE id = ?').bind(id).first()
+    expect(row).toEqual({ staging: 1 })
   })
 })

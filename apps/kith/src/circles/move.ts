@@ -49,58 +49,60 @@ export async function moveTable(
   if (from === to.id) return 'unchanged'
   if (await stagingIsSettled(env, { campaignId })) throw new MoveRefused(SETTLED)
   if (await hasPlayers(env, campaignId)) throw new MoveRefused(PEOPLE)
-  const fromCircle = await d
-    .select({ staging: schema.circles.staging })
-    .from(schema.circles)
-    .where(eq(schema.circles.id, from))
-    .get()
-  // Into or out of a test circle, it becomes what that circle is; between real circles, it keeps its own flag.
-  const staging = to.staging === 1 || fromCircle?.staging === 1 ? to.staging : campaign.staging
-  // The checks again, in the write itself: a poll, session or signup made since is never moved past.
-  const moved = await d
-    .update(schema.campaigns)
-    .set({
-      circleId: to.id,
-      gameId: null,
-      discordChannelId: null,
-      discordRoleId: null,
-      discordVoiceChannelId: null,
-      locationType: 'external',
-      staging,
-      updatedAt: sql`(unixepoch())`
-    })
-    .where(
-      and(
-        eq(schema.campaigns.id, campaignId),
-        sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${from}`,
-        sql`NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ${campaignId})`,
-        sql`NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ${campaignId})`,
-        sql`NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ${campaignId} AND state <> 'out')`,
-        sql`NOT EXISTS (SELECT 1 FROM campaign_members WHERE campaign_id = ${campaignId} AND role <> 'gm')`
-      )
-    )
-    .returning({ id: schema.campaigns.id })
-  if (moved.length === 0)
-    throw new MoveRefused('It changed while it was being moved. Look again, then try once more.')
+  // A test table stays a test wherever it goes, and anything in a test circle is one.
+  const staging = to.staging === 1 ? 1 : campaign.staging
+  const here = sql`EXISTS (SELECT 1 FROM campaigns WHERE id = ${campaignId} AND circle_id = ${to.id})`
   const audit = (targetType: string, targetId: string, detail: Record<string, unknown>) =>
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actor,
-      action: 'campaign.move',
-      targetType,
-      targetId,
-      detail
-    })
-  await d.batch([
+    d.insert(schema.auditLog).select(
+      d
+        .select({
+          id: sql<string>`${crypto.randomUUID()}`.as('id'),
+          actorUserId: sql<string>`${actor}`.as('actor_user_id'),
+          action: sql<string>`'campaign.move'`.as('action'),
+          targetType: sql<string>`${targetType}`.as('target_type'),
+          targetId: sql<string>`${targetId}`.as('target_id'),
+          detail: sql<string>`${JSON.stringify(detail)}`.as('detail'),
+          createdAt: sql<number>`unixepoch()`.as('created_at')
+        })
+        .from(schema.campaigns)
+        .where(and(eq(schema.campaigns.id, campaignId), eq(schema.campaigns.circleId, to.id)))
+    )
+  // One write: the checks again inside the update, so a poll, session or signup made since is
+  // never moved past, and the rest only where the table did move.
+  const [moved] = await d.batch([
+    d
+      .update(schema.campaigns)
+      .set({
+        circleId: to.id,
+        gameId: null,
+        discordChannelId: null,
+        discordRoleId: null,
+        discordVoiceChannelId: null,
+        locationType: 'external',
+        staging,
+        updatedAt: sql`(unixepoch())`
+      })
+      .where(
+        and(
+          eq(schema.campaigns.id, campaignId),
+          sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${from}`,
+          sql`NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ${campaignId})`,
+          sql`NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ${campaignId})`,
+          sql`NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ${campaignId} AND state <> 'out')`,
+          sql`NOT EXISTS (SELECT 1 FROM interest_claims WHERE target_type = 'campaign_forming' AND target_id = ${campaignId})`,
+          sql`NOT EXISTS (SELECT 1 FROM campaign_members WHERE campaign_id = ${campaignId} AND role <> 'gm')`
+        )
+      )
+      .returning({ id: schema.campaigns.id }),
     // Its page's words and its surveys name their circle too (`A row knows its circle`).
     d
       .update(schema.words)
       .set({ circleId: to.id })
-      .where(and(eq(schema.words.collection, 'games'), eq(schema.words.slug, campaignId))),
+      .where(and(eq(schema.words.collection, 'games'), eq(schema.words.slug, campaignId), here)),
     d
       .update(schema.surveys)
       .set({ circleId: to.id })
-      .where(eq(schema.surveys.campaignId, campaignId)),
+      .where(and(eq(schema.surveys.campaignId, campaignId), here)),
     // The table's own history goes with it. `before` and `after` make the line read "move a → b".
     audit('campaign', campaignId, { before: from, after: to.id }),
     // The old circle keeps a line saying it left, with the old server's wiring that was cleared.
@@ -115,6 +117,8 @@ export async function moveTable(
       discordVoiceChannelId: campaign.discordVoiceChannelId
     })
   ])
+  if (moved.length === 0)
+    throw new MoveRefused('It changed while it was being moved. Look again, then try once more.')
   return 'moved'
 }
 
@@ -123,10 +127,10 @@ const SETTLED =
 const PEOPLE =
   "People have signed up to it in its circle's server already, so it stays where it is: they would not be in the new one."
 
-/** Anybody on it but its GMs: a live signup, or a roster seat. */
+/** Anybody on it but its GMs: a live signup, a name left as interested, or a roster seat. */
 async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
   const d = db(env)
-  const [signup, seat] = await Promise.all([
+  const [signup, seat, claim] = await Promise.all([
     d
       .select({ userId: schema.signups.userId })
       .from(schema.signups)
@@ -147,7 +151,17 @@ async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
           ne(schema.campaignMembers.role, 'gm')
         )
       )
+      .get(),
+    d
+      .select({ id: schema.interestClaims.id })
+      .from(schema.interestClaims)
+      .where(
+        and(
+          eq(schema.interestClaims.targetType, 'campaign_forming'),
+          eq(schema.interestClaims.targetId, campaignId)
+        )
+      )
       .get()
   ])
-  return signup !== undefined || seat !== undefined
+  return signup !== undefined || seat !== undefined || claim !== undefined
 }
