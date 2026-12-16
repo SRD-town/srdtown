@@ -118,31 +118,34 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
     .orderBy(asc(schema.circles.createdAt))
     .get()
   if (owned) return owned.id
-  const slug = `tables_${gm}`
-  const made = await d
-    .insert(schema.circles)
-    .values({ id: mintId(), name: MY_TABLES, slug, ownerUserId: gm })
-    .onConflictDoNothing()
-    .returning({ id: schema.circles.id })
-  const circle = made[0]
-  if (circle) {
-    await d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: null,
-      action: 'circle.create',
-      targetType: 'circle',
-      targetId: circle.id,
-      detail: { name: MY_TABLES, site }
-    })
-    return circle.id
+  // `tables_<gm>` taken but no longer theirs to fill (a server joined it, or it became a test
+  // circle): a new one under a marked slug.
+  for (const slug of [`tables_${gm}`, `tables_${gm}_${mintId().slice(0, 6)}`]) {
+    const made = await d
+      .insert(schema.circles)
+      .values({ id: mintId(), name: MY_TABLES, slug, ownerUserId: gm })
+      .onConflictDoNothing()
+      .returning({ id: schema.circles.id })
+    const circle = made[0]
+    if (circle) {
+      await d.insert(schema.auditLog).values({
+        id: crypto.randomUUID(),
+        actorUserId: null,
+        action: 'circle.create',
+        targetType: 'circle',
+        targetId: circle.id,
+        detail: { name: MY_TABLES, site }
+      })
+      return circle.id
+    }
+    const other = await d
+      .select({ id: schema.circles.id })
+      .from(schema.circles)
+      .where(and(mine, eq(schema.circles.slug, slug)))
+      .get()
+    if (other) return other.id
   }
-  const other = await d
-    .select({ id: schema.circles.id })
-    .from(schema.circles)
-    .where(and(mine, eq(schema.circles.slug, slug)))
-    .get()
-  if (!other) throw new Error(`Circle ${slug} is not ${gm}'s "${MY_TABLES}".`)
-  return other.id
+  throw new Error(`No "${MY_TABLES}" circle for ${gm}.`)
 }
 
 /**

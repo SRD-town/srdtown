@@ -192,6 +192,16 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect((await campaign(made.campaignId))?.circleId).toBe('bp-c')
   })
 
+  it('makes another "My tables" once a server has joined the first', async () => {
+    const first = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name: 'A' })
+    const circleId = (await campaign(first.campaignId))?.circleId ?? ''
+    await env.DB.prepare("UPDATE circles SET guild_id = '999999999999999999' WHERE id = ?1")
+      .bind(circleId)
+      .run()
+    const second = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-2', name: 'B' })
+    expect((await campaign(second.campaignId))?.circleId).not.toBe(circleId)
+  })
+
   it('never takes the bare name a GM on Kith may want', async () => {
     const made = await siteCampaign(env, 'salvageunion', GM, {
       siteCampaignId: 'g-9',
