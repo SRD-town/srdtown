@@ -117,3 +117,14 @@ describe('campaign pieces on the server', () => {
     expect(page).not.toContain('<main')
   })
 })
+
+describe('sheet pieces on the server', () => {
+  test('the slots attribute hides only the empty parts', async () => {
+    const sheet = await renderElement('st-sheet', { slots: 'default head pages' }, '<p>Page</p>')
+    expect(sheet).toMatch(/<aside[^>]*hidden/)
+    expect(sheet).toMatch(/part="stats"[^>]*hidden/)
+    expect(sheet).not.toMatch(/part="pages"[^>]*hidden/)
+    const row = await renderElement('st-stat-row', { slots: 'default' }, '<span>HP</span>')
+    expect(row).toMatch(/part="end"[^>]*hidden/)
+  })
+})

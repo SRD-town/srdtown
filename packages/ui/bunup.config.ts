@@ -2,6 +2,15 @@ import { defineConfig } from 'bunup'
 
 export default defineConfig({
   entry: [
+    'src/vue/sheet-columns.ts',
+    'src/react/sheet-columns.ts',
+    'src/sheet-columns.ts',
+    'src/vue/stat-row.ts',
+    'src/react/stat-row.ts',
+    'src/stat-row.ts',
+    'src/vue/sheet.ts',
+    'src/react/sheet.ts',
+    'src/sheet.ts',
     'src/vue/visibility.ts',
     'src/react/visibility.ts',
     'src/visibility.ts',

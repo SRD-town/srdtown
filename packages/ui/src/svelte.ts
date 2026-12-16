@@ -237,6 +237,14 @@ declare module 'svelte/elements' {
     'st-visibility': Base & {
       readonly audience?: VisibilityAudience
     }
+    'st-sheet': Base & {
+      readonly 'rail-label'?: string
+    }
+    'st-stat-row': Base & {
+      readonly label?: string
+      readonly tiles?: boolean
+    }
+    'st-sheet-columns': Base
     'st-inbox-item': Base & {
       readonly heading?: string
       readonly time?: string

@@ -1041,6 +1041,63 @@
       }
     },
     "./ui/astro/visibility": "./files/ui/astro/Visibility.astro",
+    "./ui/sheet": {
+      "import": {
+        "types": "./dist/ui/sheet/index.d.ts",
+        "default": "./dist/ui/sheet/index.js"
+      }
+    },
+    "./ui/react/sheet": {
+      "import": {
+        "types": "./dist/ui/react/sheet/index.d.ts",
+        "default": "./dist/ui/react/sheet/index.js"
+      }
+    },
+    "./ui/vue/sheet": {
+      "import": {
+        "types": "./dist/ui/vue/sheet/index.d.ts",
+        "default": "./dist/ui/vue/sheet/index.js"
+      }
+    },
+    "./ui/astro/sheet": "./files/ui/astro/Sheet.astro",
+    "./ui/stat-row": {
+      "import": {
+        "types": "./dist/ui/stat-row/index.d.ts",
+        "default": "./dist/ui/stat-row/index.js"
+      }
+    },
+    "./ui/react/stat-row": {
+      "import": {
+        "types": "./dist/ui/react/stat-row/index.d.ts",
+        "default": "./dist/ui/react/stat-row/index.js"
+      }
+    },
+    "./ui/vue/stat-row": {
+      "import": {
+        "types": "./dist/ui/vue/stat-row/index.d.ts",
+        "default": "./dist/ui/vue/stat-row/index.js"
+      }
+    },
+    "./ui/astro/stat-row": "./files/ui/astro/StatRow.astro",
+    "./ui/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/sheet-columns/index.d.ts",
+        "default": "./dist/ui/sheet-columns/index.js"
+      }
+    },
+    "./ui/react/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/react/sheet-columns/index.d.ts",
+        "default": "./dist/ui/react/sheet-columns/index.js"
+      }
+    },
+    "./ui/vue/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/vue/sheet-columns/index.d.ts",
+        "default": "./dist/ui/vue/sheet-columns/index.js"
+      }
+    },
+    "./ui/astro/sheet-columns": "./files/ui/astro/SheetColumns.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
