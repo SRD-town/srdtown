@@ -85,7 +85,8 @@
     --border-strong: #9c8572;
     --text: #22160f;
     --muted: #6b5547;
-    --accent: #d9541a;
+    /* Deeper than the art's #d9541a, so white on it clears 4.5:1. */
+    --accent: #c4420f;
     --on-accent: #ffffff;
     --link: #b3440f;
     --in: #24733c;
@@ -98,6 +99,31 @@
     --primary: #c4420f;
     --st-overlay: rgb(34 22 15 / 0.45);
     color-scheme: light;
+  }
+  /* The slideshow is a screen on a wall, over pictures: it stays coal in either mode. */
+  .show {
+    --page: #160f0b;
+    --panel: #261b15;
+    --raised: #31241c;
+    --deep: #100a07;
+    --rule: #3a2b21;
+    --border: #4a382c;
+    --border-strong: #8f7b6b;
+    --text: #fff6ec;
+    --muted: #cdbcad;
+    --accent: #ff6a2b;
+    --on-accent: #160f0b;
+    --link: #ff9a66;
+    --seats: #4a382c;
+    color-scheme: dark;
+    color: var(--text);
+  }
+  /* Words over a picture keep light ink and their dark glow in either mode. */
+  .site-header.over,
+  .words-card {
+    --text: #fff6ec;
+    --muted: #cdbcad;
+    --deep: #100a07;
   }
 }
 

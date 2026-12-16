@@ -27,7 +27,11 @@ export function Header({ over = false }: { over?: boolean }) {
   return (
     <header className={over ? 'site-header over' : 'site-header'}>
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'}>
-        <img src="/brand/kith-wordmark-small-auto.svg" alt="Kith.town" height="30" />
+        <img
+          src={over ? '/brand/kith-wordmark-small-coal.svg' : '/brand/kith-wordmark-small-auto.svg'}
+          alt="Kith.town"
+          height="30"
+        />
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {me?.signedIn ? (
