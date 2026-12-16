@@ -282,16 +282,17 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   // count as "in" every week), and its role goes to them now. Nobody is asked
   // to let them in: a running table's door is whoever runs it, in Discord.
   if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {
-    if ((await requestOf(env, userId, target.circleId))?.state === 'declined')
-      return { ok: false, why: 'door' }
+    // In the server is in, however they got there; a "Not this time" counts only outside it.
+    const declined = async () =>
+      (await requestOf(env, userId, target.circleId))?.state === 'declined'
     let member: boolean
     try {
       member = await inServer(env, userId, target.circleId)
     } catch (error) {
       console.warn('server membership check failed', error)
-      return { ok: false, why: 'retry' }
+      return { ok: false, why: (await declined()) ? 'door' : 'retry' }
     }
-    if (!member) return { ok: false, why: 'waiting' }
+    if (!member) return { ok: false, why: (await declined()) ? 'door' : 'waiting' }
   }
 
   // The seat, decided by SQLite: none past capacity, however many press at once.

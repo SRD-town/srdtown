@@ -310,6 +310,18 @@ describe("a table's invite link", () => {
     expect(jobs.map(j => j.payload)).toContainEqual({ userId: 'new-1', campaignId: 'hollowmere' })
   })
 
+  it('seats somebody turned away once who is in the server since', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({ user: { id: 'new-1' }, roles: [] })) as typeof fetch
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    await db(env)
+      .insert(schema.serverRequests)
+      .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
+    const { code } = await linkFor('gm-1')
+    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
+    expect(await seat('new-1')).toBeDefined()
+  })
+
   it('seats nobody on a running table while Discord can’t say whether they’re in its server', async () => {
     globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
