@@ -145,6 +145,29 @@ describe('creating an account', () => {
     expect(sent[0]?.text).toContain(`${ORIGIN}/verify-email/?token=`)
   })
 
+  test('refuses while this browser is signed in, leaving that session open', async () => {
+    const c = config()
+    const cookie = sessionOf(await signUp(c))
+    const res = await answer(
+      call(AUTH_PATHS.signUp ?? '', {
+        body: { email: 'other@example.com', password: 'correct horse' },
+        cookie
+      }),
+      c
+    )
+    expect(res.status).toBe(409)
+    expect(await who(c, cookie)).not.toBeNull()
+  })
+
+  test('tells routes whether the address is confirmed', async () => {
+    const c = config()
+    const cookie = sessionOf(await signUp(c))
+    const auth = createAuth(c)
+    expect((await auth.identityOf(call('/', { cookie })))?.emailVerified).toBe(false)
+    await answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(sent[0]) } }), c)
+    expect((await auth.identityOf(call('/', { cookie })))?.emailVerified).toBe(true)
+  })
+
   test('refuses an address already in use, whatever its case', async () => {
     const c = config()
     await signUp(c)
@@ -219,6 +242,18 @@ describe('signing in', () => {
     expect((await signIn(c, 'wren@example.com', 'correct horse', '192.0.2.1')).status).toBe(200)
     clock += LIMITS.signIn.windowMs + 1
     expect((await signIn(c, 'wren@example.com', 'correct horse', '198.51.100.7')).status).toBe(200)
+  })
+
+  test('counts an IPv6 caller by its /64, wherever in it the guesses come from', async () => {
+    const c = config()
+    await signUp(c)
+    for (let i = 0; i < LIMITS.signIn.max; i++)
+      await signIn(c, 'wren@example.com', 'wrong horse', `2001:db8:1:2::${(i + 1).toString(16)}`)
+    const hop = await signIn(c, 'wren@example.com', 'correct horse', '2001:0db8:1:2:aa:bb:cc:dd')
+    expect(hop.status).toBe(429)
+    expect((await signIn(c, 'wren@example.com', 'correct horse', '2001:db8:1:3::1')).status).toBe(
+      200
+    )
   })
 
   test('stops one caller guessing across many addresses', async () => {

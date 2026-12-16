@@ -137,6 +137,12 @@ export interface Identity {
   avatarUrl: string | null
   /** A Discord id `AuthConfig.adminIds` lists. */
   admin: boolean
+  /**
+   * For an account that signs in by email and password: whether its address
+   * is confirmed. Anyone can sign up with an address they do not own, so a
+   * route that trusts the address (mails it, shows it) checks this first.
+   */
+  emailVerified?: boolean | undefined
 }
 
 /**
@@ -369,7 +375,8 @@ export function createAuth(config: AuthConfig): Auth {
     discordId: await personOf(a),
     name: a.name,
     avatarUrl: a.avatarUrl,
-    admin: a.discordId !== null && admins.has(a.discordId)
+    admin: a.discordId !== null && admins.has(a.discordId),
+    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {})
   })
 
   const callbackOrigin = (url: URL): string =>
@@ -754,9 +761,24 @@ export function createAuth(config: AuthConfig): Auth {
     })
   }
 
-  /** The caller's address, as Cloudflare saw it, for the rate limits. */
-  const callerOf = (request: Request): string =>
-    request.headers.get('cf-connecting-ip') ?? 'unknown'
+  /**
+   * The caller, for the rate limits: its address as Cloudflare saw it, or for
+   * IPv6 its /64, as one home or phone holds a whole /64 to hop around in.
+   */
+  const callerOf = (request: Request): string => {
+    const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
+    if (!ip.includes(':')) return ip
+    const [head = '', tail = ''] = ip.split('::')
+    const left = head === '' ? [] : head.split(':')
+    const right = tail === '' ? [] : tail.split(':')
+    const groups = ip.includes('::')
+      ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+      : left
+    return `${groups
+      .slice(0, 4)
+      .map(g => g.toLowerCase().replace(/^0+(?=.)/, ''))
+      .join(':')}::/64`
+  }
 
   /** Counts this attempt under each key; the 429 to answer when any is over its limit. */
   async function limited(
@@ -829,6 +851,10 @@ export function createAuth(config: AuthConfig): Auth {
     if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
     const problem = passwordProblem(body.password)
     if (problem !== null) return json({ errorMessage: problem }, 400)
+    // Signing up would close this browser's session for a new, empty account.
+    const current = readCookie(request, sessionCookie)
+    if (current && (await readSession(config.sql, current, now(), false, tables)) !== null)
+      return json({ errorMessage: 'You’re already signed in. Sign out first.' }, 409)
     const over = await limited('sign-up', LIMITS.signUp, [callerOf(request)])
     if (over !== null) return over
     if ((await passwordAccount(config.sql, tables.accounts, email)) !== null)
