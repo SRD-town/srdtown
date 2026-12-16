@@ -124,7 +124,11 @@ export async function readConnectState(
   const parts = (state ?? '').split('.')
   if (parts.length !== 4) return undefined
   const [circleId, userId, expiresAt, signature] = parts as [string, string, string, string]
-  if (!/^[0-9a-v]+$/.test(circleId) || !/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt))
+  if (
+    !/^[0-9a-v]+$/.test(circleId) ||
+    !/^(\d+|account:[0-9a-f-]+)$/.test(userId) ||
+    !/^\d+$/.test(expiresAt)
+  )
     return undefined
   if (!(await verify(env, 'connect', `${circleId}.${userId}.${expiresAt}`, signature)))
     return undefined

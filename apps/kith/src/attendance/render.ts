@@ -7,6 +7,7 @@ export { escapeMarkdown }
 import { suggestRow } from '../polls/buttons.ts'
 import { quorumLine, quorumOf, type Quorum, type RuleKind } from './quorum.ts'
 import { isDayOf } from './day-of.ts'
+import { isStandIn, mention } from '../people.ts'
 
 /**
  * The attendance post, rendered from D1 and nothing else.
@@ -385,7 +386,9 @@ export function jeopardyNotice({
    * spot for having a Tuesday.
    */
   const veto = quorum.rule === 'unanimous'
-  const chased = veto ? [] : silent.map(row => row.userId)
+  // Somebody without Discord can't be mentioned: they're named, and reached
+  // through Kith.town instead.
+  const chased = veto ? [] : silent.map(row => row.userId).filter(id => !isStandIn(id))
 
   const lines = veto
     ? [
@@ -398,13 +401,13 @@ export function jeopardyNotice({
       ]
 
   if (!veto && silent.length > 0) {
-    lines.push('', `Not heard from: ${silent.map(row => `<@${row.userId}>`).join(', ')}`)
+    lines.push('', `Not heard from: ${silent.map(row => mention(row.userId, row.name)).join(', ')}`)
   }
 
   lines.push(
     '',
     gmId
-      ? `<@${gmId}> decides whether it runs. Answering on the post above is what changes it.`
+      ? `${mention(gmId, rows.find(row => row.userId === gmId)?.name ?? 'The GM')} decides whether it runs. Answering on the post above is what changes it.`
       : 'Whoever is running it decides. Answering on the post above is what changes it.',
     `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`
   )
@@ -423,7 +426,7 @@ export function jeopardyNotice({
       // Deduplicated: a GM who has not answered is in both lists, and Discord
       // caps this at 100 ids — a list that repeats people runs out sooner than
       // the number of people in it suggests.
-      users: [...new Set([...chased, ...(gmId ? [gmId] : [])])]
+      users: [...new Set([...chased, ...(gmId && !isStandIn(gmId) ? [gmId] : [])])]
     }
   }
 }
@@ -519,7 +522,7 @@ export function remindInThread(
 ): MessagePayload {
   return {
     content: [
-      `${userIds.map(id => `<@${id}>`).join(' ')} — ${inWords(hours)}.`,
+      `${userIds.map(id => mention(id)).join(' ')} — ${inWords(hours)}.`,
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${target.session.startsAt}:F>.`,
       rule === 'unanimous'
         ? "You're down as in. Only answer on the post above if you can't make it."

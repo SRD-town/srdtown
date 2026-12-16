@@ -29,6 +29,7 @@ import { personFrom, type Person } from './people.ts'
 import { roleJob } from './game-role.ts'
 import { circleTarget, track } from '../obs/funnel.ts'
 import { canAct } from './visibility.ts'
+import { isStandIn, mention } from '../people.ts'
 
 /**
  * The door: somebody signing up from the site who is not in the Kith Discord
@@ -104,7 +105,11 @@ export async function inServer(env: Env, userId: string, circleId: string): Prom
  * somebody who isn't, and has never asked, is asked for now.
  */
 export async function atTheDoor(env: Env, userId: string, circleId: string): Promise<Standing> {
-  // A circle with no server has no door: nothing to be let into.
+  // A circle with no server has no door: nothing to be let into. Nor has
+  // somebody without Discord: they play at the table through Kith.town. A
+  // "Not this time" still stands for them.
+  if (isStandIn(userId))
+    return (await requestOf(env, userId, circleId))?.state === 'declined' ? 'declined' : 'member'
   if (!(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))) return 'member'
   const request = await requestOf(env, userId, circleId)
   if (await inServer(env, userId, circleId)) {
@@ -186,7 +191,8 @@ export async function isProvisional(
   userId: string | undefined,
   circleId: string
 ): Promise<boolean> {
-  if (!userId) return false
+  // Somebody without Discord is never waiting on a server (`atTheDoor`).
+  if (!userId || isStandIn(userId)) return false
   return (await requestOf(env, userId, circleId))?.state === 'pending'
 }
 
@@ -675,6 +681,16 @@ const STATE_WORDS: Record<HeldSignup['state'], string> = {
   interested: 'Interested'
 }
 
+/** A person's name as Kith knows it, for a post that can't mention them. */
+async function nameOf(env: Env, person: string): Promise<string | undefined> {
+  const row = await db(env)
+    .select({ globalName: schema.users.globalName, username: schema.users.username })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, person))
+    .get()
+  return (row?.globalName ?? row?.username ?? undefined) || undefined
+}
+
 /**
  * The approvals post, rendered from D1. The same render answers the buttons,
  * so a click rewrites the post into what was decided and takes the buttons off.
@@ -700,7 +716,9 @@ export async function askPayload(
     lines.push('', ...signups.map(s => `- ${escapeMarkdown(s.name)}: ${STATE_WORDS[s.state]}`))
   }
 
-  const decider = request.decidedBy ? `<@${request.decidedBy}>` : 'Kith.town'
+  const decider = request.decidedBy
+    ? mention(request.decidedBy, await nameOf(env, request.decidedBy))
+    : 'Kith.town'
   const components: Record<string, unknown>[] = []
   if (request.joinedAt !== null) {
     lines.push('', "They're in the server now.")

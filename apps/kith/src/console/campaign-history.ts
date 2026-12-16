@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { logsForCampaign, type SessionLogs } from './logs.ts'
 import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from '../campaigns/flake.ts'
+import { unnamed } from '../people.ts'
 
 /**
  * What a campaign has already done.
@@ -93,7 +94,7 @@ export async function campaignHistory(env: Env, campaignId: string): Promise<Cam
   )
   const members = flakes.map(flake => ({
     userId: flake.userId,
-    name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? `<@${flake.userId}>`,
+    name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? unnamed(flake.userId),
     played: flake.played,
     attended: flake.attended,
     // Under ENOUGH there is no honest proportion to state, so there is none.
@@ -163,7 +164,7 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
     const attended = row.attended === null ? null : row.attended === 1
     session.register.push({
       userId: row.userId,
-      name: row.globalName ?? row.username ?? `<@${row.userId}>`,
+      name: row.globalName ?? row.username ?? unnamed(row.userId),
       intent: row.intent,
       attended,
       corrected: row.attendedSource === 'gm'

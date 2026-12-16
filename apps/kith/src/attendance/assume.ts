@@ -5,6 +5,7 @@ import { rearm, type ArmedJob } from '../jobs/arm.ts'
 import { attendanceRows } from './rows.ts'
 import { quorumOf, type RuleKind } from './quorum.ts'
 import type { ProjectionTarget } from '../projection/target.ts'
+import { unnamed } from '../people.ts'
 
 /**
  * When the session ends, write down what happened — by assuming it was what
@@ -211,7 +212,7 @@ export async function registerRows(env: Env, sessionId: string) {
   const rows = await registerOf(env, sessionId)
   return rows.map(row => ({
     userId: row.userId,
-    name: row.globalName ?? row.username ?? `<@${row.userId}>`,
+    name: row.globalName ?? row.username ?? unnamed(row.userId),
     attended: row.attended === 1,
     corrected: row.attendedSource === 'gm',
     tablesPlayed: row.tablesPlayed

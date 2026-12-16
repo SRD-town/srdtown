@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { rosterOf } from '../campaigns/roster.ts'
 import type { AttendanceRow } from './render.ts'
+import { unnamed } from '../people.ts'
 
 /**
  * Who has said what, in the order they said it — and, since phase 2, who has not
@@ -44,7 +45,7 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
 
   const answered: AttendanceRow[] = rows.map(row => ({
     userId: row.userId,
-    name: row.globalName ?? row.username ?? `<@${row.userId}>`,
+    name: row.globalName ?? row.username ?? unnamed(row.userId),
     intent: row.intent,
     note: row.note,
     onRoster: assigned.has(row.userId)
