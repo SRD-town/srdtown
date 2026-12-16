@@ -341,6 +341,12 @@ export { activityOrigin }
 const activityCookie = (name: string, value: string, maxAgeS: number): string =>
   `${name}=${value}; Path=/; Max-Age=${maxAgeS}; HttpOnly; SameSite=None; Secure; Partitioned`
 
+/** The directory a path is in, with its closing slash: `/auth/hand-off/` is in `/auth/`. */
+function directoryOf(path: string): string {
+  const bare = path.endsWith('/') ? path.slice(0, -1) : path
+  return bare.slice(0, bare.lastIndexOf('/') + 1) || '/'
+}
+
 /** The path with its closing slash, given or not. */
 const withSlash = (path: string): string => `${path.replace(/\/$/, '')}/`
 
@@ -427,9 +433,8 @@ export function createAuth(config: AuthConfig): Auth {
   const handOffCookie = (state: string): string => `${config.cookiePrefix}_handoff_${state}`
   // The hand-off's directory, as the OAuth cookie's: the path is matched with
   // or without its closing slash, and a cookie for `/a/b/` is not sent to `/a/b`.
-  const handOffPath =
-    paths.handOff === undefined ? '/' : withSlash(paths.handOff.replace(/[^/]+\/?$/, ''))
-  const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
+  const handOffPath = paths.handOff === undefined ? '/' : directoryOf(paths.handOff)
+  const oauthPath = directoryOf(paths.callback)
   const now = () => (config.now ?? Date.now)()
   const admins = new Set(
     (config.adminIds ?? '')
