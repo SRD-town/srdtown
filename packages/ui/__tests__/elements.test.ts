@@ -2155,7 +2155,9 @@ describe('account, app and footer', () => {
 
   test('st-tip-jar links to the Ko-fi with a mug and its words, and hides with no address', async () => {
     const plain = await mount('<st-tip-jar></st-tip-jar>')
-    expect(shadow(plain).querySelector('a')?.getAttribute('href')).toBe('https://ko-fi.com/C3Z82382ZC')
+    expect(shadow(plain).querySelector('a')?.getAttribute('href')).toBe(
+      'https://ko-fi.com/C3Z82382ZC'
+    )
     const unset = await mount('<st-tip-jar href=""></st-tip-jar>')
     expect(unset.hasAttribute('unset')).toBe(true)
     expect(shadow(unset).querySelector('a')).toBeNull()
