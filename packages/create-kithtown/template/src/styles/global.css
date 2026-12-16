@@ -1,0 +1,54 @@
+/*
+ * {{name}}'s look. The Sage theme (imported before this file) fills the kit's
+ * --st-* roles; override the ones you want here, and have the site's own
+ * classes read the same roles, so there is one palette.
+ */
+:root {
+  --measure: 72ch;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--st-brand);
+}
+
+:focus-visible {
+  outline: 2px solid var(--st-focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--st-font-display);
+  color: var(--st-ink);
+  line-height: 1.1;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--st-raised);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--st-brand);
+}
+
+.prose {
+  max-width: var(--measure);
+}

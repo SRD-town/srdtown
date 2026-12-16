@@ -1,0 +1,14 @@
+*.log
+node_modules
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+dist
+.astro
+.wrangler
+.dev.vars
+*.local
+*.tsbuildinfo
+**/coverage/
+.DS_Store
+.env

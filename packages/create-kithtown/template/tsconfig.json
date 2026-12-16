@@ -1,0 +1,12 @@
+{
+  // The JRVS.works baseline (strict, bundler resolution, noEmit) under
+  // Astro's own strictest settings; this site's choices sit on top.
+  "extends": ["astro/tsconfigs/strictest", "jrvs-works-ci/tsconfig"],
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "bun-types"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "tools", "tests", "*.config.ts", ".astro/types.d.ts"],
+  "exclude": ["dist"]
+}
