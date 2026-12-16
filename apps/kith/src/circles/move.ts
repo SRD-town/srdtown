@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { stagingIsSettled } from '../projection/staging.ts'
@@ -16,7 +16,13 @@ import { circleOf } from './index.ts'
  * Discord channel, role and voice channel are the old server's, so they are
  * cleared for the new circle's own to be picked; its game is one of the old
  * circle's games, so it is cleared too. Everything else (roster, signups,
- * pages, links, words) is the table's own and goes with it.
+ * pages, links) is the table's own and goes with it, and the rows that name
+ * their circle beside the table's (its words, its surveys) move with it.
+ *
+ * Not while somebody signed up to it is still at the old server's door
+ * (asked, or turned away): their place is held or given back by that door
+ * (`isProvisional`), which is per circle, so the move would wave them in.
+ * Settle the door first, or move it before anybody signs up.
  *
  * The caller has checked that `actor` may run both circles (`canAct`).
  */
@@ -45,6 +51,29 @@ export async function moveTable(
     throw new MoveRefused(
       "It already has sessions or a poll posted in its circle's server, so it stays where it is."
     )
+  const waiting = await d
+    .select({ userId: schema.signups.userId })
+    .from(schema.signups)
+    .innerJoin(
+      schema.serverRequests,
+      and(
+        eq(schema.serverRequests.userId, schema.signups.userId),
+        eq(schema.serverRequests.circleId, from),
+        inArray(schema.serverRequests.state, ['pending', 'declined'])
+      )
+    )
+    .where(
+      and(
+        eq(schema.signups.targetType, 'campaign_forming'),
+        eq(schema.signups.targetId, campaignId),
+        ne(schema.signups.state, 'out')
+      )
+    )
+    .get()
+  if (waiting)
+    throw new MoveRefused(
+      "Somebody signed up to it is still waiting to be let into its circle's server. Settle that first."
+    )
   const fromCircle = await d
     .select({ staging: schema.circles.staging })
     .from(schema.circles)
@@ -66,6 +95,15 @@ export async function moveTable(
         updatedAt: sql`(unixepoch())`
       })
       .where(eq(schema.campaigns.id, campaignId)),
+    // Its page's words and its surveys name their circle too (`A row knows its circle`).
+    d
+      .update(schema.words)
+      .set({ circleId: to.id })
+      .where(and(eq(schema.words.collection, 'games'), eq(schema.words.slug, campaignId))),
+    d
+      .update(schema.surveys)
+      .set({ circleId: to.id })
+      .where(eq(schema.surveys.campaignId, campaignId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,

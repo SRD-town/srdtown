@@ -173,6 +173,48 @@ describe('moving a table to another circle', () => {
     expect(JSON.parse(audit!.detail)).toMatchObject({ before: all, after: mech })
   })
 
+  it('takes its words and surveys with it', async () => {
+    const all = await circleOn('Every game', '777000000000000008')
+    const mech = await circleOn('Mech crew', '777000000000000009')
+    const id = await table(all, 'Salvage run')
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO words (collection, slug, circle_id, data) VALUES ('games', ?, ?, '{}')"
+      ).bind(id, all),
+      env.DB.prepare(
+        "INSERT INTO surveys (id, circle_id, campaign_id, title, questions, created_by) VALUES ('sv-1', ?, ?, 'Zero', '[]', ?)"
+      ).bind(all, id, GM)
+    ])
+    expect((await move(id, mech)).status).toBe(200)
+    const words = await env.DB.prepare('SELECT circle_id FROM words WHERE slug = ?')
+      .bind(id)
+      .first()
+    const survey = await env.DB.prepare("SELECT circle_id FROM surveys WHERE id = 'sv-1'").first()
+    expect([words, survey]).toEqual([{ circle_id: mech }, { circle_id: mech }])
+  })
+
+  it("waits while somebody signed up is still at the old server's door", async () => {
+    const all = await circleOn('Every game', '777000000000000010')
+    const mech = await circleOn('Mech crew', '777000000000000011')
+    const id = await table(all, 'Salvage run')
+    await db(env)
+      .insert(schema.users)
+      .values({ discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' })
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', ?, '1002', 'in')"
+      ).bind(id),
+      env.DB.prepare(
+        "INSERT INTO server_requests (user_id, circle_id, state) VALUES ('1002', ?, 'pending')"
+      ).bind(all)
+    ])
+    expect((await move(id, mech)).status).toBe(409)
+    await env.DB.prepare(
+      "UPDATE server_requests SET state = 'approved' WHERE user_id = '1002'"
+    ).run()
+    expect((await move(id, mech)).status).toBe(200)
+  })
+
   it('refuses once it has a session, and a circle you do not run', async () => {
     const all = await circleOn('Every game', '777000000000000006')
     const mech = await circleOn('Mech crew', '777000000000000007')
