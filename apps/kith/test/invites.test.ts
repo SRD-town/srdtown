@@ -195,6 +195,15 @@ describe("a table's invite link", () => {
     expect(await seat('p-1')).toBeUndefined()
   })
 
+  it('lets somebody the GM put back, who left on their own, come back', async () => {
+    const { code } = await linkFor('gm-1')
+    await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    const { removeMember } = await import('../src/campaigns/roster-write.ts')
+    await removeMember(env, 'hollowmere', 'p-1', 'p-1')
+    expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(200)
+  })
+
   it('lets somebody who left on their own come back', async () => {
     const { code } = await linkFor('gm-1')
     await call('POST', `/invites/${code}`, await as('new-1'), {})

@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
@@ -179,8 +179,8 @@ export type Redeemed =
  * running one seats them on its roster, the last seat decided inside the
  * INSERT so two at once can't both take it, and gives them the game's role.
  * Somebody already on it keeps their seat as it is: a GM stays GM, a ghost
- * stays a ghost. Nobody whoever runs the table ever took off puts themselves
- * back with a link. The circle's server door is asked as a signup asks it
+ * stays a ghost. Somebody whoever runs the table took off (and hasn't put
+ * back) doesn't put themselves back with a link; somebody who left may. The circle's server door is asked as a signup asks it
  * (`atTheDoor`): turned away, nobody is seated; still waiting, a forming
  * table holds their place (`accepted()` seats them once let in) and a running
  * one asks them to come back once let in, since a roster member who can't see
@@ -202,20 +202,25 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     )
     .get()
   if (seat) return { ok: true, campaignId, outcome: 'already' }
-  const removed = await d
-    .select({ id: schema.auditLog.id })
+  // The last thing done to their seat: taken off by somebody else stands.
+  const last = await d
+    .select({ action: schema.auditLog.action, actor: schema.auditLog.actorUserId })
     .from(schema.auditLog)
     .where(
       and(
         eq(schema.auditLog.targetType, 'campaign'),
         eq(schema.auditLog.targetId, campaignId),
-        eq(schema.auditLog.action, 'member.remove'),
-        ne(schema.auditLog.actorUserId, userId),
+        inArray(schema.auditLog.action, ['member.add', 'member.remove']),
         sql`json_extract(${schema.auditLog.detail}, '$.userId') = ${userId}`
       )
     )
+    .orderBy(desc(schema.auditLog.createdAt), sql`rowid DESC`)
     .get()
-  if (removed) return { ok: false, why: 'removed' }
+  if (last?.action === 'member.remove' && last.actor !== userId)
+    return { ok: false, why: 'removed' }
+  const running = target.state !== 'FORMING'
+  // A full running table seats nobody: don't knock on the server's door for them.
+  if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
 
   let standing: Awaited<ReturnType<typeof atTheDoor>> | 'unknown'
   try {
@@ -229,7 +234,7 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
   if (standing === 'declined') return { ok: false, why: 'door' }
   const provisional = await isProvisional(env, userId, target.circleId)
 
-  if (target.state === 'FORMING') {
+  if (!running) {
     const claim = await d
       .select({ state: schema.signups.state })
       .from(schema.signups)
@@ -245,6 +250,8 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
     const outcome = await joinForming(env, campaignId, userId, 'seat')
     if (outcome === 'unchanged') return { ok: true, campaignId, outcome: 'already' }
+    // Started a moment ago: it seats people on its roster now, below.
+    if (outcome === 'not-forming') return redeemInvite(env, code, userId)
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
       userId,
@@ -257,11 +264,8 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
 
   if (provisional || standing === 'unknown') return { ok: false, why: 'waiting' }
   // The seat, decided by SQLite: none past capacity, however many press at once.
-  const players = sql`(SELECT count(*) FROM ${schema.campaignMembers}
-    WHERE ${schema.campaignMembers.campaignId} = ${campaignId}
-      AND ${schema.campaignMembers.role} = 'player' AND ${schema.campaignMembers.ghost} = 0)`
-  const capacity = sql`(SELECT ${schema.campaigns.capacity} FROM ${schema.campaigns}
-    WHERE ${schema.campaigns.id} = ${campaignId})`
+  const players = playersOf(campaignId)
+  const capacity = capacityOf(campaignId)
   const inserted =
     await d.run(sql`INSERT INTO ${schema.campaignMembers} (campaign_id, user_id, role)
     SELECT ${campaignId}, ${userId}, 'player'
@@ -292,6 +296,24 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     rearmStatement(d, [roleJob(userId, campaignId)])
   ])
   return { ok: true, campaignId, outcome: 'seated' }
+}
+
+const playersOf = (campaignId: string) => sql`(SELECT count(*) FROM ${schema.campaignMembers}
+    WHERE ${schema.campaignMembers.campaignId} = ${campaignId}
+      AND ${schema.campaignMembers.role} = 'player' AND ${schema.campaignMembers.ghost} = 0)`
+const capacityOf = (campaignId: string) => sql`(SELECT ${schema.campaigns.capacity}
+    FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaignId})`
+
+/** Whether a table's roster already holds as many players as it has seats. */
+async function full(env: Env, campaignId: string): Promise<boolean> {
+  const row = await db(env)
+    .select({
+      full: sql<number>`${capacityOf(campaignId)} IS NOT NULL AND ${playersOf(campaignId)} >= ${capacityOf(campaignId)}`
+    })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  return row?.full === 1
 }
 
 /** Each refusal in a player's words. */
