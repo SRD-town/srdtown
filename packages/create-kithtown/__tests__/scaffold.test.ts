@@ -39,6 +39,11 @@ describe('outputPath', () => {
       join('.github', 'workflows', 'ci.yml')
     )
   })
+  test('only the listed root names are dotted', () => {
+    expect(outputPath(join('public', '_headers'))).toBe(join('public', '_headers'))
+    expect(outputPath(join('src', '_github'))).toBe(join('src', '_github'))
+    expect(outputPath('_headers')).toBe('_headers')
+  })
   test('a trailing .tmpl is dropped', () => {
     expect(outputPath('package.json.tmpl')).toBe('package.json')
   })
@@ -77,7 +82,9 @@ describe('parseArgs', () => {
   })
   test('refuses a bad domain, a risky name, a missing folder and unknown flags', () => {
     expect('error' in parseArgs(['site', '--domain', 'https://moves.town'], '1')).toBe(true)
-    expect('error' in parseArgs(['moves.town', '--name', "Moves' Town"], '1')).toBe(true)
+    for (const name of ["Moves' Town", 'Moves & Town', 'A */ B', 'A/B']) {
+      expect('error' in parseArgs(['moves.town', '--name', name], '1')).toBe(true)
+    }
     expect('error' in parseArgs([], '1')).toBe(true)
     expect('error' in parseArgs(['moves.town', '--colour', 'red'], '1')).toBe(true)
     expect('error' in parseArgs(['moves.town', '--name'], '1')).toBe(true)
@@ -89,6 +96,7 @@ describe('scaffold', () => {
     const { files, read } = site()
     expect(files).toContain('.gitignore')
     expect(files).toContain('package.json')
+    expect(files).toContain(join('public', '_headers'))
     expect(files.some(file => file.endsWith('.tmpl'))).toBe(false)
     for (const file of files) expect(read(file)).not.toMatch(/\{\{[a-zA-Z]+\}\}/)
   })

@@ -2,8 +2,9 @@
  * Writes a new Kith.town game site from `template/`. Every file is copied as it is, with
  * two renames and the site's values filled in:
  *
- * - a leading `_` on a path segment becomes `.` (`_github/` is `.github/`), because npm
- *   drops or renames some dotfiles from a tarball (`.gitignore` above all);
+ * - `_gitignore`, `_github/` and `_claude/` become `.gitignore`, `.github/` and `.claude/`,
+ *   because npm drops or renames some dotfiles from a tarball (`.gitignore` above all). Only
+ *   those: `public/_headers` and an Astro `_partial` keep their underscore;
  * - a trailing `.tmpl` is dropped (`package.json.tmpl`), so the monorepo's own tools never
  *   read a template file as one of its own;
  * - `{{key}}` is replaced by the value `placeholders()` gives it. An unknown key is an error,
@@ -29,8 +30,11 @@ export interface SiteOptions {
 /** A domain as the CLI accepts it: lowercase labels joined by dots, no scheme or path. */
 const DOMAIN = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
-/** A display name that reads the same inside a TS string, an HTML attribute and Astro text. */
-const SAFE_NAME = /^[^'"`\\<>{}\n]+$/
+/**
+ * A display name that reads the same everywhere it is written: a TS string, an HTML
+ * attribute, Astro text, SVG (XML) and a JS or CSS comment.
+ */
+const SAFE_NAME = /^[^'"`\\<>{}&*/\n]+$/
 
 /** Whether `value` is a bare domain such as `moves.town`. */
 export function isDomain(value: string): boolean {
@@ -53,13 +57,14 @@ export function placeholders(options: SiteOptions): Readonly<Record<string, stri
   }
 }
 
+/** Template names that stand for a dotfile or dot-folder at the site's root. */
+const DOTTED: ReadonlySet<string> = new Set(['_gitignore', '_github', '_claude'])
+
 /** Where a template path lands in the new site. */
 export function outputPath(templatePath: string): string {
-  return templatePath
-    .split(/[\\/]/)
-    .map(segment => (segment.startsWith('_') ? `.${segment.slice(1)}` : segment))
-    .join(sep)
-    .replace(/\.tmpl$/, '')
+  const [first = '', ...rest] = templatePath.split(/[\\/]/)
+  const top = DOTTED.has(first) ? `.${first.slice(1)}` : first
+  return [top, ...rest].join(sep).replace(/\.tmpl$/, '')
 }
 
 /** `text` with every `{{key}}` filled in. Throws on a key `values` lacks. */
@@ -145,7 +150,7 @@ export function parseArgs(
     return { error: `--domain ${domain} is not a bare domain such as moves.town` }
   const name = flags['name'] ?? domain
   if (!SAFE_NAME.test(name)) {
-    return { error: `--name ${name} may not hold quotes, backslashes, braces or angle brackets` }
+    return { error: `--name ${name} may not hold quotes, slashes, braces, angle brackets, & or *` }
   }
   return { options: { dir, name, domain, kithtownVersion } }
 }
