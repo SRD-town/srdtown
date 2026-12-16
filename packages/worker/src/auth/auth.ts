@@ -67,6 +67,25 @@ import { json, readCookie, redirect, sameOrigin, setCookie, sitePath } from '../
 import type { Sql } from '../d1/sql'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './crypto'
+import type { Limit, LinkKind, Mailer } from './password'
+import {
+  checkPassword,
+  dropLinks,
+  hashPassword,
+  LIMITS,
+  linkMail,
+  markVerified,
+  normalEmail,
+  openLink,
+  overLimit,
+  passwordAccount,
+  passwordProblem,
+  sameText,
+  savePasswordAccount,
+  setPassword,
+  storedHash,
+  useLink
+} from './password'
 import type { Account, Session, SignInTables } from './store'
 import {
   accountById,
@@ -104,6 +123,13 @@ export interface AuthPaths {
   activity?: string | undefined
   /** The test seam (`AuthConfig.testSignIn`); unnamed, `AUTH_PATHS.testSignIn`. */
   testSignIn?: string | undefined
+  /** Email-and-password sign-in's routes (`AuthConfig.password`); unnamed, `AUTH_PATHS`'s. */
+  signUp?: string | undefined
+  passwordSignIn?: string | undefined
+  forgotPassword?: string | undefined
+  resetPassword?: string | undefined
+  verifyEmail?: string | undefined
+  changePassword?: string | undefined
   /** The hand-off between sibling sites (`AuthConfig.handOff`); unnamed, `AUTH_PATHS.handOff`. */
   handOff?: string | undefined
 }
@@ -118,21 +144,45 @@ export const AUTH_PATHS: AuthPaths = {
   exportAccount: '/auth/export-account/',
   activity: '/auth/activity/',
   testSignIn: '/auth/test-sign-in/',
+  signUp: '/auth/sign-up/',
+  passwordSignIn: '/auth/password/sign-in/',
+  forgotPassword: '/auth/password/forgot/',
+  resetPassword: '/auth/password/reset/',
+  verifyEmail: '/auth/email/verify/',
+  changePassword: '/auth/password/change/',
   handOff: '/auth/hand-off/'
 }
+
+/** The password routes, which answer only where `AuthConfig.password` is set. */
+const PASSWORD_ROUTES = [
+  'signUp',
+  'passwordSignIn',
+  'forgotPassword',
+  'resetPassword',
+  'verifyEmail',
+  'changePassword'
+] as const satisfies readonly (keyof AuthPaths)[]
 
 /** Who a Worker route's caller is. The family's Identity contract. */
 export interface Identity {
   accountId: string
   /**
-   * The Discord id; for a test account (no Discord), a stable stand-in, `test:`
-   * and the SHA-256 of its email, which no Discord id can equal.
+   * The Discord id. For an account with none, a stable stand-in no Discord id
+   * can equal: a test account's is `test:` and the SHA-256 of its email; an
+   * email-and-password account's is `account:` and its account id. Only
+   * {@link isDiscordId} ones may go to Discord or Kith.
    */
   discordId: string
   name: string | null
   avatarUrl: string | null
   /** A Discord id `AuthConfig.adminIds` lists. */
   admin: boolean
+  /**
+   * For an account that signs in by email and password: whether its address
+   * is confirmed. Anyone can sign up with an address they do not own, so a
+   * route that trusts the address (mails it, shows it) checks this first.
+   */
+  emailVerified?: boolean | undefined
 }
 
 /**
@@ -164,6 +214,20 @@ export interface SessionAnswer {
   /** Discord's display name and avatar, for the header. */
   name: string | null
   avatarUrl: string | null
+  /** The address it signs in with by password, where it has one. */
+  email?: string | undefined
+  /** Whether that address is confirmed (a link sent to it was opened). */
+  emailVerified?: boolean | undefined
+}
+
+/** Email-and-password sign-in, for a site that turns it on. */
+export interface PasswordConfig {
+  /** The site's name, as the emails say it: `SalvageUnion.io`. */
+  site: string
+  /** Sends the reset and confirm emails. Unset, forgot-password answers 503 and no confirm email goes. */
+  mail?: Mailer | undefined
+  /** The site's own pages the emails link to, each reading `?token=`. Default `/reset-password/` and `/verify-email/`. */
+  pages?: { reset?: string | undefined; verify?: string | undefined } | undefined
 }
 
 /**
@@ -265,6 +329,12 @@ export interface AuthConfig {
    */
   testSignIn?: boolean | undefined
   /**
+   * Email-and-password sign-in: create account, sign in, forgot and reset
+   * password, confirm email, change password. Needs `PASSWORD_SIGN_IN_SQL`'s
+   * columns and tables. Every route is rate-limited per caller and per address.
+   */
+  password?: PasswordConfig | undefined
+  /**
    * The hand-off to and from sibling sites (`paths.handOff`). Needs
    * `HAND_OFF_SQL`'s table. With `claimWaiting`, a visitor this site has no
    * account for yet signs in with Discord instead, so an account made ahead
@@ -274,9 +344,19 @@ export interface AuthConfig {
   now?: (() => number) | undefined
 }
 
+/** The slice of a Worker's `ExecutionContext` the sign-in uses. */
+export interface WaitUntil {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 export interface Auth {
   /** The answer for a sign-in request, or `null` for a path that is not one. */
-  handle(request: Request): Promise<Response | null>
+  /**
+   * `ctx`: the Worker's. Forgot-password needs it, to send its email after
+   * answering, so the answer takes as long whether an account uses the address
+   * or not; without it that route answers 500.
+   */
+  handle(request: Request, ctx?: WaitUntil): Promise<Response | null>
   /** Who the request's session cookie signs in, or `null`. Mints nothing. */
   identityOf(request: Request): Promise<Identity | null>
 }
@@ -316,18 +396,16 @@ const STATE_HOST = '~'
 /** One DNS label: what may stand before a site's preview suffix. */
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
-/** Two strings compared in time that depends on their length alone. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  return diff === 0
-}
-
 /** How a test account (no Discord) is named to the rooms. */
 const TEST_SUBJECT = 'test:'
-/** How any other account with no Discord (one a hand-off made) is named to the rooms. */
+/** How an account with no Discord (by email or a hand-off) is named to the rooms. */
 const ACCOUNT_SUBJECT = 'account:'
+
+/**
+ * Whether an {@link Identity.discordId} is a real Discord id, not the stand-in
+ * of an account with no Discord. Check it before sending one to Discord or Kith.
+ */
+export const isDiscordId = (id: string): boolean => /^\d{15,25}$/.test(id)
 /** How long a site waits on a sibling's Worker. */
 const SIBLING_TIMEOUT_MS = 5000
 
@@ -420,6 +498,12 @@ export function createAuth(config: AuthConfig): Auth {
       given.exportAccount ?? (config.exportAccount ? AUTH_PATHS.exportAccount : undefined),
     activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
     testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined),
+    ...Object.fromEntries(
+      PASSWORD_ROUTES.map(name => [
+        name,
+        given[name] ?? (config.password ? AUTH_PATHS[name] : undefined)
+      ])
+    ),
     handOff: given.handOff ?? (config.handOff ? AUTH_PATHS.handOff : undefined)
   }
   const tables = signInTables(config.tables ?? SIGN_IN_TABLES)
@@ -461,7 +545,8 @@ export function createAuth(config: AuthConfig): Auth {
     discordId: await personOf(a),
     name: a.name,
     avatarUrl: a.avatarUrl,
-    admin: a.discordId !== null && admins.has(a.discordId)
+    admin: a.discordId !== null && admins.has(a.discordId),
+    ...(a.passwordEmail ? { emailVerified: a.emailVerifiedAt != null } : {})
   })
 
   const callbackOrigin = (url: URL): string =>
@@ -669,7 +754,13 @@ export function createAuth(config: AuthConfig): Auth {
       account: found.account.accountId,
       person: await personOf(found.account),
       name: found.account.name,
-      avatarUrl: found.account.avatarUrl
+      avatarUrl: found.account.avatarUrl,
+      ...(found.account.passwordEmail
+        ? {
+            email: found.account.passwordEmail,
+            emailVerified: found.account.emailVerifiedAt != null
+          }
+        : {})
     }
     return json(
       answer,
@@ -727,7 +818,7 @@ export function createAuth(config: AuthConfig): Auth {
         discordId: account.discordId,
         name: account.name,
         avatarUrl: account.avatarUrl,
-        email: account.email ?? account.testEmail ?? null
+        email: account.email ?? account.passwordEmail ?? account.testEmail ?? null
       },
       data
     }
@@ -840,6 +931,287 @@ export function createAuth(config: AuthConfig): Auth {
     })
   }
 
+  /**
+   * The caller, for the rate limits: its address as Cloudflare saw it, or for
+   * IPv6 its /64, as one home or phone holds a whole /64 to hop around in.
+   */
+  const callerOf = (request: Request): string => {
+    const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
+    if (!ip.includes(':')) return ip
+    // An IPv4 address carried in IPv6 (`::ffff:1.2.3.4`) is that IPv4 caller.
+    const v4 = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)
+    if (v4) return v4[1] ?? ip
+    const [head = '', tail = ''] = ip.split('::')
+    const left = head === '' ? [] : head.split(':')
+    const right = tail === '' ? [] : tail.split(':')
+    const groups = ip.includes('::')
+      ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+      : left
+    return `${groups
+      .slice(0, 4)
+      .map(g => g.toLowerCase().replace(/^0+(?=.)/, ''))
+      .join(':')}::/64`
+  }
+
+  /** Counts this attempt under each key; the 429 to answer when any is over its limit. */
+  async function limited(
+    route: string,
+    limit: Limit,
+    keys: readonly string[]
+  ): Promise<Response | null> {
+    const at = now()
+    for (const key of keys)
+      if (await overLimit(config.sql, `${route}:${key}`, limit, at))
+        return new Response(
+          JSON.stringify({ errorMessage: 'Too many tries. Wait a while and try again.' }),
+          {
+            status: 429,
+            headers: {
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+              'retry-after': String(Math.ceil(limit.windowMs / 1000))
+            }
+          }
+        )
+    return null
+  }
+
+  const bodyOf = async (request: Request): Promise<Record<string, unknown>> => {
+    const body = (await request.json().catch(() => null)) as unknown
+    return body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+  }
+
+  /** A signed-in answer: the new session in its cookie, and where to go next. */
+  const signedInAs = (request: Request, url: URL, token: string, to: unknown): Response =>
+    json({ to: sitePath(typeof to === 'string' ? to : null, frontDoor) }, 200, [
+      sessionSet(request, url, token, SESSION_MS / 1000)
+    ])
+
+  /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
+  async function sendLink(
+    url: URL,
+    kind: LinkKind,
+    accountId: string,
+    email: string
+  ): Promise<boolean> {
+    const password = config.password
+    if (!password?.mail) return false
+    const page =
+      kind === 'reset'
+        ? (password.pages?.reset ?? '/reset-password/')
+        : (password.pages?.verify ?? '/verify-email/')
+    try {
+      const token = await openLink(config.sql, accountId, kind, now())
+      const link = `${url.origin}${sitePath(page, '/')}?token=${token}`
+      await password.mail(linkMail(kind, email, password.site, link))
+      return true
+    } catch (err) {
+      reportError(err, { step: `password-${kind}-mail` })
+      return false
+    }
+  }
+
+  /**
+   * `POST sign-up {email, password, name?, to?}`: a new account that signs in by
+   * email, signed in at once, and a confirm link sent. An address already
+   * taken is a 409, so the page can offer to sign in or reset instead: this
+   * route alone says an address has an account, a trade made for a clear
+   * sign-up, and it is held to a few tries an hour per caller.
+   */
+  async function signUp(request: Request, url: URL): Promise<Response> {
+    const body = await bodyOf(request)
+    const email = normalEmail(body.email)
+    if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
+    const problem = passwordProblem(body.password)
+    if (problem !== null) return json({ errorMessage: problem }, 400)
+    // Signing up would close this browser's session for a new, empty account.
+    const current = readCookie(request, sessionCookie)
+    if (current && (await readSession(config.sql, current, now(), false, tables)) !== null)
+      return json({ errorMessage: 'You’re already signed in. Sign out first.' }, 409)
+    const over = await limited('sign-up', LIMITS.signUp, [callerOf(request)])
+    if (over !== null) return over
+    if ((await passwordAccount(config.sql, tables.accounts, email)) !== null)
+      return json({ errorMessage: 'An account already uses this email' }, 409)
+    // Never part of the address: the name is shown to everyone at the table.
+    const name =
+      typeof body.name === 'string' && body.name.trim() !== ''
+        ? body.name.trim().slice(0, 64)
+        : 'Player'
+    const accountId = crypto.randomUUID()
+    const at = now()
+    try {
+      await savePasswordAccount(
+        config.sql,
+        tables.accounts,
+        { accountId, email, hash: await hashPassword(body.password as string), name },
+        at
+      )
+    } catch (error) {
+      // Two sign-ups for one address at once: the other made it.
+      if ((await passwordAccount(config.sql, tables.accounts, email)) !== null)
+        return json({ errorMessage: 'An account already uses this email' }, 409)
+      throw error
+    }
+    // Counted with resends, so signing up again and again cannot flood the address.
+    if (!(await overLimit(config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
+      await sendLink(url, 'verify', accountId, email)
+    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+  }
+
+  /**
+   * `POST password/sign-in {email, password, to?}`. A wrong address and a wrong
+   * password answer alike, in the same time, so neither says which accounts exist.
+   */
+  async function passwordSignIn(request: Request, url: URL): Promise<Response> {
+    const body = await bodyOf(request)
+    const email = normalEmail(body.email)
+    const password = typeof body.password === 'string' ? body.password : ''
+    // A whole table can share one network address, so it gets more tries than one account does.
+    const over =
+      (await limited('sign-in-caller', LIMITS.signInCaller, [callerOf(request)])) ??
+      (email === null
+        ? null
+        : await limited('sign-in', LIMITS.signIn, [`${callerOf(request)} ${email}`]))
+    if (over !== null) return over
+    const found = email === null ? null : await passwordAccount(config.sql, tables.accounts, email)
+    const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
+    if (!ok || found === null)
+      return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+    return signedInAs(request, url, await openFresh(request, found.accountId, now()), body.to)
+  }
+
+  /**
+   * `POST password/forgot {email}`: a reset link to the address when an account
+   * uses it. Answers 204 either way, so it says nothing of which accounts exist.
+   */
+  async function forgotPassword(request: Request, url: URL, ctx?: WaitUntil): Promise<Response> {
+    if (!config.password?.mail)
+      return json({ errorMessage: 'Password reset isn’t set up on this site yet' }, 503)
+    if (!ctx) {
+      // Mailing before answering would time out which addresses have accounts.
+      reportError(new Error('Forgot-password needs handle(request, ctx)'), {
+        step: 'password-forgot'
+      })
+      return json({ errorMessage: 'Password reset isn’t working right now' }, 500)
+    }
+    const email = normalEmail((await bodyOf(request)).email)
+    if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
+    const over =
+      (await limited('forgot-caller', LIMITS.forgotCaller, [callerOf(request)])) ??
+      (await limited('forgot', LIMITS.forgot, [`${callerOf(request)} ${email}`]))
+    if (over !== null) return over
+    const at = now()
+    ctx.waitUntil(
+      (async () => {
+        // Past the address's own limit the mail stops, but the answer is the same.
+        if (await overLimit(config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
+        const found = await passwordAccount(config.sql, tables.accounts, email)
+        if (found !== null) await sendLink(url, 'reset', found.accountId, email)
+      })().catch(err => reportError(err, { step: 'password-forgot' }))
+    )
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+  }
+
+  /**
+   * `POST password/reset {token, password, to?}`: the new password set, every
+   * session of the account closed (whoever else was in is out), and this
+   * browser signed in. Opening the emailed link also confirms the address.
+   */
+  async function resetPassword(request: Request, url: URL): Promise<Response> {
+    const body = await bodyOf(request)
+    const problem = passwordProblem(body.password)
+    if (problem !== null) return json({ errorMessage: problem }, 400)
+    const over = await limited('reset', LIMITS.link, [callerOf(request)])
+    if (over !== null) return over
+    const at = now()
+    // Hashed before the link is spent, so a failure here leaves the link working.
+    const hash = await hashPassword(body.password as string)
+    const accountId = await useLink(config.sql, body.token, 'reset', at)
+    if (accountId === null)
+      return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
+    // Sessions close first: should a later step fail, no one who was in stays in.
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    await setPassword(config.sql, tables.accounts, accountId, hash, at)
+    await dropLinks(config.sql, accountId, 'reset')
+    await dropPasses(accountId)
+    await markVerified(config.sql, tables.accounts, accountId, at)
+    return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
+  }
+
+  /**
+   * `POST email/verify {token}`, signed in to the account the link names: the
+   * address confirmed. Signed in, because anyone can sign up with an address:
+   * the owner opening the link must not vouch for a stranger's account. Signed
+   * out is a 401 (sign in, then open it again); a link for another account, or
+   * spent or expired, is a 410.
+   */
+  async function verifyEmail(request: Request): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null)
+      return json({ errorMessage: 'Sign in to the account to confirm its email' }, 401)
+    const over = await limited('verify', LIMITS.link, [callerOf(request)])
+    if (over !== null) return over
+    const at = now()
+    const { accountId } = found.account
+    const token = (await bodyOf(request)).token
+    if ((await useLink(config.sql, token, 'verify', at, accountId)) === null)
+      return json({ errorMessage: 'This link has expired or was already used' }, 410)
+    await markVerified(config.sql, tables.accounts, accountId, at)
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+  }
+
+  /**
+   * `POST password/change {current, password}`, signed in: the current password
+   * checked, the new one set, and every other session of the account closed.
+   * `POST {resend: true}` instead sends the confirm link again.
+   */
+  async function changePassword(request: Request, url: URL): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (raw === null || found === null) return json({ errorMessage: 'Not signed in' }, 401)
+    const accountId = found.account.accountId
+    const body = await bodyOf(request)
+    const over = await limited('change', LIMITS.signIn, [callerOf(request), accountId])
+    if (over !== null) return over
+    if (body.resend === true) {
+      const email = found.account.passwordEmail
+      if (!email) return json({ errorMessage: 'This account has no email to confirm' }, 409)
+      if (found.account.emailVerifiedAt != null)
+        return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+      // As many confirm mails to one address as forgot sends it resets, no more.
+      if (await overLimit(config.sql, `verify-address:${email}`, LIMITS.forgotAddress, now()))
+        return json({ errorMessage: 'Too many tries. Wait a while and try again.' }, 429)
+      return (await sendLink(url, 'verify', accountId, email))
+        ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+        : json({ errorMessage: 'Email isn’t set up on this site yet' }, 503)
+    }
+    const stored = await storedHash(config.sql, tables.accounts, accountId)
+    if (stored === null) return json({ errorMessage: 'This account has no password' }, 409)
+    const current = typeof body.current === 'string' ? body.current.slice(0, 1024) : ''
+    if (!(await checkPassword(current, stored)))
+      return json({ errorMessage: 'Your current password is wrong' }, 403)
+    const problem = passwordProblem(body.password)
+    if (problem !== null) return json({ errorMessage: problem }, 400)
+    const at = now()
+    const hash = await hashPassword(body.password as string)
+    // Every session closes first, this one too (a copy of its cookie may be
+    // why the password changes), so none can take a pass in between; this
+    // browser gets a new one.
+    await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    await setPassword(config.sql, tables.accounts, accountId, hash, at)
+    await dropLinks(config.sql, accountId, 'reset')
+    await dropPasses(accountId)
+    const token = await openSession(config.sql, accountId, at, tables)
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'cache-control': 'no-store',
+        'set-cookie': sessionSet(request, url, token, SESSION_MS / 1000)
+      }
+    })
+  }
+
   /** Whether the request's cookie names a live session here. Renews nothing. */
   async function signedInHere(request: Request): Promise<Session | null> {
     const raw = readCookie(request, sessionCookie)
@@ -886,10 +1258,29 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   /**
-   * Step 2, on the site the visitor is signed in to: `?for=<sibling>&state&challenge`.
-   * A pass for a Discord account goes back to the sibling; anyone else goes
-   * back with `none`. A sibling this site does not list gets nothing.
+   * The account's passes not yet redeemed, gone: a new password means no one
+   * who was in carries the account on to a sibling. Sessions a sibling already
+   * opened are the sibling's, and last until they end there.
    */
+  async function dropPasses(accountId: string): Promise<void> {
+    if (!config.handOff) return
+    await config.sql.run(`delete from ${tables.passes} where account_id = ?`, accountId)
+  }
+
+  /**
+   * Step 2, on the site the visitor is signed in to: `?for=<sibling>&state&challenge`.
+   * A pass for a Discord account, or an email account whose address is
+   * confirmed, goes back to the sibling; anyone else goes back with `none`
+   * (an unconfirmed address is anyone's to type). A sibling this site does not
+   * list gets nothing.
+   */
+  /** Whether an account may be carried on to a sibling: not one waiting, nor an unconfirmed address. */
+  const passable = (a: Account): boolean => {
+    if (a.discordId !== null) return !isWaiting(a.discordId)
+    if (a.passwordEmail) return typeof a.emailVerifiedAt === 'number'
+    return true
+  }
+
   async function giveHandOff(request: Request, url: URL): Promise<Response> {
     const query = url.searchParams
     const audience = query.get('for')
@@ -901,13 +1292,19 @@ export function createAuth(config: AuthConfig): Auth {
     back.searchParams.set('from', config.handOff?.self ?? '')
     back.searchParams.set('state', state)
     const found = await signedInHere(request)
-    if (found !== null && !isWaiting(found.account.discordId)) {
+    if (found !== null && passable(found.account)) {
       const code = await issuePass(
         config.sql,
         { accountId: found.account.accountId, audience, challenge },
         now(),
         tables
       )
+      // Signed out meanwhile (a new password closes sessions, then spends passes): no pass.
+      if ((await signedInHere(request)) === null) {
+        await config.sql.run(`delete from ${tables.passes} where id = ?`, await sha256Hex(code))
+        back.searchParams.set('none', '1')
+        return redirect(back.href)
+      }
       back.searchParams.set('code', code)
     } else {
       const page = config.handOff?.signInPage
@@ -1118,12 +1515,19 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   return {
-    async handle(request) {
+    async handle(request, ctx) {
       const url = new URL(request.url)
       const get = request.method === 'GET'
       const post = request.method === 'POST'
       const postOnly = (allow = 'POST'): Response =>
         new Response('Method Not Allowed', { status: 405, headers: { allow } })
+      // The password routes answer this site's own pages only: through the
+      // Activity's frame every player may arrive from Discord's one address,
+      // and would share each rate limit. The Activity signs in with Discord.
+      const ownPage = (run: () => Promise<Response>): Promise<Response> =>
+        sameOrigin(request, url)
+          ? run()
+          : Promise.resolve(new Response('Forbidden', { status: 403 }))
       const guarded = (run: () => Promise<Response>): Promise<Response> =>
         fromSite(request, url) ? run() : Promise.resolve(new Response('Forbidden', { status: 403 }))
       // HEAD and OPTIONS stay the site's to answer, on every path.
@@ -1152,6 +1556,24 @@ export function createAuth(config: AuthConfig): Auth {
         case 'testSignIn':
           if (!config.testSignIn) return null
           return post ? guarded(() => testSignIn(request, url)) : postOnly()
+        case 'signUp':
+          if (!config.password) return null
+          return post ? ownPage(() => signUp(request, url)) : postOnly()
+        case 'passwordSignIn':
+          if (!config.password) return null
+          return post ? ownPage(() => passwordSignIn(request, url)) : postOnly()
+        case 'forgotPassword':
+          if (!config.password) return null
+          return post ? ownPage(() => forgotPassword(request, url, ctx)) : postOnly()
+        case 'resetPassword':
+          if (!config.password) return null
+          return post ? ownPage(() => resetPassword(request, url)) : postOnly()
+        case 'verifyEmail':
+          if (!config.password) return null
+          return post ? ownPage(() => verifyEmail(request)) : postOnly()
+        case 'changePassword':
+          if (!config.password) return null
+          return post ? ownPage(() => changePassword(request, url)) : postOnly()
         case 'handOff':
           if (!config.handOff) return null
           // A site that takes hand-offs from the central site gives none: it
