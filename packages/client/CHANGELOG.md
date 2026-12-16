@@ -1,5 +1,15 @@
 # @srdtown/kith
 
+## 2.19.0
+
+### Minor Changes
+
+- [#285](https://github.com/kith-town/kith-town/pull/285) [`46fe614`](https://github.com/kith-town/kith-town/commit/46fe614f8fc517834aae6cd1839a7111a9abce6a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `siteCampaign({ siteCampaignId, name })`: through KithGateway, as the GM who made it, a campaign made on a game site gets its Kith side (a table in the GM's own circle, linked to the site's campaign once they have signed in to Kith). Asked again for the same campaign, the same table.
+
+### Patch Changes
+
+- [#286](https://github.com/kith-town/kith-town/pull/286) [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - User-facing words say "Kith.town", never bare "Kith".
+
 ## 2.18.0
 
 ### Minor Changes
