@@ -15,6 +15,7 @@ import { db, schema } from './db/index.ts'
 import type { Env } from './env.ts'
 import { addLink } from './hub/knowledge.ts'
 import { avatarUrl } from './hub/people.ts'
+import { takesInvites } from './campaigns/invites.ts'
 
 /** What a site's `KithSite.provision` is given. */
 export interface ProvisionInput {
@@ -58,6 +59,12 @@ export interface KithSiteBinding {
   provision(input: ProvisionInput): Promise<ProvisionAnswer>
   adopt(input: AdoptInput): Promise<ProvisionAnswer>
   seat(input: SeatInput): Promise<ProvisionAnswer>
+  /**
+   * Whether `discordId` is seated, there, on a campaign linked to the Kith
+   * table `kithCampaignId`: how Kith checks a site's word before its gateway
+   * seats somebody here (`PUT /campaigns/{id}/seat`).
+   */
+  seated(input: { discordId: string; kithCampaignId: string }): Promise<boolean>
 }
 
 export const SITES = {
@@ -186,6 +193,17 @@ export function seatOnSites(
   if (bound.length === 0) return
   waitUntil(
     (async () => {
+      // A test table stays off the sites, as it stays off everything live.
+      const campaign = await db(env)
+        .select({
+          kind: schema.campaigns.kind,
+          staging: schema.campaigns.staging,
+          circleId: schema.campaigns.circleId
+        })
+        .from(schema.campaigns)
+        .where(eq(schema.campaigns.id, campaignId))
+        .get()
+      if (!campaign || !(await takesInvites(env, campaign))) return
       const user = await db(env)
         .select({
           username: schema.users.username,
@@ -230,6 +248,27 @@ export function isHttps(url: unknown): url is string {
 
 /** How long a site may take to make a table before it counts as away. */
 const SITE_TIMEOUT_MS = 15_000
+
+/**
+ * Whether `site` vouches that `discordId` is seated on its campaign linked to
+ * the Kith table `campaignId`. Asked of the site Kith binds, so only that
+ * site's own Worker answers; away, slow or failing is a no.
+ */
+export async function siteVouches(
+  env: Env,
+  site: Site,
+  campaignId: string,
+  discordId: string
+): Promise<boolean> {
+  const bound = SITES[site].binding(env)
+  if (bound === undefined || !KITH_ID.test(campaignId)) return false
+  try {
+    return (await withTimeout(bound.seated({ discordId, kithCampaignId: campaignId }))) === true
+  } catch (error) {
+    console.error(`${site} could not vouch for a seat`, campaignId, error)
+    return false
+  }
+}
 
 /** A Kith table id the sites take (their own check, as they make it). */
 export const KITH_ID = /^[A-Za-z0-9_-]{1,64}$/

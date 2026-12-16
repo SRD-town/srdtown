@@ -185,16 +185,20 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const edit = c.req.valid('json')
     if (await locksOut(c.env, actor, campaign, userId, edit.role === 'player'))
       return refuse(c, 'conflict', LOCKED_OUT)
-    const seated = await db(c.env)
-      .select({ role: schema.campaignMembers.role })
-      .from(schema.campaignMembers)
-      .where(
-        and(
-          eq(schema.campaignMembers.campaignId, campaign.id),
-          eq(schema.campaignMembers.userId, userId)
+    const seatOf = () =>
+      db(c.env)
+        .select({ role: schema.campaignMembers.role, ghost: schema.campaignMembers.ghost })
+        .from(schema.campaignMembers)
+        .where(
+          and(
+            eq(schema.campaignMembers.campaignId, campaign.id),
+            eq(schema.campaignMembers.userId, userId)
+          )
         )
-      )
-      .get()
+        .get()
+    const playing = (row: Awaited<ReturnType<typeof seatOf>>) =>
+      row?.role === 'player' && row.ghost !== 1
+    const wasPlaying = playing(await seatOf())
     try {
       await putMember(
         c.env,
@@ -213,9 +217,11 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
-    // A new player here is one on its linked game sites' campaigns too.
+    // Playing here now, and not before (new, a GM made a player, a ghost brought
+    // back): playing on its linked game sites' campaigns too. As written, so a
+    // bot Kith made a ghost isn't.
     const keepAlive = keepAliveOf(c)
-    if (keepAlive && !seated && (edit.role ?? 'player') === 'player' && edit.ghost !== true)
+    if (keepAlive && !wasPlaying && playing(await seatOf()))
       seatOnSites(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })

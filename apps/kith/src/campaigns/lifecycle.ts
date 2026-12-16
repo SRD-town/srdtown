@@ -48,6 +48,8 @@ export interface TransitionResult {
   changed: boolean
   /** Signups turned into roster members by this transition. */
   membersAdded: number
+  /** Who they are: their Discord ids. */
+  joined: string[]
 }
 
 /**
@@ -74,7 +76,7 @@ export async function transition(
   // Already there. A double-click is not an error, and it is not history either:
   // an audit row saying RUNNING → RUNNING is noise in the one log that has to
   // stay readable.
-  if (from === to) return { from, to, changed: false, membersAdded: 0 }
+  if (from === to) return { from, to, changed: false, membersAdded: 0, joined: [] }
 
   if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to)
 
@@ -118,7 +120,13 @@ export async function transition(
     await d.batch([moved, enrolled, logged])
   }
 
-  return { from, to, changed: true, membersAdded: joining.length }
+  return {
+    from,
+    to,
+    changed: true,
+    membersAdded: joining.length,
+    joined: joining.map(signup => signup.userId)
+  }
 }
 
 /**

@@ -6563,7 +6563,7 @@
             }
           },
           "404": {
-            "description": "No such table, a test, or one Kith doesn’t run",
+            "description": "No such table, a test, one Kith doesn’t run, or one the site has nobody seated on",
             "content": {
               "application/json": {
                 "schema": {

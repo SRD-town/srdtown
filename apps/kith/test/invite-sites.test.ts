@@ -22,12 +22,16 @@ const realFetch = globalThis.fetch
 const NEW = '300000000000000001'
 
 let seats: { site: string; input: SeatInput }[] = []
+/** Who each site says is seated on its campaign linked to a Kith table. */
+let vouched: string[] = []
 const site = (name: string) =>
   ({
     seat: async (input: SeatInput) => {
       seats.push({ site: name, input })
       return { ok: true, url: `https://${name}.test/c/1` }
-    }
+    },
+    seated: async (input: { discordId: string; kithCampaignId: string }) =>
+      vouched.includes(`${name}:${input.kithCampaignId}:${input.discordId}`)
   }) as never
 
 function testEnv() {
@@ -95,6 +99,7 @@ async function onKith(userId: string) {
 
 beforeEach(async () => {
   seats = []
+  vouched = [`salvageunion:hollowmere:${NEW}`]
   forgetOrganisers()
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
@@ -175,6 +180,43 @@ describe('one invite path through Kith', () => {
       role: 'gm'
     })
     expect(seats).toEqual([])
+    // A ghost brought back, or a GM made a player, is playing now: on the sites too.
+    await call('PUT', `/campaigns/hollowmere/members/${NEW}`, await as('gm-1'), { ghost: false })
+    await call('PUT', '/campaigns/hollowmere/members/300000000000000002', await as('gm-1'), {
+      role: 'player'
+    })
+    expect(seats.map(s => s.input.discordId)).toEqual([
+      NEW,
+      NEW,
+      '300000000000000002',
+      '300000000000000002'
+    ])
+  })
+
+  it('seats nobody on the sites for a test table', async () => {
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
+    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    expect(seats).toEqual([])
+  })
+
+  it("seats a forming table's signups on the sites once it starts", async () => {
+    await db(env)
+      .insert(schema.signups)
+      .values({ targetType: 'campaign_forming', targetId: 'forming', userId: 'p-1', state: 'in' })
+    const res = await call('POST', '/campaigns/forming/transition', await as('gm-1'), {
+      to: 'RUNNING'
+    })
+    expect(res.status).toBe(200)
+    expect(seats.map(s => [s.site, s.input.discordId]).sort()).toEqual([
+      ['duality-town', 'p-1'],
+      ['salvageunion', 'p-1']
+    ])
+  })
+
+  it('takes no seat from a site that has nobody seated there', async () => {
+    vouched = []
+    expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(404)
+    expect(await onKith(NEW)).toBeUndefined()
   })
 
   it("seats a site's own invitee on Kith, and on the other sites only", async () => {

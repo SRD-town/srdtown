@@ -14,7 +14,7 @@ import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { circleOf } from '../../circles/index.ts'
 import { Id, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { SITE_IDS, type Site, seatOnSites } from '../../sites.ts'
+import { SITE_IDS, type Site, seatOnSites, siteVouches } from '../../sites.ts'
 import { ensureUser } from '../../campaigns/roster-write.ts'
 import { db, schema } from '../../db/index.ts'
 import { eq } from 'drizzle-orm'
@@ -130,7 +130,9 @@ const seatRoute = createRoute({
     400: refusal('A malformed id'),
     401: refusal('No viewer named'),
     403: refusal('Not a game site'),
-    404: refusal('No such table, a test, or one Kith doesn’t run'),
+    404: refusal(
+      'No such table, a test, one Kith doesn’t run, or one the site has nobody seated on'
+    ),
     409: refusal('It has ended or is full, you were taken off it, or its server turned you away'),
     415: refusal('Not JSON')
   }
@@ -201,6 +203,10 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     if (!campaign || !(await takesInvites(c.env, campaign)))
       return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     if (campaign.state === 'CONCLUDED') return refuseInvite(c, 'ended')
+    // The gateway takes the site's word for who is asking; whether the table is
+    // linked there and they are seated on it, Kith asks the site itself.
+    if (!(await siteVouches(c.env, site, campaign.id, userId)))
+      return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     // Somebody a site seats may never have used Kith: their row, with no names yet.
     await ensureUser(c.env, userId)
     const joined = await joinAsPlayer(

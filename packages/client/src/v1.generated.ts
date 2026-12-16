@@ -2411,7 +2411,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such table, a test, or one Kith doesn’t run */
+                /** @description No such table, a test, one Kith doesn’t run, or one the site has nobody seated on */
                 404: {
                     headers: {
                         [name: string]: unknown;

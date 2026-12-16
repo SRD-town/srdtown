@@ -13,7 +13,8 @@ import type { Env } from '../../env.ts'
 import { organiserSeenIn } from '../../hub/organiser-seen.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { seatOnSites } from '../../sites.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
@@ -324,6 +325,10 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     try {
       const moved = await transition(c.env, campaign.id, c.req.valid('json').to, userId)
+      // Its signups are its players now: on its linked game sites' campaigns too.
+      const keepAlive = keepAliveOf(c)
+      if (keepAlive)
+        for (const player of moved.joined) seatOnSites(c.env, campaign.id, player, keepAlive)
       const now = await planOf(c.env, campaign.id, userId)
       if (!now) return refuse(c, 'not_found', NOT_YOURS)
       return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200)
