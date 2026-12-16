@@ -17,11 +17,21 @@ interface Props {
 }
 
 const { class: className, ...properties } = Astro.props
-let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
-if (Astro.slots.has('actions'))
-  inner += `<div slot="actions" style="display: contents">${await Astro.slots.render('actions')}</div>`
-// Which slots are filled, so the server-rendered element hides only the empty ones.
-const slots = ['default', 'actions'].filter(name => Astro.slots.has(name)).join(' ')
+// Each slot as HTML, kept only when it renders something, so the server-rendered
+// element hides exactly the parts it was given nothing for.
+const filled: Record<string, string> = {}
+for (const name of ['default', 'actions']) {
+  const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
+  if (rendered !== '') filled[name] = rendered
+}
+const inner = Object.entries(filled)
+  .map(([name, rendered]) =>
+    name === 'default'
+      ? rendered
+      : `<div slot="${name}" style="display: contents">${rendered}</div>`
+  )
+  .join('')
+const slots = Object.keys(filled).join(' ')
 const html = await renderElement('st-seat', { ...properties, slots, class: className }, inner)
 ---
 
