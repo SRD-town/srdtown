@@ -14,6 +14,7 @@ import { Home } from './pages/Home.tsx'
 import { Games } from './pages/Games.tsx'
 import { GameHome } from './pages/GameHome.tsx'
 import { Join } from './pages/Join.tsx'
+import { Invite } from './pages/Invite.tsx'
 import { Agenda } from './pages/Agenda.tsx'
 import { Account } from './pages/Account.tsx'
 import { Landing } from './pages/Landing.tsx'
@@ -300,6 +301,13 @@ const join = createRoute({
   component: Join
 })
 
+/** A table's invite link: anybody may open it, so it is outside the shell; joining needs sign-in. */
+const invite = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/invite/$code',
+  component: Invite
+})
+
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
     find,
@@ -338,7 +346,8 @@ const routeTree = rootRoute.addChildren([
   slideshow,
   gameHome,
   circlePublic,
-  join
+  join,
+  invite
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' })

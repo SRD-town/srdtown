@@ -3,7 +3,16 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { Status } from '@kithtown/ui/react/status'
-import { useMe, useMyTables, useRosterEdit, useRosterMembers, type RosterMember } from '../api.ts'
+import {
+  ApiError,
+  useInviteLink,
+  useMe,
+  useMyTables,
+  useResetInvite,
+  useRosterEdit,
+  useRosterMembers,
+  type RosterMember
+} from '../api.ts'
 import { PersonPick } from '../components/ServerPick.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -71,6 +80,7 @@ export function RosterTab() {
           </div>
         </section>
       ) : null}
+      {members.data ? <InvitePanel id={id} /> : null}
       {ghosts.length ? (
         <Ghosts
           ghosts={ghosts}
@@ -217,6 +227,74 @@ function Ghosts({
           ))}
         </ul>
       </div>
+    </section>
+  )
+}
+
+/**
+ * The table's invite link: whoever opens it, signed in, takes a player's seat.
+ * A new link stops the old
+ * one; nobody seated leaves.
+ */
+function InvitePanel({ id }: { id: string }) {
+  const link = useInviteLink(id)
+  const reset = useResetInvite(id)
+  const [copied, setCopied] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  // A table Kith doesn't run, or a test table, has no link: no panel either.
+  if (link.error instanceof ApiError && link.error.status === 409) return null
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // No clipboard: the address is in the box beside the button, selectable.
+    }
+  }
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Invite link</h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        {link.isError ? <p className="notice error">{link.error.message}</p> : null}
+        {reset.isError ? (
+          <p className="notice error" role="alert">
+            {reset.error.message}
+          </p>
+        ) : null}
+        {link.data ? (
+          <>
+            <div className="row">
+              <input
+                className="feed-url"
+                readOnly
+                value={link.data.url}
+                aria-label="Its invite link"
+                onFocus={e => e.currentTarget.select()}
+              />
+              <Button onClick={() => void copy(link.data.url)}>{copied ? 'Copied' : 'Copy'}</Button>
+              <Button disabled={reset.isPending} onClick={() => setReplacing(true)}>
+                New link
+              </Button>
+            </div>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Whoever opens it and signs in with Discord joins this table as a player.
+            </p>
+          </>
+        ) : null}
+      </div>
+      <Confirm
+        open={replacing}
+        heading="Make a new invite link?"
+        message="The old link stops working. Nobody already on the table leaves."
+        confirmLabel="Make a new link"
+        cancelLabel="Keep this one"
+        onStConfirm={() => {
+          setReplacing(false)
+          reset.mutate()
+        }}
+        onStCancel={() => setReplacing(false)}
+      />
     </section>
   )
 }

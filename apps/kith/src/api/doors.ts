@@ -30,7 +30,8 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
     /^\/circles\/[^/]+\/server(\/|$)/,
     "A server's channels, roles and people are picked on kith.town."
   ],
-  [/^\/me\/data$/, 'Download your data on kith.town.']
+  [/^\/me\/data$/, 'Download your data on kith.town.'],
+  [/^\/campaigns\/[^/]+\/invite$/, "A table's invite link is read and replaced on kith.town."]
 ]
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */

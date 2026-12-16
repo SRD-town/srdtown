@@ -337,6 +337,13 @@
       "when": 1797417275539,
       "tag": "0047_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797419544676,
+      "tag": "0048_campaign_invites",
+      "breakpoints": true
     }
   ]
 }

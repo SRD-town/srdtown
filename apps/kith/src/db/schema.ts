@@ -1506,3 +1506,25 @@ export const feedback = sqliteTable(
     index('feedback_by_created').on(t.createdAt)
   ]
 )
+
+/**
+ * A table's invite link (kith.town/invite/<code>): whoever opens it, signed in
+ * with Discord, takes a player's seat (`src/campaigns/invites.ts`). One live
+ * code per table, minted when whoever runs it first asks; a new one revokes
+ * the old, and nobody already seated is taken off. Revoked codes are kept, so
+ * an old link says it stopped working rather than that it never was. Who
+ * minted or reset one is in `audit_log`, not here.
+ */
+export const campaignInvites = sqliteTable(
+  'campaign_invites',
+  {
+    code: text('code').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull().default(now),
+    revokedAt: integer('revoked_at')
+  },
+  // One live code per table, so two asks at once mint one.
+  t => [uniqueIndex('campaign_invites_live').on(t.campaignId).where(sql`revoked_at is null`)]
+)

@@ -8,7 +8,8 @@ import { addGuildMemberRole, asDiscordFailure, isMissingPermission } from '../di
 import type { ArmedJob } from '../jobs/arm.ts'
 
 /**
- * A campaign's Discord role, for somebody who signed up for it on the site.
+ * A campaign's Discord role, for somebody who signed up for it on the site,
+ * or whom its invite link seated on a running table (already in the server).
  *
  * Jrvs, 2026-12-09: marking yourself In or Interested on a game should put you
  * in that game's corner of the Discord, with its role, and point you at its
@@ -70,7 +71,21 @@ export async function giveGameRole(
       )
     )
     .get()
-  if (!signup) return 'not-signed-up'
+  // Or a player on a running table's roster (an invite to a running table seats them there).
+  const seated =
+    signup ??
+    (await d
+      .select({ role: schema.campaignMembers.role })
+      .from(schema.campaignMembers)
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, campaignId),
+          eq(schema.campaignMembers.userId, userId),
+          eq(schema.campaignMembers.role, 'player')
+        )
+      )
+      .get())
+  if (!seated) return 'not-signed-up'
 
   const guildId = await requireGuildId(env, circleOf(campaign))
   const roleId = campaign.roleId
