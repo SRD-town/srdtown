@@ -9,6 +9,7 @@ import {
   type GameConfig,
   isSlug,
   isSource,
+  isWebRules,
   slugify
 } from '../src/index'
 
@@ -92,6 +93,15 @@ describe('game config', () => {
         'editions are not oldest first'
       ])
     }
+  })
+  test('takes a web SRD as its rules source', () => {
+    const web = { ...game, rules: { web: 'https://srd.example.test' } }
+    expect(defineGame(web)).toBe(web)
+    expect(isWebRules(web.rules)).toBe(true)
+    expect(isWebRules(game.rules)).toBe(false)
+    expect(() => defineGame({ ...game, rules: { web: 'not a url' } })).toThrow(
+      'rules.web "not a url" is not a URL'
+    )
   })
 })
 

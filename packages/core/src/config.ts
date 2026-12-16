@@ -43,6 +43,24 @@ export interface RulesRepo {
   readonly extracted: string
 }
 
+/**
+ * An SRD published as open web pages rather than private PDFs (`@kithtown/rules/web` imports
+ * it). Its book's `pages` counts its web pages, and a `Source.page` is one of them, counted from
+ * 1 in the SRD's own order.
+ */
+export interface WebRules {
+  /** The SRD's home page: "https://srd.example". */
+  readonly web: string
+}
+
+/** Where a game's rules text comes from: a private rules repo or the open web. */
+export type RulesSource = RulesRepo | WebRules
+
+/** Whether the rules are a web SRD. */
+export function isWebRules(rules: RulesSource): rules is WebRules {
+  return 'web' in rules
+}
+
 /** Everything game-specific a site tells the kit. A game is a config, its schemas and its pages. */
 export interface GameConfig {
   /** Registry id: "salvage-union", "daggerheart". */
@@ -55,7 +73,7 @@ export interface GameConfig {
   /** Oldest first, newest last. */
   readonly editions: readonly Edition[]
   readonly licence: LicenceManifest
-  readonly rules: RulesRepo
+  readonly rules: RulesSource
 }
 
 /** Thrown by `defineGame` with every problem found, not only the first. */
@@ -93,6 +111,8 @@ export function gameConfigProblems(config: GameConfig): string[] {
   }
   if (!URL.canParse(config.licence.url)) problems.push('licence.url is not a URL')
   if (config.licence.attribution.trim() === '') problems.push('licence.attribution is empty')
+  if (isWebRules(config.rules) && !URL.canParse(config.rules.web))
+    problems.push(`rules.web "${config.rules.web}" is not a URL`)
   return problems
 }
 
