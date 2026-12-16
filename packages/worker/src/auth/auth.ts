@@ -301,8 +301,10 @@ export interface AuthConfig {
   google?: { clientId: string; clientSecret: string } | undefined
   /**
    * Called when attaching Discord changes who an account is to the rooms
-   * (`account:<id>` becomes its Discord id), so the site moves what it keyed
-   * on the old one. A failure is reported; the attachment stands.
+   * (`account:<id>` becomes its Discord id), once the id is written, so the
+   * site moves what it keyed on the old one. Make it one D1 batch (all or
+   * nothing) and safe to run again. A throw is reported and the id comes off
+   * again. A site with Google or password sign-in needs it to attach Discord.
    */
   onPersonChange?: ((accountId: string, from: string, to: string) => Promise<void>) | undefined
   now?: (() => number) | undefined
@@ -608,7 +610,8 @@ export function createAuth(config: AuthConfig): Auth {
     try {
       return await attachSignIn(config.sql, column, accountId, id, now(), tables, {
         waitingUnder: column === 'discord_id' && config.claimWaiting ? username : undefined,
-        after: changes ? () => hook?.(accountId, before, id) ?? Promise.resolve() : undefined
+        after: changes ? () => hook?.(accountId, before, id) ?? Promise.resolve() : undefined,
+        report: (error, step) => reportError(error, { step })
       })
     } catch (err) {
       reportError(err, { step: 'attach-sign-in' })

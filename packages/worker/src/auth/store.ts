@@ -299,6 +299,8 @@ export async function attachSignIn(
   options: {
     waitingUnder?: string | undefined
     after?: (() => Promise<void>) | undefined
+    /** Told of a failure of `after`, or of putting the id back after one. */
+    report?: ((error: unknown, step: string) => void) | undefined
   } = {}
 ): Promise<Attached> {
   const { accounts } = signInTables(tables)
@@ -318,6 +320,13 @@ export async function attachSignIn(
     )
     if (ahead !== null && ahead.account_id !== accountId) return 'waiting'
   }
+  const previous =
+    (
+      await sql.first<Record<LinkColumn, string | null>>(
+        `select ${column} from ${accounts} where account_id = ?`,
+        accountId
+      )
+    )?.[column] ?? null
   let written: { account_id: string } | null
   try {
     // Only while the column is still empty: a second tab cannot replace the first's.
@@ -341,12 +350,19 @@ export async function attachSignIn(
   if (options.after) {
     try {
       await options.after()
-    } catch {
-      await sql.run(
-        `update ${accounts} set ${column} = null where account_id = ? and ${column} = ?`,
-        accountId,
-        id
-      )
+    } catch (error) {
+      options.report?.(error, 'person-change')
+      try {
+        // Back as it was, a `pending:` stand-in included.
+        await sql.run(
+          `update ${accounts} set ${column} = ? where account_id = ? and ${column} = ?`,
+          previous,
+          accountId,
+          id
+        )
+      } catch (stuck) {
+        options.report?.(stuck, 'person-change-stuck')
+      }
       return 'failed'
     }
   }

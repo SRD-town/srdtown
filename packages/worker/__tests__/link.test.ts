@@ -268,6 +268,24 @@ describe('attaching a sign-in to the account', () => {
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=waiting')
   })
 
+  test('a failed move puts a pending stand-in back as it was', async () => {
+    const c = config({
+      onPersonChange: async () => {
+        throw new Error('D1 down')
+      }
+    })
+    const session = await emailAccount(c)
+    await c.sql.run(
+      "update accounts set discord_id = 'pending:wren' where password_email is not null"
+    )
+    const res = await discord(c, '?link=1', session)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
+    expect(
+      (await c.sql.first<{ discord_id: string }>('select discord_id from accounts'))?.discord_id
+    ).toBe('pending:wren')
+    expect(console.error).toHaveBeenCalled()
+  })
+
   test('signed out, it attaches nothing and says so', async () => {
     const c = config()
     const res = await google(c, '?link=1')
