@@ -16,6 +16,7 @@ import type { FieldType } from './field'
 import type { SelectOption } from './select'
 import type { StTabsChangeEvent } from './tabs'
 import type { LiveMode, LiveRegion, StLiveOpenEvent } from './live'
+import type { StCountChangeEvent, TrackShape } from './track'
 import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
 import type { StToggleEvent } from './popover'
@@ -293,6 +294,26 @@ declare module 'svelte/elements' {
       readonly 'copied-text'?: string
       readonly 'copy-failed'?: string
       readonly 'onst-change'?: (event: StShareChangeEvent) => void
+    }
+    'st-track': Base & {
+      readonly value?: number
+      readonly max?: number
+      readonly label?: string
+      readonly 'value-text'?: string
+      readonly shape?: TrackShape
+      readonly editable?: boolean
+      readonly 'onst-change'?: (event: StCountChangeEvent) => void
+    }
+    'st-clock': Base & {
+      readonly value?: number
+      readonly segments?: number
+      readonly label?: string
+      readonly 'value-text'?: string
+      readonly editable?: boolean
+      readonly 'onst-change'?: (event: StCountChangeEvent) => void
+    }
+    'st-feed': Base & {
+      readonly label?: string
     }
     'st-live': Base & {
       readonly open?: LiveRegion

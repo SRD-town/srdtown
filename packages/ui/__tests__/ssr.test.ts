@@ -186,3 +186,26 @@ describe('the live dashboard on the server', () => {
     expect(live).not.toMatch(/part="bar"[^>]*hidden/)
   })
 })
+
+describe('the live trackers on the server', () => {
+  test('draw their marks and segments before any script runs', async () => {
+    const track = await renderElement('st-track', { label: 'Fear', max: 3, value: 1 })
+    expect(track.match(/part="mark filled"/g)?.length).toBe(1)
+    expect(track.match(/part="mark"/g)?.length).toBe(2)
+    const clock = await renderElement('st-clock', { segments: 4, value: 2 })
+    expect(clock.match(/part="segment filled"/g)?.length).toBe(2)
+    const feed = await renderElement('st-feed', { label: 'Feed' }, '<p>Ash rolled.</p>')
+    expect(feed).toContain('role="log"')
+  })
+})
+
+describe('the feed on the server', () => {
+  test('shows its empty words when the slots say it has no lines', async () => {
+    const feed = await renderElement(
+      'st-feed',
+      { slots: 'empty' },
+      '<p slot="empty">Nothing yet.</p>'
+    )
+    expect(feed).not.toMatch(/part="empty"[^>]*hidden/)
+  })
+})

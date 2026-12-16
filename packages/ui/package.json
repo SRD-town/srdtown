@@ -1120,7 +1120,64 @@
         "default": "./dist/vue/live.js"
       }
     },
-    "./astro/live": "./astro/Live.astro"
+    "./astro/live": "./astro/Live.astro",
+    "./track": {
+      "import": {
+        "types": "./dist/track.d.ts",
+        "default": "./dist/track.js"
+      }
+    },
+    "./react/track": {
+      "import": {
+        "types": "./dist/react/track.d.ts",
+        "default": "./dist/react/track.js"
+      }
+    },
+    "./vue/track": {
+      "import": {
+        "types": "./dist/vue/track.d.ts",
+        "default": "./dist/vue/track.js"
+      }
+    },
+    "./astro/track": "./astro/Track.astro",
+    "./clock": {
+      "import": {
+        "types": "./dist/clock.d.ts",
+        "default": "./dist/clock.js"
+      }
+    },
+    "./react/clock": {
+      "import": {
+        "types": "./dist/react/clock.d.ts",
+        "default": "./dist/react/clock.js"
+      }
+    },
+    "./vue/clock": {
+      "import": {
+        "types": "./dist/vue/clock.d.ts",
+        "default": "./dist/vue/clock.js"
+      }
+    },
+    "./astro/clock": "./astro/Clock.astro",
+    "./feed": {
+      "import": {
+        "types": "./dist/feed.d.ts",
+        "default": "./dist/feed.js"
+      }
+    },
+    "./react/feed": {
+      "import": {
+        "types": "./dist/react/feed.d.ts",
+        "default": "./dist/react/feed.js"
+      }
+    },
+    "./vue/feed": {
+      "import": {
+        "types": "./dist/vue/feed.d.ts",
+        "default": "./dist/vue/feed.js"
+      }
+    },
+    "./astro/feed": "./astro/Feed.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
