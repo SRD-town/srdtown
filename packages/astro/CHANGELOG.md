@@ -1,5 +1,14 @@
 # @srdtown/astro
 
+## 2.21.1
+
+### Patch Changes
+
+- [#301](https://github.com/kith-town/kith-town/pull/301) [`28f6792`](https://github.com/kith-town/kith-town/commit/28f679245e1970d3da03f39eae612c246e04da1b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `pageShots` draws a preview that never got ready once more on a newly loaded page (`retries`, default 1), so a page that failed to start on a busy build machine no longer fails the build. Closing the build's preview server no longer warns when it has already stopped.
+- Updated dependencies []:
+  - @kithtown/api@2.21.1
+  - @kithtown/core@2.21.1
+
 ## 2.21.0
 
 ### Patch Changes
