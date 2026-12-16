@@ -28,10 +28,19 @@
 //   page, hidden, so a half-typed field survives a switch, and each keeps its
 //   scroll. `pinned` shows above every region here, and `foot` gives way to
 //   the tabs (it shows when there are none).
-// - `open` is the open region (`main`, `side` or `bottom`). Choosing a tab sets it
-//   and fires `st-live-open` with `{ open }`. `waiting` lists regions whose tab
-//   carries a dot (something there waits on the reader), `waiting-label` says
-//   so in the site's words.
+// - Panes: a region holding several things a phone should reach one at a time
+//   (SalvageUnion.io's Crew, Rolls, Feed and Rules) gives each child its own
+//   tab: `data-live-tab="Feed"` names it, `data-live-name="feed"` is its value
+//   (the label when unset). On a phone such a region shows only its open pane;
+//   on a wide screen they all show. `tab-order` lists tab values when the tabs
+//   should not run in reading order. Name each pane uniquely, and never
+//   `main`, `side` or `bottom`. A pane is shut with `data-live-shut` (a
+//   document rule hides it), so it works inside the Astro component's
+//   wrappers, and nothing is shut before the script runs.
+// - `open` is the open tab's value: a region (`main`, `side`, `bottom`) or a
+//   pane's name. Choosing a tab sets it and fires `st-live-open` with `{ open }`.
+//   `waiting` lists values (a region's name dots each of its panes) whose tab carries a dot (something there waits on
+//   the reader), `waiting-label` says so in the site's words.
 // - `mode="table"`: a phone flat on the table. The `focus` slot takes the
 //   regions' place and the tabs go, and the screen is kept awake while it shows.
 // - The host takes the window's height below its own top, and each region
@@ -58,7 +67,18 @@ export type LiveRegion = 'main' | 'side' | 'bottom'
 /** `play` is the screen; `table` swaps the regions for the `focus` slot and keeps the screen awake. */
 export type LiveMode = 'play' | 'table'
 
-export type StLiveOpenEvent = CustomEvent<{ readonly open: LiveRegion }>
+/** The value of a tab: a region, or the name of a pane in one (`data-live-name`). */
+export type LiveTab = LiveRegion | (string & {})
+
+export type StLiveOpenEvent = CustomEvent<{ readonly open: LiveTab }>
+
+/** One tab on a narrow screen: a whole region, or one pane of it. */
+interface Tab {
+  readonly value: string
+  readonly label: string
+  readonly region: LiveRegion
+  readonly pane?: Element
+}
 
 const REGIONS: readonly LiveRegion[] = ['main', 'side', 'bottom']
 /** The least height, in px, the dashboard takes before it falls back to a whole window. */
@@ -265,13 +285,14 @@ export class StLive extends StElement {
     sideLabel: { type: String, attribute: 'side-label' },
     bottomLabel: { type: String, attribute: 'bottom-label' },
     tabsLabel: { type: String, attribute: 'tabs-label' },
+    tabOrder: { type: String, attribute: 'tab-order' },
     waiting: { type: String },
     waitingLabel: { type: String, attribute: 'waiting-label' },
     filled: { state: true }
   }
 
-  /** The open region on a narrow screen. */
-  declare open: LiveRegion
+  /** The open tab on a narrow screen: a region, or a pane's name. */
+  declare open: LiveTab
   /** `play`, or `table` for a phone flat on the table. */
   declare mode: LiveMode
   /** The tabs' names, in the site's words. */
@@ -280,7 +301,9 @@ export class StLive extends StElement {
   declare bottomLabel: string
   /** What a screen reader calls the tab row. */
   declare tabsLabel: string
-  /** Regions whose tab carries a dot, space-separated. */
+  /** Tab values in the order the tabs run, space-separated, when not reading order. */
+  declare tabOrder: string | undefined
+  /** Tab values whose tab carries a dot, space-separated. */
   declare waiting: string | undefined
   /** What a screen reader hears for the dot. */
   declare waitingLabel: string
@@ -289,7 +312,10 @@ export class StLive extends StElement {
   declare filled: Readonly<Record<string, boolean>> | undefined
 
   #stop: (() => void) | undefined
-  #scroll = new Map<LiveRegion, number>()
+  #scroll = new Map<string, number>()
+  #panes: readonly Pane[] = []
+  /** The host is under 64rem wide: one tab's content shows at a time. */
+  #narrow = false
   #restore = false
   #lock: WakeLockSentinelLike | undefined
   #locking = false
@@ -307,6 +333,7 @@ export class StLive extends StElement {
     this.#frame = requestAnimationFrame(() => {
       this.#frame = 0
       this.#fill()
+      if (this.#isNarrow() !== this.#narrow) this.#shut()
     })
   }
   #resize: ResizeObserver | undefined
@@ -335,13 +362,20 @@ export class StLive extends StElement {
         foot: hasSlotted(this, 'foot'),
         focus: hasSlotted(this, 'focus')
       }
-    })
+      const panes = panesOf(this)
+      // A child that stopped being a pane (or left) must not stay shut.
+      for (const { element } of this.#panes)
+        if (!panes.some(pane => pane.element === element)) unmark(element)
+      this.#panes = panes
+      this.requestUpdate()
+    }, ['data-live-tab', 'data-live-name'])
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.#onResize)
       document.addEventListener('visibilitychange', this.#onVisible)
       if (typeof ResizeObserver !== 'undefined') {
         this.#resize = new ResizeObserver(this.#onObserved)
         this.#resize.observe(document.body)
+        this.#resize.observe(this)
       }
     }
     // Moved in the page: ask for the lock again (disconnecting let it go).
@@ -354,6 +388,7 @@ export class StLive extends StElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     this.#stop?.()
+    for (const { element } of this.#panes) unmark(element)
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.#onResize)
       document.removeEventListener('visibilitychange', this.#onVisible)
@@ -369,27 +404,67 @@ export class StLive extends StElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('open') && !REGIONS.includes(this.open)) this.open = 'main'
-    // Leaving a region: keep where it was scrolled, since a hidden region forgets.
-    const before = changed.get('open') as LiveRegion | undefined
-    if (before !== undefined) {
-      const left = this.renderRoot.querySelector?.(`[part='${before}']`)
-      if (left instanceof HTMLElement) this.#scroll.set(before, left.scrollTop)
-      // Only a region that was hidden lost its place; on a wide screen nothing was.
-      const coming = this.renderRoot.querySelector?.(`[part='${this.open}']`)
-      this.#restore = coming instanceof HTMLElement && getComputedStyle(coming).display === 'none'
+    // A dropped attribute leaves nothing: back to the main area. (Any other
+    // value is kept: it may name a pane still loading.)
+    if (changed.has('open') && !this.open) this.open = 'main'
+    // Leaving a tab: keep where its region was scrolled, since a hidden one forgets.
+    const before = changed.get('open') as LiveTab | undefined
+    if (before !== undefined && this.hasUpdated) {
+      const tabs = this.#tabs()
+      const was = this.#resolve(before, tabs)
+      const now = this.#current(tabs)
+      const left = was && this.renderRoot.querySelector?.(`[part='${was.region}']`)
+      if (was && left instanceof HTMLElement) this.#scroll.set(was.value, left.scrollTop)
+      // Only on a narrow screen was the tab hidden and its place lost; on a wide one nothing was.
+      this.#restore = this.#isNarrow() && now.value !== was?.value
     }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    // Show the open pane first, so the region's height is its own when the scroll comes back.
+    this.#shut()
     if (changed.has('open')) {
-      const shown = this.renderRoot.querySelector(`[part='${this.open}']`)
-      const top = this.#scroll.get(this.open)
-      if (this.#restore && shown instanceof HTMLElement && top !== undefined) shown.scrollTop = top
+      const now = this.#current(this.#tabs())
+      const shown = this.renderRoot.querySelector(`[part='${now.region}']`)
+      const top = this.#scroll.get(now.value)
+      if (this.#restore && shown instanceof HTMLElement) {
+        // A pane opened in the region it shares starts at its own place, the top if new.
+        shown.scrollTop = top ?? 0
+      }
       this.#restore = false
-      this.#scroll.delete(this.open)
+      this.#scroll.delete(now.value)
     }
     if (changed.has('mode')) void this.#keepAwake()
+  }
+
+  #isNarrow(): boolean {
+    if (typeof window === 'undefined') return false
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    // The shell's width, the one the layout's container query reads (the host less its padding).
+    const shell = this.renderRoot.querySelector?.('.shell')
+    const width =
+      shell instanceof HTMLElement
+        ? shell.getBoundingClientRect().width
+        : this.getBoundingClientRect().width
+    return width < 64 * rem
+  }
+
+  /**
+   * Marks the open pane, and on a narrow screen shuts the others (a document
+   * rule hides them, so a pane inside the Astro component's wrapper is reached
+   * too). Done after each update and each change to the children, so a pane a
+   * framework re-renders is marked again; before the script runs nothing is
+   * shut, so a server-rendered page shows every pane.
+   */
+  #shut(): void {
+    if (typeof document === 'undefined' || !this.isConnected) return
+    shutRule(this.getRootNode())
+    this.#narrow = this.#isNarrow()
+    const current = this.#current(this.#tabs()).pane
+    for (const { element } of this.#panes) {
+      element.toggleAttribute('data-live-open', element === current)
+      element.toggleAttribute('data-live-shut', this.#narrow && element !== current)
+    }
   }
 
   /**
@@ -458,23 +533,62 @@ export class StLive extends StElement {
     return slotFilled(this.filled?.[name], this.slots, name)
   }
 
+  /** The tabs on a narrow screen: one per region with something in it, or one per pane where a region has panes. */
+  #tabs(): readonly Tab[] {
+    const label: Record<LiveRegion, string> = {
+      main: this.mainLabel,
+      side: this.sideLabel,
+      bottom: this.bottomLabel
+    }
+    const tabs = REGIONS.flatMap((region): Tab[] => {
+      if (region !== 'main' && !this.#has(region)) return []
+      const panes = this.#panes.filter(pane => pane.region === region)
+      if (panes.length === 0) return [{ value: region, label: label[region], region }]
+      return panes.map(({ element }) => {
+        const name = element.getAttribute('data-live-tab') ?? ''
+        return {
+          value: element.getAttribute('data-live-name') || name,
+          label: name,
+          region,
+          pane: element
+        }
+      })
+    })
+    const order = (this.tabOrder ?? '').split(/\s+/).filter(Boolean)
+    if (order.length === 0) return tabs
+    const at = (tab: Tab): number => {
+      const index = order.indexOf(tab.value)
+      return index === -1 ? order.length : index
+    }
+    return [...tabs].sort((a, b) => at(a) - at(b))
+  }
+
   /**
-   * The region on screen: the open one, or the main area while the open one
-   * has nothing in it (its content may still be loading, so `open` is kept and
-   * the region shows once it fills).
+   * The tab on screen: the open one, or the first while the open one is not
+   * there (its content may still be loading, so `open` is kept and the tab
+   * shows once it fills). A region's name opens its first pane.
    */
-  #showing(): LiveRegion {
-    return this.open === 'main' || this.#has(this.open) ? this.open : 'main'
+  #current(tabs: readonly Tab[]): Tab {
+    return this.#resolve(this.open, tabs)
   }
 
-  #choose(region: LiveRegion): void {
-    if (region === this.open) return
-    this.open = region
-    emit(this, 'st-live-open', { open: region })
+  /** The tab a value opens: by value, else a region's first tab, else main's. */
+  #resolve(value: string, tabs: readonly Tab[]): Tab {
+    return (
+      tabs.find(tab => tab.value === value) ??
+      tabs.find(tab => tab.region === value) ??
+      tabs.find(tab => tab.region === 'main') ??
+      tabs[0] ?? { value: 'main', label: this.mainLabel, region: 'main' }
+    )
   }
 
-  #onKey(event: KeyboardEvent, tabs: readonly LiveRegion[]): void {
-    const at = tabs.indexOf(this.#showing())
+  #choose(value: string): void {
+    if (value === this.open) return
+    this.open = value
+    emit(this, 'st-live-open', { open: value })
+  }
+
+  #onKey(event: KeyboardEvent, tabs: readonly Tab[], at: number): void {
     const to =
       event.key === 'ArrowRight'
         ? (at + 1) % tabs.length
@@ -485,27 +599,31 @@ export class StLive extends StElement {
             : event.key === 'End'
               ? tabs.length - 1
               : -1
-    const region = tabs[to]
-    if (region === undefined) return
+    const tab = tabs[to]
+    if (tab === undefined) return
     event.preventDefault()
-    this.#choose(region)
+    this.#choose(tab.value)
     void this.updateComplete.then(() => {
-      this.renderRoot.querySelector<HTMLElement>(`#tab-${region}`)?.focus()
+      this.renderRoot.querySelector<HTMLElement>(`#tab-${to}`)?.focus()
     })
   }
 
   protected override render(): TemplateResult {
     const hasSide = this.#has('side')
     const hasBottom = this.#has('bottom')
-    const tabs = REGIONS.filter(r => r === 'main' || (r === 'side' ? hasSide : hasBottom))
+    const tabs = this.#tabs()
     const waiting = new Set((this.waiting ?? '').split(/\s+/).filter(Boolean))
-    const label: Record<LiveRegion, string> = {
-      main: this.mainLabel,
-      side: this.sideLabel,
-      bottom: this.bottomLabel
-    }
     const table = this.mode === 'table'
-    const open = this.#showing()
+    const current = this.#current(tabs)
+    const open = current.region
+    // A region is named by its open tab, or by its first.
+    const labelledBy = (region: LiveRegion): string | typeof nothing => {
+      const at =
+        current.region === region
+          ? tabs.indexOf(current)
+          : tabs.findIndex(tab => tab.region === region)
+      return at === -1 ? nothing : `tab-${at}`
+    }
     const tabRow = tabs.length >= 2 && !table
     return html`<div class="shell"><div class="frame ${tabRow ? '' : 'no-tabs'}" part="frame">
       <div part="bar" ?hidden=${!this.#has('bar')}><slot name="bar"></slot></div>
@@ -517,7 +635,7 @@ export class StLive extends StElement {
             part=${r}
             id=${`region-${r}`}
             role="tabpanel"
-            aria-labelledby=${`tab-${r}`}
+            aria-labelledby=${labelledBy(r)}
             ?hidden=${r !== 'main' && !(r === 'side' ? hasSide : hasBottom)}
           >
             ${r === 'main' ? html`<slot></slot>` : html`<slot name=${r}></slot>`}
@@ -527,21 +645,23 @@ export class StLive extends StElement {
       </div>
       <div part="foot" ?hidden=${!this.#has('foot')}><slot name="foot"></slot></div>
       <div part="tabs" role="tablist" aria-label=${this.tabsLabel} ?hidden=${!tabRow}>
-        ${tabs.map(
-          r => html`<button
+        ${tabs.map((tab, i) => {
+          const on = tab === current
+          return html`<button
             type="button"
-            part=${r === open ? 'tab tab-open' : 'tab'}
+            part=${on ? 'tab tab-open' : 'tab'}
             role="tab"
-            id=${`tab-${r}`}
-            aria-selected=${r === open ? 'true' : 'false'}
-            aria-controls=${`region-${r}`}
-            tabindex=${r === open ? 0 : -1}
-            @click=${() => this.#choose(r)}
-            @keydown=${(event: KeyboardEvent) => this.#onKey(event, tabs)}
+            id=${`tab-${i}`}
+            data-value=${tab.value}
+            aria-selected=${on ? 'true' : 'false'}
+            aria-controls=${`region-${tab.region}`}
+            tabindex=${on ? 0 : -1}
+            @click=${() => this.#choose(tab.value)}
+            @keydown=${(event: KeyboardEvent) => this.#onKey(event, tabs, i)}
           >
-            ${label[r]}${waiting.has(r) ? html`<span part="dot" role="img" aria-label=${this.waitingLabel}></span>` : nothing}
+            ${tab.label}${waiting.has(tab.value) || waiting.has(tab.region) ? html`<span part="dot" role="img" aria-label=${this.waitingLabel}></span>` : nothing}
           </button>`
-        )}
+        })}
       </div>
     </div></div>`
   }
@@ -556,4 +676,71 @@ declare global {
   interface HTMLElementEventMap {
     'st-live-open': StLiveOpenEvent
   }
+}
+
+/** A child that is its own tab on a narrow screen, and the region it sits in. */
+interface Pane {
+  readonly element: Element
+  readonly region: LiveRegion
+}
+
+/** The region a child's `slot` puts it in, or undefined for any other slot. */
+function regionOf(child: Element): LiveRegion | undefined {
+  const slot = child.getAttribute('slot') || 'main'
+  return (REGIONS as readonly string[]).includes(slot) ? (slot as LiveRegion) : undefined
+}
+
+/**
+ * The host's panes: region children with `data-live-tab`, and those one level
+ * inside a wrapper that carries the slot for them (`data-st-live-wrap`, as
+ * the Astro component writes it).
+ */
+function panesOf(host: Element): readonly Pane[] {
+  return [...host.children].flatMap((child): Pane[] => {
+    const region = regionOf(child)
+    if (region === undefined) return []
+    if (child.hasAttribute('data-live-tab')) return [{ element: child, region }]
+    if (!child.hasAttribute('data-st-live-wrap')) return []
+    return [...child.children]
+      .filter(inner => inner.hasAttribute('data-live-tab'))
+      .map(element => ({ element, region }))
+  })
+}
+
+/** Clears what the dashboard wrote on a pane. */
+function unmark(element: Element): void {
+  element.removeAttribute('data-live-open')
+  element.removeAttribute('data-live-shut')
+}
+
+const SHUT = '[data-live-shut] { display: none !important; }'
+let sheet: CSSStyleSheet | undefined
+
+/**
+ * Puts the rule that hides a shut pane in the root the dashboard is in (the
+ * document, or a shadow root it is rendered inside), checked each time, so a
+ * router that swaps the page's head does not lose it.
+ */
+function shutRule(root: Node): void {
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return
+  const target: Document | ShadowRoot = root
+  if (
+    'adoptedStyleSheets' in target &&
+    typeof CSSStyleSheet !== 'undefined' &&
+    'replaceSync' in CSSStyleSheet.prototype
+  ) {
+    if (sheet === undefined) {
+      sheet = new CSSStyleSheet()
+      sheet.replaceSync(SHUT)
+    }
+    if (!target.adoptedStyleSheets.includes(sheet))
+      target.adoptedStyleSheets = [...target.adoptedStyleSheets, sheet]
+    return
+  }
+  const host = target instanceof Document ? target.head : target
+  if (host === null || host.querySelector('style[data-st-live-shut]') !== null) return
+  const style = document.createElement('style')
+  style.setAttribute('data-st-live-shut', '')
+  style.textContent = SHUT
+  host.append(style)
 }

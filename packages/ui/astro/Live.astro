@@ -4,12 +4,13 @@
 import { renderElement } from '../dist/ssr.js'
 
 interface Props {
-  readonly open?: 'main' | 'side' | 'bottom' | undefined
+  readonly open?: string | undefined
   readonly mode?: 'play' | 'table' | undefined
   readonly mainLabel?: string | undefined
   readonly sideLabel?: string | undefined
   readonly bottomLabel?: string | undefined
   readonly tabsLabel?: string | undefined
+  readonly tabOrder?: string | undefined
   readonly waiting?: string | undefined
   readonly waitingLabel?: string | undefined
   readonly class?: string | undefined
@@ -30,8 +31,10 @@ const inner = Object.entries(filled)
     name === 'default'
       ? rendered
       : name === 'bottom'
-        ? `<div slot="bottom" data-st-live-cells>${rendered}</div>`
-        : `<div slot="${name}" style="display: contents">${rendered}</div>`
+        ? `<div slot="bottom" data-st-live-cells data-st-live-wrap>${rendered}</div>`
+        : name === 'side'
+          ? `<div slot="side" style="display: contents" data-st-live-wrap>${rendered}</div>`
+          : `<div slot="${name}" style="display: contents">${rendered}</div>`
   )
   .join('')
 const slots = Object.keys(filled).join(' ')

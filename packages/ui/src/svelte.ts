@@ -15,7 +15,7 @@ import type { ButtonVariant } from './button'
 import type { FieldType } from './field'
 import type { SelectOption } from './select'
 import type { StTabsChangeEvent } from './tabs'
-import type { LiveMode, LiveRegion, StLiveOpenEvent } from './live'
+import type { LiveMode, LiveTab, StLiveOpenEvent } from './live'
 import type { StCountChangeEvent, TrackShape } from './track'
 import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
@@ -341,12 +341,13 @@ declare module 'svelte/elements' {
       readonly label?: string
     }
     'st-live': Base & {
-      readonly open?: LiveRegion
+      readonly open?: LiveTab
       readonly mode?: LiveMode
       readonly 'main-label'?: string
       readonly 'side-label'?: string
       readonly 'bottom-label'?: string
       readonly 'tabs-label'?: string
+      readonly 'tab-order'?: string
       readonly waiting?: string
       readonly 'waiting-label'?: string
       readonly 'onst-live-open'?: (event: StLiveOpenEvent) => void

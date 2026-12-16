@@ -64,7 +64,7 @@ describe('st-live', () => {
     live.addEventListener('st-live-open', event =>
       heard.push((event as StLiveOpenEvent).detail.open)
     )
-    const side = shadow(live).querySelector<HTMLButtonElement>('#tab-side')
+    const side = shadow(live).querySelector<HTMLButtonElement>('[data-value="side"]')
     side?.click()
     await live.updateComplete
     side?.click()
@@ -98,15 +98,18 @@ describe('st-live', () => {
     const live = await mount(
       FULL.replace('<st-live ', '<st-live waiting="bottom" waiting-label="New roll" ')
     )
-    const dot = shadow(live).querySelector('#tab-bottom [part="dot"]')
+    const dot = shadow(live).querySelector('[data-value="bottom"] [part="dot"]')
     expect(dot?.getAttribute('aria-label')).toBe('New roll')
-    expect(shadow(live).querySelector('#tab-side [part="dot"]')).toBeNull()
+    expect(shadow(live).querySelector('[data-value="side"] [part="dot"]')).toBeNull()
   })
 
-  test('falls back to the main area for an unknown region', async () => {
+  test('shows the main area for an unknown tab', async () => {
     const live = await mount(FULL.replace('<st-live ', '<st-live open="nowhere" '))
     await live.updateComplete
-    expect(live.open).toBe('main')
+    expect(shadow(live).querySelector('[part="body"]')?.classList.contains('open-main')).toBe(true)
+    expect(shadow(live).querySelector('[data-value="main"]')?.getAttribute('aria-selected')).toBe(
+      'true'
+    )
   })
 
   test('table mode shows the focus screen in the regions place and no tabs', async () => {
@@ -232,5 +235,111 @@ describe('st-live, edges', () => {
     )
     expect(live.open).toBe('side')
     expect(shadow(live).querySelector('[part="body"]')?.classList.contains('open-main')).toBe(true)
+  })
+})
+
+const PANES =
+  '<st-live tab-order="act units crew feed" waiting="feed">' +
+  '<section>Act</section>' +
+  '<section slot="side" data-live-tab="Units" data-live-name="units">Units</section>' +
+  '<section slot="bottom" data-live-tab="Crew" data-live-name="crew">Crew</section>' +
+  '<section slot="bottom" data-live-tab="Feed" data-live-name="feed">Feed</section>' +
+  '</st-live>'
+
+describe('st-live, panes', () => {
+  test('gives each pane its own tab, in the order asked, a waiting one dotted', async () => {
+    const live = await mount(
+      PANES.replace(
+        '<section>Act</section>',
+        '<section data-live-tab="Act" data-live-name="act">Act</section>'
+      )
+    )
+    const tabs = [...shadow(live).querySelectorAll('[role="tab"]')]
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Act', 'Units', 'Crew', 'Feed'])
+    expect(shadow(live).querySelector('[data-value="feed"] [part="dot"]')).not.toBeNull()
+    expect(shadow(live).querySelector('[data-value="act"]')?.getAttribute('aria-selected')).toBe(
+      'true'
+    )
+  })
+
+  test('opening a pane shows its region and marks it the open one', async () => {
+    const live = await mount(PANES)
+    const heard: string[] = []
+    live.addEventListener('st-live-open', event =>
+      heard.push((event as StLiveOpenEvent).detail.open)
+    )
+    shadow(live).querySelector<HTMLButtonElement>('[data-value="feed"]')?.click()
+    await live.updateComplete
+    expect(live.open).toBe('feed')
+    expect(heard).toEqual(['feed'])
+    expect(shadow(live).querySelector('[part="body"]')?.classList.contains('open-bottom')).toBe(
+      true
+    )
+    const [crew, feed] = [...live.querySelectorAll('[slot="bottom"]')]
+    expect(feed?.hasAttribute('data-live-open')).toBe(true)
+    expect(crew?.hasAttribute('data-live-open')).toBe(false)
+    // Narrow (the test page has no width): the other pane is shut.
+    expect(crew?.hasAttribute('data-live-shut')).toBe(true)
+    expect(feed?.hasAttribute('data-live-shut')).toBe(false)
+  })
+
+  test('a region named as open opens its first pane', async () => {
+    const live = await mount(PANES.replace('<st-live ', '<st-live open="bottom" '))
+    expect(shadow(live).querySelector('[data-value="crew"]')?.getAttribute('aria-selected')).toBe(
+      'true'
+    )
+  })
+
+  test('arrow keys move across panes', async () => {
+    const live = await mount(PANES)
+    shadow(live)
+      .querySelector('[data-value="main"]')
+      ?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      )
+    await live.updateComplete
+    expect(live.open).toBe('units')
+  })
+
+  test('finds panes inside the Astro wrapper, and marks one a framework put back', async () => {
+    const live = await mount(
+      '<st-live><section>Act</section><div slot="bottom" data-st-live-wrap>' +
+        '<section data-live-tab="Crew">Crew</section><section data-live-tab="Feed">Feed</section></div></st-live>'
+    )
+    const values = [...shadow(live).querySelectorAll('[role="tab"]')].map(tab =>
+      tab.getAttribute('data-value')
+    )
+    expect(values).toEqual(['main', 'Crew', 'Feed'])
+    live.open = 'Feed'
+    await live.updateComplete
+    const wrap = live.querySelector('[data-st-live-wrap]') as Element
+    const again = document.createElement('section')
+    again.setAttribute('data-live-tab', 'Feed')
+    wrap.lastElementChild?.replaceWith(again)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await live.updateComplete
+    expect(again.hasAttribute('data-live-open')).toBe(true)
+    expect(wrap.firstElementChild?.hasAttribute('data-live-shut')).toBe(true)
+  })
+
+  test('leaves a data-live-tab child of another slot alone', async () => {
+    const live = await mount(
+      '<st-live><section>Act</section><div slot="focus" data-live-tab="Dice">Dice</div></st-live>'
+    )
+    expect(shadow(live).querySelectorAll('[role="tab"]').length).toBe(1)
+    expect(live.querySelector('[slot="focus"]')?.hasAttribute('data-live-shut')).toBe(false)
+  })
+
+  test('a child that stops being a pane is never left shut', async () => {
+    const live = await mount(PANES)
+    const [crew, feed] = [...live.querySelectorAll('[slot="bottom"]')]
+    live.open = 'crew'
+    await live.updateComplete
+    expect(feed?.hasAttribute('data-live-shut')).toBe(true)
+    feed?.removeAttribute('data-live-tab')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await live.updateComplete
+    expect(feed?.hasAttribute('data-live-shut')).toBe(false)
+    expect(crew?.hasAttribute('data-live-open')).toBe(true)
   })
 })

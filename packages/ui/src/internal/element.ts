@@ -65,9 +65,14 @@ export function spaceRules(attribute: string, property: string): CSSResult {
 /**
  * Runs `update` now and whenever the host's light-DOM content changes, so an
  * element can react to what it was given without relying on `slotchange`.
+ * `attributes` adds attributes (beyond `slot`) whose change counts too.
  * Returns the function that stops watching.
  */
-export function watchChildren(host: HTMLElement, update: () => void): () => void {
+export function watchChildren(
+  host: HTMLElement,
+  update: () => void,
+  attributes: readonly string[] = []
+): () => void {
   update()
   if (typeof MutationObserver === 'undefined') return () => {}
   const observer = new MutationObserver(update)
@@ -76,7 +81,7 @@ export function watchChildren(host: HTMLElement, update: () => void): () => void
     characterData: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['slot']
+    attributeFilter: ['slot', ...attributes]
   })
   return () => observer.disconnect()
 }
