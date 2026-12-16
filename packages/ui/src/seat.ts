@@ -13,7 +13,14 @@
 // it a class colour.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define, hasDefaultContent, hasSlotted, watchChildren } from './internal/element'
+import {
+  StElement,
+  define,
+  slotFilled,
+  hasDefaultContent,
+  hasSlotted,
+  watchChildren
+} from './internal/element'
 import { tokens } from './internal/styles'
 
 export class StSeat extends StElement {
@@ -87,6 +94,7 @@ export class StSeat extends StElement {
   ]
 
   static override properties: PropertyDeclarations = {
+    slots: { type: String },
     name: { type: String },
     player: { type: String },
     detail: { type: String },
@@ -110,8 +118,8 @@ export class StSeat extends StElement {
   declare away: boolean
   declare youLabel: string
   declare awayLabel: string
-  declare hasBody: boolean
-  declare hasActions: boolean
+  declare hasBody: boolean | undefined
+  declare hasActions: boolean | undefined
 
   constructor() {
     super()
@@ -120,10 +128,10 @@ export class StSeat extends StElement {
     this.away = false
     this.youLabel = 'You'
     this.awayLabel = 'Away'
-    // Shown until the client finds none, so a server-rendered seat shows them.
-    this.hasBody = true
-    this.hasActions = true
   }
+
+  /** On a server-rendered page, the slots it fills (`default` for the unnamed one); the Astro component sets it. */
+  declare slots: string | undefined
 
   #stop: (() => void) | undefined
 
@@ -153,8 +161,8 @@ export class StSeat extends StElement {
         </div>
         ${line === '' ? nothing : html`<p class="detail" part="detail">${line}</p>`}
       </header>
-      <div class="body" part="body" ?hidden=${!this.hasBody}><slot></slot></div>
-      <footer part="actions" ?hidden=${!this.hasActions}><slot name="actions"></slot></footer>
+      <div class="body" part="body" ?hidden=${!slotFilled(this.hasBody, this.slots, 'default')}><slot></slot></div>
+      <footer part="actions" ?hidden=${!slotFilled(this.hasActions, this.slots, 'actions')}><slot name="actions"></slot></footer>
     </article>`
   }
 }

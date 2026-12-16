@@ -18,7 +18,11 @@ interface Props {
 
 const { class: className, ...properties } = Astro.props
 let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
-const html = await renderElement('st-seat', { ...properties, class: className }, inner)
+if (Astro.slots.has('actions'))
+  inner += `<div slot="actions" style="display: contents">${await Astro.slots.render('actions')}</div>`
+// Which slots are filled, so the server-rendered element hides only the empty ones.
+const slots = ['default', 'actions'].filter(name => Astro.slots.has(name)).join(' ')
+const html = await renderElement('st-seat', { ...properties, slots, class: className }, inner)
 ---
 
 <Fragment set:html={html} />

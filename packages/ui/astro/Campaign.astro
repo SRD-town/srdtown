@@ -12,7 +12,15 @@ interface Props {
 
 const { class: className, ...properties } = Astro.props
 let inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
-const html = await renderElement('st-campaign', { ...properties, class: className }, inner)
+if (Astro.slots.has('head'))
+  inner += `<div slot="head" style="display: contents">${await Astro.slots.render('head')}</div>`
+if (Astro.slots.has('tabs'))
+  inner += `<div slot="tabs" style="display: contents">${await Astro.slots.render('tabs')}</div>`
+if (Astro.slots.has('rail'))
+  inner += `<div slot="rail" style="display: contents">${await Astro.slots.render('rail')}</div>`
+// Which slots are filled, so the server-rendered element hides only the empty ones.
+const slots = ['default', 'head', 'tabs', 'rail'].filter(name => Astro.slots.has(name)).join(' ')
+const html = await renderElement('st-campaign', { ...properties, slots, class: className }, inner)
 ---
 
 <Fragment set:html={html} />

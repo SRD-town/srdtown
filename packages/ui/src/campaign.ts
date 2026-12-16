@@ -12,10 +12,11 @@
 //   </st-campaign>
 //
 // The rail is an `<aside>` named by `rail-label`; it is left out when the slot
-// is empty. Set `--st-campaign-rail` to change its width (20rem).
+// is empty. The main column is a plain block: the page's own `<main>` (st-page's)
+// holds the whole campaign. Set `--st-campaign-rail` to change its width (20rem).
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define, hasSlotted, watchChildren } from './internal/element'
+import { StElement, define, slotFilled, hasSlotted, watchChildren } from './internal/element'
 import { tokens } from './internal/styles'
 
 export class StCampaign extends StElement {
@@ -38,7 +39,7 @@ export class StCampaign extends StElement {
         align-items: start;
         gap: var(--_space-5);
       }
-      main,
+      .column,
       aside {
         display: grid;
         align-content: start;
@@ -57,20 +58,22 @@ export class StCampaign extends StElement {
   ]
 
   static override properties: PropertyDeclarations = {
+    slots: { type: String },
     railLabel: { type: String, attribute: 'rail-label' },
     hasRail: { state: true }
   }
 
   /** What a screen reader calls the rail, in the site's words. */
   declare railLabel: string
-  declare hasRail: boolean
+  declare hasRail: boolean | undefined
 
   constructor() {
     super()
     this.railLabel = 'Campaign side'
-    // Shown until the client finds none, so a server-rendered page keeps its rail.
-    this.hasRail = true
   }
+
+  /** On a server-rendered page, the slots it fills (`default` for the unnamed one); the Astro component sets it. */
+  declare slots: string | undefined
 
   #stop: (() => void) | undefined
 
@@ -90,9 +93,9 @@ export class StCampaign extends StElement {
     return html`<div class="page" part="page">
       <div part="head"><slot name="head"></slot></div>
       <div part="tabs"><slot name="tabs"></slot></div>
-      <div class="body ${this.hasRail ? 'has-rail' : ''}" part="body">
-        <main part="main"><slot></slot></main>
-        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!this.hasRail}><slot name="rail"></slot></aside>
+      <div class="body ${slotFilled(this.hasRail, this.slots, 'rail') ? 'has-rail' : ''}" part="body">
+        <div class="column" part="main"><slot></slot></div>
+        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!slotFilled(this.hasRail, this.slots, 'rail')}><slot name="rail"></slot></aside>
       </div>
     </div>`
   }

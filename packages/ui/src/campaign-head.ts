@@ -16,7 +16,14 @@
 // The actions wrap under the name on a narrow screen.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define, hasDefaultContent, hasSlotted, watchChildren } from './internal/element'
+import {
+  StElement,
+  define,
+  slotFilled,
+  hasDefaultContent,
+  hasSlotted,
+  watchChildren
+} from './internal/element'
 import { tokens } from './internal/styles'
 
 export class StCampaignHead extends StElement {
@@ -87,6 +94,7 @@ export class StCampaignHead extends StElement {
   ]
 
   static override properties: PropertyDeclarations = {
+    slots: { type: String },
     heading: { type: String },
     hasBack: { state: true },
     hasChip: { state: true },
@@ -97,22 +105,19 @@ export class StCampaignHead extends StElement {
 
   /** The campaign's name. */
   declare heading: string
-  declare hasBack: boolean
-  declare hasChip: boolean
-  declare hasPitch: boolean
-  declare hasMeta: boolean
-  declare hasActions: boolean
+  declare hasBack: boolean | undefined
+  declare hasChip: boolean | undefined
+  declare hasPitch: boolean | undefined
+  declare hasMeta: boolean | undefined
+  declare hasActions: boolean | undefined
 
   constructor() {
     super()
     this.heading = ''
-    // Shown until the client finds none, so a server-rendered head shows them.
-    this.hasBack = true
-    this.hasChip = true
-    this.hasPitch = true
-    this.hasMeta = true
-    this.hasActions = true
   }
+
+  /** On a server-rendered page, the slots it fills (`default` for the unnamed one); the Astro component sets it. */
+  declare slots: string | undefined
 
   #stop: (() => void) | undefined
 
@@ -134,16 +139,16 @@ export class StCampaignHead extends StElement {
 
   protected override render(): TemplateResult {
     return html`<header part="head">
-      <div class="back" part="back" ?hidden=${!this.hasBack}><slot name="back"></slot></div>
+      <div class="back" part="back" ?hidden=${!slotFilled(this.hasBack, this.slots, 'back')}><slot name="back"></slot></div>
       <div class="words">
         <div class="title">
           <h1 part="heading">${this.heading}</h1>
-          <span part="chip" ?hidden=${!this.hasChip}><slot name="chip"></slot></span>
+          <span part="chip" ?hidden=${!slotFilled(this.hasChip, this.slots, 'chip')}><slot name="chip"></slot></span>
         </div>
-        <p class="pitch" part="pitch" ?hidden=${!this.hasPitch}><slot></slot></p>
-        <div class="meta" part="meta" ?hidden=${!this.hasMeta}><slot name="meta"></slot></div>
+        <p class="pitch" part="pitch" ?hidden=${!slotFilled(this.hasPitch, this.slots, 'default')}><slot></slot></p>
+        <div class="meta" part="meta" ?hidden=${!slotFilled(this.hasMeta, this.slots, 'meta')}><slot name="meta"></slot></div>
       </div>
-      <div class="actions" part="actions" ?hidden=${!this.hasActions}><slot name="actions"></slot></div>
+      <div class="actions" part="actions" ?hidden=${!slotFilled(this.hasActions, this.slots, 'actions')}><slot name="actions"></slot></div>
     </header>`
   }
 }

@@ -28,11 +28,12 @@ describe('st-campaign', () => {
         '<nav slot="tabs">Tabs</nav><p>Main</p><section slot="rail">Kith.town</section></st-campaign>'
     )
     const root = shadow(page)
-    expect(root.querySelector('main slot:not([name])')).not.toBeNull()
+    expect(root.querySelector('[part="main"] slot:not([name])')).not.toBeNull()
     const rail = root.querySelector('aside')
     expect(rail?.getAttribute('aria-label')).toBe('Table side')
     expect(rail?.hasAttribute('hidden')).toBe(false)
     expect(root.querySelector('.body')?.classList.contains('has-rail')).toBe(true)
+    expect(root.querySelector('main')).toBeNull()
   })
 
   test('leaves the rail out when it has none', async () => {
