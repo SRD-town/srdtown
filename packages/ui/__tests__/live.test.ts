@@ -369,3 +369,15 @@ describe('st-live on paper', () => {
     expect(styles).toContain('@media print')
   })
 })
+
+describe('st-live in a frame with insets', () => {
+  test('keeps the whole frame clear of the insets a site names', async () => {
+    const live = await mount(FULL)
+    const styles = [(live.constructor as typeof StLive).styles]
+      .flat(Number.POSITIVE_INFINITY)
+      .map(s => String((s as { cssText?: string }).cssText ?? ''))
+      .join('\n')
+    for (const edge of ['top', 'right', 'bottom', 'left'])
+      expect(styles).toContain(`var(--st-live-inset-${edge}, 0px)`)
+  })
+})
