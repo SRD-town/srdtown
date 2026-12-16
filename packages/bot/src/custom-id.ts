@@ -11,10 +11,13 @@
  * before a command sees the press, so neither a namespace nor an action may be
  * `r`.
  */
-import { CUSTOM_ID_LIMIT } from '@randsum/discord'
 
-/** Discord's cap on a component id: a longer one gets the whole message rejected. */
-export const CUSTOM_ID_MAX: number = CUSTOM_ID_LIMIT
+/**
+ * Discord's cap on a component id: a longer one gets the whole message
+ * rejected. @randsum/discord's CUSTOM_ID_LIMIT, written out so this entry
+ * loads no Discord library.
+ */
+export const CUSTOM_ID_MAX: number = 100
 
 /** An action or namespace name: lower case, digits and hyphens. */
 const NAME = /^[a-z][a-z0-9-]*$/

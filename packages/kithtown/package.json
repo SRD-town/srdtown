@@ -93,6 +93,24 @@
         "default": "./dist/bot/components/index.js"
       }
     },
+    "./bot/custom-id": {
+      "import": {
+        "types": "./dist/bot/custom-id/index.d.ts",
+        "default": "./dist/bot/custom-id/index.js"
+      }
+    },
+    "./bot/deploy-commands": {
+      "import": {
+        "types": "./dist/bot/deploy-commands/index.d.ts",
+        "default": "./dist/bot/deploy-commands/index.js"
+      }
+    },
+    "./bot/verify": {
+      "import": {
+        "types": "./dist/bot/verify/index.d.ts",
+        "default": "./dist/bot/verify/index.js"
+      }
+    },
     "./bot/relay": {
       "import": {
         "types": "./dist/bot/relay/index.d.ts",
