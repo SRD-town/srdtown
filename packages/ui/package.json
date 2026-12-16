@@ -930,7 +930,64 @@
         "default": "./dist/vue/visibility.js"
       }
     },
-    "./astro/visibility": "./astro/Visibility.astro"
+    "./astro/visibility": "./astro/Visibility.astro",
+    "./sheet": {
+      "import": {
+        "types": "./dist/sheet.d.ts",
+        "default": "./dist/sheet.js"
+      }
+    },
+    "./react/sheet": {
+      "import": {
+        "types": "./dist/react/sheet.d.ts",
+        "default": "./dist/react/sheet.js"
+      }
+    },
+    "./vue/sheet": {
+      "import": {
+        "types": "./dist/vue/sheet.d.ts",
+        "default": "./dist/vue/sheet.js"
+      }
+    },
+    "./astro/sheet": "./astro/Sheet.astro",
+    "./stat-row": {
+      "import": {
+        "types": "./dist/stat-row.d.ts",
+        "default": "./dist/stat-row.js"
+      }
+    },
+    "./react/stat-row": {
+      "import": {
+        "types": "./dist/react/stat-row.d.ts",
+        "default": "./dist/react/stat-row.js"
+      }
+    },
+    "./vue/stat-row": {
+      "import": {
+        "types": "./dist/vue/stat-row.d.ts",
+        "default": "./dist/vue/stat-row.js"
+      }
+    },
+    "./astro/stat-row": "./astro/StatRow.astro",
+    "./sheet-columns": {
+      "import": {
+        "types": "./dist/sheet-columns.d.ts",
+        "default": "./dist/sheet-columns.js"
+      }
+    },
+    "./react/sheet-columns": {
+      "import": {
+        "types": "./dist/react/sheet-columns.d.ts",
+        "default": "./dist/react/sheet-columns.js"
+      }
+    },
+    "./vue/sheet-columns": {
+      "import": {
+        "types": "./dist/vue/sheet-columns.d.ts",
+        "default": "./dist/vue/sheet-columns.js"
+      }
+    },
+    "./astro/sheet-columns": "./astro/SheetColumns.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
