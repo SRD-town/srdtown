@@ -2,7 +2,8 @@
 // for every role: its head, one row of tabs, the main column and a side rail.
 // What differs by role is what the site puts in each slot, never the layout.
 // The rail sits beside the main column on a wide screen and under it on a
-// narrow one (a container query, so it follows the space it is given).
+// narrow one (it wraps by the space it is given; no container query, so the
+// host is no containing block for what is inside it).
 //
 //   <st-campaign rail-label="Campaign side">
 //     <st-campaign-head slot="head" heading="The Drowned Lantern">…</st-campaign-head>
@@ -25,7 +26,6 @@ export class StCampaign extends StElement {
     css`
       :host {
         display: block;
-        container-type: inline-size;
         color: var(--_ink);
         font: var(--_text-md) / 1.45 var(--_font-body);
       }
@@ -34,9 +34,9 @@ export class StCampaign extends StElement {
         gap: var(--_space-4);
       }
       .body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-items: start;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
         gap: var(--_space-5);
       }
       .column,
@@ -46,10 +46,14 @@ export class StCampaign extends StElement {
         gap: var(--_space-4);
         min-inline-size: 0;
       }
-      @container (min-width: 56rem) {
-        .body.has-rail {
-          grid-template-columns: minmax(0, 1fr) var(--st-campaign-rail, 20rem);
-        }
+      /* The sidebar pattern: the rail keeps its width beside the column until
+         the column would drop under 60% of the row, then sits under it. */
+      .column {
+        flex: 999 1 0;
+        min-inline-size: 60%;
+      }
+      aside {
+        flex: 1 1 var(--st-campaign-rail, 20rem);
       }
       [hidden] {
         display: none;
