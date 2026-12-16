@@ -97,6 +97,12 @@
         "default": "./dist/field.js"
       }
     },
+    "./select": {
+      "import": {
+        "types": "./dist/select.d.ts",
+        "default": "./dist/select.js"
+      }
+    },
     "./footer": {
       "import": {
         "types": "./dist/footer.d.ts",
@@ -275,6 +281,12 @@
       "import": {
         "types": "./dist/react/field.d.ts",
         "default": "./dist/react/field.js"
+      }
+    },
+    "./react/select": {
+      "import": {
+        "types": "./dist/react/select.d.ts",
+        "default": "./dist/react/select.js"
       }
     },
     "./react/footer": {
@@ -625,6 +637,12 @@
         "default": "./dist/vue/field.js"
       }
     },
+    "./vue/select": {
+      "import": {
+        "types": "./dist/vue/select.d.ts",
+        "default": "./dist/vue/select.js"
+      }
+    },
     "./vue/footer": {
       "import": {
         "types": "./dist/vue/footer.d.ts",
@@ -817,6 +835,7 @@
     "./astro/page": "./astro/Page.astro",
     "./astro/button": "./astro/Button.astro",
     "./astro/field": "./astro/Field.astro",
+    "./astro/select": "./astro/Select.astro",
     "./astro/status": "./astro/Status.astro",
     "./astro/switch": "./astro/Switch.astro",
     "./astro/tabs": "./astro/Tabs.astro",

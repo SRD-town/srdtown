@@ -26,7 +26,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Group | Elements |
 | --- | --- |
 | Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster`, `st-grid` |
-| Controls | `st-button`, `st-field`, `st-checkbox`, `st-radio-group` + `st-radio`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
+| Controls | `st-button`, `st-field`, `st-select` (one of a list; its choices are `options`), `st-checkbox`, `st-radio-group` + `st-radio`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable`; `st-status` (a state in a word with a dot in its tone: `success`, `warning`, `danger`, `brand`) |
 | Character sheets | `st-sheet` (the layout every sheet shares: `head` with the sheet's `pages` (Sheet, Story, Log, as links) to its right and `actions` at the end of the band; one or two `stats` rows under it that fold into the sticky `bar` once they scroll away (the host gets `compact`); the page; and a `rail` (At the table) beside it on a wide screen, under it on a narrow one), `st-stat-row` (one row of stats: cells on one strip split by rules, buttons such as Undo and Roll in `end`; `tiles` for cells drawn as separate tiles), `st-sheet-columns` (the Sheet page's sections side by side, each a stack of its own, wrapping to one column on a phone: no tabs inside the page). Every roll button says Roll; its tooltip names the dice. |
@@ -62,7 +62,7 @@ or the host wears the site's classes, and the element draws nothing (no
 border, ground, ink, label tab or padding), so a site whose panels look like
 its own still says they are the kit's box, with no script.
 
-`st-field`, `st-checkbox` and `st-radio` take `native` the same way: the
+`st-field`, `st-select`, `st-checkbox` and `st-radio` take `native` the same way: the
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
 stay in the page, the host draws nothing and joins no form, and the browser
 groups native radios by `name`. Their kit look is `@kithtown/ui/field.css` and

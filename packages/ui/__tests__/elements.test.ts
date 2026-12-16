@@ -22,6 +22,8 @@ import type { StCheckbox } from '../src/checkbox'
 import '../src/checkbox'
 import type { StField } from '../src/field'
 import '../src/field'
+import type { StSelect } from '../src/select'
+import '../src/select'
 import '../src/footer'
 import '../src/jrvs-works-stamp'
 import '../src/kithtown-stamp'
@@ -196,6 +198,72 @@ describe('controls', () => {
     expect(shadow(field).querySelector('input, label')).toBeNull()
     expect(shadow(field).querySelector('slot')).not.toBeNull()
     expect([...new FormData(form).entries()]).toEqual([['n', 'Rook']])
+  })
+
+  test('st-select draws its options and tracks the pick', async () => {
+    const form = document.createElement('form')
+    form.innerHTML = '<st-select name="role" label="Role" hint="Who you are here"></st-select>'
+    document.body.append(form)
+    const pick = form.querySelector('st-select') as StSelect
+    pick.options = [
+      { value: 'gm', label: 'GM' },
+      { value: 'player', label: 'Player' },
+      { value: 'off', label: 'Off', disabled: true }
+    ]
+    pick.value = 'player'
+    await pick.updateComplete
+    const select = shadow(pick).querySelector('select') as HTMLSelectElement
+    expect(shadow(pick).querySelector('label')?.getAttribute('for')).toBe(select.id)
+    expect(select.getAttribute('aria-describedby')).toBe('hint')
+    expect([...select.options].map(option => option.textContent)).toEqual(['GM', 'Player', 'Off'])
+    expect(select.options[2]?.disabled).toBe(true)
+    expect(select.value).toBe('player')
+    const changed = nextEvent(pick, 'change')
+    select.value = 'gm'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await changed
+    expect(pick.value).toBe('gm')
+    pick.error = 'Pick one'
+    await pick.updateComplete
+    expect(select.getAttribute('aria-invalid')).toBe('true')
+    expect(select.getAttribute('aria-describedby')).toBe('hint error')
+  })
+
+  test('st-select reads its options from JSON, as a server-rendered page writes them', async () => {
+    const pick = await mount<StSelect>(
+      `<st-select placeholder="Choose" options='[{"value":"a","label":"A"}]'></st-select>`
+    )
+    const select = shadow(pick).querySelector('select') as HTMLSelectElement
+    expect([...select.options].map(option => option.textContent)).toEqual(['Choose', 'A'])
+    expect(pick.value).toBe('')
+  })
+
+  test('st-select keeps a value set before its options arrive, and survives no options', async () => {
+    const pick = await mount<StSelect>('<st-select></st-select>')
+    pick.value = 'player'
+    await pick.updateComplete
+    expect(pick.value).toBe('player')
+    pick.options = [
+      { value: 'gm', label: 'GM' },
+      { value: 'player', label: 'Player' }
+    ]
+    await pick.updateComplete
+    expect((shadow(pick).querySelector('select') as HTMLSelectElement).value).toBe('player')
+    pick.options = undefined as unknown as readonly []
+    await pick.updateComplete
+    expect(shadow(pick).querySelectorAll('option')).toHaveLength(0)
+  })
+
+  test("a native st-select keeps the site's own select in the page and joins no form", async () => {
+    const form = document.createElement('form')
+    form.innerHTML =
+      '<st-select native><select name="s"><option value="x" selected>X</option></select></st-select>'
+    document.body.append(form)
+    const pick = form.querySelector('st-select') as StSelect
+    await pick.updateComplete
+    expect(shadow(pick).querySelector('select')).toBeNull()
+    expect(shadow(pick).querySelector('slot')).not.toBeNull()
+    expect([...new FormData(form).entries()]).toEqual([['s', 'x']])
   })
 
   test('st-checkbox checks on a press, fires change and submits its value', async () => {

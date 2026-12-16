@@ -2,6 +2,9 @@ import { defineConfig } from 'bunup'
 
 export default defineConfig({
   entry: [
+    'src/vue/select.ts',
+    'src/react/select.ts',
+    'src/select.ts',
     'src/vue/sheet-columns.ts',
     'src/react/sheet-columns.ts',
     'src/sheet-columns.ts',

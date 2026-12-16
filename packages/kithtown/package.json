@@ -244,6 +244,12 @@
         "default": "./dist/ui/field/index.js"
       }
     },
+    "./ui/select": {
+      "import": {
+        "types": "./dist/ui/select/index.d.ts",
+        "default": "./dist/ui/select/index.js"
+      }
+    },
     "./ui/footer": {
       "import": {
         "types": "./dist/ui/footer/index.d.ts",
@@ -422,6 +428,12 @@
       "import": {
         "types": "./dist/ui/react/field/index.d.ts",
         "default": "./dist/ui/react/field/index.js"
+      }
+    },
+    "./ui/react/select": {
+      "import": {
+        "types": "./dist/ui/react/select/index.d.ts",
+        "default": "./dist/ui/react/select/index.js"
       }
     },
     "./ui/react/footer": {
@@ -772,6 +784,12 @@
         "default": "./dist/ui/vue/field/index.js"
       }
     },
+    "./ui/vue/select": {
+      "import": {
+        "types": "./dist/ui/vue/select/index.d.ts",
+        "default": "./dist/ui/vue/select/index.js"
+      }
+    },
     "./ui/vue/footer": {
       "import": {
         "types": "./dist/ui/vue/footer/index.d.ts",
@@ -964,6 +982,7 @@
     "./ui/astro/page": "./files/ui/astro/Page.astro",
     "./ui/astro/button": "./files/ui/astro/Button.astro",
     "./ui/astro/field": "./files/ui/astro/Field.astro",
+    "./ui/astro/select": "./files/ui/astro/Select.astro",
     "./ui/astro/status": "./files/ui/astro/Status.astro",
     "./ui/astro/switch": "./files/ui/astro/Switch.astro",
     "./ui/astro/tabs": "./files/ui/astro/Tabs.astro",
