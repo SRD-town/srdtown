@@ -36,11 +36,13 @@ describe('st-campaign', () => {
     expect(root.querySelector('main')).toBeNull()
   })
 
-  test('leaves the rail out when it has none', async () => {
+  test('leaves out the head, tabs and rail it was not given', async () => {
     const page = await mount('<st-campaign><p>Main</p></st-campaign>')
     const root = shadow(page)
     expect(root.querySelector('aside')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('aside')?.getAttribute('aria-label')).toBe('Campaign side')
+    expect(root.querySelector('[part="head"]')?.hasAttribute('hidden')).toBe(true)
+    expect(root.querySelector('[part="tabs"]')?.hasAttribute('hidden')).toBe(true)
   })
 })
 

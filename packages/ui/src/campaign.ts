@@ -60,11 +60,15 @@ export class StCampaign extends StElement {
   static override properties: PropertyDeclarations = {
     slots: { type: String },
     railLabel: { type: String, attribute: 'rail-label' },
+    hasHead: { state: true },
+    hasTabs: { state: true },
     hasRail: { state: true }
   }
 
   /** What a screen reader calls the rail, in the site's words. */
   declare railLabel: string
+  declare hasHead: boolean | undefined
+  declare hasTabs: boolean | undefined
   declare hasRail: boolean | undefined
 
   constructor() {
@@ -80,6 +84,8 @@ export class StCampaign extends StElement {
   override connectedCallback(): void {
     super.connectedCallback()
     this.#stop = watchChildren(this, () => {
+      this.hasHead = hasSlotted(this, 'head')
+      this.hasTabs = hasSlotted(this, 'tabs')
       this.hasRail = hasSlotted(this, 'rail')
     })
   }
@@ -91,8 +97,8 @@ export class StCampaign extends StElement {
 
   protected override render(): TemplateResult {
     return html`<div class="page" part="page">
-      <div part="head"><slot name="head"></slot></div>
-      <div part="tabs"><slot name="tabs"></slot></div>
+      <div part="head" ?hidden=${!slotFilled(this.hasHead, this.slots, 'head')}><slot name="head"></slot></div>
+      <div part="tabs" ?hidden=${!slotFilled(this.hasTabs, this.slots, 'tabs')}><slot name="tabs"></slot></div>
       <div class="body ${slotFilled(this.hasRail, this.slots, 'rail') ? 'has-rail' : ''}" part="body">
         <div class="column" part="main"><slot></slot></div>
         <aside part="rail" aria-label=${this.railLabel} ?hidden=${!slotFilled(this.hasRail, this.slots, 'rail')}><slot name="rail"></slot></aside>
