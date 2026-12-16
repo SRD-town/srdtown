@@ -10,6 +10,9 @@
 #     rewrites bun.lock) when node_modules is empty or bun.lock changed since
 #     the last install.
 #   * NEVER fails the session: every problem prints a note and exits 0.
+#   * In a folder of checkouts (a multi-repo cloud session), does all this for
+#     each one, in folder order; later shells get a pinned Bun only when every
+#     checkout wants the same version (kithtown_fan_out in lib.sh).
 #
 # `.claude/pins` holds one `<artifact> <sha256>` per line (`#` comments):
 #   bun-<version>-<linux|darwin>-<x64|aarch64>   the GitHub release zip
@@ -20,12 +23,15 @@
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# Before kithtown_off: in a folder of checkouts, .claude/hooks/ is the user's
+# own config, not a repo's hook; each child checks its own.
+kithtown_fan_out "${BASH_SOURCE[0]}" serial && exit 0
 kithtown_off session-start && exit 0
 
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}" || exit 0
 [ -f package.json ] || exit 0
 
-note() { echo "[kithtown] $*"; }
+note() { echo "[kithtown]${KITHTOWN_IN:+ $KITHTOWN_IN:} $*"; }
 
 # verified <artifact> <file>: the file is the recorded build. Prints why not.
 verified() {
@@ -37,16 +43,11 @@ verified() {
     return 1
   fi
 }
-# on_path <dir>: put <dir> first on PATH here and in every later tool shell
-# ($CLAUDE_ENV_FILE is sourced before each one; ~/.bashrc returns early in
-# non-interactive shells).
+# on_path <dir>: put <dir> first on PATH here and for later tool shells. In a
+# fan-out the parent decides for later shells (kithtown_fan_in_paths).
 on_path() {
   export PATH="$1:$PATH"
-  if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
-    echo "export PATH=\"$1:\$PATH\"" >>"$CLAUDE_ENV_FILE"
-  else
-    note "CLAUDE_ENV_FILE is unset; later shells need: export PATH=\"$1:\$PATH\""
-  fi
+  [ -n "${KITHTOWN_PATHS:-}" ] || kithtown_env_path "$1"
 }
 
 WANT="$(kithtown_bun_want)"
@@ -81,9 +82,17 @@ if [ -n "$WANT" ] && [ "$HAVE" != "$WANT" ]; then
     fi
     if [ -x "$PREFIX/bun" ]; then
       on_path "$PREFIX"
+      [ -n "${KITHTOWN_PATHS:-}" ] && echo "$WANT $PREFIX ${KITHTOWN_IN:-}" >>"$KITHTOWN_PATHS"
       note "Bun $(bun --version 2>/dev/null) is now first on PATH."
+    elif [ -n "${KITHTOWN_PATHS:-}" ]; then
+      echo "$WANT none ${KITHTOWN_IN:-}" >>"$KITHTOWN_PATHS"
     fi
   fi
+  [ -z "$PREFIX" ] && [ -n "${KITHTOWN_PATHS:-}" ] && echo "$WANT none ${KITHTOWN_IN:-}" >>"$KITHTOWN_PATHS"
+elif [ -n "${KITHTOWN_PATHS:-}" ] && [ -n "$WANT" ]; then
+  # Pins the Bun on PATH. (A checkout that pins none runs on any, so it
+  # records nothing and never holds another's pinned Bun off PATH.)
+  echo "$WANT system ${KITHTOWN_IN:-}" >>"$KITHTOWN_PATHS"
 fi
 
 if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && ! command -v op >/dev/null 2>&1 && [ "$(uname -s)" = Linux ]; then
@@ -107,7 +116,12 @@ if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && ! command -v op >/dev/null 2>&1 && 
         unzip -oq "$OP_TMP/op.zip" -d "$OP_TMP" &&
         chmod 0755 "$OP_TMP/op" && mkdir -p "$OP_DIR" && mv -f "$OP_TMP/op" "$OP_DIR/op"
     }; then
-      on_path "$OP_DIR"
+      export PATH="$OP_DIR:$PATH"
+      if [ -n "${KITHTOWN_PATHS:-}" ]; then
+        echo "$OP_DIR" >>"$KITHTOWN_PATHS.op"
+      else
+        kithtown_env_path "$OP_DIR"
+      fi
       note "1Password CLI $(op --version 2>/dev/null) is on PATH."
     else
       note "could not install the 1Password CLI $OP_VERSION."
@@ -135,7 +149,7 @@ if [ -z "$LOCKHASH" ] || [ ! -d node_modules ] || [ -z "$(ls -A node_modules 2>/
     note "dependencies installed."
   else
     note "bun install --frozen-lockfile FAILED. Last lines:"
-    tail -15 "$LOG" | sed 's/^/[kithtown]   /'
+    tail -15 "$LOG" | sed "s/^/[kithtown]${KITHTOWN_IN:+ $KITHTOWN_IN:}   /"
     note "'Unknown lockfile version' means the Bun on PATH is older than the one that wrote bun.lock."
   fi
   rm -f "$LOG"

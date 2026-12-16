@@ -11,6 +11,9 @@
 #     an explicit refspec (a single-branch clone's own refspec covers no base).
 #   * GitHub through `gh api` REST: a cloud session's proxy refuses GraphQL.
 #
+# In a folder of checkouts (a multi-repo cloud session) it reports each one,
+# in parallel, under the same deadline.
+#
 # The base is the first of: $KITHTOWN_BASE; the open PR's base; the upstream
 # when it is another branch on origin; main.
 # The nightly is the workflow file $KITHTOWN_NIGHTLY names, else
@@ -18,13 +21,16 @@
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# Before kithtown_off: in a folder of checkouts, .claude/hooks/ is the user's
+# own config, not a repo's hook; each child checks its own.
+kithtown_fan_out "${BASH_SOURCE[0]}" parallel && exit 0
 kithtown_off session-status && exit 0
 
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}" || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
 DEADLINE="${KITHTOWN_STATUS_DEADLINE:-3}"
-note() { echo "[status] $*"; }
+note() { echo "[status]${KITHTOWN_IN:+ $KITHTOWN_IN:} $*"; }
 
 BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)"
 note "branch: ${BRANCH:-detached at $(git rev-parse --short HEAD 2>/dev/null || echo '?')}"

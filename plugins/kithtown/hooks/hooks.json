@@ -13,7 +13,7 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-status.sh",
             "statusMessage": "Checking the branch, its PR and the nightly...",
-            "timeout": 15
+            "timeout": 30
           }
         ]
       }
