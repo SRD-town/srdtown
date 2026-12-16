@@ -5,13 +5,19 @@
 // narrow one (it wraps by the space it is given; no container query, so the
 // host is no containing block for what is inside it).
 //
-//   <st-campaign rail-label="Campaign side">
-//     <st-campaign-head slot="head" heading="The Drowned Lantern">…</st-campaign-head>
-//     <st-tab-list slot="tabs">…</st-tab-list>
-//     <st-tab-panel>…</st-tab-panel>
-//     <aside-content slot="rail">…</aside-content>
-//   </st-campaign>
+//   <st-tabs label="Campaign">
+//     <st-campaign rail-label="Campaign side">
+//       <st-campaign-head slot="head" heading="The Drowned Lantern">…</st-campaign-head>
+//       <st-tab-list slot="tabs"><st-tab>Overview</st-tab><st-tab>Party</st-tab></st-tab-list>
+//       <st-tab-panel>…</st-tab-panel>
+//       <st-tab-panel>…</st-tab-panel>
+//       <section slot="rail">…</section>
+//     </st-campaign>
+//   </st-tabs>
 //
+// The tabs are the kit's: wrap the campaign in `<st-tabs>` and put its
+// `<st-tab-list>` in the `tabs` slot, the panels in the main column. A site
+// whose tabs are its own routes puts links there instead.
 // The rail is an `<aside>` named by `rail-label`; it is left out when the slot
 // is empty. The main column is a plain block: the page's own `<main>` (st-page's)
 // holds the whole campaign. Set `--st-campaign-rail` to change its width (20rem).
