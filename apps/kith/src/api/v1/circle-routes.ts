@@ -47,13 +47,13 @@ const addRoute = createRoute({
   method: 'put',
   path: '/circles/{id}/organisers/{userId}',
   middleware: [writeGuard] as const,
-  summary: 'Let somebody run the circle: anybody Kith knows, or any Discord id',
+  summary: 'Let somebody run the circle: anybody Kith.town knows, or any Discord id',
   request: { params: OrganiserParams },
   responses: {
     200: json(CircleOrganisers, 'Who runs it now'),
     400: refusal('Not a Discord id, or a malformed circle id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run')
   }
 })
@@ -69,9 +69,9 @@ const stagingRoute = createRoute({
     200: json(z.object({ staging: z.boolean() }), 'What it is now'),
     400: refusal('Not an answer, or a malformed id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
-    409: refusal("Kith's own circle, or one whose tables already have something scheduled"),
+    409: refusal("Kith.town's own circle, or one whose tables already have something scheduled"),
     415: refusal('Not JSON')
   }
 })
@@ -86,7 +86,7 @@ const removeRoute = createRoute({
     200: json(CircleOrganisers, 'Who runs it now'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
     409: refusal('They are the last one who runs it')
   }
@@ -102,7 +102,7 @@ const makeRoute = createRoute({
     201: json(Circle, 'The new circle'),
     400: refusal('No name, or one too long'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     409: refusal(`You own ${MAX_OWNED_CIRCLES} circles already`),
     415: refusal('Not JSON')
   }
@@ -112,7 +112,7 @@ const connectRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/connect',
   summary:
-    "Where to add Kith's bot to your Discord server, for a circle you run that has none yet; kith.town only",
+    "Where to add Kith.town's bot to your Discord server, for a circle you run that has none yet; kith.town only",
   request: { params: Id },
   responses: {
     200: json(
@@ -145,7 +145,7 @@ export async function circleToRun(
   return may ? circle.id : undefined
 }
 
-const NOT_YOURS = 'Kith has no circle here that you run.'
+const NOT_YOURS = 'Kith.town has no circle here that you run.'
 
 export function circleRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(makeRoute, async c => {

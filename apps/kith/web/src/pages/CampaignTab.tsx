@@ -395,7 +395,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
               value={draft.kind}
               onChange={e => set('kind', e.target.value as Draft['kind'])}
             >
-              <option value="run">A campaign Kith schedules</option>
+              <option value="run">A campaign Kith.town schedules</option>
               <option value="play">One people play in</option>
               <option value="tracked">Tracked only</option>
             </select>
@@ -432,7 +432,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          Set both for Kith to make its sessions, or clear both to schedule by hand.
+          Set both for Kith.town to make its sessions, or clear both to schedule by hand.
         </p>
         <div className="row">
           {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}

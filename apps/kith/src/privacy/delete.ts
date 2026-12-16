@@ -226,11 +226,11 @@ async function forgetSignIn(
 export function describeReceipt(receipt: DeletionReceipt): string {
   const rows = Object.values(receipt.removed).reduce((total, n) => total + n, 0)
   if (rows === 0) {
-    return 'Kith held no data for you — nothing to delete. Your Discord account is untouched.'
+    return 'Kith.town held no data for you — nothing to delete. Your Discord account is untouched.'
   }
   const tables = Object.entries(receipt.removed)
     .filter(([, n]) => n > 0)
     .map(([table, n]) => `${table} (${n})`)
     .join(', ')
-  return `Deleted: ${tables}. Anything Kith learns about you from here on starts from nothing.`
+  return `Deleted: ${tables}. Anything Kith.town learns about you from here on starts from nothing.`
 }

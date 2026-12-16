@@ -152,7 +152,7 @@ function link(value: unknown, key: string): string | null {
   } catch {
     // Not a URL at all: refused below.
   }
-  throw new InvalidWords(`${key} is an https link or a file uploaded to Kith`)
+  throw new InvalidWords(`${key} is an https link or a file uploaded to Kith.town`)
 }
 
 /**
@@ -305,7 +305,7 @@ export async function upload(
   campaignId: string
 ): Promise<string | null> {
   const type = uploadType(sent)
-  if (!type) throw new InvalidWords(`Kith keeps ${UPLOAD_TYPES.join(', ')}`)
+  if (!type) throw new InvalidWords(`Kith.town keeps ${UPLOAD_TYPES.join(', ')}`)
   const ext = UPLOADS[type]!
   if (body.byteLength === 0) throw new InvalidWords('That file is empty')
   if (body.byteLength > MAX_UPLOAD_BYTES) throw new InvalidWords('That file is over 20 MB')

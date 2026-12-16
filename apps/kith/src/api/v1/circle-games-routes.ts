@@ -49,7 +49,7 @@ const makeTableRoute = createRoute({
           kind: z
             .enum(['run', 'play', 'tracked'])
             .optional()
-            .openapi({ description: 'Run (Kith schedules it), unless said otherwise.' }),
+            .openapi({ description: 'Run (Kith.town schedules it), unless said otherwise.' }),
           gameId: z
             .string()
             .min(1)
@@ -84,7 +84,7 @@ const makeTableRoute = createRoute({
     ),
     400: refusal('No name, a name already taken, or not one of its games'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
     415: refusal('Not JSON')
   }
@@ -111,9 +111,9 @@ const addGameRoute = createRoute({
   request: { params: Id, ...body(GameBody) },
   responses: {
     201: json(Games, 'Its games now'),
-    400: refusal("Not a game Kith can keep, or a name another circle's game has"),
+    400: refusal("Not a game Kith.town can keep, or a name another circle's game has"),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
     409: refusal('It already has a game by that name'),
     415: refusal('Not JSON')
@@ -128,9 +128,9 @@ const editGameRoute = createRoute({
   request: { params: GameParams, ...body(GameBody) },
   responses: {
     200: json(Games, 'Its games now'),
-    400: refusal('Not a game Kith can keep'),
+    400: refusal('Not a game Kith.town can keep'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run, or not its game'),
     415: refusal('Not JSON')
   }
@@ -146,13 +146,13 @@ const deleteGameRoute = createRoute({
     200: json(Games, 'Its games now'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run, or not its game'),
     409: refusal('A table plays it')
   }
 })
 
-const NOT_YOURS = 'Kith has no circle here that you run.'
+const NOT_YOURS = 'Kith.town has no circle here that you run.'
 
 async function gamesOf(env: Env, circleId: string) {
   const rows = await gameRows(env, circleId)
@@ -218,7 +218,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
       // A test table posts only to Staging: it is never made on a live game site.
       if (testGame || (await circleIsStaging(c.env, circleId)))
         return c.json(
-          { id, also: { site: alsoOn, refusal: 'A test table is made on Kith only.' } },
+          { id, also: { site: alsoOn, refusal: 'A test table is made on Kith.town only.' } },
           201
         )
       return c.json({ id, also: await alsoMakeOn(c.env, alsoOn, id, userId, waitUntilOf(c)) }, 201)

@@ -167,7 +167,7 @@ export function searchGuildMembers(env: BotAuth, guildId: string, query: string)
 export function addGuildMemberRole(env: BotAuth, guildId: string, userId: string, roleId: string) {
   return discordFetch<void>(env, `/guilds/${guildId}/members/${userId}/roles/${roleId}`, {
     method: 'PUT',
-    headers: { 'X-Audit-Log-Reason': 'Signed up on Kith' }
+    headers: { 'X-Audit-Log-Reason': 'Signed up on Kith.town' }
   })
 }
 

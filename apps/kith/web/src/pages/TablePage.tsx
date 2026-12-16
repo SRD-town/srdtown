@@ -359,7 +359,7 @@ function Embed({ id }: { id: string }) {
           </p>
         ) : (
           <div className="notice error">
-            <p>{card.error?.message ?? "Kith couldn't load its card."}</p>
+            <p>{card.error?.message ?? "Kith.town couldn't load its card."}</p>
             <GetJarvis />
           </div>
         )}

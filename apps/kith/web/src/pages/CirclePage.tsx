@@ -91,8 +91,8 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group's corner of Kith: one Discord server, plus its tables and games.
-          Name it, then connect your server.
+          A circle is your group's corner of Kith.town: one Discord server, plus its tables and
+          games. Name it, then connect your server.
         </p>
         <div className="row">
           <input

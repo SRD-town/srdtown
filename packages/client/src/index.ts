@@ -240,7 +240,7 @@ function refusal(status: number, parsed: unknown): KithError {
   return new KithError(
     status,
     BY_STATUS[status] ?? (status >= 500 ? 'internal' : 'invalid'),
-    `Kith answered ${status}.`
+    `Kith.town answered ${status}.`
   )
 }
 

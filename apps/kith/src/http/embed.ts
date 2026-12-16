@@ -20,7 +20,7 @@ export async function embedCard(
   const here = new URL(c.req.url).origin
   const campaign = await directoryCampaign(c.env, here, slug)
   if (!campaign) {
-    return new Response('Kith shows no campaign here to the public.', {
+    return new Response('Kith.town shows no campaign here to the public.', {
       status: 404,
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',

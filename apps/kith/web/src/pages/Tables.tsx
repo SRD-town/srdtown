@@ -168,7 +168,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
               value={alsoOn}
               onChange={e => setAlsoOn(e.target.value as GameSite | '')}
             >
-              <option value="">Kith only</option>
+              <option value="">Kith.town only</option>
               {GAME_SITES.map(site => (
                 <option key={site.id} value={site.id}>
                   {site.name}

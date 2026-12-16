@@ -25,7 +25,7 @@ export function loginLinkPage(
   link: { token: string; name: string; next?: string | undefined } | undefined
 ): string {
   const body = link
-    ? `<h1>Sign in to Kith</h1>
+    ? `<h1>Sign in to Kith.town</h1>
 <p>You're signing in as <strong>${escapeHtml(link.name)}</strong>, from your Discord.</p>
 <form method="post" action="/console/login/discord">
   <input type="hidden" name="t" value="${escapeHtml(link.token)}">
@@ -34,7 +34,7 @@ export function loginLinkPage(
 </form>
 <p class="muted">Not you? Close this page.</p>`
     : `<h1>That sign-in link has run out</h1>
-<p>Type <strong>/console</strong> in the Kith Discord server for a fresh one, or <a href="/">sign in from the front page</a>.</p>
+<p>Type <strong>/console</strong> in the Kith.town Discord server for a fresh one, or <a href="/">sign in from the front page</a>.</p>
 ${GET_JARVIS}`
   return shell(body)
 }
@@ -47,7 +47,7 @@ function shell(body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="same-origin">
-<title>Sign in to Kith</title>
+<title>Sign in to Kith.town</title>
 <style>
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #211d1b; color: #f4eee8;
     font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }

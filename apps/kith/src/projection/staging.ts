@@ -121,7 +121,7 @@ export async function setCircleStaging(
   actor: string
 ): Promise<void> {
   if (circleId === FIRST_CIRCLE_ID)
-    throw new CircleStagingRefused("Kith's own circle can't be a test circle.")
+    throw new CircleStagingRefused("Kith.town's own circle can't be a test circle.")
   const d = db(env)
   const circle = await d.select().from(schema.circles).where(eq(schema.circles.id, circleId)).get()
   if (!circle) throw new CircleStagingRefused('There is no such circle.')

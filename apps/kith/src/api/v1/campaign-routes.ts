@@ -109,10 +109,10 @@ const editRoute = createRoute({
   request: { params: Id, ...body(CampaignEdit) },
   responses: {
     200: json(CampaignPlan, 'Its plan, changed'),
-    400: refusal('Not a setting Kith keeps, or not one that fits'),
+    400: refusal('Not a setting Kith.town keeps, or not one that fits'),
     401: refusal('Not signed in'),
     403: refusal(
-      'Not sent from Kith, or a Discord setting only whoever runs its circle may change'
+      'Not sent from Kith.town, or a Discord setting only whoever runs its circle may change'
     ),
     404: refusal('Not a table you run'),
     415: refusal('Not JSON')
@@ -133,7 +133,7 @@ const transitionRoute = createRoute({
     ),
     400: refusal('Not a state'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("It can't go there from where it is"),
     415: refusal('Not JSON')
@@ -156,14 +156,14 @@ const moveRoute = createRoute({
     200: json(CampaignPlan, 'Its plan, in its new circle'),
     400: refusal('Not a circle id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith, or you run the table but not its circle'),
+    403: refusal('Not sent from Kith.town, or you run the table but not its circle'),
     404: refusal('Not a table you run, or not a circle you run'),
     409: refusal('Somebody has signed up, or it has sessions or a poll'),
     415: refusal('Not JSON')
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean> {
@@ -308,7 +308,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (!(await runsCircle(c.env, userId, circleOf(campaign))))
       return refuse(c, 'forbidden', 'Only whoever runs its circle can move it to another.')
     const to = await circleToRun(c.env, c.req.valid('json').circleId, userId)
-    if (!to) return refuse(c, 'not_found', 'Kith has no circle there that you run.')
+    if (!to) return refuse(c, 'not_found', 'Kith.town has no circle there that you run.')
     try {
       await moveTable(c.env, campaign.id, to, userId)
     } catch (error) {

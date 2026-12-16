@@ -312,7 +312,7 @@ export type paths = {
                         "application/json": components["schemas"]["CampaignPlan"];
                     };
                 };
-                /** @description Not a setting Kith keeps, or not one that fits */
+                /** @description Not a setting Kith.town keeps, or not one that fits */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -330,7 +330,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith, or a Discord setting only whoever runs its circle may change */
+                /** @description Not sent from Kith.town, or a Discord setting only whoever runs its circle may change */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -657,7 +657,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -755,7 +755,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -906,7 +906,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1013,7 +1013,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1114,7 +1114,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1204,7 +1204,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1382,7 +1382,7 @@ export type paths = {
                         "application/json": components["schemas"]["GameWords"];
                     };
                 };
-                /** @description Not words Kith keeps */
+                /** @description Not words Kith.town keeps */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1400,7 +1400,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1511,7 +1511,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1529,7 +1529,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a type Kith keeps */
+                /** @description Not a type Kith.town keeps */
                 415: {
                     headers: {
                         [name: string]: unknown;
@@ -1538,7 +1538,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith has nowhere to keep files */
+                /** @description Kith.town has nowhere to keep files */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -1676,7 +1676,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith, or you run the table but not its circle */
+                /** @description Not sent from Kith.town, or you run the table but not its circle */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1783,7 +1783,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1900,7 +1900,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id */
+        /** Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id */
         put: {
             parameters: {
                 query?: never;
@@ -1951,7 +1951,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2030,7 +2030,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2229,7 +2229,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2303,7 +2303,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2440,7 +2440,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2556,7 +2556,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2591,7 +2591,7 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * Everything Kith holds about you, as one JSON file
+         * Everything Kith.town holds about you, as one JSON file
          * @description Every row keyed to you, less your feed token, your Discord sign-in and the hashes of your API tokens.
          */
         get: {
@@ -2700,7 +2700,7 @@ export type paths = {
                     "application/json": {
                         name: string;
                         /**
-                         * @description Run (Kith schedules it), unless said otherwise.
+                         * @description Run (Kith.town schedules it), unless said otherwise.
                          * @enum {string}
                          */
                         kind?: "run" | "play" | "tracked";
@@ -2755,7 +2755,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2884,7 +2884,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a game Kith can keep, or a name another circle's game has */
+                /** @description Not a game Kith.town can keep, or a name another circle's game has */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2902,7 +2902,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2989,7 +2989,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a game Kith can keep */
+                /** @description Not a game Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3007,7 +3007,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3079,7 +3079,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3218,7 +3218,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a setting Kith reads, a read-only one, or not a value it can take */
+                /** @description Not a setting Kith.town reads, a read-only one, or not a value it can take */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3236,7 +3236,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3582,7 +3582,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Days Kith couldn't read */
+                /** @description Days Kith.town couldn't read */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3600,7 +3600,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3636,7 +3636,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith has nowhere to post it yet */
+                /** @description Kith.town has nowhere to post it yet */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -3699,7 +3699,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3792,7 +3792,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3876,7 +3876,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3894,7 +3894,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3975,7 +3975,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3993,7 +3993,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4064,7 +4064,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4082,7 +4082,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4203,7 +4203,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4221,7 +4221,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4277,7 +4277,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4295,7 +4295,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4372,7 +4372,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4390,7 +4390,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4426,7 +4426,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith has nowhere to post it yet */
+                /** @description Kith.town has nowhere to post it yet */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -4490,7 +4490,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not something Kith can keep */
+                /** @description Not something Kith.town can keep */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4508,7 +4508,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4591,7 +4591,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4633,7 +4633,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Where to add Kith's bot to your Discord server, for a circle you run that has none yet; kith.town only */
+        /** Where to add Kith.town's bot to your Discord server, for a circle you run that has none yet; kith.town only */
         get: {
             parameters: {
                 query?: never;
@@ -4767,7 +4767,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Let somebody run the circle: anybody Kith knows, or any Discord id */
+        /** Let somebody run the circle: anybody Kith.town knows, or any Discord id */
         put: {
             parameters: {
                 query?: never;
@@ -4807,7 +4807,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4868,7 +4868,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4957,7 +4957,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4975,7 +4975,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith's own circle, or one whose tables already have something scheduled */
+                /** @description Kith.town's own circle, or one whose tables already have something scheduled */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5217,7 +5217,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5292,7 +5292,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith */
+                /** @description Not sent from Kith.town */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5554,7 +5554,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The site's own words, by slug, as kept in Kith's code */
+        /** The site's own words, by slug, as kept in Kith.town's code */
         get: {
             parameters: {
                 query?: never;
@@ -6068,7 +6068,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith is not taking names for this right now */
+                /** @description Kith.town is not taking names for this right now */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6603,7 +6603,7 @@ export type components = {
             role: components["schemas"]["CircleRole"];
             /** @description A test circle: everything made in it is a test, kept off the site, Google and the real server. */
             staging: boolean;
-            /** @description Whether its Discord server is connected (Kith's bot added there). */
+            /** @description Whether its Discord server is connected (Kith.town's bot added there). */
             connected: boolean;
         };
         /** @enum {string} */
@@ -6901,7 +6901,7 @@ export type components = {
             delivery: {
                 /** @description The alert is up in the game's Discord channel. */
                 posted: boolean;
-                /** @description Kith asked Discord to post it and never heard back. */
+                /** @description Kith.town asked Discord to post it and never heard back. */
                 unconfirmed: boolean;
                 /** @description The stop-sign email went out. */
                 emailed: boolean;
@@ -6946,7 +6946,7 @@ export type components = {
             system: string | null;
             /** @description Markdown. */
             pitch: string | null;
-            /** @description Its page's image: `/media/<key>` on Kith, or an https link. */
+            /** @description Its page's image: `/media/<key>` on Kith.town, or an https link. */
             heroUrl: string | null;
             /** @description Its crest, beside its name. */
             logoUrl: string | null;
@@ -6975,7 +6975,7 @@ export type components = {
                 /** @description Unix seconds of a session the cadence counts from. */
                 anchor: number | null;
                 intervalWeeks: number | null;
-                /** @description Both halves are set, so Kith makes its sessions. */
+                /** @description Both halves are set, so Kith.town makes its sessions. */
                 stated: boolean;
             };
             autoResolvePolls: boolean;
@@ -7191,7 +7191,7 @@ export type components = {
         };
         CircleChange: {
             id: string;
-            /** @description Null is Kith itself: the clock. */
+            /** @description Null is Kith.town itself: the clock. */
             actorUserId: string | null;
             actorName: string | null;
             action: string;
@@ -7295,7 +7295,7 @@ export type components = {
         CircleOrganisers: {
             /** @description Who connected its server. */
             owner: components["schemas"]["Person"] | null;
-            /** @description The people Kith lets run it beside its owner. */
+            /** @description The people Kith.town lets run it beside its owner. */
             organisers: components["schemas"]["Person"][];
             /** @description People at its tables who don't run it yet. */
             candidates: components["schemas"]["Person"][];
@@ -7303,7 +7303,7 @@ export type components = {
             role: boolean;
         };
         ServerParts: {
-            /** @description False when the circle has no server yet, or Kith can't read it. */
+            /** @description False when the circle has no server yet, or Kith.town can't read it. */
             connected: boolean;
             channels: {
                 id: string;
@@ -7332,7 +7332,7 @@ export type components = {
             lastUsedAt: number | null;
         };
         MadeToken: components["schemas"]["ApiToken"] & {
-            /** @description The token itself, shown this once. Kith keeps only its hash. */
+            /** @description The token itself, shown this once. Kith.town keeps only its hash. */
             token: string;
         };
         SiteSession: {
