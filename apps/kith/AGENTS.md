@@ -41,9 +41,10 @@ rules that are easy to violate by accident.
   the hub, which lists every circle's tables, never see another's hidden ones
   (`canSee(..., circleId)`). Anybody may start a circle; its server is connected only by
   adding the bot, and learned from Discord's code exchange (`src/circles/connect.ts`).
-- **The command surface is four commands**, registered globally: each is about the person
+- **The command surface is five commands**, registered globally: each is about the person
   asking, never the server. Administration belongs in the dashboard. If a new
-  command seems necessary, that is a sign the dashboard needs a page.
+  command seems necessary, that is a sign the dashboard needs a page. The fifth,
+  `/campaign`, posts a campaign's card for the channel (Jrvs, Dec 16).
 - **Kith runs campaigns only (one-shots included).** Game days are retired: their D1
   tables and columns stay, but no code reads or writes them, and an old game-day or
   board-game address redirects rather than 404s. Signups attach to a campaign at

@@ -1,6 +1,9 @@
 /**
- * The whole command surface. Four commands, all read-or-initiate, all ephemeral.
- * Administration lives in the dashboard — that is what keeps this list at four.
+ * The whole command surface. Five commands, all read-or-initiate. Four are
+ * ephemeral; `/campaign` puts a campaign's card in front of the channel, because
+ * that is what it is for (Jrvs, Dec 16: the sites' Kith card, summonable as a
+ * Discord message). Administration lives in the dashboard — that is what keeps
+ * this list short.
  *
  * Registered globally (phase 14, `scripts/register-commands.ts`): every one of
  * them is about the person asking, not the server, so each works in any server
@@ -48,6 +51,21 @@ export const commands = [
       {
         name: 'event',
         description: 'Which event? Defaults to your next one.',
+        type: STRING,
+        required: false,
+        autocomplete: true
+      }
+    ]
+  },
+  {
+    name: 'campaign',
+    description: "Post one of your campaigns' Kith card here.",
+    type: CHAT_INPUT,
+    ...WHERE,
+    options: [
+      {
+        name: 'campaign',
+        description: "Which campaign? Defaults to this channel's, or your only one.",
         type: STRING,
         required: false,
         autocomplete: true

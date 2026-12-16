@@ -33,6 +33,7 @@ import {
   sessionChoices,
   whosIn
 } from '../commands/whos-in.ts'
+import { campaignCard, campaignChoices, renderCampaignCard } from '../commands/campaign-card.ts'
 import { parseDates } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
@@ -129,6 +130,8 @@ async function handleCommand(
       return reschedule(interaction, env)
     case 'whos-in':
       return whosInCommand(interaction, env)
+    case 'campaign':
+      return campaignCommand(interaction, env, ctx)
     case 'console':
       return console_(interaction, env, ctx)
     default:
@@ -342,10 +345,14 @@ async function handleAutocomplete(interaction: Interaction, env: Env): Promise<J
   const actor = actorOf(interaction)
   const focused = interaction.data?.options?.find(option => option.focused)
 
-  const choices =
-    actor && focused?.name === 'event'
-      ? await sessionChoices(env, actor.id, String(focused.value ?? ''), new Date())
-      : []
+  const needle = String(focused?.value ?? '')
+  const choices = !actor
+    ? []
+    : focused?.name === 'event'
+      ? await sessionChoices(env, actor.id, needle, new Date())
+      : focused?.name === 'campaign'
+        ? await campaignChoices(env, actor.id, needle)
+        : []
 
   return {
     type: InteractionResponseType.APPLICATION_COMMAND_AUTOCOMPLETE_RESULT,
@@ -394,6 +401,61 @@ async function upcoming(interaction: Interaction, env: Env): Promise<Json> {
   const asOf = new Date()
   const { entries, total } = await upcomingWithTotal(env, actor.id, asOf)
   return ephemeral(renderUpcoming(entries, asOf, total))
+}
+
+/**
+ * `/campaign`: the campaign's Kith card, posted for the whole channel to read
+ * (src/commands/campaign-card.ts). Every refusal is ephemeral; only the card
+ * itself is not. It pings nobody, whatever a recap or a name says.
+ */
+async function campaignCommand(
+  interaction: Interaction,
+  env: Env,
+  ctx: InteractionContext
+): Promise<Json> {
+  const actor = actorOf(interaction)
+  if (!actor) return ephemeral("Kith.town couldn't tell who asked.")
+
+  const asOf = new Date()
+  const answer = await campaignCard(
+    env,
+    actor.id,
+    optionOf(interaction, 'campaign'),
+    [interaction.channel_id, interaction.channel?.parent_id].filter(
+      (id): id is string => typeof id === 'string' && id !== ''
+    ),
+    asOf
+  )
+  switch (answer.kind) {
+    case 'none':
+      return ephemeral("You aren't on a campaign on Kith.town yet, so there's no card to post.")
+    case 'pick':
+      return ephemeral("You're on more than one campaign. Name the one to post.")
+    case 'not-yours':
+      return ephemeral("That isn't a campaign you're on.")
+    case 'elsewhere':
+      return ephemeral(
+        "That campaign isn't public, so its card only goes up in the campaign's own channel."
+      )
+    case 'card':
+      return {
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: {
+          content: renderCampaignCard(answer.card, asOf),
+          // No link in somebody's words unfurls under a card Kith signs.
+          flags: MessageFlags.SUPPRESS_EMBEDS,
+          allowed_mentions: { parse: [] },
+          components: [
+            row({
+              type: ComponentType.BUTTON,
+              style: ButtonStyle.LINK,
+              label: 'Open on Kith.town',
+              url: `${ctx.origin}/games/${encodeURIComponent(answer.card.id)}`
+            })
+          ]
+        }
+      }
+  }
 }
 
 /**
