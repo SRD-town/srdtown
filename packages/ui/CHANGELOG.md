@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 2.17.0
+
+### Minor Changes
+
+- [#271](https://github.com/kith-town/kith-town/pull/271) [`ba11119`](https://github.com/kith-town/kith-town/commit/ba11119a36cb80e9213886fe5074fb7bc035dfb7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `memberCampaign(table)` (from `@kithtown/ui/campaign-card` and its React wrapper) turns the `ManagedTable` a game site reads from Kith into the member card's `campaign`, in the browser where the card renders (its module defines the element, so a Worker hands the table through rather than importing it), so SalvageUnion.io and Duality Town fill the Kith section the same way. The member card takes a `tally` when it has no names, and a channel with no name (it says `channel-name-label`). `ManagedTable` gains `upcoming`, the sessions after the next one (up to `MANAGED_UPCOMING`, 3).
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.17.0
+
 ## 2.16.0
 
 ### Minor Changes

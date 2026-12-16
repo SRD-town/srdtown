@@ -1,5 +1,13 @@
 # @srdtown/rules
 
+## 2.17.0
+
+### Minor Changes
+
+- [#272](https://github.com/kith-town/kith-town/pull/272) [`d9bd82c`](https://github.com/kith-town/kith-town/commit/d9bd82c85571758e3f89fdb16164a86759265c9f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/rules/pdf` (`kithtown/rules/pdf`) reads a PDF SRD for its layout: `readPdf` gives each page's lines with their boxes and their runs of one font, size, weight and slant, ligatures spelled out and broken words joined; `joinLines` and `runsMarkdown` turn a paragraph's runs into Markdown with bold and italic. Its PDF engine, `mupdf`, is an optional peer, loaded only by that subpath.
+  
+  A web SRD's table nested in a cell now keeps its padded spans: `unspanTables` works innermost first, so rebuilding an outer row no longer drops the inner table's fix.
+
 ## 2.16.0
 
 ### Minor Changes
