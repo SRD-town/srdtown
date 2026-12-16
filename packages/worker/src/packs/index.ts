@@ -97,7 +97,7 @@ export interface PackShelf {
   listed<Body = unknown>(group?: string): Promise<PackListing<Body>[]>
   /** Where one pack stands, and whether `readerId` has reported it. */
   standing(id: string, readerId: string | null): Promise<PackStanding>
-  /** Report a listed pack. One per reader: again replaces the reason. Never your own. */
+  /** Report a listed pack not hidden. One per reader: again replaces the reason. Never your own. */
   report(
     report: { id: string; reporterId: string; reason: string },
     now?: number
@@ -110,12 +110,19 @@ export interface PackShelf {
   queue(): Promise<PackQueue>
   /** A reader's own reports, for their account export. */
   reportsBy(reporterId: string): Promise<{ reason: string; at: number }[]>
-  /** The statement that writes or replaces a listing row, for the site's own batch. */
+  /**
+   * The statement that writes or replaces a listing row, for the site's own
+   * batch. A row another owner already holds is left as it is.
+   */
   list(row: PackListingRow): D1Statement
   /** The statement that drops a listing row; its reports and takedown stay. */
   unlist(id: string): D1Statement
-  /** The statements that remove an account: its reports, and its packs with theirs. */
-  forget(ownerId: string): D1Statement[]
+  /**
+   * The statements that remove an account: its reports, and its listed packs
+   * with their reports and takedowns. A pack it no longer lists leaves no row
+   * that names its owner, so the site passes those ids in `packIds`.
+   */
+  forget(ownerId: string, packIds?: readonly string[]): D1Statement[]
 }
 
 /** The shelf's defaults. */
@@ -272,7 +279,10 @@ export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf
 
     async report(report, now = Date.now()) {
       const owner = await db
-        .prepare(`select owner_id from ${listings} where ${key} = ?1`)
+        .prepare(
+          `select p.owner_id from ${listings} p left join ${moderation} m on m.${key} = p.${key}
+           where p.${key} = ?1 and coalesce(m.hidden, 0) = 0`
+        )
         .bind(report.id)
         .first<{ owner_id: string }>()
       if (owner === null) return 'not-listed'
@@ -351,7 +361,8 @@ export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf
         .prepare(
           `insert into ${listings} (${columns.join(', ')})
            values (${columns.map((_, at) => `?${at + 1}`).join(', ')})
-           on conflict (${key}) do update set ${updates.join(', ')}`
+           on conflict (${key}) do update set ${updates.join(', ')}
+           where ${listings}.owner_id = excluded.owner_id`
         )
         .bind(...values)
     },
@@ -360,12 +371,17 @@ export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf
       return db.prepare(`delete from ${listings} where ${key} = ?1`).bind(id)
     },
 
-    forget(ownerId) {
+    forget(ownerId, packIds = []) {
+      const unlisted = packIds.flatMap(id => [
+        db.prepare(`delete from ${reports} where ${key} = ?1`).bind(id),
+        db.prepare(`delete from ${moderation} where ${key} = ?1`).bind(id)
+      ])
       return [
         db
           .prepare(`delete from ${reports} where reporter_id = ?1 or ${key} in (${ofOwner})`)
           .bind(ownerId),
         db.prepare(`delete from ${moderation} where ${key} in (${ofOwner})`).bind(ownerId),
+        ...unlisted,
         db.prepare(`delete from ${listings} where owner_id = ?1`).bind(ownerId)
       ]
     }
