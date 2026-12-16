@@ -83,6 +83,12 @@ describe('st-report-queue', () => {
     queue.busy = 'p-1'
     await queue.updateComplete
     expect(root.querySelector('st-button')?.hasAttribute('disabled')).toBe(true)
+    ;(root.querySelector('st-button') as HTMLElement).click()
+    expect(asked).toEqual(['hide:p-1', 'dismiss:p-1', 'show:p-2'])
+    queue.removeAttribute('noun')
+    queue.queue = undefined
+    await queue.updateComplete
+    expect(root.textContent).toContain('No pack is hidden.')
   })
 })
 
@@ -97,6 +103,9 @@ describe('st-pack-editor', () => {
     editor.refusals = ['Give it a name']
     await editor.updateComplete
     expect(root.querySelector('[part="refusals"]')?.textContent).toContain('Give it a name')
+    editor.removeAttribute('status')
+    await editor.updateComplete
+    expect(root.querySelector('[part="status"]')).toBeNull()
     editor.refusals = undefined
     await editor.updateComplete
     expect(root.querySelector('[part="refusals"]')).toBeNull()

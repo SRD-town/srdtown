@@ -104,7 +104,7 @@ export class StReportQueue extends StElement {
 
   declare queue: ReportQueueData | null | undefined
   /** What a pack is called on the site, for the empty lines: "pattern". Defaults to "pack". */
-  declare noun: string
+  declare noun: string | null | undefined
   /** The id of a pack whose act is under way: its buttons wait. */
   declare busy: string | undefined
 
@@ -115,6 +115,7 @@ export class StReportQueue extends StElement {
   }
 
   #ask(id: string, action: ModerateAction): void {
+    if (this.busy === id) return
     emit(this, 'st-moderate', { id, action })
   }
 
@@ -151,11 +152,12 @@ export class StReportQueue extends StElement {
 
   protected override render(): TemplateResult {
     const { reported, hidden } = this.queue ?? { reported: [], hidden: [] }
+    const noun = this.noun ?? 'pack'
     return html`<section part="reported" aria-labelledby="reported">
         <h2 id="reported">Reported</h2>
         ${
           reported.length === 0
-            ? html`<p class="empty">No ${this.noun} is reported.</p>`
+            ? html`<p class="empty">No ${noun} is reported.</p>`
             : html`<ul>${reported.map(item => this.#item(item, false))}</ul>`
         }
       </section>
@@ -163,7 +165,7 @@ export class StReportQueue extends StElement {
         <h2 id="hidden">Hidden</h2>
         ${
           hidden.length === 0
-            ? html`<p class="empty">No ${this.noun} is hidden.</p>`
+            ? html`<p class="empty">No ${noun} is hidden.</p>`
             : html`<ul>${hidden.map(item => this.#item(item, true))}</ul>`
         }
       </section>`

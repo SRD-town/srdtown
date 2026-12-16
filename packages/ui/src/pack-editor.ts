@@ -80,7 +80,7 @@ export class StPackEditor extends StElement {
     refusals: { type: Array }
   }
 
-  declare status: PackEditorStatus | undefined
+  declare status: PackEditorStatus | null | undefined
   /** Why it cannot be listed for everyone yet, in the maker's words; empty when it can. */
   declare refusals: readonly string[] | null | undefined
 
@@ -93,7 +93,7 @@ export class StPackEditor extends StElement {
     return html`<header part="head">
         <slot name="heading"></slot>
         ${
-          this.status === undefined
+          this.status == null || !(this.status in STATUS_WORDS)
             ? nothing
             : html`<span class="status" part="status" role="status">${STATUS_WORDS[this.status]}</span>`
         }

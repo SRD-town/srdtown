@@ -1,7 +1,7 @@
 // <st-licence-tick>: the box a maker ticks before their pack is listed for
 // everyone: "I made this, or have the right to share it, under CC BY 4.0."
 // `licence` names the licence (the words come from @kithtown/core's
-// `licenceTickText`); the slot replaces the words for a site's own.
+// `licenceTickText`).
 // Fires `st-tick` with `{ checked }` after a press; the site keeps the time
 // (`LicenceTick.tickedAt`).
 //
@@ -61,7 +61,7 @@ export class StLicenceTick extends StElement {
         ?checked=${this.checked}
         ?disabled=${this.disabled}
         @change=${(event: Event) => this.#press(event)}
-      /><span class="words" part="label"><slot>${licenceTickText(this.licence ?? '')}</slot></span></label
+      /><span class="words" part="label">${licenceTickText(this.licence ?? '')}</span></label
     >`
   }
 }
