@@ -97,6 +97,7 @@ describe('scaffold', () => {
     expect(files).toContain('.gitignore')
     expect(files).toContain('package.json')
     expect(files).toContain(join('public', '_headers'))
+    expect(files).toContain('.bun-version')
     expect(files.some(file => file.endsWith('.tmpl'))).toBe(false)
     for (const file of files) expect(read(file)).not.toMatch(/\{\{[a-zA-Z]+\}\}/)
   })
