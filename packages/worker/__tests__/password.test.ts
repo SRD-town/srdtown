@@ -164,7 +164,10 @@ describe('creating an account', () => {
     const cookie = sessionOf(await signUp(c))
     const auth = createAuth(c)
     expect((await auth.identityOf(call('/', { cookie })))?.emailVerified).toBe(false)
-    await answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(sent[0]) } }), c)
+    await answer(
+      call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(sent[0]) }, cookie }),
+      c
+    )
     expect((await auth.identityOf(call('/', { cookie })))?.emailVerified).toBe(true)
   })
 
@@ -202,11 +205,37 @@ describe('creating an account', () => {
   test('the confirm link confirms the address once', async () => {
     const c = config()
     const cookie = sessionOf(await signUp(c))
-    const verify = (token: string) =>
-      answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token } }), c)
+    const verify = (token: string, as = cookie) =>
+      answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token }, cookie: as }), c)
+    expect((await verify(tokenIn(sent[0]), '')).status).toBe(401)
     expect((await verify(tokenIn(sent[0]))).status).toBe(204)
     expect((await who(c, cookie))?.emailVerified).toBe(true)
     expect((await verify(tokenIn(sent[0]))).status).toBe(410)
+  })
+
+  test('an owner signed in elsewhere cannot vouch for a stranger’s account', async () => {
+    const c = config()
+    await signUp(c, 'victim@example.com')
+    const strangers = sent[0]
+    const owner = sessionOf(await signUp(c, 'owner@example.com'))
+    const res = await answer(
+      call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(strangers) }, cookie: owner }),
+      c
+    )
+    expect(res.status).toBe(410)
+  })
+
+  test('keeps the account’s email empty until it is confirmed', async () => {
+    const c = config()
+    const cookie = sessionOf(await signUp(c))
+    const email = async () =>
+      (await c.sql.first<{ email: string | null }>('select email from accounts'))?.email
+    expect(await email()).toBeNull()
+    await answer(
+      call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(sent[0]) }, cookie }),
+      c
+    )
+    expect(await email()).toBe('wren@example.com')
   })
 })
 
@@ -450,8 +479,10 @@ describe('changing a password', () => {
     )
     expect(res.status).toBe(204)
     expect(sent).toHaveLength(2)
-    const verify = (token: string) =>
-      answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token } }), c)
-    expect((await verify(tokenIn(sent[1]))).status).toBe(204)
+    const res2 = await answer(
+      call(AUTH_PATHS.verifyEmail ?? '', { body: { token: tokenIn(sent[1]) }, cookie }),
+      c
+    )
+    expect(res2.status).toBe(204)
   })
 })

@@ -961,13 +961,24 @@ export function createAuth(config: AuthConfig): Auth {
     return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
   }
 
-  /** `POST email/verify {token}`: the address confirmed. A spent or expired link is a 410. */
+  /**
+   * `POST email/verify {token}`, signed in to the account the link names: the
+   * address confirmed. Signed in, because anyone can sign up with an address:
+   * the owner opening the link must not vouch for a stranger's account. Signed
+   * out is a 401 (sign in, then open it again); a link for another account, or
+   * spent or expired, is a 410.
+   */
   async function verifyEmail(request: Request): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null)
+      return json({ errorMessage: 'Sign in to the account to confirm its email' }, 401)
     const over = await limited('verify', LIMITS.link, [callerOf(request)])
     if (over !== null) return over
     const at = now()
-    const accountId = await useLink(config.sql, (await bodyOf(request)).token, 'verify', at)
-    if (accountId === null)
+    const { accountId } = found.account
+    const token = (await bodyOf(request)).token
+    if ((await useLink(config.sql, token, 'verify', at, accountId)) === null)
       return json({ errorMessage: 'This link has expired or was already used' }, 410)
     await markVerified(config.sql, tables.accounts, accountId, at)
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })

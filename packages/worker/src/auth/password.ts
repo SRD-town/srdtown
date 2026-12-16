@@ -129,16 +129,21 @@ export async function useLink(
   sql: Sql,
   token: unknown,
   kind: LinkKind,
-  now: number
+  now: number,
+  /** Only a link for this account; another's stays unspent. */
+  accountId?: string
 ): Promise<string | null> {
   if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null
   // Claimed in one statement, so two requests with the same link cannot both pass.
   const row = await sql.first<{ account_id: string }>(
     `delete from sign_in_tokens where id = ? and kind = ? and expires_at > ?
+       and (? is null or account_id = ?)
      returning account_id`,
     await sha256Hex(token),
     kind,
-    now
+    now,
+    accountId ?? null,
+    accountId ?? null
   )
   return row?.account_id ?? null
 }
@@ -274,7 +279,10 @@ export async function passwordAccount(
   return row === null ? null : { accountId: row.account_id, hash: row.password_hash }
 }
 
-/** A new account that signs in by email and password: no Discord id until one is attached. */
+/**
+ * A new account that signs in by email and password: no Discord id until one
+ * is attached, and its `email` left empty until the address is confirmed.
+ */
 export async function savePasswordAccount(
   sql: Sql,
   accounts: string,
@@ -284,10 +292,9 @@ export async function savePasswordAccount(
   await sql.run(
     `insert into ${accounts}
        (account_id, discord_id, name, avatar_url, email, password_email, password_hash, created_at, updated_at)
-     values (?, null, ?, null, ?, ?, ?, ?, ?)`,
+     values (?, null, ?, null, null, ?, ?, ?, ?)`,
     account.accountId,
     account.name,
-    account.email,
     account.email,
     account.hash,
     now,
@@ -324,7 +331,7 @@ export async function setPassword(
   )
 }
 
-/** The account's sign-in address confirmed: a link sent to it was opened. */
+/** The account's sign-in address confirmed (a link sent to it was opened), and now its `email`. */
 export async function markVerified(
   sql: Sql,
   accounts: string,
@@ -332,7 +339,8 @@ export async function markVerified(
   now: number
 ): Promise<void> {
   await sql.run(
-    `update ${accounts} set email_verified_at = coalesce(email_verified_at, ?) where account_id = ?`,
+    `update ${accounts} set email_verified_at = coalesce(email_verified_at, ?),
+       email = coalesce(email, password_email) where account_id = ?`,
     now,
     accountId
   )
