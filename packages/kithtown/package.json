@@ -1219,6 +1219,24 @@
         "default": "./dist/worker/errors/check/index.js"
       }
     },
+    "./worker/activity": {
+      "import": {
+        "types": "./dist/worker/activity/index.d.ts",
+        "default": "./dist/worker/activity/index.js"
+      }
+    },
+    "./worker/activity/browser": {
+      "import": {
+        "types": "./dist/worker/activity/browser/index.d.ts",
+        "default": "./dist/worker/activity/browser/index.js"
+      }
+    },
+    "./worker/activity/mappings": {
+      "import": {
+        "types": "./dist/worker/activity/mappings/index.d.ts",
+        "default": "./dist/worker/activity/mappings/index.js"
+      }
+    },
     "./worker/kith": {
       "import": {
         "types": "./dist/worker/kith/index.d.ts",

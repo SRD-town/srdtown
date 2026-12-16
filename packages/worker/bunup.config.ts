@@ -13,7 +13,10 @@ export default defineConfig({
     'src/d1/testing.ts',
     'src/errors/index.ts',
     'src/errors/browser.ts',
-    'src/errors/check.ts'
+    'src/errors/check.ts',
+    'src/activity/index.ts',
+    'src/activity/browser.ts',
+    'src/activity/mappings.ts'
   ],
   sourceBase: './src',
   format: ['esm'],
