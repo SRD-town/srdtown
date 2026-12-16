@@ -33,7 +33,8 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['surveys', 'created_by'],
   ['survey_answers', 'user_id'],
   ['site_backports', 'gm_user_id'],
-  ['feedback', 'sender']
+  ['feedback', 'sender'],
+  ['feed_aliases', 'user_id']
 ]
 
 /**
@@ -67,13 +68,7 @@ export async function movePerson(
         "UPDATE users SET discord_id = ?, dm_state = 'unknown' WHERE discord_id = ?"
       ).bind(to, from)
     )
-  // Both at one table: whoever of them ran it, the one person still does.
-  statements.push(
-    env.DB.prepare(
-      `UPDATE campaign_members SET role = 'gm' WHERE user_id = ? AND role <> 'gm'
-       AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ? AND role = 'gm')`
-    ).bind(to, from)
-  )
+  if (merge) statements.push(...reconcile(env, from, to))
   for (const [table, column] of PERSON_COLUMNS)
     statements.push(
       env.DB.prepare(`UPDATE OR IGNORE ${table} SET ${column} = ? WHERE ${column} = ?`).bind(
@@ -89,6 +84,13 @@ export async function movePerson(
       JSON.stringify(from)
     )
   )
+  // Merged: the stand-in's calendar links keep answering, for the one person.
+  if (merge)
+    statements.push(
+      env.DB.prepare(
+        'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE discord_id = ?'
+      ).bind(to, from)
+    )
   // Merged: what could not move (a seat or answer `to` already had) goes
   // with `from`'s own row.
   if (merge) {
@@ -103,4 +105,40 @@ export async function movePerson(
     statements.push(env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(from))
   }
   await env.DB.batch(statements)
+}
+
+/**
+ * Both of them on one table, session or signup, merging: the one person keeps
+ * the livelier of the two. Whoever of them ran the table still does; a live
+ * seat beats a ghost one and brings its character where the other had none;
+ * an "in" beats any other answer. What is left of `from` then goes.
+ */
+function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
+  const fromSeat = (column: string) =>
+    `(SELECT ${column} FROM campaign_members f WHERE f.campaign_id = campaign_members.campaign_id AND f.user_id = ?2)`
+  const character = [
+    'character_name',
+    'character_sheet_url',
+    'character_description',
+    'character_set_at'
+  ]
+  return [
+    env.DB.prepare(
+      `UPDATE campaign_members SET
+         role = CASE WHEN ${fromSeat('role')} = 'gm' THEN 'gm' ELSE role END,
+         ghost = min(ghost, ${fromSeat('ghost')}),
+         ${character.map(column => `${column} = coalesce(${column}, ${fromSeat(column)})`).join(',\n         ')}
+       WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?2)`
+    ).bind(to, from),
+    env.DB.prepare(
+      `UPDATE signups SET state = 'in' WHERE user_id = ?1 AND state <> 'in'
+       AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'in'
+         AND f.target_type = signups.target_type AND f.target_id = signups.target_id)`
+    ).bind(to, from),
+    env.DB.prepare(
+      `UPDATE attendance SET intent = 'in' WHERE user_id = ?1 AND coalesce(intent, '') <> 'in'
+       AND EXISTS (SELECT 1 FROM attendance f WHERE f.user_id = ?2 AND f.intent = 'in'
+         AND f.session_id = attendance.session_id)`
+    ).bind(to, from)
+  ]
 }

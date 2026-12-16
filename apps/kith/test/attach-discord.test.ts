@@ -109,6 +109,7 @@ beforeEach(async () => {
     return Response.json({})
   }) as typeof fetch
   for (const table of [
+    'feed_aliases',
     'campaign_members',
     'campaigns',
     'circle_organisers',
@@ -201,21 +202,38 @@ describe('attaching Discord to an account born by email', () => {
     const table = ((await made.json()) as { id: string }).id
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, 'gm')"
+        "INSERT INTO campaign_members (campaign_id, user_id, role, character_name) VALUES (?, ?, 'gm', 'Wren')"
       ).bind(table, bea.person),
+      // Long ago, as Discord: a seat gone ghost.
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1001', 'player')"
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost) VALUES (?, '1001', 'player', 1)"
       ).bind(table)
     ])
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
     await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
     const seats = await env.DB.prepare(
-      'SELECT user_id AS who, role FROM campaign_members WHERE campaign_id = ?'
+      'SELECT user_id AS who, role, ghost, character_name AS character FROM campaign_members WHERE campaign_id = ?'
     )
       .bind(table)
-      .all<{ who: string; role: string }>()
-    expect(seats.results).toEqual([{ who: '1001', role: 'gm' }])
+      .all()
+    expect(seats.results).toEqual([{ who: '1001', role: 'gm', ghost: 0, character: 'Wren' }])
+  })
+
+  it('keeps the calendar links they had, merged, until they make new ones', async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const token = (
+      await env.DB.prepare('SELECT feed_token AS t FROM users WHERE discord_id = ?')
+        .bind(bea.person)
+        .first<{ t: string }>()
+    )?.t
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    expect((await call(`/ics/${token}/all.ics`)).status).toBe(200)
+    await call('/console/me/feeds/rotate', { method: 'POST', cookie: bea.cookie })
+    expect((await call(`/ics/${token}/all.ics`)).status).toBe(404)
   })
 
   it('offers to merge with the somebody Kith already knew, and merges on yes', async () => {

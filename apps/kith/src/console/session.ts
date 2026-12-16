@@ -299,6 +299,11 @@ export async function stillHeld(
 /** The person's sign-in account and every session it has. */
 async function forgetSignIn(env: Env, userId: string): Promise<void> {
   const sql = sqlOf(env)
-  const accountId = await accountIdOf(sql, userId, undefined, SIGN_IN_TABLES)
-  if (accountId) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
+  // Every account that signs in as them: theirs, and any that attached their Discord.
+  const accounts = await db(env)
+    .select({ accountId: schema.signInAccounts.accountId })
+    .from(schema.signInAccounts)
+    .where(signInAccountOf(userId))
+    .all()
+  for (const { accountId } of accounts) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
 }

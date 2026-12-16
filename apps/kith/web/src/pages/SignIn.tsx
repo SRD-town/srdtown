@@ -31,11 +31,24 @@ export function SignInPage({ view }: { view: SignInView }) {
     staleTime: Number.POSITIVE_INFINITY
   })
   if (methods.isPending) return <main className="page" aria-busy="true" />
+  // Signing in again to attach Discord (Account): by the account's own way in,
+  // never Discord itself, which would be somebody else.
+  const attaching = (new URLSearchParams(window.location.search).get('to') ?? '').startsWith(
+    '/console/login'
+  )
+  const offered = methods.data ?? 'email discord'
   return (
     <main className="page">
       <SignIn
         view={view}
-        methods={methods.data ?? 'email discord'}
+        methods={
+          attaching
+            ? offered
+                .split(' ')
+                .filter(method => method !== 'discord')
+                .join(' ')
+            : offered
+        }
         site="Kith.town"
         sites={SITES}
         cookiePrefix="kith"

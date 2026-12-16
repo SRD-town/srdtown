@@ -374,6 +374,17 @@ export function createApp() {
     // `to` from the shared sign-in page's Continue with Discord.
     const next = safeNext(c.req.query('next') ?? c.req.query('to'))
     c.header('set-cookie', next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true })
+    // The attach detour's sign-in page offers no Discord (SignIn.tsx); should
+    // one come anyway, it would sign them in as a Discord apart from the
+    // account they meant to attach it to.
+    if (!c.req.query('attach') && next?.startsWith('/console/login'))
+      return c.html(
+        errorPage(
+          'Sign in with your email or Google first',
+          'Then attach Discord from your Account page.'
+        ),
+        409
+      )
     // Account's "Attach Discord": the sign-in that follows attaches, not switches.
     // Only for somebody who signed in just now; anybody else signs in first
     // and comes back here, or (attached already) goes back to Account.
@@ -551,6 +562,7 @@ export function createApp() {
         } catch (error) {
           console.warn('attach: could not confirm interest claims', user.id, error)
         }
+        await afterSignIn(c, user.id)
         return c.redirect('/account?attached=discord', 302)
       }
       // Who they are, and nothing to act as them later: Kith keeps no Discord token.
@@ -723,6 +735,19 @@ export function createApp() {
     if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
       return c.json({ error: 'Another account attached that Discord first.' }, 409)
     await track(c.env, 'signin.done', { userId: offer.discordId, detail: 'attach:merged' })
+    const merged = await getUser(c.env, offer.discordId)
+    if (merged?.username)
+      try {
+        await confirmClaimsFor(c.env, {
+          id: offer.discordId,
+          username: merged.username,
+          global_name: merged.globalName,
+          avatar: merged.avatar
+        })
+      } catch (error) {
+        console.warn('merge: could not confirm interest claims', offer.discordId, error)
+      }
+    await afterSignIn(c, offer.discordId)
     return c.json({ merged: true })
   })
 
