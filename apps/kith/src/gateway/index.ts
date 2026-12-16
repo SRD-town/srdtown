@@ -131,7 +131,8 @@ export const SITE_CAMPAIGNS = '/site-campaigns'
  * on the site: the table that stands for it on Kith (`201` made, `200` made
  * before, `409` another GM's). The one exception to the gateway's reads and
  * a player's own answers (`src/api/doors.ts`): it makes only a hidden table
- * for the GM who asks, never runs one. Then, after the answer, Kith shows it to a GM who has signed in
+ * for the GM who asks, never runs one. A site calls it once its campaign is
+ * saved, since the link may be asked for at once. Then, after the answer, Kith shows it to a GM who has signed in
  * and asks the site to link it.
  */
 async function siteCampaignFetch(

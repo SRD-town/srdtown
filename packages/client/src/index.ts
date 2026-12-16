@@ -109,7 +109,8 @@ export interface KithClient {
    * campaign (at once if they have signed in to Kith, else at their first
    * sign-in). Asked again for the same `siteCampaignId`, the same table; a
    * `conflict` when another GM's table already stands for it. The one write
-   * the gateway takes beyond a player's own answers.
+   * the gateway takes beyond a player's own answers. Call it after the
+   * campaign is saved on your site: Kith may ask your site to link it at once.
    */
   siteCampaign(body: SiteCampaignBody): Promise<SiteCampaignAnswer>
 }

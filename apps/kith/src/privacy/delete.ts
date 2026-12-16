@@ -144,11 +144,16 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
     d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, discordId))
   ])
 
-  // The circles made for them to hold those tables ("My tables", src/site-campaigns.ts
-  // and the back-port run): any they own that no server joined and nothing now names.
+  // The circles made for them to hold those tables ("My tables", slug `tables-…`, made by
+  // src/site-campaigns.ts and the back-port run), once nothing is left in them. A circle
+  // they started themselves, or one with pages or organisers, outlives them.
   const emptyCircles = await env.DB.prepare(
     `DELETE FROM circles
      WHERE owner_user_id = ?1 AND guild_id IS NULL
+       AND name = 'My tables' AND slug LIKE 'tables-%'
+       AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM circle_organisers WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM campaigns WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM games WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM game_days WHERE circle_id = circles.id)

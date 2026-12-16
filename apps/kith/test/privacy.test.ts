@@ -319,7 +319,7 @@ describe('delete-my-data', () => {
   it('takes the empty circle made to hold their site tables, and no other', async () => {
     await seedUser('1001')
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine1', 'My tables', 'tables-mine1', '1001'), ('full1', 'Theirs', 'theirs-full1', '1001')"
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine1', 'My tables', 'tables-mine1', '1001'), ('full1', 'Theirs', 'theirs-full1', '1001'), ('own1', 'Our crew', 'our-crew', '1001')"
     ).run()
     await env.DB.prepare(
       "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('kept-one', 'Kept', 'run', 'full1', 'FORMING', 'members'), ('hidden-one', 'Hidden', 'run', 'mine1', 'FORMING', 'organisers')"
@@ -331,9 +331,10 @@ describe('delete-my-data', () => {
     const receipt = await deleteUserData(env, '1001')
     expect(receipt.removed.empty_circles).toBe(1)
     const circles = await env.DB.prepare(
-      "SELECT id FROM circles WHERE id IN ('mine1', 'full1')"
+      "SELECT id FROM circles WHERE id IN ('mine1', 'full1', 'own1') ORDER BY id"
     ).all<{ id: string }>()
-    expect(circles.results.map(c => c.id)).toEqual(['full1'])
+    // `own1` is empty too, but they started it themselves: it stays.
+    expect(circles.results.map(c => c.id)).toEqual(['full1', 'own1'])
   })
 
   it('forgets the person in the audit log without erasing what happened', async () => {
