@@ -47,18 +47,24 @@ function accountOf(row: AccountRow): Account {
 export interface SignInTables {
   accounts: string
   sessions: string
+  /** The hand-off's passes (`HAND_OFF_SQL`). Default `sign_in_passes`. */
+  passes?: string | undefined
 }
 
 /** The tables `SIGN_IN_SQL` makes. */
 export const SIGN_IN_TABLES: SignInTables = { accounts: 'accounts', sessions: 'sessions' }
 
+/** The table `HAND_OFF_SQL` makes, where a site names none. */
+export const PASSES_TABLE = 'sign_in_passes'
+
 const TABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 /** The names, checked: they are written into the SQL, so only a plain identifier passes. */
-export function signInTables(tables: SignInTables = SIGN_IN_TABLES): SignInTables {
-  for (const name of [tables.accounts, tables.sessions])
+export function signInTables(tables: SignInTables = SIGN_IN_TABLES): Required<SignInTables> {
+  const named = { ...tables, passes: tables.passes ?? PASSES_TABLE }
+  for (const name of [named.accounts, named.sessions, named.passes])
     if (!TABLE_NAME.test(name)) throw new Error(`Not a table name: ${JSON.stringify(name)}`)
-  return tables
+  return named
 }
 
 /** How long a session lasts; one used in its second half is renewed for as long again. */
@@ -250,4 +256,156 @@ export async function forgetAccount(
   // Sessions first, so a `sessions` table declared without `on delete cascade` never blocks it.
   await sql.run(`delete from ${sessions} where account_id = ?`, accountId)
   await sql.run(`delete from ${accounts} where account_id = ?`, accountId)
+}
+
+/** The account with this id, or `null`. */
+export async function accountById(
+  sql: Sql,
+  accountId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<Account | null> {
+  const row = await sql.first<AccountRow>(
+    `select * from ${signInTables(tables).accounts} where account_id = ?`,
+    accountId
+  )
+  return row === null ? null : accountOf(row)
+}
+
+/** How long a hand-off's pass stands: one browser redirect and one Worker's fetch. */
+export const PASS_MS: number = 60 * 1000
+
+/** A pass one site gives another: whose it is, for which site, and the PKCE challenge it is bound to. */
+export interface Pass {
+  accountId: string
+  /** The sibling site's name it was given for. */
+  audience: string
+  /** The SHA-256 (hex) of the verifier the sibling must show to redeem it. */
+  challenge: string
+}
+
+/**
+ * A pass for the account: its code, for the redirect. Only the code's SHA-256
+ * is kept, so a read of the database redeems nothing. Expired passes go.
+ */
+export async function issuePass(
+  sql: Sql,
+  pass: Pass,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string> {
+  const { passes } = signInTables(tables)
+  const code = randomToken()
+  await sql.run(`delete from ${passes} where expires_at <= ?`, now)
+  await sql.run(
+    `insert into ${passes} (id, account_id, audience, challenge, expires_at) values (?, ?, ?, ?, ?)`,
+    await sha256Hex(code),
+    pass.accountId,
+    pass.audience,
+    pass.challenge,
+    now + PASS_MS
+  )
+  return code
+}
+
+/**
+ * The pass the code names, spent: deleted in the same statement that reads it,
+ * so two redemptions of one code can never both succeed. `null` for no such
+ * pass or an expired one.
+ */
+export async function redeemPass(
+  sql: Sql,
+  code: string,
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<Pass | null> {
+  const { passes } = signInTables(tables)
+  const row = await sql.first<{
+    account_id: string
+    audience: string
+    challenge: string
+    expires_at: number
+  }>(
+    `delete from ${passes} where id = ? returning account_id, audience, challenge, expires_at`,
+    await sha256Hex(code)
+  )
+  if (row === null || row.expires_at <= now) return null
+  return { accountId: row.account_id, audience: row.audience, challenge: row.challenge }
+}
+
+/**
+ * The account tied to a sibling site's account (`HAND_OFF_TIE_SQL`'s
+ * `central_id`, `<sibling>:<its account id>`), or `null`.
+ */
+export async function accountIdOfCentral(
+  sql: Sql,
+  centralId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string | null> {
+  const row = await sql.first<{ account_id: string }>(
+    `select account_id from ${signInTables(tables).accounts} where central_id = ?`,
+    centralId
+  )
+  return row?.account_id ?? null
+}
+
+/** Ties the account to a sibling's account, in place of any earlier tie of either. */
+export async function tieAccount(
+  sql: Sql,
+  accountId: string,
+  centralId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  const { accounts } = signInTables(tables)
+  await sql.run(
+    `update ${accounts} set central_id = null where central_id = ? and account_id <> ?`,
+    centralId,
+    accountId
+  )
+  await sql.run(`update ${accounts} set central_id = ? where account_id = ?`, centralId, accountId)
+}
+
+/** The name and avatar a hand-off brought, where it brought them: a blank never wipes a saved one. */
+export async function refreshProfile(
+  sql: Sql,
+  accountId: string,
+  profile: { name: string | null; avatarUrl: string | null },
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  await sql.run(
+    `update ${signInTables(tables).accounts} set name = coalesce(?, name),
+       avatar_url = coalesce(?, avatar_url), updated_at = ? where account_id = ?`,
+    profile.name,
+    profile.avatarUrl,
+    now,
+    accountId
+  )
+}
+
+/** A new account, made by a first hand-off and tied to the sibling's account. */
+export async function saveTiedAccount(
+  sql: Sql,
+  account: {
+    accountId: string
+    centralId: string
+    discordId: string | null
+    name: string | null
+    avatarUrl: string | null
+  },
+  now: number,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  const { accounts } = signInTables(tables)
+  await sql.run(
+    `insert into ${accounts}
+       (account_id, discord_id, central_id, name, avatar_url, email, created_at, updated_at)
+     values (?, ?, ?, ?, ?, null, ?, ?)`,
+    account.accountId,
+    account.discordId,
+    account.centralId,
+    account.name,
+    account.avatarUrl,
+    now,
+    now
+  )
 }

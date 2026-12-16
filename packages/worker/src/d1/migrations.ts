@@ -38,3 +38,38 @@ alter table accounts add column test_email text;
 alter table accounts add column secret text;
 create unique index if not exists accounts_by_test_email on accounts(test_email);
 `
+
+/**
+ * The hand-off's passes (`AuthConfig.handOff`): a site that hands its
+ * signed-in visitors on to its siblings keeps each pass here for a minute,
+ * until the sibling redeems it. Only the code's SHA-256 is kept.
+ */
+export const HAND_OFF_SQL = `-- Passes this site gave a sibling site, each spent once within a minute.
+create table if not exists sign_in_passes (
+  id text primary key,
+  account_id text not null,
+  audience text not null,
+  challenge text not null,
+  expires_at integer not null
+);
+create index if not exists sign_in_passes_by_expiry on sign_in_passes(expires_at);
+`
+
+/**
+ * The tie a site that takes hand-offs keeps (`AuthConfig.handOff`): each of its
+ * accounts tied to the sibling account that first handed it on, as
+ * `<sibling>:<its account id>`. Not `if not exists` (SQLite has none for a
+ * column): run it once, in its own migration. A site whose accounts table has
+ * another name passes it.
+ */
+export const handOffTieSql = (accounts = 'accounts'): string => {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(accounts))
+    throw new Error(`Not a table name: ${JSON.stringify(accounts)}`)
+  return `-- Each account's tie to the sibling site's account it was handed on from.
+alter table ${accounts} add column central_id text;
+create unique index if not exists ${accounts}_by_central_id on ${accounts}(central_id);
+`
+}
+
+/** {@link handOffTieSql} for the `accounts` table `SIGN_IN_SQL` makes. */
+export const HAND_OFF_TIE_SQL: string = handOffTieSql()

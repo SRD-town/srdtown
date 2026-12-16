@@ -1,0 +1,531 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import type { AuthConfig, SessionAnswer } from '../src/auth'
+import { AUTH_PATHS, createAuth, openSession, PASS_MS, waitingFor } from '../src/auth'
+import { HAND_OFF_SQL, HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
+import { seedAccounts, testDatabase } from '../src/d1/testing'
+
+/** Two family sites, each its own Worker and database: `su` and `kith`. */
+const SU = 'https://su.example'
+const KITH = 'https://kith.example'
+const SITES = { su: `${SU}/auth/hand-off/`, kith: `${KITH}/auth/hand-off/` }
+const WREN = '80351110224678912'
+
+let clock: number
+let su: AuthConfig
+let kith: AuthConfig
+/** The POSTs that reached a site's hand-off, as its Worker's fetch made them. */
+let redeemed: Request[]
+
+const site = (self: 'su' | 'kith', origin: string, overrides: Partial<AuthConfig> = {}) => ({
+  config: {
+    sql: testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL] }),
+    discord: { clientId: 'client', clientSecret: 'secret' },
+    cookiePrefix: self,
+    frontDoor: '/',
+    handOff: { self, sites: SITES, ...(self === 'su' ? { trusts: 'kith' } : {}) },
+    now: () => clock,
+    ...overrides
+  } satisfies AuthConfig,
+  origin
+})
+
+beforeEach(() => {
+  clock = 1_000_000
+  redeemed = []
+  su = site('su', SU).config
+  kith = site('kith', KITH).config
+  spyOn(globalThis, 'fetch').mockImplementation((async (
+    input: string | URL | Request,
+    init?: RequestInit
+  ) => {
+    const request = new Request(input instanceof Request ? input.url : String(input), init)
+    redeemed.push(request.clone())
+    const target = request.url.startsWith(KITH) ? kith : request.url.startsWith(SU) ? su : null
+    if (target === null) return new Response('unexpected', { status: 500 })
+    return (await createAuth(target).handle(request)) ?? new Response('none', { status: 404 })
+  }) as unknown as typeof fetch)
+  spyOn(console, 'error').mockImplementation(() => undefined)
+})
+afterEach(() => {
+  ;(globalThis.fetch as unknown as { mockRestore(): void }).mockRestore()
+  ;(console.error as unknown as { mockRestore(): void }).mockRestore()
+})
+
+const cookies = (res: Response) => res.headers.getSetCookie().map(c => c.split(';')[0] ?? '')
+const cookieNamed = (res: Response, name: string) =>
+  cookies(res).find(c => c.startsWith(`${name}=`)) ?? ''
+
+async function answer(c: AuthConfig, url: string, cookie = ''): Promise<Response> {
+  const res = await createAuth(c).handle(new Request(url, { headers: { cookie } }))
+  if (res === null) throw new Error(`no answer for ${url}`)
+  return res
+}
+
+const location = (res: Response) => res.headers.get('location') ?? ''
+
+/** A session on `kith` for Wren, as if Discord had signed them in there. */
+async function signedInOnKith(): Promise<string> {
+  seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+    accountId: 'kith-wren',
+    discordId: WREN,
+    name: 'Wren'
+  })
+  return `kith_session=${await openSession(kith.sql, 'kith-wren', clock)}`
+}
+
+/**
+ * The whole hand-off, following the browser's redirects: a link to `su` from
+ * `kith`, with Kith's session cookie. What `su` answers last.
+ */
+async function handedOff(kithSession: string, to = '/build/#/mech') {
+  const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=${encodeURIComponent(to)}`)
+  const handOff = cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+  const give = await answer(kith, location(leave), kithSession)
+  const back = await answer(su, location(give), handOff)
+  return { leave, give, back, handOff }
+}
+
+async function whoOnSu(session: string): Promise<SessionAnswer | null> {
+  const res = await answer(su, `${SU}${AUTH_PATHS.session}`, session)
+  return res.status === 200 ? ((await res.json()) as SessionAnswer) : null
+}
+
+describe('handing a signed-in visitor on to a sibling site', () => {
+  test('a link from Kith lands on SU signed in, on the page it named', async () => {
+    const { leave, give, back } = await handedOff(await signedInOnKith())
+    const ask = new URL(location(leave))
+    expect(ask.origin + ask.pathname).toBe(`${KITH}/auth/hand-off/`)
+    expect(ask.searchParams.get('for')).toBe('su')
+    expect(ask.searchParams.get('challenge')).toMatch(/^[0-9a-f]{64}$/)
+    expect(leave.headers.get('set-cookie')).toContain('Path=/auth/; Max-Age=1800; HttpOnly')
+    const reply = new URL(location(give))
+    expect(reply.origin + reply.pathname).toBe(`${SU}/auth/hand-off/`)
+    expect(reply.searchParams.get('code')).toMatch(/^[0-9a-f]{64}$/)
+    expect(location(back)).toBe('/build/#/mech')
+    const who = await whoOnSu(cookieNamed(back, 'su_session'))
+    expect(who?.person).toBe(WREN)
+    expect(who?.name).toBe('Wren')
+    // The redeem carried the verifier, never the challenge.
+    const body = (await redeemed[0]?.json()) as { verifier: string; for: string }
+    expect(body.for).toBe('su')
+    expect(body.verifier).not.toBe(ask.searchParams.get('challenge'))
+  })
+
+  test('the hand-off cookie is cleared on the way back', async () => {
+    const { back, handOff } = await handedOff(await signedInOnKith())
+    const name = handOff.split('=')[0] ?? ''
+    expect(name).toMatch(/^su_handoff_[A-Za-z0-9_-]+$/)
+    expect(cookieNamed(back, name)).toBe(`${name}=`)
+  })
+
+  test('two hand-offs at once (two tabs) both land signed in', async () => {
+    const kithSession = await signedInOnKith()
+    const leaveA = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/a`)
+    const leaveB = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/b`)
+    const jar = [cookies(leaveA)[0], cookies(leaveB)[0]].join('; ')
+    const giveA = await answer(kith, location(leaveA), kithSession)
+    const giveB = await answer(kith, location(leaveB), kithSession)
+    const backA = await answer(su, location(giveA), jar)
+    const backB = await answer(su, location(giveB), jar)
+    expect(location(backA)).toBe('/a')
+    expect(location(backB)).toBe('/b')
+    expect(cookieNamed(backA, 'su_session')).not.toBe('')
+    expect(cookieNamed(backB, 'su_session')).not.toBe('')
+  })
+
+  test('a second visit signs in to the same account', async () => {
+    const kithSession = await signedInOnKith()
+    const first = await whoOnSu(cookieNamed((await handedOff(kithSession)).back, 'su_session'))
+    const second = await whoOnSu(cookieNamed((await handedOff(kithSession)).back, 'su_session'))
+    expect(second?.account).toBe(first?.account ?? 'missing')
+  })
+
+  test('already signed in here, the link goes straight to the page', async () => {
+    const kithSession = await signedInOnKith()
+    const session = cookieNamed((await handedOff(kithSession)).back, 'su_session')
+    const res = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/build/`, session)
+    expect(location(res)).toBe('/build/')
+    expect(cookies(res)).toEqual([])
+  })
+
+  test('signed out on Kith too: lands on the page signed out', async () => {
+    const { give, back } = await handedOff('')
+    expect(new URL(location(give)).searchParams.get('none')).toBe('1')
+    expect(location(back)).toBe('/build/#/mech')
+    expect(cookieNamed(back, 'su_session')).toBe('')
+    expect(redeemed).toEqual([])
+  })
+
+  test('a sibling it does not list, or none: straight to the page, nobody asked', async () => {
+    for (const from of ['evil', 'su', 'constructor', '']) {
+      const res = await answer(su, `${SU}/auth/hand-off/?from=${from}&to=/x`)
+      expect(location(res)).toBe('/x')
+      expect(cookies(res)).toEqual([])
+    }
+  })
+
+  test('`to` stays on this site', async () => {
+    const res = await answer(
+      su,
+      `${SU}/auth/hand-off/?from=kith&to=${encodeURIComponent('//evil.example/')}`
+    )
+    const state = new URL(location(res)).searchParams.get('state') ?? ''
+    const saved = cookies(res).find(c => c.startsWith('su_handoff_')) ?? ''
+    const back = await answer(su, `${SU}/auth/hand-off/?state=${state}&none=1`, saved)
+    expect(location(back)).toBe('/')
+  })
+})
+
+describe('giving a pass', () => {
+  const give = (query: string, cookie = '') =>
+    answer(kith, `${KITH}/auth/hand-off/?${query}`, cookie)
+  const challenge = 'a'.repeat(64)
+  const state = 'S'.repeat(22)
+
+  test('only to a sibling it lists', async () => {
+    const session = await signedInOnKith()
+    for (const audience of ['evil', 'kith', '__proto__'])
+      expect(
+        (await give(`for=${audience}&state=${state}&challenge=${challenge}`, session)).status
+      ).toBe(400)
+  })
+
+  test('only with a well-formed state and challenge', async () => {
+    const session = await signedInOnKith()
+    expect((await give(`for=su&state=short&challenge=${challenge}`, session)).status).toBe(400)
+    expect((await give(`for=su&state=${state}&challenge=nothex`, session)).status).toBe(400)
+  })
+
+  test('never to an address that is not https', async () => {
+    kith = site('kith', KITH, {
+      handOff: { self: 'kith', sites: { su: 'javascript:alert(1)' } }
+    }).config
+    const session = await signedInOnKith()
+    expect((await give(`for=su&state=${state}&challenge=${challenge}`, session)).status).toBe(400)
+  })
+
+  test('none for an account made ahead, which is nobody yet', async () => {
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'ahead',
+      discordId: waitingFor('wren')
+    })
+    const session = `kith_session=${await openSession(kith.sql, 'ahead', clock)}`
+    const res = await give(`for=su&state=${state}&challenge=${challenge}`, session)
+    expect(new URL(location(res)).searchParams.get('none')).toBe('1')
+  })
+
+  test('signed out, a "Sign in with" button goes to the sign-in page, in the sibling’s brand', async () => {
+    kith = site('kith', KITH, {
+      handOff: { self: 'kith', sites: SITES, signInPage: '/sign-in/' }
+    }).config
+    const res = await give(`for=su&state=${state}&challenge=${challenge}&sign-in=1`)
+    const page = new URL(location(res), KITH)
+    expect(page.pathname).toBe('/sign-in/')
+    expect(page.searchParams.get('site')).toBe('su')
+    expect(page.searchParams.get('to')).toBe(
+      `/auth/hand-off/?for=su&state=${state}&challenge=${challenge}&sign-in=1`
+    )
+    // A plain link never asks: back signed out.
+    const link = await give(`for=su&state=${state}&challenge=${challenge}`)
+    expect(new URL(location(link)).searchParams.get('none')).toBe('1')
+  })
+
+  test('the button’s ask travels with the hand-off', async () => {
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/&sign-in=1`)
+    expect(new URL(location(leave)).searchParams.get('sign-in')).toBe('1')
+  })
+})
+
+describe('redeeming a pass', () => {
+  /** A pass Kith gave SU, and the verifier SU kept. */
+  async function pass() {
+    const kithSession = await signedInOnKith()
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/`)
+    const give = await answer(kith, location(leave), kithSession)
+    const code = new URL(location(give)).searchParams.get('code') ?? ''
+    const saved = JSON.parse(
+      atob(
+        ((cookies(leave).find(c => c.startsWith('su_handoff_')) ?? '').split('=')[1] ?? '')
+          .replace(/-/g, '+')
+          .replace(/_/g, '/')
+      )
+    ) as { verifier: string }
+    return { code, verifier: saved.verifier, leave, give }
+  }
+  const redeem = (body: unknown) =>
+    createAuth(kith).handle(
+      new Request(`${KITH}/auth/hand-off/`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+    )
+
+  test('answers who it is, once', async () => {
+    const { code, verifier } = await pass()
+    const first = await redeem({ code, verifier, for: 'su' })
+    expect(first?.status).toBe(200)
+    expect(await first?.json()).toEqual({
+      account: 'kith-wren',
+      discordId: WREN,
+      name: 'Wren',
+      avatarUrl: null
+    })
+    expect(first?.headers.get('cache-control')).toBe('no-store')
+    expect((await redeem({ code, verifier, for: 'su' }))?.status).toBe(401)
+  })
+
+  test('refuses the wrong verifier, and the pass is spent', async () => {
+    const { code, verifier } = await pass()
+    expect((await redeem({ code, verifier: 'x'.repeat(43), for: 'su' }))?.status).toBe(401)
+    expect((await redeem({ code, verifier, for: 'su' }))?.status).toBe(401)
+  })
+
+  test('refuses a site it was not given to', async () => {
+    const { code, verifier } = await pass()
+    expect((await redeem({ code, verifier, for: 'dt' }))?.status).toBe(401)
+  })
+
+  test('refuses an expired pass', async () => {
+    const { code, verifier } = await pass()
+    clock += PASS_MS
+    expect((await redeem({ code, verifier, for: 'su' }))?.status).toBe(401)
+  })
+
+  test('refuses a pass whose account has gone', async () => {
+    const { code, verifier } = await pass()
+    ;(kith.sql as ReturnType<typeof testDatabase>).sqlite.run('delete from accounts')
+    expect((await redeem({ code, verifier, for: 'su' }))?.status).toBe(401)
+  })
+
+  test('answers 400 for a body that is not one', async () => {
+    expect((await redeem({ code: 'x' }))?.status).toBe(400)
+  })
+})
+
+describe('coming back', () => {
+  test('a state that is not the cookie’s signs nobody in', async () => {
+    const kithSession = await signedInOnKith()
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+    const give = await answer(kith, location(leave), kithSession)
+    const forged = new URL(location(give))
+    forged.searchParams.set('state', 'T'.repeat(22))
+    const back = await answer(
+      su,
+      forged.href,
+      cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    )
+    expect(location(back)).toBe('/')
+    expect(cookieNamed(back, 'su_session')).toBe('')
+    // The code is spent with Kith, with a verifier that matches nothing.
+    expect(redeemed).toHaveLength(1)
+    const late = await answer(
+      su,
+      location(give),
+      cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    )
+    expect(cookieNamed(late, 'su_session')).toBe('')
+  })
+
+  test('another browser’s code, with no hand-off cookie, signs nobody in and is spent', async () => {
+    const kithSession = await signedInOnKith()
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+    const give = await answer(kith, location(leave), kithSession)
+    const back = await answer(su, location(give))
+    expect(cookieNamed(back, 'su_session')).toBe('')
+    // The browser that did start it, coming back with the same code, finds it spent.
+    const late = await answer(
+      su,
+      location(give),
+      cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    )
+    expect(cookieNamed(late, 'su_session')).toBe('')
+  })
+
+  test('a sibling listed without its closing slash still works', async () => {
+    const sites = { su: `${SU}/auth/hand-off`, kith: `${KITH}/auth/hand-off` }
+    su = site('su', SU, { handOff: { self: 'su', sites, trusts: 'kith' } }).config
+    kith = site('kith', KITH, { handOff: { self: 'kith', sites } }).config
+    const kithSession = await signedInOnKith()
+    const leave = await answer(su, `${SU}/auth/hand-off?from=kith&to=/x`)
+    const give = await answer(kith, location(leave), kithSession)
+    expect(new URL(location(give)).pathname).toBe('/auth/hand-off')
+    const back = await answer(
+      su,
+      location(give),
+      cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    )
+    expect((await whoOnSu(cookieNamed(back, 'su_session')))?.person).toBe(WREN)
+  })
+
+  test('a sibling that refuses lands signed out', async () => {
+    const kithSession = await signedInOnKith()
+    const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+    const give = await answer(kith, location(leave), kithSession)
+    clock += PASS_MS
+    const back = await answer(
+      su,
+      location(give),
+      cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+    )
+    expect(location(back)).toBe('/x')
+    expect(cookieNamed(back, 'su_session')).toBe('')
+  })
+
+  test('with claimWaiting, a first visit signs in with Discord instead', async () => {
+    su = site('su', SU, { claimWaiting: true }).config
+    const { back } = await handedOff(await signedInOnKith(), '/x')
+    expect(location(back)).toBe(`${AUTH_PATHS.signIn}?to=%2Fx`)
+    expect(cookieNamed(back, 'su_session')).toBe('')
+  })
+
+  test('with claimWaiting, an account it already has is signed in', async () => {
+    su = site('su', SU, { claimWaiting: true }).config
+    seedAccounts(su.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'su-wren',
+      discordId: WREN
+    })
+    const { back } = await handedOff(await signedInOnKith(), '/x')
+    expect((await whoOnSu(cookieNamed(back, 'su_session')))?.account).toBe('su-wren')
+  })
+})
+
+describe('tying accounts', () => {
+  const suDb = () => su.sql as ReturnType<typeof testDatabase>
+  const central = (accountId: string) =>
+    suDb().sqlite.query('select central_id from accounts where account_id = ?').get(accountId) as {
+      central_id: string | null
+    } | null
+
+  test('the account a Discord id already signs in to is tied, and keeps its data', async () => {
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN, name: 'Wren of SU' })
+    const { back } = await handedOff(await signedInOnKith())
+    expect((await whoOnSu(cookieNamed(back, 'su_session')))?.account).toBe('su-wren')
+    expect(central('su-wren')?.central_id).toBe('kith:kith-wren')
+  })
+
+  test('a blank name from the sibling never wipes the saved one', async () => {
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN, name: 'Wren of SU' })
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'kith-wren',
+      discordId: WREN
+    })
+    const session = `kith_session=${await openSession(kith.sql, 'kith-wren', clock)}`
+    const { back } = await handedOff(session)
+    expect((await whoOnSu(cookieNamed(back, 'su_session')))?.name).toBe('Wren of SU')
+  })
+
+  test('a Kith account with no Discord gets a new account here, tied to it', async () => {
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'kith-mail',
+      discordId: ''
+    })
+    ;(kith.sql as ReturnType<typeof testDatabase>).sqlite.run(
+      "update accounts set discord_id = null where account_id = 'kith-mail'"
+    )
+    const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
+    const first = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(first).not.toBeNull()
+    expect(central(first?.account ?? '')?.central_id).toBe('kith:kith-mail')
+    const again = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(again?.account).toBe(first?.account ?? 'missing')
+  })
+
+  test('a Discord id whose account here is tied to an older account moves the tie', async () => {
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN })
+    suDb().sqlite.run("update accounts set central_id = 'kith:deleted-wren'")
+    const { back } = await handedOff(await signedInOnKith())
+    expect((await whoOnSu(cookieNamed(back, 'su_session')))?.account).toBe('su-wren')
+    expect(central('su-wren')?.central_id).toBe('kith:kith-wren')
+  })
+
+  test('a tied account with no Discord keeps its name to the rooms when Kith gains one', async () => {
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'kith-mail',
+      discordId: ''
+    })
+    const kithDb = kith.sql as ReturnType<typeof testDatabase>
+    kithDb.sqlite.run("update accounts set discord_id = null where account_id = 'kith-mail'")
+    const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
+    const first = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(first?.person).toBe(`account:${first?.account}`)
+    kithDb.sqlite.run(`update accounts set discord_id = '${WREN}' where account_id = 'kith-mail'`)
+    const later = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(later?.account).toBe(first?.account ?? 'missing')
+    expect(later?.person).toBe(`account:${first?.account}`)
+  })
+
+  test('when Kith gains the Discord id an older account here has, the tie moves to it', async () => {
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'kith-mail',
+      discordId: ''
+    })
+    const kithDb = kith.sql as ReturnType<typeof testDatabase>
+    kithDb.sqlite.run("update accounts set discord_id = null where account_id = 'kith-mail'")
+    const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
+    const first = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN })
+    kithDb.sqlite.run(`update accounts set discord_id = '${WREN}' where account_id = 'kith-mail'`)
+    const later = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(later?.account).toBe('su-wren')
+    expect(central('su-wren')?.central_id).toBe('kith:kith-mail')
+    expect(central(first?.account ?? '')?.central_id).toBeNull()
+  })
+})
+
+describe('trust', () => {
+  test('a site takes hand-offs only from the sibling it trusts', async () => {
+    const kithSession = await signedInOnKith()
+    // Kith lists SU but trusts nobody: a link from SU never asks SU.
+    const res = await answer(kith, `${KITH}/auth/hand-off/?from=su&to=/x`, '')
+    expect(location(res)).toBe('/x')
+    expect(cookies(res)).toEqual([])
+    expect(kithSession).not.toBe('')
+  })
+
+  test('http://localhost is a sibling only while this site is on localhost', async () => {
+    const sites = { kith: 'http://localhost:8787/auth/hand-off/' }
+    su = site('su', SU, { handOff: { self: 'su', sites, trusts: 'kith' } }).config
+    const res = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+    expect(location(res)).toBe('/x')
+    const local = await answer(su, 'http://localhost:4321/auth/hand-off/?from=kith&to=/x')
+    expect(location(local)).toStartWith('http://localhost:8787/auth/hand-off/?for=su')
+  })
+
+  test('a name too long or an avatar that is not https is not saved', async () => {
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'kith-wren',
+      discordId: WREN,
+      name: 'x'.repeat(101)
+    })
+    ;(kith.sql as ReturnType<typeof testDatabase>).sqlite.run(
+      "update accounts set avatar_url = 'javascript:alert(1)'"
+    )
+    const session = `kith_session=${await openSession(kith.sql, 'kith-wren', clock)}`
+    const who = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
+    expect(who?.name).toBeNull()
+    expect(who?.avatarUrl).toBeNull()
+  })
+})
+
+describe('a site that takes hand-offs', () => {
+  test('gives none: neither step of giving is answered', async () => {
+    const give = await answer(
+      su,
+      `${SU}/auth/hand-off/?for=kith&state=${'S'.repeat(22)}&challenge=${'a'.repeat(64)}`
+    )
+    expect(give.status).toBe(404)
+    const redeem = await createAuth(su).handle(
+      new Request(`${SU}/auth/hand-off/`, { method: 'POST', body: '{}' })
+    )
+    expect(redeem?.status).toBe(404)
+  })
+})
+
+describe('turned off', () => {
+  test('a site without handOff answers nothing there', async () => {
+    const plain = { ...su, handOff: undefined }
+    const res = await createAuth(plain).handle(new Request(`${SU}/auth/hand-off/?from=kith`))
+    expect(res).toBeNull()
+  })
+})
