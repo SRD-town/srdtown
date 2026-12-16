@@ -338,6 +338,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     expect(asked).toEqual([
       {
         discordId: 'owner-1',
+        aliases: [],
         username: 'uowner-1',
         name: 'Owner One',
         avatarUrl: null,

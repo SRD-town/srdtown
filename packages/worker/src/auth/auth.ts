@@ -94,9 +94,8 @@ import {
 } from './password'
 import type { Account, Attached, LinkColumn, Session, SignInTables } from './store'
 import {
-  ACCOUNT_SUBJECT,
   accountById,
-  centralPersonOf,
+  personOfAccount,
   accountIdOf,
   accountIdOfCentral,
   issuePass,
@@ -475,9 +474,6 @@ const STATE_HOST = '~'
 /** One DNS label: what may stand before a site's preview suffix. */
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
-/** How a test account (no Discord) is named to the rooms. */
-const TEST_SUBJECT = 'test:'
-
 /**
  * Whether an {@link Identity.discordId} is a real Discord id, not the stand-in
  * of an account with no Discord. Check it before sending one to Discord or Kith.
@@ -691,22 +687,8 @@ export function createAuth(config: AuthConfig): Auth {
       .reverse()
   )
 
-  /**
-   * The rooms' name for an account: its Discord id, a test account's
-   * stand-in, or `account:<id>`. One tied to the central site's account names
-   * that one's id, as the central site does, so the person is the same on both.
-   */
-  const personOf = async (a: Account): Promise<string> =>
-    a.discordId ??
-    (a.testEmail
-      ? `${TEST_SUBJECT}${await sha256Hex(a.testEmail)}`
-      : (centralStandIn(a) ?? `${ACCOUNT_SUBJECT}${a.accountId}`))
-
-  /** The central site's name for an account here tied to one of its own, or `null`. */
-  function centralStandIn(a: Account): string | null {
-    const central = config.handOff?.trusts
-    return central === undefined || !a.centralId ? null : centralPersonOf(a.centralId, central)
-  }
+  /** The rooms' name for an account (`personOfAccount`): tied to the central site's, its name there. */
+  const personOf = (a: Account): Promise<string> => personOfAccount(a, config.handOff?.trusts)
 
   const identityFor = async (a: Account): Promise<Identity> => ({
     accountId: a.accountId,

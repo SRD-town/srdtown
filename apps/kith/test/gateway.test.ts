@@ -18,7 +18,8 @@ const realFetch = globalThis.fetch
 const ROWAN = '300000000000000003'
 const ADA = '300000000000000001'
 const STRANGER = '300000000000000009'
-const MAIL = 'account:5f0c9e2a-0000-4000-8000-00000000000a'
+const MAIL_ACCOUNT = '5f0c9e2a-0000-4000-8000-00000000000a'
+const MAIL = `account:${MAIL_ACCOUNT}`
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 const gwEnv = () => ({ ...env, DISCORD_BOT_TOKEN: 'bot-token', PUBLIC_ORIGIN: 'https://kith.town' })
@@ -41,6 +42,7 @@ async function call(path: string, init: RequestInit & { viewer?: string; props?:
 
 async function wipe() {
   for (const table of [
+    'sign_in_accounts',
     'attendance',
     'sessions',
     'signups',
@@ -162,6 +164,12 @@ describe('reads, as the person the site names', () => {
   })
 
   it('answers somebody without Discord, as the site names them', async () => {
+    await db(env).insert(schema.signInAccounts).values({
+      accountId: MAIL_ACCOUNT,
+      discordId: null,
+      createdAt: 0,
+      updatedAt: 0
+    })
     await db(env).insert(schema.users).values({
       discordId: MAIL,
       globalName: 'Mail',
@@ -176,6 +184,25 @@ describe('reads, as the person the site names', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ user: { id: MAIL, name: 'Mail' } })
     expect((await call('/campaigns/quiet', { viewer: MAIL })).status).toBe(200)
+  })
+
+  it("reads a site's name for somebody as whoever they are here now", async () => {
+    // Born by email, then attached Rowan's Discord here: the site still says account:<id>.
+    await db(env).insert(schema.signInAccounts).values({
+      accountId: MAIL_ACCOUNT,
+      discordId: null,
+      linkedDiscordId: ROWAN,
+      createdAt: 0,
+      updatedAt: 0
+    })
+    const res = await call('/me', { viewer: MAIL })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ user: { id: ROWAN } })
+  })
+
+  it('refuses a name Kith has no sign-in account for', async () => {
+    const res = await call('/me', { viewer: 'account:nobody' })
+    expect(res.status).toBe(403)
   })
 
   it('keeps a members-only table to its members, as on kith.town', async () => {

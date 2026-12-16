@@ -9,6 +9,7 @@ import {
   ProvisionRefusal,
   pressKithStop,
   isKithPerson,
+  kithNames,
   provisionInput,
   siteGateway,
   syncKithSeat
@@ -134,7 +135,11 @@ describe('provisionInput', () => {
   }
 
   it('keeps what Kith sent, well formed', () => {
-    expect(provisionInput({ ...good, username: 'rook_1' })).toEqual({ ...good, username: 'rook_1' })
+    expect(provisionInput({ ...good, username: 'rook_1' })).toEqual({
+      ...good,
+      aliases: [],
+      username: 'rook_1'
+    })
   })
 
   it('drops a malformed username, a name not a string and an avatar not on Discord', () => {
@@ -145,7 +150,7 @@ describe('provisionInput', () => {
         name: 4,
         avatarUrl: 'https://evil.example/a.png'
       })
-    ).toEqual({ ...good, name: '', avatarUrl: null })
+    ).toEqual({ ...good, aliases: [], name: '', avatarUrl: null })
     expect(
       provisionInput({
         ...good,
@@ -156,6 +161,21 @@ describe('provisionInput', () => {
       provisionInput({ ...good, avatarUrl: 'https://cdn.discordapp.com/embed/avatars/2.png' })
         .avatarUrl
     ).toBe('https://cdn.discordapp.com/embed/avatars/2.png')
+  })
+
+  it('reads the older names Kith sends, its own first', () => {
+    expect(
+      provisionInput({ ...good, aliases: ['account:k1', 'nope', VIEWER, 'account:k2'] }).aliases
+    ).toEqual(['account:k1', 'account:k2'])
+    expect(kithNames({ discordId: VIEWER, aliases: 'account:k1' })).toEqual([VIEWER])
+    expect(kithNames({ discordId: 'x', aliases: ['account:k1'] })).toEqual([])
+    expect(kithNames(null)).toEqual([])
+    expect(
+      kithNames({
+        discordId: VIEWER,
+        aliases: Array.from({ length: 20 }, (_, i) => `account:k${i}`)
+      })
+    ).toHaveLength(9)
   })
 
   it('takes a person without Discord, as both products name them', () => {
@@ -191,6 +211,7 @@ describe('adoptInput', () => {
   it('reads the site’s own id key', () => {
     expect(adoptInput({ discordId: VIEWER, gameId: 'g1', kithCampaignId: 'c1' })).toEqual({
       discordId: VIEWER,
+      aliases: [],
       gameId: 'g1',
       kithCampaignId: 'c1'
     })
@@ -199,7 +220,7 @@ describe('adoptInput', () => {
         { discordId: VIEWER, campaignId: 'g1', kithCampaignId: 'c1' },
         { idKey: 'campaignId' }
       )
-    ).toEqual({ discordId: VIEWER, gameId: 'g1', kithCampaignId: 'c1' })
+    ).toEqual({ discordId: VIEWER, aliases: [], gameId: 'g1', kithCampaignId: 'c1' })
   })
 
   it('refuses in words', () => {

@@ -567,14 +567,40 @@ describe('tying accounts', () => {
       { name: 'Mail', avatarUrl: null },
       clock
     )
-    expect(central(ahead)?.central_id).toBe('kith:kith-mail')
+    expect(ahead.person).toBe('account:kith-mail')
+    expect(central(ahead.accountId)?.central_id).toBe('kith:kith-mail')
     expect(
       await accountForPerson(suDb(), 'account:kith-mail', { name: null, avatarUrl: null }, clock)
-    ).toBe(ahead)
+    ).toEqual(ahead)
     const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
     const who = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
-    expect(who?.account).toBe(ahead)
+    expect(who?.account).toBe(ahead.accountId)
     expect(who?.person).toBe('account:kith-mail')
+  })
+
+  test('a person Kith now names by Discord is found here by their older name', async () => {
+    const ahead = await accountForPerson(
+      suDb(),
+      'account:kith-mail',
+      { name: 'Mail', avatarUrl: null },
+      clock
+    )
+    // Kith's name first (the Discord they attached there), then the one this site knows.
+    expect(
+      await accountForPerson(
+        suDb(),
+        [WREN, 'account:kith-mail'],
+        { name: null, avatarUrl: null },
+        clock
+      )
+    ).toEqual(ahead)
+    expect(await accountIdOfPerson(suDb(), [WREN, 'account:kith-mail'])).toBe(ahead.accountId)
+    // None known: made under Kith's name.
+    const made = await accountForPerson(suDb(), [WREN], { name: null, avatarUrl: null }, clock)
+    expect(made.person).toBe(WREN)
+    await expect(
+      accountForPerson(suDb(), ['test:abc'], { name: null, avatarUrl: null }, clock)
+    ).rejects.toThrow()
   })
 
   test('a person is found by the name the rooms know them by', async () => {
@@ -591,6 +617,7 @@ describe('tying accounts', () => {
     expect(await accountIdOfPerson(suDb(), 'account:su-tied')).toBeNull()
     expect(await accountIdOfPerson(suDb(), 'account:')).toBeNull()
     expect(await accountIdOfPerson(suDb(), 'account:nobody')).toBeNull()
+    expect(await accountIdOfPerson(suDb(), [])).toBeNull()
   })
 
   test('when Kith gains the Discord id an older account here has, the tie moves to it', async () => {

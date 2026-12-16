@@ -126,7 +126,9 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(res.status).toBe(201)
     const { campaignId } = (await res.json()) as { campaignId: string }
-    expect(asked).toEqual([{ discordId: GM, gameId: 'g-9', kithCampaignId: campaignId }])
+    expect(asked).toEqual([
+      { discordId: GM, aliases: [], gameId: 'g-9', kithCampaignId: campaignId }
+    ])
     expect((await campaign(campaignId))?.visibility).toBe('members')
     const again = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(again.status).toBe(200)

@@ -21,6 +21,8 @@ export {
   accountIdOf,
   accountIdOfPerson,
   centralPersonOf,
+  personOfAccount,
+  TEST_SUBJECT,
   accountIdOfCentral,
   refreshProfile,
   saveTiedAccount,

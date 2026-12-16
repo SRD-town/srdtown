@@ -6,6 +6,7 @@ import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
 import type { Site } from '../sites.ts'
+import { kithPersonOf } from '../site-names.ts'
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -112,9 +113,14 @@ export async function gatewayFetch(
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
   const path = url.pathname.slice('/v1'.length)
-  const viewer = request.headers.get(VIEWER_HEADER) ?? undefined
-  if (viewer !== undefined && !PERSON.test(viewer))
+  const named = request.headers.get(VIEWER_HEADER) ?? undefined
+  if (named !== undefined && !PERSON.test(named))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
+  // A site names somebody without Discord by their Kith sign-in account: read
+  // as whoever that is now (the Discord they attached since, say); a name Kith
+  // has no sign-in account for is nobody it knows, and makes nothing here.
+  const viewer = named === undefined ? undefined : await kithPersonOf(env, named)
+  if (viewer === null) return refuse('forbidden', 'Kith.town has no such account.')
   if (path === SITE_CAMPAIGNS) {
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
