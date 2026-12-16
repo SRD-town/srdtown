@@ -6,6 +6,7 @@ import { Markdown } from '../markdown.tsx'
 import { signInHref } from '../signin.ts'
 import { Header } from '../components/Header.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
+import { LIT_TABLE } from '../components/TableMotif.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { JrvsWorksStamp } from '@kithtown/ui/react/jrvs-works-stamp'
 import { KithTownStamp } from '@kithtown/ui/react/kithtown-stamp'
@@ -51,20 +52,19 @@ function Top({ about }: { about: boolean }) {
   if (signedIn) return <Header over />
   return (
     <header className="show-top">
-      <Link to="/" className="wordmark words-card" style={{ fontSize: 26 }}>
-        <img src="/mark.svg" alt="" width="26" height="26" />
-        Kith.town
+      <Link to="/" className="wordmark words-card">
+        <img src="/brand/kith-wordmark-small-auto.svg" alt="Kith.town" height="30" />
       </Link>
       {about ? <p className="show-about words-card">An invite-only bunch of gamers.</p> : null}
     </header>
   )
 }
 
-/** With no games anyone may see, the Kith mark holds the room. */
+/** With no games anyone may see, the lit table holds the room. */
 function Empty() {
   return (
     <>
-      <img className="show-mark" src="/mark.svg" alt="" aria-hidden="true" />
+      <img className="show-mark" src={LIT_TABLE} alt="" aria-hidden="true" />
       <div className="show-slide-words" style={{ position: 'relative' }}>
         <h1>An invite-only bunch of gamers.</h1>
         <p className="show-tagline">
@@ -253,7 +253,7 @@ function Slide({
           style={{ backgroundImage: `url("${encodeURI(game.imageUrl)}")` }}
         />
       ) : (
-        <img className="show-mark" src="/mark.svg" alt="" aria-hidden="true" />
+        <img className="show-mark" src={LIT_TABLE} alt="" aria-hidden="true" />
       )}
       {/* Over a picture the words sit on a soft frosted card, so bright art can't wash them out. */}
       <div className={game.imageUrl ? 'show-slide-words words-card' : 'show-slide-words'}>

@@ -3,17 +3,17 @@
  * the page, so the card is all an iframe shows. The same tokens as styles.css.
  */
 :root {
-  --st-ground: #211d1b;
-  --st-raised: #2a2522;
-  --st-sunken: #181513;
-  --st-line: #4a403a;
-  --st-line-strong: #8f8177;
-  --st-ink: #f4eee8;
-  --st-ink-muted: #c4b8ad;
-  --st-brand: #ff8a4c;
-  --st-on-brand: #1c1714;
+  --st-ground: #160f0b;
+  --st-raised: #261b15;
+  --st-sunken: #100a07;
+  --st-line: #4a382c;
+  --st-line-strong: #8f7b6b;
+  --st-ink: #fff6ec;
+  --st-ink-muted: #cdbcad;
+  --st-brand: #ff6a2b;
+  --st-on-brand: #160f0b;
   --st-success: #5fbf7a;
-  --st-focus: #ff8a4c;
+  --st-focus: #ff6a2b;
   --st-font-body: "Hanken Grotesk", system-ui, sans-serif;
   --st-font-display: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
   --st-text-sm: 13px;

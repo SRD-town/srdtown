@@ -42,3 +42,33 @@ for n,(bg,grey) in {'coal':('#160f0b','#4a382c'),'paper':('#fbf4ea','#e3d1bc')}.
     open(f'{OUT}/kith-pattern-{n}.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {Wt} {Ht}" width="{Wt}" height="{Ht}"><defs><path id="t" fill-rule="evenodd" d="{mk}"/></defs><rect width="100%" height="100%" fill="{bg}"/><g fill="{grey}">{uses}</g></svg>\n')
 open(f'{OUT}/kith-pattern-tile.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {Wt} {Ht}" width="{Wt}" height="{Ht}"><defs><path id="t" fill-rule="evenodd" d="{mk}"/></defs><g fill="#000">{uses}</g></svg>\n')
 print(len(os.listdir(OUT)),'files')
+
+# ---- adaptive files: coal colours, paper colours under prefers-color-scheme: light ----
+AUTO=('<style>.i{fill:#fff6ec}.e{fill:#ff6a2b}@media (prefers-color-scheme:light){.i{fill:#22160f}.e{fill:#d9541a}}</style>')
+for kind,v in files.items():
+    body=AUTO+f'<path class="i" fill-rule="evenodd" d="{v["ink"]}"/><path class="e" fill-rule="evenodd" d="{v["ember"]}"/>'
+    w(f'kith-{kind}-auto',svg(v['viewBox'],body,'Kith.town'))
+# the lit table: a patch of the shared-seats lattice fading out round one lit table (GM north)
+def lit_patch(name,style):
+    R=150; cells=''
+    for j in range(-8,9):
+        for i in range(-5,6):
+            for (ox,oy) in ((0,0),(Wt/2,Ht/2)):
+                x=i*Wt+ox; y=j*Ht+oy
+                if (x,y)==(0,0) or math.hypot(x,y)>R+40: continue
+                cells+=f'<use href="#t" x="{x-32:.3f}" y="{y-32:.3f}"/>'
+    lit=f'<path class="i" fill-rule="evenodd" d="{files["mark"]["ink"]}" transform="translate(-32 -32)"/><path class="e" fill-rule="evenodd" d="{files["mark"]["ember"]}" transform="translate(-32 -32)"/>'
+    s=(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-R} {-R} {2*R} {2*R}" role="img" aria-label="Kith.town"><title>Kith.town</title>{style}'
+       f'<defs><path id="t" fill-rule="evenodd" d="{files["mark"]["mono"]}"/><radialGradient id="f"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+       f'<mask id="m"><rect x="{-R}" y="{-R}" width="{2*R}" height="{2*R}" fill="url(#f)"/></mask></defs>'
+       f'<g class="g" mask="url(#m)">{cells}</g>{lit}</svg>\n')
+    w(name,s)
+import math
+lit_patch('kith-lit-table-auto','<style>.g{fill:#4a382c}.i{fill:#fff6ec}.e{fill:#ff6a2b}@media (prefers-color-scheme:light){.g{fill:#e3d1bc}.i{fill:#22160f}.e{fill:#d9541a}}</style>')
+lit_patch('kith-lit-table-coal','<style>.g{fill:#4a382c}.i{fill:#fff6ec}.e{fill:#ff6a2b}</style>')
+lit_patch('kith-lit-table-paper','<style>.g{fill:#e3d1bc}.i{fill:#22160f}.e{fill:#d9541a}</style>')
+# Kith's own public copy, so other sites can link the files at kith.town/brand/
+import shutil
+PUB=os.path.join(HERE,'..','..','apps','kith','public','brand'); os.makedirs(PUB,exist_ok=True)
+for f in os.listdir(OUT): shutil.copy(os.path.join(OUT,f),PUB)
+print('auto + lit + public copy done')

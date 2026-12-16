@@ -15,6 +15,7 @@
       "!apps/kith/design",
       "!brand/source",
       "!brand/svg",
+      "!apps/kith/public/brand",
       "!apps/kith/drizzle",
       "!**/dist",
       "!**/coverage",

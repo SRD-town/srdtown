@@ -38,6 +38,7 @@ letters and the table's players are holes, so whatever is behind the plate shows
 | `kith-wordmark-small-<treatment>.svg` | under about 40px tall: no inline border or screws, the table in its small cut |
 | `kith-square-<treatment>.svg` | avatars, app tiles, square social images: the table over KITH.TOWN on a square plate |
 | `kith-*-currentcolor.svg` | one colour, painted with `currentColor` |
+| `kith-*-auto.svg` | coal colours, switching to paper colours under `prefers-color-scheme: light` |
 
 The footer stamp (`<st-kithtown-stamp>` in `@kithtown/ui`) is the small wordmark in one colour.
 
@@ -91,7 +92,11 @@ tables. All tables are greyed out except one, which is lit (ember ring and GM, i
 - `kith-pattern-coal.svg` / `kith-pattern-paper.svg`: one period of the lattice on its ground,
   to repeat as a background (`background-size` sets the scale).
 - `kith-pattern-tile.svg`: the same period in black on transparent, for a CSS mask in any colour.
-- Light one table at most per view, off centre, and put a mark there in its full colours.
+- Light one table at most per view, off centre, and put a mark there in its full colours,
+  exactly on a table of the lattice (kith.town's front page rounds its position to the lattice
+  with CSS `round()`).
+- `kith-lit-table-<coal|paper|auto>.svg`: a patch of the lattice fading out round one lit
+  table, for a page's art where a full ground would be too much.
 - The GM sits at the north seat of every table. Never rotate the lattice.
 - Greys: `#4a382c` on coal, `#e3d1bc` on paper.
 
@@ -108,6 +113,13 @@ brand without a copy:
 A site may also use the mark and the pattern in its own artwork (a Discord embed footer, a
 loading state, a print sheet), in one colour of its own palette, as long as the GM stays north.
 It must not recolour the full-colour wordmark or put the Kith.town sign in its own header.
+
+## Where it lives
+
+- `brand/svg/`: every file, the source of truth.
+- `apps/kith/public/brand/`: the same files, served at `https://kith.town/brand/<file>`, so other
+  sites, Discord embeds and docs can link them. `make.py` writes both.
+- `@kithtown/ui`: the stamp, the mark and the Lantern roles, for anything built on the kit.
 
 ## Regenerating
 

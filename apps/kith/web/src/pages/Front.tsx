@@ -29,7 +29,8 @@ export function Front() {
   return (
     <>
       <Header />
-      <div className="front-stage">
+      <div className="front-stage seats-ground">
+        <img className="lit-seat" src="/brand/kith-mark-auto.svg" alt="" aria-hidden="true" />
         {campaigns.length > 0 ? <Drift campaigns={campaigns} /> : null}
         <main className="page front">
           <div className="front-words">
@@ -51,9 +52,6 @@ export function Front() {
               </Link>
             </div>
           </div>
-          {campaigns.length > 0 ? null : (
-            <img className="front-mark" src="/mark.svg" alt="" aria-hidden="true" />
-          )}
         </main>
         <Skyline />
       </div>
