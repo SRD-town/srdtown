@@ -1,5 +1,13 @@
 # @srdtown/worker
 
+## 2.24.0
+
+### Patch Changes
+
+- Updated dependencies [[`4ed2380`](https://github.com/kith-town/kith-town/commit/4ed23801ff7d0b3fa35a0ead3fbdbb6bea5b1d10), [`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca)]:
+  - @kithtown/client@2.24.0
+  - @kithtown/core@2.24.0
+
 ## 2.23.0
 
 ### Patch Changes

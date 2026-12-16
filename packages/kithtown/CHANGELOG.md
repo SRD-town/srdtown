@@ -1,5 +1,20 @@
 # srdtown
 
+## 2.24.0
+
+### Patch Changes
+
+- Updated dependencies [[`3adfd14`](https://github.com/kith-town/kith-town/commit/3adfd14546b9ae21bd87443a33ac956da4d311fb), [`4ed2380`](https://github.com/kith-town/kith-town/commit/4ed23801ff7d0b3fa35a0ead3fbdbb6bea5b1d10), [`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca)]:
+  - @kithtown/ui@2.24.0
+  - @kithtown/client@2.24.0
+  - @kithtown/core@2.24.0
+  - @kithtown/api@2.24.0
+  - @kithtown/astro@2.24.0
+  - @kithtown/bot@2.24.0
+  - @kithtown/gates@2.24.0
+  - @kithtown/rules@2.24.0
+  - @kithtown/worker@2.24.0
+
 ## 2.23.0
 
 ### Patch Changes
