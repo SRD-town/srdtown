@@ -74,6 +74,7 @@ beforeEach(async () => {
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
     'audit_log',
+    'server_requests',
     'campaign_invites',
     'signups',
     'campaign_members',
@@ -150,10 +151,10 @@ describe("a table's invite link", () => {
     expect((await call('POST', `/invites/${code}`, undefined, {})).status).toBe(401)
     let res = await call('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ campaignId: 'hollowmere', seated: true })
+    expect(await res.json()).toEqual({ campaignId: 'hollowmere', outcome: 'seated' })
     expect(await seat('new-1')).toEqual({ role: 'player', ghost: 0 })
     res = await call('POST', `/invites/${code}`, await as('new-1'), {})
-    expect(await res.json()).toEqual({ campaignId: 'hollowmere', seated: false })
+    expect(await res.json()).toEqual({ campaignId: 'hollowmere', outcome: 'already' })
     const added = await db(env).select().from(schema.auditLog).all()
     expect(added.map(a => [a.action, a.actorUserId])).toEqual([
       ['invite.mint', 'gm-1'],
@@ -165,11 +166,11 @@ describe("a table's invite link", () => {
     const { code } = await linkFor('gm-1')
     expect(
       await (await call('POST', `/invites/${code}`, await as('gm-1'), {})).json()
-    ).toMatchObject({ seated: false })
+    ).toMatchObject({ outcome: 'already' })
     expect(await seat('gm-1')).toMatchObject({ role: 'gm' })
     expect(
       await (await call('POST', `/invites/${code}`, await as('ghost-1'), {})).json()
-    ).toMatchObject({ seated: false })
+    ).toMatchObject({ outcome: 'already' })
     expect(await seat('ghost-1')).toEqual({ role: 'player', ghost: 1 })
   })
 
@@ -234,6 +235,44 @@ describe("a table's invite link", () => {
     const { code } = (await res.json()) as Link
     expect((await call('GET', `/invites/${code}`)).status).toBe(409)
     expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+  })
+
+  it('fills a forming table through its signups, seats then waitlist', async () => {
+    await env.DB.prepare(
+      "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
+    ).run()
+    const { code } = await linkFor('gm-1')
+    expect(await (await call('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
+      campaignId: 'hollowmere',
+      outcome: 'seated'
+    })
+    expect(await (await call('POST', `/invites/${code}`, await as('owner-1'), {})).json()).toEqual({
+      campaignId: 'hollowmere',
+      outcome: 'waitlisted'
+    })
+    expect(await (await call('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
+      campaignId: 'hollowmere',
+      outcome: 'already'
+    })
+    const signups = await db(env)
+      .select({ userId: schema.signups.userId, state: schema.signups.state })
+      .from(schema.signups)
+      .orderBy(schema.signups.position)
+      .all()
+    expect(signups).toEqual([
+      { userId: 'new-1', state: 'in' },
+      { userId: 'owner-1', state: 'waitlisted' }
+    ])
+    expect(await seat('new-1')).toBeUndefined()
+  })
+
+  it('seats nobody the circle’s server turned away or hasn’t let in', async () => {
+    await db(env)
+      .insert(schema.serverRequests)
+      .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
+    const { code } = await linkFor('gm-1')
+    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+    expect(await seat('new-1')).toBeUndefined()
   })
 
   it('is only on kith.town’s own door', () => {

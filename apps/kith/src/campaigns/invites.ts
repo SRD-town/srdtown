@@ -1,7 +1,7 @@
-import { and, eq, gte, isNull, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { putMember } from './roster-write.ts'
+import { joinForming } from './forming-signup.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
 
@@ -9,7 +9,7 @@ import { circleOf } from '../circles/index.ts'
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
  * copies it from its Roster tab; whoever opens it, signed in with Discord,
  * takes a player's seat, with no one to approve them, as a link shared by
- * hand is that approval. One live code per table (`campaign_invites_live`),
+ * hand is that approval (on a forming table, a seat among its signups). One live code per table (`campaign_invites_live`),
  * minted on the first ask; a new one revokes the old, and nobody seated is
  * taken off.
  */
@@ -105,11 +105,18 @@ export async function takesInvites(
 
 /** What an invite opens onto, or why it opens onto nothing. */
 export type InviteTarget =
-  | { ok: true; campaign: { id: string; name: string }; gm: string | null; mintedAt: number }
+  | {
+      ok: true
+      campaign: { id: string; name: string }
+      gm: string | null
+      mintedAt: number
+      state: string
+      circleId: string
+    }
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -147,22 +154,31 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
     ok: true,
     campaign: { id: row.id, name: row.name },
     gm: gm ? (gm.globalName ?? gm.username ?? null) : null,
-    mintedAt: row.mintedAt
+    mintedAt: row.mintedAt,
+    state: row.state,
+    circleId: circleOf(row)
   }
 }
 
-/** What following an invite did: seated now, or already on the table (as GM, player or ghost). */
+/**
+ * What following an invite did: `seated` now (on a forming table, a seat
+ * among its signups, taken onto the roster when it starts), `waitlisted`
+ * behind a forming table's full seats, or `already` on it (as GM, player or
+ * ghost; a forming table's signup), left as it was.
+ */
 export type Redeemed =
-  | { ok: true; campaignId: string; seated: boolean }
+  | { ok: true; campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }
   | { ok: false; why: Refusal }
 
 /**
- * Seat `userId` as a player at the invite's table. Somebody already on it
- * keeps their seat as it is: a GM stays GM, and a ghost stays a ghost until
- * whoever runs the table brings them back. Nobody is seated past the table's
- * capacity, and nobody taken off since this link was made puts themselves
- * back with it. The roster change and its audit row land together, through
- * `putMember`.
+ * Take `userId` onto the invite's table as a player. A forming table fills
+ * through its signups, as its page's button does (`joinForming`), so the
+ * seats and the waitlist stay one queue. A running one seats them on its
+ * roster, the last seat decided inside the INSERT so two at once can't both
+ * take it. Somebody already on it keeps their seat as it is: a GM stays GM,
+ * a ghost stays a ghost. Nobody taken off since this link was made puts
+ * themselves back with it, and nobody the circle's server turned away, or
+ * hasn't let in yet, is seated (as `accepted()` in lifecycle.ts holds).
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -179,7 +195,7 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       )
     )
     .get()
-  if (seat) return { ok: true, campaignId, seated: false }
+  if (seat) return { ok: true, campaignId, outcome: 'already' }
   const removed = await d
     .select({ id: schema.auditLog.id })
     .from(schema.auditLog)
@@ -194,27 +210,59 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     )
     .get()
   if (removed) return { ok: false, why: 'removed' }
-  const campaign = await d
-    .select({ capacity: schema.campaigns.capacity })
-    .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, campaignId))
+  const door = await d
+    .select({ state: schema.serverRequests.state })
+    .from(schema.serverRequests)
+    .where(
+      and(
+        eq(schema.serverRequests.userId, userId),
+        eq(schema.serverRequests.circleId, target.circleId),
+        inArray(schema.serverRequests.state, ['pending', 'declined'])
+      )
+    )
     .get()
-  if (campaign?.capacity != null) {
-    const players = await d
-      .select({ n: sql<number>`count(*)` })
+  if (door) return { ok: false, why: 'door' }
+
+  if (target.state === 'FORMING') {
+    const outcome = await joinForming(env, campaignId, userId, 'seat')
+    if (outcome === 'seated' || outcome === 'waitlisted') return { ok: true, campaignId, outcome }
+    if (outcome === 'unchanged') return { ok: true, campaignId, outcome: 'already' }
+    return { ok: false, why: 'unknown' }
+  }
+
+  // The seat, decided by SQLite: none past capacity, however many press at once.
+  const players = sql`(SELECT count(*) FROM ${schema.campaignMembers}
+    WHERE ${schema.campaignMembers.campaignId} = ${campaignId}
+      AND ${schema.campaignMembers.role} = 'player' AND ${schema.campaignMembers.ghost} = 0)`
+  const capacity = sql`(SELECT ${schema.campaigns.capacity} FROM ${schema.campaigns}
+    WHERE ${schema.campaigns.id} = ${campaignId})`
+  const inserted =
+    await d.run(sql`INSERT INTO ${schema.campaignMembers} (campaign_id, user_id, role)
+    SELECT ${campaignId}, ${userId}, 'player'
+    WHERE ${capacity} IS NULL OR ${players} < ${capacity}
+    ON CONFLICT DO NOTHING`)
+  if (inserted.meta.changes === 0) {
+    const raced = await d
+      .select({ role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
       .where(
         and(
           eq(schema.campaignMembers.campaignId, campaignId),
-          eq(schema.campaignMembers.role, 'player'),
-          eq(schema.campaignMembers.ghost, 0)
+          eq(schema.campaignMembers.userId, userId)
         )
       )
       .get()
-    if ((players?.n ?? 0) >= campaign.capacity) return { ok: false, why: 'full' }
+    return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
-  await putMember(env, campaignId, { userId, role: 'player' }, userId)
-  return { ok: true, campaignId, seated: true }
+  await d.insert(schema.auditLog).values({
+    id: crypto.randomUUID(),
+    actorUserId: userId,
+    action: 'member.add',
+    targetType: 'campaign',
+    targetId: campaignId,
+    detail: { userId, before: null, after: { role: 'player' }, via: 'invite' }
+  })
+  return { ok: true, campaignId, outcome: 'seated' }
 }
 
 /** Each refusal in a player's words. */
@@ -223,5 +271,6 @@ export const INVITE_REFUSALS = {
   revoked: 'That invite link was replaced. Ask whoever runs the table for the new one.',
   ended: 'That table has ended, so it isn’t taking players.',
   full: 'That table is full. Ask whoever runs it whether a seat opens up.',
-  removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.'
+  removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
+  door: 'Whoever runs that table’s circle hasn’t let you into its Discord server. Ask them about it.'
 } as const

@@ -1606,10 +1606,13 @@ export function useJoinInvite(code: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api<{ campaignId: string; seated: boolean }>(`/api/v1/invites/${encodeURIComponent(code)}`, {
-        method: 'POST',
-        body: {}
-      }),
+      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }>(
+        `/api/v1/invites/${encodeURIComponent(code)}`,
+        {
+          method: 'POST',
+          body: {}
+        }
+      ),
     onSuccess: data => {
       // Everything a new seat changes: the table's page, its listing and your agenda.
       for (const queryKey of [

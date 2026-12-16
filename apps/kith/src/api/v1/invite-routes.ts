@@ -39,9 +39,10 @@ const InvitePreview = z
 const InviteJoined = z
   .object({
     campaignId: z.string(),
-    seated: z
-      .boolean()
-      .openapi({ description: 'False when you were already on it: your seat is as it was.' })
+    outcome: z.enum(['seated', 'waitlisted', 'already']).openapi({
+      description:
+        "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; already: on it before, left as it was."
+    })
   })
   .openapi('InviteJoined')
 
@@ -103,7 +104,9 @@ const joinRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal('Its table has ended or is full, or you were taken off it'),
+    409: refusal(
+      'Its table has ended or is full, you were taken off it, or its server turned you away'
+    ),
     415: refusal('Not JSON')
   }
 })
@@ -146,6 +149,6 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const joined = await redeemInvite(c.env, c.req.valid('param').code, userId)
     if (!joined.ok) return refuseInvite(c, joined.why)
-    return c.json({ campaignId: joined.campaignId, seated: joined.seated }, 200)
+    return c.json({ campaignId: joined.campaignId, outcome: joined.outcome }, 200)
   })
 }

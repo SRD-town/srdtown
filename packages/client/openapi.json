@@ -1971,14 +1971,19 @@
           "campaignId": {
             "type": "string"
           },
-          "seated": {
-            "type": "boolean",
-            "description": "False when you were already on it: your seat is as it was."
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "seated",
+              "waitlisted",
+              "already"
+            ],
+            "description": "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; already: on it before, left as it was."
           }
         },
         "required": [
           "campaignId",
-          "seated"
+          "outcome"
         ]
       },
       "CampaignRecord": {
@@ -6367,7 +6372,7 @@
             }
           },
           "409": {
-            "description": "Its table has ended or is full, or you were taken off it",
+            "description": "Its table has ended or is full, you were taken off it, or its server turned you away",
             "content": {
               "application/json": {
                 "schema": {

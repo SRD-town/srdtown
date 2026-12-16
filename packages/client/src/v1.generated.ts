@@ -2228,7 +2228,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its table has ended or is full, or you were taken off it */
+                /** @description Its table has ended or is full, you were taken off it, or its server turned you away */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7233,8 +7233,11 @@ export type components = {
         };
         InviteJoined: {
             campaignId: string;
-            /** @description False when you were already on it: your seat is as it was. */
-            seated: boolean;
+            /**
+             * @description seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; already: on it before, left as it was.
+             * @enum {string}
+             */
+            outcome: "seated" | "waitlisted" | "already";
         };
         CampaignRecord: {
             sessions: {
