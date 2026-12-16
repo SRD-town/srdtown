@@ -6,12 +6,12 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { STOP_SIGN_JOB, retryStopSign } from '../src/hub/safety.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The stop sign and the suggestion box on a game's home base: the stop sign
@@ -83,7 +83,6 @@ beforeEach(async () => {
   emails = []
   discordAnswer = null
   withEmail = true
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const member = url.match(/\/members\/(\d+)$/)
@@ -114,8 +113,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1003')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-1', FIRST_CIRCLE_ID)
 

@@ -6,7 +6,6 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { ASK_JOB, postAsk } from '../src/hub/server-door.ts'
 import { isMemberOf } from '../src/hub/membership.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
@@ -17,6 +16,7 @@ import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * Signing up from the site without being in the Kith server: the signup is
@@ -125,7 +125,6 @@ beforeEach(async () => {
   granted = []
   roleRefusal = false
   shutDoor = false
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const role = url.match(/\/members\/(\d+)\/roles\/([^/]+)$/)
@@ -189,8 +188,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1003')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-1', FIRST_CIRCLE_ID)
 
@@ -477,6 +476,8 @@ describe("the approvals post's buttons", () => {
 
   it('refuses anybody else, ephemerally, and changes nothing', async () => {
     await call('PUT', '/api/v1/campaigns/colossus/signup', await as('2001'), { action: 'seat' })
+    // Rowan clicks, but is nobody's GM here now.
+    await makeGm(env, null)
     const res = await click('o1:door:no:2001', [])
     const json = (await res.json()) as { type: number; data: { flags: number } }
     expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)

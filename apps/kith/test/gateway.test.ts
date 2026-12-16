@@ -2,7 +2,6 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
 import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gateway/index.ts'
@@ -54,7 +53,6 @@ async function wipe() {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] })

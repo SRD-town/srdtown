@@ -5,12 +5,12 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { setWords } from './words-fixture.ts'
 import { mediaKeyOf } from '../src/hub/game-app.ts'
 import { describe as describeGame } from '../src/hub/social-card.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * Each game as its own installable app (src/hub/game-app.ts). What matters:
@@ -71,7 +71,6 @@ function get(path: string, cookie?: string, extra?: Record<string, unknown>) {
 
 beforeEach(async () => {
   roles = {}
-  forgetOrganisers()
   await setWords({ games: GAMES })
   for (const key of ['01AB.01CD.png', '01AB.01CE.png', '01AB.01CF.png']) {
     await (env as unknown as { MEDIA: R2Bucket }).MEDIA.put(key, new Uint8Array([1, 2, 3]), {
@@ -99,7 +98,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   for (const [id, name] of [
     ['1001', 'Ada'],
     ['1003', 'Rowan']
@@ -191,7 +189,7 @@ describe("a game's manifest", () => {
       expect(res.status).toBe(404)
       expect(await res.json()).toEqual(missing)
     }
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     for (const slug of ['test-rpg', 'test-ti']) {
       expect((await get(`/games/${slug}/manifest.webmanifest`, await as('1003'))).status).toBe(200)
     }
@@ -302,7 +300,7 @@ describe("a game's link preview", () => {
   })
 
   it('is the public card whoever pastes the link: a test or members-only game unfurls as Kith', async () => {
-    roles['1003'] = [ORGANISER_ROLE]
+    await makeGm(env, '1003')
     for (const slug of ['test-rpg', 'test-ti', 'secret', 'nope']) {
       const html = await (await get(`/games/${slug}`, await as('1003'))).text()
       const tags = meta(html)

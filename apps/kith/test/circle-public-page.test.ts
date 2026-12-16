@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
@@ -19,7 +18,6 @@ const page = (slug: string) =>
   app.fetch(new Request(`https://kith.test/api/v1/circle-pages/${slug}`), testEnv())
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async () => new Response('unexpected', { status: 500 })) as typeof fetch
   for (const table of ['sessions', 'campaign_members', 'campaigns'])
     await env.DB.prepare(`DELETE FROM ${table}`).run()

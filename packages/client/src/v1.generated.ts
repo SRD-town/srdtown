@@ -4985,14 +4985,14 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/circles/{id}/organisers": {
+    "/circles/{id}/people": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Who runs one of the circles you run */
+        /** The GM of one of the circles you run, and everybody at its tables */
         get: {
             parameters: {
                 query?: never;
@@ -5004,7 +5004,75 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Who runs it */
+                /** @description Its people */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CirclePeople"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a circle you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/circles/{id}/organisers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deprecated: read /circles/{id}/people. Its GM, with nobody beside them
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its GM, an empty organiser list, and its people as candidates */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5058,7 +5126,10 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Let somebody run the circle: anybody Kith.town knows, or any Discord id */
+        /**
+         * Deprecated: always refused, since a circle is run by its GM alone
+         * @deprecated
+         */
         put: {
             parameters: {
                 query?: never;
@@ -5071,76 +5142,6 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Who runs it now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CircleOrganisers"];
-                    };
-                };
-                /** @description Not a Discord id, or a malformed circle id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        /** Stop somebody running the circle, unless nobody would be left to */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Who runs it now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CircleOrganisers"];
-                    };
-                };
                 /** @description A malformed id */
                 400: {
                     headers: {
@@ -5177,7 +5178,71 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description They are the last one who runs it */
+                /** @description Kith.town has only GM and player, so there is nobody to add or take off */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Deprecated: always refused, since a circle is run by its GM alone
+         * @deprecated
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a circle you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Kith.town has only GM and player, so there is nobody to add or take off */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6384,7 +6449,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Name an episode after it was played, or clear its name with null or an empty one; its GM or an organiser */
+        /** Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle's GM */
         put: {
             parameters: {
                 query?: never;
@@ -6432,7 +6497,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not its GM or an organiser, or not from this origin */
+                /** @description Not its GM or the circle's GM, or not from this origin */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6486,7 +6551,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** The stop sign: an alert in the game's Discord that never names you, and word to the organiser that it was you */
+        /** The stop sign: an alert in the game's Discord that never names you, and word to the GM that it was you */
         post: {
             parameters: {
                 query?: never;
@@ -6567,7 +6632,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** The suggestion box: words for the organiser, named or not; nothing goes to Discord */
+        /** The suggestion box: words for the GM, named or not; nothing goes to Discord */
         post: {
             parameters: {
                 query?: never;
@@ -7098,7 +7163,7 @@ export type components = {
             outcome: "open" | "won" | "lost" | "withdrawn";
             /** @description How many can make it. */
             available: number;
-            /** @description Who can make it. A campaign's poll names them only to its players and organisers (null for anybody else). */
+            /** @description Who can make it. A campaign's poll names them only to its players and GMs (null for anybody else). */
             people: components["schemas"]["Person"][] | null;
             /** @description Whether you picked it; null when you haven't answered the poll at all. */
             mine: boolean | null;
@@ -7604,14 +7669,20 @@ export type components = {
             /** @description The date polls open on it now. */
             openPollIds: string[];
         };
-        CircleOrganisers: {
-            /** @description Who connected its server. */
+        CirclePeople: {
+            /** @description Its GM: who made it and runs it. Kith.town has no role between GM and player. */
             owner: components["schemas"]["Person"] | null;
-            /** @description The people Kith.town lets run it beside its owner. */
+            /** @description Everybody else seated at its tables. */
+            people: components["schemas"]["Person"][];
+        };
+        CircleOrganisers: {
+            /** @description Its GM. */
+            owner: components["schemas"]["Person"] | null;
+            /** @description Always empty: Kith.town has no role between GM and player. */
             organisers: components["schemas"]["Person"][];
-            /** @description People at its tables who don't run it yet. */
+            /** @description Everybody else seated at its tables. */
             candidates: components["schemas"]["Person"][];
-            /** @description Whether its server's organiser role also lets its holders run it. */
+            /** @description Always false: no Discord role runs a circle. */
             role: boolean;
         };
         ServerParts: {

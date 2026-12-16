@@ -12,6 +12,7 @@ import { fakeDiscord } from './discord.ts'
 import { sessionDetail, syncStateOf } from '../src/console/session-detail.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The session rail. Read-only, and the thing worth testing is what it says when
@@ -85,8 +86,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()
+  await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
   await person('1001')
 })
 
@@ -372,11 +373,7 @@ describe('the three writes', () => {
 
   it("answers somebody who doesn't run it as though it weren't there, and writes nothing anywhere", async () => {
     await seed()
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      if (url.includes('/members/')) return Response.json({ roles: [] })
-      return new Response('unexpected', { status: 500 })
-    }) as typeof fetch
+    await makeGm(env, null)
 
     expect((await post('/api/v1/sessions/s/cancel')).status).toBe(404)
     expect(await audit()).toEqual([])

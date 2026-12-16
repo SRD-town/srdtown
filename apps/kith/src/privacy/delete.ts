@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 
 /**
  * Everything Kith holds that is keyed to one Discord id, in one place.
@@ -163,6 +164,29 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   )
     .bind(discordId)
     .all()
+
+  // Every circle they still run passes to the GM of one of its live tables
+  // who has been there longest, a person and never a bot: a circle is run by
+  // its GM alone, so one left with a gone owner could never be run again. Their own "My tables" circle
+  // (no server, not a test: how src/site-campaigns.ts tells it apart) passes to
+  // nobody, since each table in it keeps its own GMs. A circle with no such GM
+  // keeps the owner it had, as before. Not a removal, so not on the receipt.
+  const heir = `SELECT m.user_id FROM campaign_members m
+       JOIN campaigns c ON c.id = m.campaign_id
+       JOIN users u ON u.discord_id = m.user_id
+       WHERE COALESCE(u.bot, 0) = 0 AND m.ghost = 0
+         AND (c.circle_id = circles.id OR (c.circle_id IS NULL AND circles.id = ?2))
+         AND m.role = 'gm' AND m.user_id != ?1 AND c.state != 'CONCLUDED'
+       ORDER BY m.joined_at, m.user_id
+       LIMIT 1`
+  await env.DB.prepare(
+    `UPDATE circles SET updated_at = unixepoch(), owner_user_id = (${heir})
+     WHERE owner_user_id = ?1
+       AND NOT (name = 'My tables' AND slug LIKE 'tables-%' AND guild_id IS NULL AND staging = 0)
+       AND EXISTS (${heir})`
+  )
+    .bind(discordId, FIRST_CIRCLE_ID)
+    .run()
 
   const users = await d
     .delete(schema.users)

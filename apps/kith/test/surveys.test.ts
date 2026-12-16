@@ -6,7 +6,6 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmSurvey } from '../src/surveys/index.ts'
@@ -73,7 +72,6 @@ async function send(body: unknown = SESSION_ZERO) {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   dms = []
   let open = ''
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {

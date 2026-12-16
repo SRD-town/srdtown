@@ -9,8 +9,7 @@ export const DISCORD_ID_KEYS: ReadonlySet<string> = new Set([
   SETTING_KEYS.schedulingChannelId,
   SETTING_KEYS.stagingChannelId,
   SETTING_KEYS.approvalsChannelId,
-  SETTING_KEYS.inviteChannelId,
-  SETTING_KEYS.organiserRoleId
+  SETTING_KEYS.inviteChannelId
 ])
 
 /**

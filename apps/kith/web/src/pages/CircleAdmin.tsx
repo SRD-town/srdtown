@@ -4,7 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import {
   ApiError,
   useCircleChanges,
-  useCircleOrganisers,
+  useCirclePeople,
   useCircleDoor,
   useCircleSettingEdit,
   useCircleSettings,
@@ -161,10 +161,10 @@ function TestCircle({ id }: { id: string }) {
           This circle is for testing
         </label>
         <p className="muted">
-          Every table and game in a test circle is a test: only its organisers see it on the site,
-          nothing goes on the Kith.town calendar, and its posts go to its Staging channel, or its
-          scheduling channel when it has none. Turning it off makes them all real again. It can only
-          change before any of its tables has something scheduled.
+          Every table and game in a test circle is a test: only its GM sees it on the site, nothing
+          goes on the Kith.town calendar, and its posts go to its Staging channel, or its scheduling
+          channel when it has none. Turning it off makes them all real again. It can only change
+          before any of its tables has something scheduled.
         </p>
         {staging.error ? (
           <p className="notice error" role="alert">
@@ -209,10 +209,8 @@ function PersonSettingRow({
   save: (value: string, done?: () => void) => void
 }) {
   const now = shown(field.value)
-  const people = useCircleOrganisers(circleId).data
-  const known = [people?.owner, ...(people?.organisers ?? []), ...(people?.candidates ?? [])].find(
-    p => p?.id === now
-  )
+  const circle = useCirclePeople(circleId).data
+  const known = [circle?.owner, ...(circle?.people ?? [])].find(p => p?.id === now)
   return (
     <div className="stack" style={{ gap: 6 }}>
       <p>
