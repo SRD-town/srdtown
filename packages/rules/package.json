@@ -33,6 +33,12 @@
         "types": "./dist/fidelity/index.d.ts",
         "default": "./dist/fidelity/index.js"
       }
+    },
+    "./web": {
+      "import": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.js"
+      }
     }
   },
   "scripts": {
@@ -43,5 +49,27 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "devDependencies": {
+    "@types/turndown": "5.0.6",
+    "node-html-parser": "9.0.17",
+    "turndown": "7.2.5",
+    "turndown-plugin-gfm": "1.0.2"
+  },
+  "peerDependencies": {
+    "node-html-parser": "^9.0.0",
+    "turndown": "^7.2.0",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "peerDependenciesMeta": {
+    "node-html-parser": {
+      "optional": true
+    },
+    "turndown": {
+      "optional": true
+    },
+    "turndown-plugin-gfm": {
+      "optional": true
+    }
   }
 }

@@ -1,5 +1,19 @@
-export type { Book, Edition, GameConfig, LicenceManifest, RulesRepo } from './config'
-export { currentEdition, defineGame, GameConfigError, gameConfigProblems } from './config'
+export type {
+  Book,
+  Edition,
+  GameConfig,
+  LicenceManifest,
+  RulesRepo,
+  RulesSource,
+  WebRules
+} from './config'
+export {
+  currentEdition,
+  defineGame,
+  GameConfigError,
+  gameConfigProblems,
+  isWebRules
+} from './config'
 export type { EntityBase } from './entity'
 export type { GameEntry, GameRegistry } from './registry'
 export { createRegistry } from './registry'
