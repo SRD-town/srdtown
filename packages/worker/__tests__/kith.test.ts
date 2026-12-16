@@ -8,6 +8,8 @@ import {
   linkKithTable,
   ProvisionRefusal,
   pressKithStop,
+  isKithPerson,
+  kithNames,
   provisionInput,
   siteGateway,
   syncKithSeat
@@ -133,7 +135,11 @@ describe('provisionInput', () => {
   }
 
   it('keeps what Kith sent, well formed', () => {
-    expect(provisionInput({ ...good, username: 'rook_1' })).toEqual({ ...good, username: 'rook_1' })
+    expect(provisionInput({ ...good, username: 'rook_1' })).toEqual({
+      ...good,
+      aliases: [],
+      username: 'rook_1'
+    })
   })
 
   it('drops a malformed username, a name not a string and an avatar not on Discord', () => {
@@ -144,7 +150,7 @@ describe('provisionInput', () => {
         name: 4,
         avatarUrl: 'https://evil.example/a.png'
       })
-    ).toEqual({ ...good, name: '', avatarUrl: null })
+    ).toEqual({ ...good, aliases: [], name: '', avatarUrl: null })
     expect(
       provisionInput({
         ...good,
@@ -157,9 +163,52 @@ describe('provisionInput', () => {
     ).toBe('https://cdn.discordapp.com/embed/avatars/2.png')
   })
 
+  it('reads the older names Kith sends, its own first', () => {
+    expect(
+      provisionInput(
+        { ...good, aliases: ['account:k1', 'nope', VIEWER, 'account:k2'] },
+        { withoutDiscord: true }
+      ).aliases
+    ).toEqual(['account:k1', 'account:k2'])
+    expect(provisionInput({ ...good, aliases: ['account:k1'] }).aliases).toEqual([])
+    expect(kithNames({ discordId: VIEWER, aliases: 'account:k1' })).toEqual([VIEWER])
+    expect(kithNames({ discordId: 'x', aliases: ['account:k1'] })).toEqual([])
+    expect(kithNames(null)).toEqual([])
+    expect(
+      kithNames({
+        discordId: VIEWER,
+        aliases: Array.from({ length: 20 }, (_, i) => `account:k${i}`)
+      })
+    ).toHaveLength(9)
+  })
+
+  it('takes a person without Discord, as both products name them', () => {
+    const made = provisionInput(
+      { ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' },
+      { withoutDiscord: true }
+    )
+    expect(made.discordId).toBe('account:5f0c-a1')
+    expect(made.avatarUrl).toBeNull()
+    expect(isKithPerson('account:5f0c-a1')).toBe(true)
+    expect(isKithPerson(VIEWER)).toBe(true)
+    expect(isKithPerson('test:abc')).toBe(false)
+    expect(isKithPerson(7)).toBe(false)
+  })
+
   it('refuses in words', () => {
     expect(() => provisionInput(null)).toThrow('Not a Discord account')
     expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Discord account')
+    // Only a site that makes their account as a person, not a Discord id, takes one without Discord.
+    expect(() => provisionInput({ ...good, discordId: 'account:k1' })).toThrow(
+      'Not a Discord account'
+    )
+    const opted = { withoutDiscord: true }
+    expect(() => provisionInput({ ...good, discordId: 'account:' }, opted)).toThrow(
+      'Not a Kith.town account'
+    )
+    expect(() => provisionInput({ ...good, discordId: 'account:a/b' }, opted)).toThrow(
+      'Not a Kith.town account'
+    )
     expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(
       'Not a Kith.town table'
     )
@@ -174,6 +223,7 @@ describe('adoptInput', () => {
   it('reads the site’s own id key', () => {
     expect(adoptInput({ discordId: VIEWER, gameId: 'g1', kithCampaignId: 'c1' })).toEqual({
       discordId: VIEWER,
+      aliases: [],
       gameId: 'g1',
       kithCampaignId: 'c1'
     })
@@ -182,7 +232,7 @@ describe('adoptInput', () => {
         { discordId: VIEWER, campaignId: 'g1', kithCampaignId: 'c1' },
         { idKey: 'campaignId' }
       )
-    ).toEqual({ discordId: VIEWER, gameId: 'g1', kithCampaignId: 'c1' })
+    ).toEqual({ discordId: VIEWER, aliases: [], gameId: 'g1', kithCampaignId: 'c1' })
   })
 
   it('refuses in words', () => {

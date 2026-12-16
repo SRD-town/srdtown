@@ -25,6 +25,7 @@ import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
+import { siteNamesOf } from './site-names.ts'
 import {
   type AdoptInput,
   isHttps,
@@ -54,13 +55,13 @@ export const SIGN_IN_BUDGET_MS = 10_000
 /** The site's own name for its campaign, as `KithSite.adopt` takes it. */
 function adoptInput(
   site: Site,
-  discordId: string,
+  { discordId, aliases }: { discordId: string; aliases: string[] },
   siteCampaignId: string,
   kithCampaignId: string
 ): AdoptInput {
   return site === 'salvageunion'
-    ? { discordId, gameId: siteCampaignId, kithCampaignId }
-    : { discordId, campaignId: siteCampaignId, kithCampaignId }
+    ? { discordId, aliases, gameId: siteCampaignId, kithCampaignId }
+    : { discordId, aliases, campaignId: siteCampaignId, kithCampaignId }
 }
 
 /** The site's page as a table link holds it (`addLink`'s rule), or none. */
@@ -192,7 +193,9 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
   try {
     // Never past the budget: the time left, or the sites' own timeout if sooner.
     answer = await withTimeout(
-      bound.adopt(adoptInput(site, row.gmUserId, row.siteCampaignId, row.campaignId)),
+      bound.adopt(
+        adoptInput(site, await siteNamesOf(env, row.gmUserId), row.siteCampaignId, row.campaignId)
+      ),
       Math.max(1000, Math.min(SITE_ASK_MS, until - Date.now()))
     )
   } catch (error) {

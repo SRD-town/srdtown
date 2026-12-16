@@ -5,14 +5,16 @@ import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
-import type { Site } from '../sites.ts'
+import { type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
+import { isStandIn } from '../people.ts'
+import { kithPersonOf } from '../site-names.ts'
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
  * Worker binds to it as a service (`services: [{ binding: "KITH", service:
  * "kith", entrypoint: "KithGateway", props: { site: "<name>" } }]`) and calls
- * `/v1` through it with `@kithtown/client`'s client, as a person it signed in with
- * Discord. Nothing on the internet reaches it: only a Worker in Kith's own
+ * `/v1` through it with `@kithtown/client`'s client, as the person it signed in
+ * (through Kith, by Discord, Google or email). Nothing on the internet reaches it: only a Worker in Kith's own
  * Cloudflare account that names it in its bindings.
  *
  * It answers the same `/v1` as kith.town, through the same functions, for the
@@ -26,7 +28,8 @@ import type { Site } from '../sites.ts'
 export const GATEWAY_SITES: ReadonlySet<string> = new Set(['salvageunion', 'duality-town'])
 
 /**
- * The header a site names its signed-in person in: their Discord id. The same
+ * The header a site names its signed-in person in: their Discord id, or
+ * `account:<id>` without Discord. The same
  * as `KITH_VIEWER_HEADER` in @kithtown/client (test/gateway.test.ts holds them together).
  */
 export const VIEWER_HEADER = 'kith-viewer'
@@ -61,7 +64,12 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/directory\/campaigns$/
 ]
 
-const SNOWFLAKE = /^\d{17,20}$/
+/**
+ * A person a site may name: a Discord id, or `account:<id>` for one who
+ * signed up by email or Google. A site's account tied to Kith's is named the
+ * same there (`kithtown/worker/auth`), so the site passes on who signed in.
+ */
+const PERSON = /^(?:\d{17,20}|account:[A-Za-z0-9_-]{1,64})$/
 
 type Code = 'invalid' | 'forbidden' | 'not_found' | 'conflict'
 const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 }
@@ -106,11 +114,24 @@ export async function gatewayFetch(
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
   const path = url.pathname.slice('/v1'.length)
-  const viewer = request.headers.get(VIEWER_HEADER) ?? undefined
-  if (viewer !== undefined && !SNOWFLAKE.test(viewer))
+  const named = request.headers.get(VIEWER_HEADER) ?? undefined
+  if (named !== undefined && !PERSON.test(named))
+    return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
+  // Only a site that names people as Kith does says `account:<Kith's id>`; any other's is its own.
+  if (named !== undefined && isStandIn(named) && !TAKES_WITHOUT_DISCORD.has(site))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
+  // A site names somebody without Discord by their Kith sign-in account: read
+  // as whoever that is now (the Discord they attached since, say). A name Kith
+  // has no sign-in account for (an account born on the site alone) is nobody
+  // here: it reads what anybody may, and makes nothing.
+  const known = named === undefined ? undefined : await kithPersonOf(env, named)
+  const viewer = known ?? undefined
   if (path === SITE_CAMPAIGNS) {
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
+    // A table its site would refuse to link (its GM no Discord id there) is never made.
+    if (known !== undefined && isStandIn(known) && !TAKES_WITHOUT_DISCORD.has(site))
+      return refuse('forbidden', 'This site does not take Kith.town accounts without Discord yet.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }
 

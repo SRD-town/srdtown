@@ -60,6 +60,34 @@ export async function kithSiteAnswer<T extends object>(
 
 /** A Discord id. */
 export const DISCORD_ID: RegExp = /^\d{1,20}$/
+/**
+ * A person as Kith and its sites both name them: their Discord id, or
+ * `account:<Kith account id>` for one who signed up by email or Google (the
+ * site's account is tied to it, and sign-in names it the same way there).
+ */
+export const KITH_PERSON: RegExp = /^(?:\d{1,20}|account:[A-Za-z0-9_-]{1,64})$/
+/** Whether `id` names a person Kith knows: see {@link KITH_PERSON}. */
+export const isKithPerson = (id: unknown): id is string =>
+  typeof id === 'string' && KITH_PERSON.test(id)
+
+/** The most older names Kith sends for one person. */
+const ALIASES_MAX = 8
+
+/**
+ * The names a call from Kith gives one person, Kith's own first: `discordId`,
+ * then its `aliases`, the names a site may know them by from before (the
+ * `account:<id>` of an account born by email that has since attached Discord
+ * on Kith). Ill-formed ones are dropped; none when `discordId` is ill-formed.
+ * For `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
+ */
+export function kithNames(raw: unknown): string[] {
+  const input = (raw ?? {}) as { discordId?: unknown; aliases?: unknown }
+  if (!isKithPerson(input.discordId)) return []
+  const aliases = Array.isArray(input.aliases)
+    ? input.aliases.slice(0, ALIASES_MAX).filter(isKithPerson)
+    : []
+  return [...new Set([input.discordId, ...aliases])]
+}
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
 export const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
 /** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
@@ -67,8 +95,10 @@ export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 
 /** What Kith knows of the GM and the table they made there, for `KithSite.provision`. */
 export interface ProvisionInput {
-  /** Their Discord id: the one key both products share. */
+  /** Who they are, as both products name them ({@link KITH_PERSON}): their Discord id, or `account:<id>`. */
   discordId: string
+  /** The names a site may know them by from before, after `discordId` ({@link kithNames}). */
+  aliases: string[]
   /** Their Discord username, when Kith sent a well-formed one. */
   username?: string
   /** Their name on Discord, as Kith last saw it (blank when none). */
@@ -84,6 +114,12 @@ export interface ProvisionInput {
 export interface ProvisionWords {
   /** As in "A Game needs a name". Default `campaign`. */
   game?: string
+  /**
+   * Take a person without Discord (`account:<id>`, {@link KITH_PERSON}) too:
+   * for a site that finds and makes their account with `accountForPerson`
+   * (`kithtown/worker/auth`), never as a Discord id. Unset, only a Discord id.
+   */
+  withoutDiscord?: boolean
 }
 
 /** A Discord avatar, as sign-in keeps one: theirs, or Discord's default. */
@@ -94,9 +130,11 @@ const avatarOf = (discordId: string, url: unknown): string | null =>
     ? url
     : null
 
-/** The Discord id Kith sent, or a refusal. */
-function discordIdOf(raw: unknown): string {
-  if (typeof raw !== 'string' || !DISCORD_ID.test(raw))
+/** The person Kith sent, or a refusal: a Discord id, or with `withoutDiscord` anybody Kith names. */
+function personOf(raw: unknown, withoutDiscord = false): string {
+  if (withoutDiscord) {
+    if (!isKithPerson(raw)) throw new ProvisionRefusal('Not a Kith.town account')
+  } else if (typeof raw !== 'string' || !DISCORD_ID.test(raw))
     throw new ProvisionRefusal('Not a Discord account')
   return raw
 }
@@ -111,13 +149,14 @@ function campaignIdOf(raw: unknown): string {
 /** `provision`'s input, checked, or a {@link ProvisionRefusal}. */
 export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = discordIdOf(input.discordId)
+  const discordId = personOf(input.discordId, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const { campaignName, username, name } = input
   if (typeof campaignName !== 'string' || campaignName.trim() === '')
     throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
   return {
     discordId,
+    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
     kithCampaignId,
     campaignName,
     ...(typeof username === 'string' && DISCORD_USERNAME.test(username) ? { username } : {}),
@@ -130,6 +169,8 @@ export function provisionInput(raw: unknown, words: ProvisionWords = {}): Provis
 export interface AdoptInput {
   /** Whoever Kith made the table for: the game's GM. */
   discordId: string
+  /** Their older names ({@link kithNames}). */
+  aliases: string[]
   /** The game's id on the site. */
   gameId: string
   kithCampaignId: string
@@ -144,19 +185,24 @@ export function adoptInput(
   words: ProvisionWords & { idKey?: string } = {}
 ): AdoptInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = discordIdOf(input.discordId)
+  const discordId = personOf(input.discordId, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const gameId = input[words.idKey ?? 'gameId']
   if (typeof gameId !== 'string' || gameId === '')
     throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
-  return { discordId, gameId, kithCampaignId }
+  return {
+    discordId,
+    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
+    gameId,
+    kithCampaignId
+  }
 }
 
 /** How long a call to Kith may take before Kith counts as away. */
 export const KITH_TIMEOUT_MS = 8_000
 
 /**
- * Kith's gateway (`KITH`, a service binding) as `viewer` (their Discord id): a
+ * Kith's gateway (`KITH`, a service binding) as `viewer` ({@link KITH_PERSON}): a
  * call that outlasts `timeoutMs` fails, so a slow Kith never holds a page.
  */
 export function siteGateway(

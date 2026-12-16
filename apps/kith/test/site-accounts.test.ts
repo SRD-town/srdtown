@@ -15,7 +15,7 @@ import { signedIn } from './sign-in.ts'
 
 const ME = '111111111111111111'
 
-function site(answer: (input: { discordId: string }) => Promise<unknown>) {
+function site(answer: (input: { discordId: string; aliases: string[] }) => Promise<unknown>) {
   return { account: answer } as never
 }
 
@@ -60,7 +60,33 @@ describe('siteAccounts', () => {
         url: 'https://duality.town/account/'
       }
     ])
-    expect(asked).toEqual([{ discordId: ME }])
+    expect(asked).toEqual([{ discordId: ME, aliases: [] }])
+  })
+
+  it('asks by the person as Kith names them, with the names a site may know them by from before', async () => {
+    await db(env).delete(schema.signInAccounts)
+    // Born by email, then attached Discord here: a site still knows them as account:<id>.
+    await db(env).insert(schema.signInAccounts).values({
+      accountId: 'by-mail',
+      discordId: null,
+      linkedDiscordId: ME,
+      createdAt: 0,
+      updatedAt: 0
+    })
+    const asked: unknown[] = []
+    const sites = withSites({
+      SALVAGEUNION: site(async input => {
+        asked.push(input)
+        return { held: true, url: 'https://salvageunion.io/build/settings' }
+      })
+    })
+    await siteAccounts(sites, ME)
+    await siteAccounts(sites, 'account:by-mail')
+    expect(asked).toEqual([
+      { discordId: ME, aliases: ['account:by-mail'] },
+      { discordId: 'account:by-mail', aliases: [] }
+    ])
+    await db(env).delete(schema.signInAccounts)
   })
 
   it('says a site unbound, failing or answering nonsense could not be reached', async () => {

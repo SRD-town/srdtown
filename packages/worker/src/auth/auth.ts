@@ -95,6 +95,7 @@ import {
 import type { Account, Attached, LinkColumn, Session, SignInTables } from './store'
 import {
   accountById,
+  personOfAccount,
   accountIdOf,
   accountIdOfCentral,
   issuePass,
@@ -300,6 +301,14 @@ export interface HandOffConfig {
    */
   trusts?: string | undefined
   /**
+   * Name an account tied to the trusted site's, with no Discord, as that site
+   * does (`account:<its account id>`), so the person is one and the same on
+   * both (`personOfAccount`). Unset, it is `account:<this site's account id>`.
+   * Turning it on renames such accounts already tied: a site moves what they
+   * saved, or checks there is none, first.
+   */
+  centralNames?: boolean | undefined
+  /**
    * Each sibling's hand-off address, by its name:
    * `{ kith: 'https://kith.town/auth/hand-off/' }`. Only `https:` addresses
    * are used, and `http://localhost` only while this site is itself on localhost.
@@ -472,11 +481,6 @@ const FAILED_TTL_S = 60
 const STATE_HOST = '~'
 /** One DNS label: what may stand before a site's preview suffix. */
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-
-/** How a test account (no Discord) is named to the rooms. */
-const TEST_SUBJECT = 'test:'
-/** How an account with no Discord (by email or a hand-off) is named to the rooms. */
-const ACCOUNT_SUBJECT = 'account:'
 
 /**
  * Whether an {@link Identity.discordId} is a real Discord id, not the stand-in
@@ -691,12 +695,9 @@ export function createAuth(config: AuthConfig): Auth {
       .reverse()
   )
 
-  /** The rooms' name for an account: its Discord id, or a test account's stand-in. */
-  const personOf = async (a: Account): Promise<string> =>
-    a.discordId ??
-    (a.testEmail
-      ? `${TEST_SUBJECT}${await sha256Hex(a.testEmail)}`
-      : `${ACCOUNT_SUBJECT}${a.accountId}`)
+  /** The rooms' name for an account (`personOfAccount`): tied to the central site's, its name there. */
+  const personOf = (a: Account): Promise<string> =>
+    personOfAccount(a, config.handOff?.centralNames ? config.handOff.trusts : undefined)
 
   const identityFor = async (a: Account): Promise<Identity> => ({
     accountId: a.accountId,
@@ -1849,8 +1850,9 @@ export function createAuth(config: AuthConfig): Auth {
    * The account here tied to the sibling's: the account its Discord id signs in
    * to here, tied now if it was not; else the one already tied; else a new one.
    * A blank name or avatar from the sibling never wipes a saved one, and a
-   * Discord id is never added to an account that has none, so its name to the
-   * rooms (`account:<id>`) never changes under it.
+   * Discord id is never added to an account that has none, and a tie that
+   * names one (`account:<the central site's id>`) never moves, so its name to
+   * the rooms never changes under it.
    * `discord` where a first visit must sign in with Discord (`claimWaiting`).
    */
   /**
@@ -1871,6 +1873,17 @@ export function createAuth(config: AuthConfig): Auth {
     return (await linkedAccountIdOf(config.sql, discordId, tables).catch(missingColumn)) !== null
   }
 
+  /**
+   * Whether the account is named to the rooms by its tie (`account:<the
+   * central site's id>`): no Discord, not a test account. Such a tie never
+   * moves, so nothing it saved loses its owner.
+   */
+  async function namedByTie(accountId: string): Promise<boolean> {
+    if (!config.handOff?.centralNames) return false
+    const held = await accountById(config.sql, accountId, tables)
+    return held !== null && held.discordId === null && !held.testEmail
+  }
+
   async function tiedAccount(
     centralId: string,
     profile: HandOffProfile,
@@ -1881,7 +1894,15 @@ export function createAuth(config: AuthConfig): Auth {
       profile.discordId === null
         ? null
         : await accountIdOf(config.sql, profile.discordId, undefined, tables)
-    if (tied !== null && (byDiscord === null || byDiscord === tied)) {
+    if (tied !== null && (byDiscord === null || byDiscord === tied || (await namedByTie(tied)))) {
+      // Kept for what it saved, though the Discord now signs in to another account here: reported, to merge by hand.
+      if (byDiscord !== null && byDiscord !== tied)
+        reportError(
+          new Error(`Hand-off: ${centralId} kept on ${tied}, its Discord on ${byDiscord}`),
+          {
+            step: 'hand-off'
+          }
+        )
       await refreshProfile(config.sql, tied, profile, at, tables)
       return tied
     }

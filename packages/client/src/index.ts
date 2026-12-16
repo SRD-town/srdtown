@@ -160,12 +160,12 @@ export interface KithBinding {
   fetch(request: Request): Promise<Response>
 }
 
-/** The header the gateway reads the signed-in person from: their Discord id. */
+/** The header the gateway reads the signed-in person from: their Discord id, or `account:<id>` without Discord. */
 export const KITH_VIEWER_HEADER = 'kith-viewer'
 
 /**
  * Kith's `/v1` through the KithGateway service binding, for a sister site's
- * Worker, as the person it signed in with Discord (`viewer`, their Discord id;
+ * Worker, as the person it signed in (`viewer`: their Discord id, or `account:<id>`;
  * leave it out for what anybody may read). The gateway answers what a player reads and
  * a player's own answers; running a table stays on kith.town.
  */
