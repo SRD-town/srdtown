@@ -338,7 +338,7 @@ export async function letIn(
   await track(env, 'door.let-in', {
     userId,
     target: circleTarget(circleId),
-    detail: deciderId ? 'by an organiser' : 'by Kith.town, as they signed up'
+    detail: deciderId ? 'by a GM' : 'by Kith.town, as they signed up'
   })
   return { outcome: 'let-in', inviteUrl: inviteUrl(invite.code) }
 }
@@ -470,8 +470,7 @@ export async function namedFor(
         ? (await runs(circleOf(row))) ||
           (await canAct(env, deciderId, {
             circleId: circleOf(row),
-            campaignId: row.id,
-            memberRoles: []
+            campaignId: row.id
           }).catch(() => false))
         : false
     if (open || may) named.push(signup.name)

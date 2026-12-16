@@ -5,7 +5,6 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { MAX_TOKENS, hashToken, holderOf } from '../src/api/tokens.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
@@ -98,7 +97,6 @@ async function wipe() {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (/\/members\/\d+/.test(url)) return Response.json({ roles: [] })

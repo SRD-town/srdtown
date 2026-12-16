@@ -14,7 +14,7 @@ import { publicCampaigns } from '../../hub/public-campaigns.ts'
 import { serverStatusFor } from '../../hub/server-door.ts'
 import { siteViewer } from './viewer.ts'
 import { runsCircle } from '../../hub/visibility.ts'
-import { json, keepAliveOf, origin, refusal, refuse, type V1Env } from './http.ts'
+import { json, origin, refusal, refuse, type V1Env } from './http.ts'
 import type { Context } from 'hono'
 import {
   Agenda,
@@ -192,7 +192,7 @@ const directoryCampaignRoute = createRoute({
 export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   // The hub lists every circle's tables, so it asks which circles the viewer runs (phase 14).
   // Its role lookups run behind the answer, kept alive past it so their answers are stored for next time.
-  const viewer = (c: Context<V1Env>) => siteViewer(c.env, c.get('userId'), keepAliveOf(c))
+  const viewer = (c: Context<V1Env>) => siteViewer(c.env, c.get('userId'))
 
   v1.openapi(sessionRoute, async c => {
     const userId = c.get('userId')
@@ -204,7 +204,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       SiteSession.parse({
         signedIn: true,
         user: personFrom(user),
-        organiser: (await siteViewer(c.env, user.discordId, keepAliveOf(c))).organiser,
+        organiser: (await siteViewer(c.env, user.discordId)).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
         ...(await serverStatusFor(c.env, user.discordId, HOME_CIRCLE))
       }),

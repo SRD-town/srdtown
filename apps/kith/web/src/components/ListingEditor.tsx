@@ -23,7 +23,7 @@ function VisibilityEditor({ listing }: { listing: Listing }) {
       }}
     >
       <div className="panel-head label">
-        <span>For organisers</span>
+        <span>For GMs</span>
         <span>{edit.isSuccess ? 'Saved' : ''}</span>
       </div>
       <div className="panel-body">
@@ -37,7 +37,7 @@ function VisibilityEditor({ listing }: { listing: Listing }) {
             >
               <option value="public">Anyone (shown on the games hub)</option>
               <option value="members">The people on it</option>
-              <option value="organisers">Organisers only</option>
+              <option value="organisers">Only the circle's GM</option>
             </select>
           </div>
           <SubmitButton variant="primary" disabled={edit.isPending}>

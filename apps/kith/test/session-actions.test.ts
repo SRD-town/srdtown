@@ -6,7 +6,6 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -62,7 +61,6 @@ type SessionPlan = {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async () =>
     Response.json({ roles: [], id: 'msg-1', channel_id: 'chan-1' })) as typeof fetch
   for (const table of [

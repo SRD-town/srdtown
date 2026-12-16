@@ -4,28 +4,25 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { SIGN_IN_TABLES, endSession, sessionFrom } from '../src/console/session.ts'
 import { issueLoginToken } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
+import { makeGm } from './gm.ts'
 
 const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
 
 /**
  * Who may run a circle, read the way the dashboard reads it, and the session
- * behind sign-in. The important claim is that a permission is read from
- * Discord with the bot token — so nothing a person holds is ever consulted
- * about what they may do. A circle's settings are only its runners', so they
- * stand in for every page that is.
+ * behind sign-in. A circle is run by its GM, read fresh from Kith's own rows,
+ * so nothing a person holds is ever consulted about what they may do. A
+ * circle's settings are only its GM's, so they stand in for every page that is.
  */
 const app = createApp()
 const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
-
-const ORGANISER_ROLE = 'role-organiser'
 
 let calls: { url: string; auth: string | null; body?: Record<string, string> }[] = []
 let memberResponse: () => Response
@@ -70,8 +67,7 @@ async function seedUser(id: string) {
 
 beforeEach(async () => {
   calls = []
-  forgetOrganisers()
-  memberResponse = () => Response.json({ roles: [ORGANISER_ROLE], user: { id: '1001' } })
+  memberResponse = () => Response.json({ roles: [], user: { id: '1001' } })
   tokenResponse = () =>
     Response.json({ access_token: 'at-new', refresh_token: 'rt-new', expires_in: 604_800 })
 
@@ -95,7 +91,6 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.organiserRoleId, ORGANISER_ROLE, FIRST_CIRCLE_ID)
 })
 
 afterEach(() => {
@@ -108,74 +103,45 @@ describe('who may run the circle', () => {
     expect(calls).toEqual([])
   })
 
-  it('lets an organiser through, having asked Discord as the bot', async () => {
+  it("lets the circle's GM through, and asks Discord nothing", async () => {
     await seedUser('1001')
+    await makeGm(env, '1001')
 
     expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(200)
-
-    const member = calls.find(call => call.url.includes('/members/'))
-    expect(member?.url).toContain('/guilds/g1/members/1001')
-    // The bot token, never the user's bearer. This is the invariant.
-    expect(member?.auth).toBe('Bot bot-token')
-    expect(calls.every(call => call.auth !== 'Bearer at-old')).toBe(true)
+    expect(calls.some(call => call.url.includes('/members/'))).toBe(false)
   })
 
-  it("answers somebody without the role as though the page weren't there", async () => {
-    await seedUser('1001')
-    memberResponse = () => Response.json({ roles: ['role-someone-else'] })
-
-    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
-  })
-
-  it('treats somebody who has left the server as not an organiser', async () => {
-    await seedUser('1001')
-    memberResponse = () =>
-      Response.json({ message: 'Unknown Member', code: 10007 }, { status: 404 })
-
-    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
-  })
-
-  it('fails closed when the organiser role has not been seeded', async () => {
-    await seedUser('1001')
-    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID)
-
-    // Nobody being an organiser is wrong in a way somebody notices at once.
-    // Everybody being one is wrong in a way nobody notices until it matters.
-    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
-  })
-
-  it("lets the circle's owner and a stored organiser through without the role, and asks Discord nothing", async () => {
+  it("answers anybody else as though the page weren't there, whatever role Discord would show", async () => {
     await seedUser('1001')
     await seedUser('1002')
-    await clearSetting(env, SETTING_KEYS.organiserRoleId, FIRST_CIRCLE_ID)
-    await env.DB.prepare("UPDATE circles SET owner_user_id = '1001' WHERE id = ?")
-      .bind(FIRST_CIRCLE_ID)
-      .run()
+    await makeGm(env, '1001')
+    // A retired organiser row grants nothing.
     await db(env)
       .insert(schema.circleOrganisers)
       .values({ circleId: FIRST_CIRCLE_ID, userId: '1002' })
 
-    try {
-      expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(200)
-      expect((await api(RUNNERS_ONLY, await cookieFor('1002'))).status).toBe(200)
-      expect(calls.some(call => call.url.includes('/members/'))).toBe(false)
-    } finally {
-      await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
-        .bind(FIRST_CIRCLE_ID)
-        .run()
-      await env.DB.prepare('DELETE FROM circle_organisers').run()
-    }
+    expect((await api(RUNNERS_ONLY, await cookieFor('1002'))).status).toBe(404)
   })
 
-  it('reads the role again on the next request', async () => {
+  it('fails closed when the circle has no GM', async () => {
     await seedUser('1001')
+    await makeGm(env, null)
+
+    // Nobody running it is wrong in a way somebody notices at once.
+    // Everybody running it is wrong in a way nobody notices until it matters.
+    expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(404)
+  })
+
+  it('reads who runs it again on the next request', async () => {
+    await seedUser('1001')
+    await makeGm(env, '1001')
     const cookie = await cookieFor('1001')
 
     expect((await api(RUNNERS_ONLY, cookie)).status).toBe(200)
-    memberResponse = () => Response.json({ roles: [] })
+    await makeGm(env, null)
 
-    // Nothing is cached and nothing is in the cookie, so losing the role in
-    // Discord is a permission gone now rather than at the next login.
+    // Nothing is cached and nothing is in the cookie, so stepping down is a
+    // permission gone now rather than at the next login.
     expect((await api(RUNNERS_ONLY, cookie)).status).toBe(404)
   })
 })

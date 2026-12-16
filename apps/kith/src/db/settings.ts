@@ -52,12 +52,6 @@ export const SETTING_KEYS = {
    * table is already the table, so the morning of is when it is asked.
    */
   dayOfHour: 'attendance.day_of_hour',
-  /**
-   * The role that may administer. Read with the bot token against the guild
-   * member endpoint — never from the user's own OAuth token, which is why the
-   * console never asks for the `guilds` scope.
-   */
-  organiserRoleId: 'discord.organiser_role_id',
   /** How long before a session starts Kith asks whether it still runs, in hours. */
   jeopardyLeadHours: 'jeopardy.lead_hours',
   /** How many hours before a session each reminder goes out. Descending. */

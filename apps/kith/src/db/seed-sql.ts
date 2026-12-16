@@ -177,21 +177,23 @@ function lit(value: string | number | null | undefined): string {
 
 /**
  * The SQL `scripts/adopt-ids.ts --sql` prints at cutover: the first circle's
- * server, and the two settings a circle cannot run without, written onto that
+ * server, its GM (the one person who runs it; an owner it has already is
+ * kept), and the two settings a circle cannot run without, written onto that
  * circle (phase 9). Piped into `wrangler d1 execute`, like the seed above.
  */
 export function adoptionStatements(
   guildId: string,
   schedulingChannelId: string,
-  timezone: string
+  timezone: string,
+  gmId: string
 ): string[] {
   const settings: [string, string][] = [
     ['discord.scheduling_channel_id', schedulingChannelId],
     ['timezone', timezone]
   ]
   return [
-    `INSERT INTO circles (id, name, slug, guild_id) VALUES (${lit(FIRST_CIRCLE_ID)}, 'Kith.town', 'kith', ${lit(guildId)})
-     ON CONFLICT(id) DO UPDATE SET guild_id = excluded.guild_id, updated_at = unixepoch()`,
+    `INSERT INTO circles (id, name, slug, guild_id, owner_user_id) VALUES (${lit(FIRST_CIRCLE_ID)}, 'Kith.town', 'kith', ${lit(guildId)}, ${lit(gmId)})
+     ON CONFLICT(id) DO UPDATE SET guild_id = excluded.guild_id, owner_user_id = COALESCE(circles.owner_user_id, excluded.owner_user_id), updated_at = unixepoch()`,
     ...settings.map(
       ([key, value]) =>
         `INSERT INTO circle_settings (circle_id, key, value) VALUES (${lit(FIRST_CIRCLE_ID)}, ${lit(key)}, ${lit(JSON.stringify(value))})
