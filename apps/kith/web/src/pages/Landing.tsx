@@ -52,8 +52,9 @@ function Top({ about }: { about: boolean }) {
   if (signedIn) return <Header over />
   return (
     <header className="show-top">
-      <Link to="/" className="wordmark words-card">
-        <img src="/brand/kith-wordmark-small-coal.svg" alt="Kith.town" height="30" />
+      <Link to="/" className="wordmark words-card" aria-label="Kith.town">
+        <img src="/brand/kith-mark-coal.svg" alt="" width="30" height="30" />
+        <img src="/brand/kith-wordmark-small-line-coal.svg" alt="" height="30" />
       </Link>
       {about ? <p className="show-about words-card">An invite-only bunch of gamers.</p> : null}
     </header>

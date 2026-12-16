@@ -24,16 +24,17 @@ def svg(vb,body,title,bg=None,pad=0):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb2}" role="img" aria-label="{title}"><title>{title}</title>{bgr}{body}</svg>\n'
 def w(n,s): open(f'{OUT}/{n}.svg','w').write(s)
 files={}
-for kind,title in (('mark','Kith.town'),('mark-small','Kith.town'),('wordmark','Kith.town'),('wordmark-small','Kith.town'),('square','Kith.town')):
+for kind,title in (('mark','Kith.town'),('mark-small','Kith.town'),('wordmark','Kith.town'),('wordmark-small','Kith.town'),('stacked','Kith.town'),('wordmark-line','Kith.town'),('wordmark-small-line','Kith.town'),('stacked-line','Kith.town')):
     col=J(kind); mono=J(kind+'-mono') if os.path.exists(f'{H}/flat/{kind}-mono.json') else None
     monod=mono['paths'][INK] if mono else union_all(col['paths'].values())
     vb=col['viewBox']
     for t,(bg,ink,emb,ismono) in TR.items():
-        body=(f'<path fill="{ink}" fill-rule="evenodd" d="{monod}"/>' if ismono else
-              f'<path fill="{ink}" fill-rule="evenodd" d="{col["paths"][INK]}"/><path fill="{emb}" fill-rule="evenodd" d="{col["paths"][EMB]}"/>')
+        e=col['paths'].get(EMB)
+        body=(f'<path fill="{ink}" fill-rule="evenodd" d="{monod}"/>' if ismono or not e else
+              f'<path fill="{ink}" fill-rule="evenodd" d="{col["paths"][INK]}"/><path fill="{emb}" fill-rule="evenodd" d="{e}"/>')
         w(f'kith-{kind}-{t}',svg(vb,body,title))
     w(f'kith-{kind}-currentcolor',svg(vb,f'<path fill="currentColor" fill-rule="evenodd" d="{monod}"/>',title))
-    files[kind]={'viewBox':vb,'mono':monod,'ink':col['paths'][INK],'ember':col['paths'][EMB]}
+    files[kind]={'viewBox':vb,'mono':monod,'ink':col['paths'][INK],'ember':col['paths'].get(EMB,'')}
 json.dump(files,open(f'{H}/brand.json','w'))  # the paths packages/ui/src/internal/kithtown-stamp-art.ts carries
 # pattern tile: shared seats lattice, grey, one period (86.6025 x 50)
 mk=files['mark']['mono']; Wt=86.6025; Ht=50
@@ -46,7 +47,7 @@ print(len(os.listdir(OUT)),'files')
 # ---- adaptive files: coal colours, paper colours under prefers-color-scheme: light ----
 AUTO=('<style>.i{fill:#fff6ec}.e{fill:#ff6a2b}@media (prefers-color-scheme:light){.i{fill:#22160f}.e{fill:#d9541a}}</style>')
 for kind,v in files.items():
-    body=AUTO+f'<path class="i" fill-rule="evenodd" d="{v["ink"]}"/><path class="e" fill-rule="evenodd" d="{v["ember"]}"/>'
+    body=AUTO+f'<path class="i" fill-rule="evenodd" d="{v["ink"]}"/>'+(f'<path class="e" fill-rule="evenodd" d="{v["ember"]}"/>' if v['ember'] else '')
     w(f'kith-{kind}-auto',svg(v['viewBox'],body,'Kith.town'))
 # the lit table: a patch of the shared-seats lattice fading out round one lit table (GM north)
 def lit_patch(name,style):

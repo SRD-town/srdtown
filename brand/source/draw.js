@@ -208,10 +208,15 @@ function A1c({ink,ember,mono,small}){
   let s=`<rect x="${sw/2}" y="${sw/2}" width="${f(W-sw)}" height="${f(PH-sw)}" rx="${small?14:10}" fill="none" stroke="${ink}" stroke-width="${sw}"/>`+T(pad,ty,t.strokes(ink)+t.dots(e));
   return {w:W,h:PH,svg:s}}
 // A2 — Enamel, the logo is the dot
-function enamel(m,dy){return function({ink,ember,mono,small}){
+// line: no plate. The sign's border, screws, letters and table are drawn in ink on the ground they sit
+// on, so the plate takes the colour of whatever is behind it (Jrvs 12:05Z Dec 16: the header's colour).
+const lineOf=(cut,ink)=>cut.replace(/#000/g,ink);
+function enamel(m,dy){return function({ink,ember,mono,small,line}){
   const t=nameLogo(small,m,dy),pad=small?26:74,W=t.w+2*pad,PH=small?100:Math.max(150,t.H+2*Math.max(t.lift,t.drop)+80),ty=(PH-t.H)/2,r=small?13:22;
   let cut=T(pad,ty,t.ink('#000')+(mono?t.gm('#000'):'')),paint=mono?'':T(pad,ty,t.gm(ember));
   if(!small)cut+=border(scoop(W,PH,r,9))+[36,W-36].map(x=>`<circle cx="${f(x)}" cy="${f(PH/2)}" r="6" fill="#000"/>`).join('');
+  else if(line)cut+=`<path d="${scoop(W,PH,r,3)}" fill="none" stroke="#000" stroke-width="5"/>`;
+  if(line)return {w:W,h:PH,svg:lineOf(cut,ink)+paint};
   return {w:W,h:PH,svg:plate({W,PH,shape:scoop(W,PH,r),cut,paint,ink})}}}
 const A2a=enamel(1,0),A2b=enamel(1.3,0),A2c=enamel(.62,.19);
 // A3 — Highway, stacked, no ledger
@@ -234,18 +239,25 @@ const A3c=o=>A3a(o,false);
 
 
 // ---------- final brand sources (placeholder colours, flattened later) ----------
-function SQ({ink,ember,mono}){
-  const t=nameText(false),pad=56,W=t.w+2*pad,ls=170,top=50,gap=30,ty=top+ls+gap,PH=ty+t.H+54,r=22;
-  const lg=logoAt((W-ls*51.3/58)/2-(ls-ls*51.3/58)/2,top+ls/2,ls,false);
-  let cut=lg.players('#000')+(mono?lg.gm('#000'):'')+T(pad,ty,t.strokes('#000')+(mono?t.dots('#000'):''))+border(scoop(W,PH,r,9));
-  let paint=mono?'':lg.gm(ember)+T(pad,ty,t.dots(ember));
+// The stacked sign (Jrvs 12:02Z Dec 16): the table on the left, KITH. stacked over TOWN beside it.
+// In the signs the table is one colour, punched through like the letters (Jrvs 12:02Z), for legibility.
+function SQ({ink,ember,mono,line}){
+  const {l1,l2,H}=stack(),lead=20,sh=2*H+lead,pad=56,ls=sh,lw=ls*51.3/58,gap=44;
+  const W=pad+lw+gap+l2.w+pad,PH=sh+2*pad,r=22,tx=pad+lw+gap;
+  const lg=logoAt(pad-(ls-lw)/2,PH/2,ls,false);
+  let cut=lg.players('#000')+lg.gm('#000')+T(tx,pad,l1.strokes('#000')+(mono?l1.dots('#000'):''))+T(tx,pad+H+lead,l2.strokes('#000'))+border(scoop(W,PH,r,9));
+  let paint=mono?'':T(tx,pad,l1.dots(ember));
+  if(line)return {w:W,h:PH,svg:lineOf(cut,ink)+paint};
   return {w:W,h:PH,svg:plate({W,PH,shape:scoop(W,PH,r),cut,paint,ink})}}
 const INK='#0a0b0c',EMB='#0e0f10',out=path.join(__dirname,'.build','src');fs.mkdirSync(out,{recursive:true});
 const w=(n,d)=>fs.writeFileSync(path.join(out,n+'.svg'),`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(d.w)} ${f(d.h)}">${d.svg}</svg>`);
 const mp=markParts(),ms=markSmall();
 w('mark',{w:64,h:64,svg:mp.players(INK)+mp.gm(EMB)});
 w('mark-small',{w:64,h:64,svg:ms.players(INK)+ms.gm(EMB)});
-w('wordmark',A2b({ink:INK,ember:EMB}));w('wordmark-mono',A2b({ink:INK,mono:true}));
-w('wordmark-small',A2b({ink:INK,ember:EMB,small:true}));w('wordmark-small-mono',A2b({ink:INK,mono:true,small:true}));
-w('square',SQ({ink:INK,ember:EMB}));w('square-mono',SQ({ink:INK,mono:true}));
+w('wordmark',A2b({ink:INK,mono:true}));w('wordmark-mono',A2b({ink:INK,mono:true}));
+w('wordmark-small',A2b({ink:INK,mono:true,small:true}));w('wordmark-small-mono',A2b({ink:INK,mono:true,small:true}));
+w('stacked',SQ({ink:INK,ember:EMB}));w('stacked-mono',SQ({ink:INK,mono:true}));
+w('wordmark-line',A2b({ink:INK,mono:true,line:true}));w('wordmark-line-mono',A2b({ink:INK,mono:true,line:true}));
+w('wordmark-small-line',A2b({ink:INK,mono:true,small:true,line:true}));w('wordmark-small-line-mono',A2b({ink:INK,mono:true,small:true,line:true}));
+w('stacked-line',SQ({ink:INK,ember:EMB,line:true}));w('stacked-line-mono',SQ({ink:INK,mono:true,line:true}));
 console.log('ok')

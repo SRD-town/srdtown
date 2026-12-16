@@ -12,9 +12,12 @@ import { InboxCount } from './Dashboard.tsx'
  *
  * `over` is for a page whose top is a hero image (a home base, a splash, the
  * slideshow): the header floats above the picture as text only, with no bar
- * behind it. Same words, same sizes, only the background goes.
+ * behind it. Same words, same sizes, only the background goes. `coal` is for a
+ * header on a surface that stays coal in light mode too (a game's splash).
  */
-export function Header({ over = false }: { over?: boolean }) {
+export function Header({ over = false, coal = false }: { over?: boolean; coal?: boolean }) {
+  // Over a picture, or on a surface that stays coal (a game's splash), the art keeps its coal colours.
+  const art = over || coal ? 'coal' : 'auto'
   const me = useMe().data
   // The header goes between Kith's parts; the dashboard's own side list goes
   // around the dashboard. So the header has one Dashboard link, current on
@@ -26,12 +29,9 @@ export function Header({ over = false }: { over?: boolean }) {
   })
   return (
     <header className={over ? 'site-header over' : 'site-header'}>
-      <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'}>
-        <img
-          src={over ? '/brand/kith-wordmark-small-coal.svg' : '/brand/kith-wordmark-small-auto.svg'}
-          alt="Kith.town"
-          height="30"
-        />
+      <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
+        <img src={`/brand/kith-mark-${art}.svg`} alt="" width="30" height="30" />
+        <img src={`/brand/kith-wordmark-small-line-${art}.svg`} alt="" height="30" />
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {me?.signedIn ? (
@@ -59,7 +59,7 @@ export function Header({ over = false }: { over?: boolean }) {
           {me.user.avatarUrl ? <img src={me.user.avatarUrl} alt="" /> : initials(me.user.name)}
         </Link>
       ) : me ? (
-        <Button variant="primary" href={signInHref()}>
+        <Button variant="primary" size="sm" href={signInHref()}>
           Sign in with Discord
         </Button>
       ) : null}

@@ -27,7 +27,7 @@ GM sits at the north seat in ember; the five players are in ink.
 
 ## The wordmark
 
-The Kith.town sign: KITH and TOWN punched through an enamel street plate. The table sits between
+The Kith.town sign: KITH and TOWN punched through an enamel street plate. In the long sign the table sits between
 the words as the dot, a third taller than the letters, with an even gap to either side. The
 letters and the table's players are holes, so whatever is behind the plate shows through them
 (cut-outs are always transparent).
@@ -36,7 +36,8 @@ letters and the table's players are holes, so whatever is behind the plate shows
 | --- | --- |
 | `kith-wordmark-<treatment>.svg` | headers, the front page, banners, social cards |
 | `kith-wordmark-small-<treatment>.svg` | under about 40px tall: no inline border or screws, the table in its small cut |
-| `kith-square-<treatment>.svg` | avatars, app tiles, square social images: the table over KITH.TOWN on a square plate |
+| `kith-wordmark-line-*`, `kith-wordmark-small-line-*`, `kith-stacked-line-*` | no plate: border, screws, letters and table drawn in the ink, so the sign takes the colour of the bar it sits on. The site header uses `kith-wordmark-small-line` (Jrvs, Dec 16) |
+| `kith-stacked-<treatment>.svg` | where the long sign is too wide: the table on the left, KITH. stacked over TOWN, on the same plate |
 | `kith-*-currentcolor.svg` | one colour, painted with `currentColor` |
 | `kith-*-auto.svg` | coal colours, switching to paper colours under `prefers-color-scheme: light` |
 
@@ -44,7 +45,7 @@ The footer stamp (`<st-kithtown-stamp>` in `@kithtown/ui`) is the small wordmark
 
 ## Treatments
 
-Every mark, wordmark and square comes in six treatments, like the pattern:
+Every mark, wordmark and stacked sign comes in six treatments, like the pattern:
 
 | Treatment | Ground | Plate / players | Table / GM |
 | --- | --- | --- | --- |

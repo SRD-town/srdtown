@@ -235,7 +235,7 @@ img {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  padding: 0 var(--gutter);
+  padding: 8px var(--gutter);
   min-height: 52px;
   background: var(--panel);
   border-bottom: 1px solid var(--deep);
@@ -256,6 +256,9 @@ img {
   display: block;
   height: 30px;
   width: auto;
+}
+.wordmark {
+  gap: 10px;
 }
 .wordmark.words-card img {
   filter: drop-shadow(0 1px 3px #000c) drop-shadow(0 2px 12px #0008);
@@ -2269,10 +2272,10 @@ a.month-session:hover {
 }
 
 /*
- * The front page a stranger sees, one screen: the words on a frosted card, the
- * campaigns drifting behind them right to left, and the town at the foot in
- * front of the cards (Jrvs 2026-12-16), all over the shared-seats lattice. With
- * no campaigns to show, the lit table sits beside the words instead.
+ * The front page a stranger sees, one screen: the words on a frosted card and
+ * the campaigns drifting behind them right to left (Jrvs 2026-12-16), all over
+ * the shared-seats lattice. With no campaigns to show, the lit table sits
+ * beside the words instead.
  */
 .front-stage {
   position: relative;
@@ -2421,34 +2424,6 @@ a.month-session:hover {
       top: round(nearest, 12%, var(--seat-h));
     }
   }
-}
-/* The town stands in front of the cards: both rows painted solid here. */
-.front-stage .skyline {
-  position: relative;
-  z-index: 1;
-}
-.front-stage .skyline-far {
-  fill: color-mix(in srgb, var(--panel) 50%, var(--page));
-}
-/* The town under the front door: in the flow, the near row in the footer's colour so the footer is its street. */
-.skyline {
-  display: block;
-  width: 100%;
-  height: clamp(88px, 9vw, 130px);
-  margin-top: auto;
-  pointer-events: none;
-}
-.skyline-far {
-  fill: color-mix(in srgb, var(--panel) 50%, transparent);
-}
-.skyline-near {
-  fill: var(--panel);
-}
-.skyline .window {
-  fill: color-mix(in srgb, var(--panel) 75%, var(--page));
-}
-.skyline .window.lit {
-  fill: var(--accent);
 }
 
 /* Primary buttons are white on a deeper ember (Jrvs 2026-12-12); the brighter ember stays for accents. */
