@@ -28,6 +28,7 @@ import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFound } from './pages/NotFound.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
+import { About } from './pages/About.tsx'
 import { Rules } from './pages/Rules.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
@@ -240,6 +241,8 @@ const whatsNew = createRoute({
   path: '/changelog',
   component: WhatsNew
 })
+/** About: who makes Kith.town, Jrvs's shared bio. Open to everyone. */
+const aboutPage = createRoute({ getParentRoute: () => shell, path: '/about', component: About })
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
   getParentRoute: () => shell,
@@ -325,6 +328,7 @@ const routeTree = rootRoute.addChildren([
     ]),
     coc,
     whatsNew,
+    aboutPage,
     rules,
     profile,
     table,
