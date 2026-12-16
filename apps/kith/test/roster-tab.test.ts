@@ -6,7 +6,6 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
@@ -68,7 +67,6 @@ type Plan = {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
     'audit_log',

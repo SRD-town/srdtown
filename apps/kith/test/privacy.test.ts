@@ -337,6 +337,52 @@ describe('delete-my-data', () => {
     expect(circles.results.map(c => c.id)).toEqual(['full1', 'own1'])
   })
 
+  it('hands a circle they ran to the longest-seated GM of one of its tables', async () => {
+    for (const id of ['1001', '1002', '1003']) await seedUser(id)
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('ran1', 'Ran', 'ran', '1001'), ('lone1', 'Lone', 'lone', '1001'), ('mine2', 'My tables', 'tables-mine2', '1001')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('t1', 'One', 'run', 'ran1', 'FORMING', 'members'), ('t2', 'Two', 'run', 'lone1', 'FORMING', 'members'), ('t3', 'Three', 'run', 'mine2', 'FORMING', 'members')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role, joined_at) VALUES ('t1', '1001', 'gm', 1), ('t1', '1003', 'gm', 30), ('t1', '1002', 'gm', 20), ('t2', '1002', 'player', 5), ('t3', '1002', 'gm', 5)"
+    ).run()
+
+    await deleteUserData(env, '1001')
+    const owners = await env.DB.prepare(
+      "SELECT id, owner_user_id AS owner FROM circles WHERE id IN ('ran1', 'lone1', 'mine2') ORDER BY id"
+    ).all<{ id: string; owner: string | null }>()
+    // A player is not a GM: a circle with no table GM keeps the owner it had.
+    // Their own "My tables" circle passes to nobody: its tables keep their own GMs.
+    expect(owners.results).toEqual([
+      { id: 'lone1', owner: '1001' },
+      { id: 'mine2', owner: '1001' },
+      { id: 'ran1', owner: '1002' }
+    ])
+  })
+
+  it("counts a table with no circle as the first circle's when it picks an heir", async () => {
+    for (const id of ['1001', '1003']) await seedUser(id)
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('kith', 'Kith.town', 'kith', '1001') ON CONFLICT(id) DO UPDATE SET owner_user_id = '1001'"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaigns (id, name, kind, state, visibility) VALUES ('old1', 'Old', 'run', 'RUNNING', 'members')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ('old1', '1003', 'gm')"
+    ).run()
+
+    await deleteUserData(env, '1001')
+    const kith = await env.DB.prepare(
+      "SELECT owner_user_id AS owner FROM circles WHERE id = 'kith'"
+    ).first<{
+      owner: string | null
+    }>()
+    expect(kith?.owner).toBe('1003')
+  })
+
   it('forgets the person in the audit log without erasing what happened', async () => {
     await seedUser('1001')
     await env.DB.prepare(

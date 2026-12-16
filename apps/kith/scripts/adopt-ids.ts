@@ -8,7 +8,7 @@
  * with the bot token.
  *
  *   op run --env-file=.env.op -- node --experimental-strip-types scripts/adopt-ids.ts
- *       [--json <out.json>] [--sql --scheduling-channel <id> [--timezone <iana>]]
+ *       [--json <out.json>] [--sql --scheduling-channel <id> --gm <discord id> [--timezone <iana>]]
  *
  *   (default)     a readable listing: roles (with member-visible colour), text
  *                 channels grouped by category, and every scheduled event with
@@ -17,7 +17,8 @@
  *   --json FILE   the same, as a file to keep for phase 2 (#26)
  *   --sql         the first circle's server and settings, to pipe into
  *                 `wrangler d1 execute orrey --remote --file`. The scheduling
- *                 channel is a human choice, so it is passed explicitly.
+ *                 channel is a human choice, so it is passed explicitly, and
+ *                 so is the circle's GM, the one person who runs it.
  *
  * Needs DISCORD_BOT_TOKEN, DISCORD_APPLICATION_ID and DISCORD_GUILD_ID. Prints
  * ids only — snowflakes are not secrets.
@@ -132,10 +133,16 @@ if (flag('sql')) {
     console.error('--sql needs --scheduling-channel <id> naming a text channel in this guild.')
     process.exit(1)
   }
+  const gmId = value('gm')
+  if (!gmId || !/^\d{17,20}$/.test(gmId)) {
+    console.error("--sql needs --gm <discord id>: the circle's GM, who runs it.")
+    process.exit(1)
+  }
   for (const statement of adoptionStatements(
     adopted.guild.id,
     schedulingChannelId,
-    value('timezone') ?? 'America/New_York'
+    value('timezone') ?? 'America/New_York',
+    gmId
   )) {
     console.log(`${statement};`)
   }

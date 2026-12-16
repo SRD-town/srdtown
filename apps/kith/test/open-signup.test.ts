@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import {
   BOT_PERMISSIONS,
@@ -74,7 +73,6 @@ async function wipe() {
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   tokenRequests = []
   tokenBody = () =>
     Response.json({

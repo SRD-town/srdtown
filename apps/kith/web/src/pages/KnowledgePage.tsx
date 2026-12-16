@@ -173,7 +173,7 @@ function PageEditor({
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Organisers only</option>
+            <option value="organisers">Only the circle's GM</option>
           </select>
         </div>
       </div>

@@ -98,7 +98,7 @@ async function liveCode(env: Env, campaignId: string): Promise<string | undefine
 
 /**
  * Whether a table may have an invite link: one Kith runs, and not a test (its
- * own flag or its circle's), since a test table is organisers-only.
+ * own flag or its circle's), since a test table is only its circle's GM's.
  */
 export async function takesInvites(
   env: Env,

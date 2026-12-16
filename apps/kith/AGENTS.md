@@ -29,15 +29,15 @@ rules that are easy to violate by accident.
   episode name on the session row. The site's own copy (its front page, the games hub)
   is neither: it is code, in `src/site-copy.ts`, and changes by pull request. `docs/CMS.md`.
 - **Discord is the only identity system.** `identify` scope only; never request `guilds`.
-  Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its owner
-  and organisers, which Kith stores, its server's organiser role, read with the bot token
-  or off a signed interaction, and a campaign's GMs for that campaign. Beside it, only
+  Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its GM,
+  the owner, and a campaign's GMs for that campaign. Kith has two roles, GM and player
+  (Jrvs, Dec 16): no organiser list and no server role grant anything. Beside it, only
   the person an ask was sent to (the GM a door request was DMed to, a poll's
   opener) may answer that one ask.
 - **A row knows its circle.** Every campaign, game and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
-  `HOME_CIRCLE`. One circle's organisers never act on another's games (`canAct`), and on
+  `HOME_CIRCLE`. One circle's GM never acts on another's games (`canAct`), and on
   the hub, which lists every circle's tables, never see another's hidden ones
   (`canSee(..., circleId)`). Anybody may start a circle; its server is connected only by
   adding the bot, and learned from Discord's code exchange (`src/circles/connect.ts`).

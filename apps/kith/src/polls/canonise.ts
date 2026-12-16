@@ -45,13 +45,10 @@ export async function mayCanonise(
   userId: string
 ): Promise<boolean> {
   if (poll.openedBy && poll.openedBy === userId) return true
-  // Whoever may run the poll's circle, or its campaign (`canAct`), with the
-  // roles read off the signed payload. Fails closed: a circle with no role
-  // set lets only its owner, its organisers and the campaign's GMs in.
+  // Whoever runs the poll's circle (its GM), or its campaign (`canAct`).
   return canAct(env, userId, {
     circleId: circleOf(poll),
-    ...(poll.campaignId ? { campaignId: poll.campaignId } : {}),
-    memberRoles: interaction.member?.roles ?? []
+    ...(poll.campaignId ? { campaignId: poll.campaignId } : {})
   })
 }
 

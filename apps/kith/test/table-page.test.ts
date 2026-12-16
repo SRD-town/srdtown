@@ -6,12 +6,12 @@ import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { listingFor } from '../src/hub/listings.ts'
 import { ANONYMOUS } from '../src/hub/visibility.ts'
 import { resetSettings } from './reset-settings.ts'
 import { setWords } from './words-fixture.ts'
+import { makeGm } from './gm.ts'
 
 /**
  * The dashboard's Tables and each one's Table Page tab: a table's own words,
@@ -60,7 +60,6 @@ function call(
 }
 
 beforeEach(async () => {
-  forgetOrganisers()
   // Nobody holds the server's organiser role.
   globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
   for (const table of [
@@ -87,7 +86,7 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
   }
-  await db(env).insert(schema.circleOrganisers).values({ circleId: 'second', userId: 'org-2' })
+  await makeGm(env, 'org-2', 'second')
   await db(env)
     .insert(schema.campaigns)
     .values([
