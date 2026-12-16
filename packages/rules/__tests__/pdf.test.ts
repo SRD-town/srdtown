@@ -14,7 +14,9 @@ function pdfOf(html: string): Uint8Array {
     writer.endPage()
   }
   writer.close()
-  return out.asUint8Array()
+  // a copy: asUint8Array is a view of MuPDF's memory, which goes stale once the buffer is
+  // freed or the heap grows, and later reads then see a broken PDF
+  return out.asUint8Array().slice()
 }
 
 const PAGE = pdfOf(
