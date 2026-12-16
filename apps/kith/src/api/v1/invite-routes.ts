@@ -13,7 +13,7 @@ import {
 import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { circleOf } from '../../circles/index.ts'
-import { Id, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { SITE_IDS, type Site, seatOnSites, siteVouches } from '../../sites.ts'
 import { ensureUser } from '../../campaigns/roster-write.ts'
 import { db, schema } from '../../db/index.ts'
@@ -124,7 +124,7 @@ const seatRoute = createRoute({
   middleware: [writeGuard] as const,
   summary:
     "A linked game site's invite, followed: take a player's seat at its Kith table. Only through a site's gateway",
-  request: { params: Id },
+  request: { params: Id, ...body(z.object({}).strict()) },
   responses: {
     200: json(InviteJoined, 'On the table'),
     400: refusal('A malformed id'),

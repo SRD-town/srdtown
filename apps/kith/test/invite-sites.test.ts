@@ -202,7 +202,11 @@ describe('one invite path through Kith', () => {
   it("seats a forming table's signups on the sites once it starts", async () => {
     await db(env)
       .insert(schema.signups)
-      .values({ targetType: 'campaign_forming', targetId: 'forming', userId: 'p-1', state: 'in' })
+      .values([
+        { targetType: 'campaign_forming', targetId: 'forming', userId: 'p-1', state: 'in' },
+        // Its GM, signed up too, stays its GM: not a player on the sites.
+        { targetType: 'campaign_forming', targetId: 'forming', userId: 'gm-1', state: 'in' }
+      ])
     const res = await call('POST', '/campaigns/forming/transition', await as('gm-1'), {
       to: 'RUNNING'
     })

@@ -48,7 +48,7 @@ export interface TransitionResult {
   changed: boolean
   /** Signups turned into roster members by this transition. */
   membersAdded: number
-  /** Who they are: their Discord ids. */
+  /** Who of them weren't on its roster before: their Discord ids. */
   joined: string[]
 }
 
@@ -85,6 +85,19 @@ export async function transition(
   // to be atomic is the write: a roster half-converted by a crash is worse than
   // one read a moment before it was written.
   const joining = to === 'RUNNING' && from === 'FORMING' ? await accepted(env, campaignId) : []
+  // Who of them the roster doesn't hold yet: somebody already on it (a GM put
+  // there by hand) stays as they are, below, and so isn't newly joined.
+  const onRoster = new Set(
+    joining.length === 0
+      ? []
+      : (
+          await d
+            .select({ userId: schema.campaignMembers.userId })
+            .from(schema.campaignMembers)
+            .where(eq(schema.campaignMembers.campaignId, campaignId))
+            .all()
+        ).map(row => row.userId)
+  )
 
   const moved = d
     .update(schema.campaigns)
@@ -125,7 +138,7 @@ export async function transition(
     to,
     changed: true,
     membersAdded: joining.length,
-    joined: joining.map(signup => signup.userId)
+    joined: joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
   }
 }
 
