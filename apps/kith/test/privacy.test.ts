@@ -232,6 +232,7 @@ describe('delete-my-data', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
+      'empty_circles',
       'feedback',
       'funnel_events',
       'interest_claims',
@@ -261,7 +262,8 @@ describe('delete-my-data', () => {
       circle_visits: 1,
       survey_answers: 1,
       site_backports: 1,
-      feedback: 1
+      feedback: 1,
+      empty_circles: 0
     })
     // The table back-ported for them stays: shown to them, it became theirs like any other.
     const kept = await env.DB.prepare(
@@ -312,6 +314,26 @@ describe('delete-my-data', () => {
       "SELECT COUNT(*) AS n FROM campaigns WHERE id = 'their-crawl'"
     ).first<{ n: number }>()
     expect(left?.n).toBe(0)
+  })
+
+  it('takes the empty circle made to hold their site tables, and no other', async () => {
+    await seedUser('1001')
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine1', 'My tables', 'tables-mine1', '1001'), ('full1', 'Theirs', 'theirs-full1', '1001')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('kept-one', 'Kept', 'run', 'full1', 'FORMING', 'members'), ('hidden-one', 'Hidden', 'run', 'mine1', 'FORMING', 'organisers')"
+    ).run()
+    await env.DB.prepare(
+      "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id) VALUES ('salvageunion', 'g-7', 'hidden-one', '1001')"
+    ).run()
+
+    const receipt = await deleteUserData(env, '1001')
+    expect(receipt.removed.empty_circles).toBe(1)
+    const circles = await env.DB.prepare(
+      "SELECT id FROM circles WHERE id IN ('mine1', 'full1')"
+    ).all<{ id: string }>()
+    expect(circles.results.map(c => c.id)).toEqual(['full1'])
   })
 
   it('forgets the person in the audit log without erasing what happened', async () => {
@@ -407,6 +429,7 @@ describe('delete my data, from the console', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
+      'empty_circles',
       'feedback',
       'funnel_events',
       'interest_claims',

@@ -87,8 +87,9 @@ One Worker, four entry points: HTTP (interactions + site and /api/v1 + ICS, and 
 the token door, `src/api/token-door.ts`), a queue consumer
 (outbound projection), cron (the clock), and `KithGateway` (`src/gateway/`), the
 service binding the sister sites call `/v1` through. The gateway and the token door take
-reads and a player's own answers only (`src/api/doors.ts`); running a table, and making
-tokens, stay on kith.town. Time-based work lives in the D1 `jobs` table,
+reads and a player's own answers only (`src/api/doors.ts`), plus one write a site makes as
+a GM: the Kith side of a campaign made on that site (`POST /v1/site-campaigns`,
+`src/site-campaigns.ts`); running a table, and making tokens, stay on kith.town. Time-based work lives in the D1 `jobs` table,
 not in a queue, so it can be inspected and re-run.
 
 Domain tables arrive with the phase that uses them — don't add schema ahead of the phase.

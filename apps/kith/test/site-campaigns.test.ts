@@ -13,6 +13,7 @@ import { siteCampaign, siteCampaignInput } from '../src/site-campaigns.ts'
  */
 
 const GM = '222222222222222222'
+const OTHER = '333333333333333333'
 const AT = Math.floor(Date.now() / 1000)
 
 const asked: unknown[] = []
@@ -62,7 +63,7 @@ beforeEach(async () => {
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await env.DB.prepare('DELETE FROM circles WHERE owner_user_id = ?1').bind(GM).run()
+  await env.DB.prepare('DELETE FROM circles WHERE owner_user_id IN (?1, ?2)').bind(GM, OTHER).run()
   await env.DB.prepare('DELETE FROM users WHERE discord_id = ?1').bind(GM).run()
 })
 
@@ -80,7 +81,7 @@ describe('a campaign made on a site', () => {
       .from(schema.circles)
       .where(eq(schema.circles.id, table?.circleId ?? ''))
       .get()
-    expect(circle).toMatchObject({ name: 'My tables', ownerUserId: GM })
+    expect(circle).toMatchObject({ name: 'My tables', slug: `tables-${GM}`, ownerUserId: GM })
     const row = await db(env).select().from(schema.siteBackports).get()
     expect(row).toMatchObject({
       site: 'salvageunion',
@@ -146,5 +147,44 @@ describe('POST /v1/site-campaigns through the gateway', () => {
       name: 'N'
     })
     expect(typeof siteCampaignInput({ siteCampaignId: 'g', name: 'x'.repeat(101) })).toBe('string')
+  })
+
+  it('refuses a site campaign another GM already has a table for', async () => {
+    await siteCampaign(env, 'salvageunion', OTHER, { siteCampaignId: 'g-9', name: 'Theirs' })
+    const res = await post({ siteCampaignId: 'g-9', name: 'Mine' })
+    expect(res.status).toBe(409)
+    expect(await db(env).select().from(schema.campaigns).all()).toHaveLength(1)
+  })
+
+  it('keeps a long name inside the length of a Kith id, suffix and all', async () => {
+    const name = 'word '.repeat(20).trim()
+    const first = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name })
+    const second = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-2', name })
+    expect(first.campaignId.length).toBeLessThanOrEqual(57)
+    expect(second.campaignId.length).toBeLessThanOrEqual(64)
+    expect(second.campaignId).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+  })
+
+  it('never puts a site table in a test circle', async () => {
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id, staging) VALUES ('test-c', 'Test', 'test-c', ?1, 1)"
+    )
+      .bind(GM)
+      .run()
+    const made = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-9', name: 'A' })
+    expect((await campaign(made.campaignId))?.circleId).not.toBe('test-c')
+  })
+
+  it('makes one "My tables" circle when two asks come at once', async () => {
+    await Promise.all([
+      siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name: 'A' }),
+      siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-2', name: 'B' })
+    ])
+    const circles = await db(env)
+      .select()
+      .from(schema.circles)
+      .where(eq(schema.circles.ownerUserId, GM))
+      .all()
+    expect(circles).toHaveLength(1)
   })
 })

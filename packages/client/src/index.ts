@@ -107,7 +107,9 @@ export interface KithClient {
    * Gateway only, as the GM who made it: a campaign made on your site gets its
    * Kith side, a table in the GM's own circle that Kith links to the
    * campaign (at once if they have signed in to Kith, else at their first
-   * sign-in). Asked again for the same `siteCampaignId`, the same table.
+   * sign-in). Asked again for the same `siteCampaignId`, the same table; a
+   * `conflict` when another GM's table already stands for it. The one write
+   * the gateway takes beyond a player's own answers.
    */
   siteCampaign(body: SiteCampaignBody): Promise<SiteCampaignAnswer>
 }

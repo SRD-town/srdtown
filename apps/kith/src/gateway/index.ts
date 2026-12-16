@@ -4,7 +4,7 @@ import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
-import { siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
+import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
 import type { Site } from '../sites.ts'
 
 /**
@@ -63,8 +63,8 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
 
 const SNOWFLAKE = /^\d{17,20}$/
 
-type Code = 'invalid' | 'forbidden' | 'not_found'
-const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404 }
+type Code = 'invalid' | 'forbidden' | 'not_found' | 'conflict'
+const STATUS: Record<Code, number> = { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 }
 const refuse = (code: Code, message: string) =>
   Response.json({ error: { code, message } }, { status: STATUS[code] })
 
@@ -129,7 +129,9 @@ export const SITE_CAMPAIGNS = '/site-campaigns'
 /**
  * `POST /v1/site-campaigns` `{ siteCampaignId, name }`, as the GM who made it
  * on the site: the table that stands for it on Kith (`201` made, `200` made
- * before). Then, after the answer, Kith shows it to a GM who has signed in
+ * before, `409` another GM's). The one exception to the gateway's reads and
+ * a player's own answers (`src/api/doors.ts`): it makes only a hidden table
+ * for the GM who asks, never runs one. Then, after the answer, Kith shows it to a GM who has signed in
  * and asks the site to link it.
  */
 async function siteCampaignFetch(
@@ -143,7 +145,11 @@ async function siteCampaignFetch(
   const body: unknown = await request.json().catch(() => undefined)
   const input = siteCampaignInput(body)
   if (typeof input === 'string') return refuse('invalid', input)
-  const answer = await siteCampaign(env, site, viewer, input)
+  const answer = await siteCampaign(env, site, viewer, input).catch((error: unknown) => {
+    if (error instanceof SiteCampaignClash) return error
+    throw error
+  })
+  if (answer instanceof SiteCampaignClash) return refuse('conflict', answer.message)
   ctx.waitUntil(bringOnto(env, viewer, new Date(), Date.now() + SIGN_IN_BUDGET_MS))
   return Response.json({ campaignId: answer.campaignId }, { status: answer.created ? 201 : 200 })
 }

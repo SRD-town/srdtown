@@ -55,18 +55,31 @@ function slugOf(name: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 60)
+      // Room for a `-xxxxxx` suffix inside the 64 characters a Kith id may have (`KITH_ID`).
+      .slice(0, 57)
       .replace(/-+$/, '') || 'table'
   )
+}
+
+/** The site's campaign is another GM's on Kith: a site never moves a table between GMs. */
+export class SiteCampaignClash extends Error {
+  constructor() {
+    super('That campaign already has a Kith table run by another GM.')
+    this.name = 'SiteCampaignClash'
+  }
 }
 
 async function standsFor(
   env: Env,
   site: Site,
-  siteCampaignId: string
+  siteCampaignId: string,
+  gm: string
 ): Promise<string | undefined> {
   const row = await db(env)
-    .select({ campaignId: schema.siteBackports.campaignId })
+    .select({
+      campaignId: schema.siteBackports.campaignId,
+      gmUserId: schema.siteBackports.gmUserId
+    })
     .from(schema.siteBackports)
     .where(
       and(
@@ -75,13 +88,65 @@ async function standsFor(
       )
     )
     .get()
+  if (row && row.gmUserId !== gm) throw new SiteCampaignClash()
   return row?.campaignId
+}
+
+/**
+ * The circle a GM's site tables go in: the oldest one they own that isn't a
+ * test circle, or their own "My tables", made the first time. Its slug is
+ * theirs alone, so two asks at once find the same one.
+ */
+async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
+  const d = db(env)
+  const owned = await d
+    .select({ id: schema.circles.id })
+    .from(schema.circles)
+    .where(and(eq(schema.circles.ownerUserId, gm), eq(schema.circles.staging, 0)))
+    .orderBy(asc(schema.circles.createdAt))
+    .get()
+  if (owned) return owned.id
+  const slug = `tables-${gm}`
+  const made = await d
+    .insert(schema.circles)
+    .values({ id: mintId(), name: 'My tables', slug, ownerUserId: gm })
+    .onConflictDoNothing()
+    .returning({ id: schema.circles.id })
+  const circle = made[0]
+  if (circle) {
+    await d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: null,
+      action: 'circle.create',
+      targetType: 'circle',
+      targetId: circle.id,
+      detail: { name: 'My tables', site }
+    })
+    return circle.id
+  }
+  const other = await d
+    .select({ id: schema.circles.id })
+    .from(schema.circles)
+    .where(eq(schema.circles.slug, slug))
+    .get()
+  if (!other) throw new Error(`No circle ${slug} after making it.`)
+  return other.id
+}
+
+async function freeId(env: Env, base: string): Promise<string> {
+  const taken = await db(env)
+    .select({ id: schema.campaigns.id })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, base))
+    .get()
+  return taken ? `${base}-${mintId().slice(0, 6)}` : base
 }
 
 /**
  * The Kith table for a campaign `gm` made on `site`: the one already made for
  * it, or a new one, hidden until they have signed in. The caller then runs
- * `bringOnto(env, gm)`, which shows it to a GM who has and asks the site to link it.
+ * `bringOnto(env, gm)`, which shows it to a GM who has and asks the site to
+ * link it. Throws `SiteCampaignClash` when another GM's table stands for it.
  */
 export async function siteCampaign(
   env: Env,
@@ -89,75 +154,48 @@ export async function siteCampaign(
   gm: string,
   input: SiteCampaignInput
 ): Promise<SiteCampaignAnswer> {
-  const made = await standsFor(env, site, input.siteCampaignId)
+  const made = await standsFor(env, site, input.siteCampaignId, gm)
   if (made !== undefined) return { campaignId: made, created: false }
 
   const d = db(env)
-  const owned = await d
-    .select({ id: schema.circles.id })
-    .from(schema.circles)
-    .where(eq(schema.circles.ownerUserId, gm))
-    .orderBy(asc(schema.circles.createdAt))
-    .get()
-  const circleId = owned?.id ?? mintId()
+  const circleId = await circleFor(env, site, gm)
   const base = slugOf(input.name)
-  const taken = await d
-    .select({ id: schema.campaigns.id })
-    .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, base))
-    .get()
-  const campaignId = taken ? `${base}-${mintId().slice(0, 6)}` : base
-
-  const table = [
-    d.insert(schema.campaigns).values({
-      id: campaignId,
-      circleId,
-      name: input.name,
-      kind: 'run',
-      state: 'FORMING',
-      // Nobody sees it until its GM has signed in (`uncover` shows it then).
-      visibility: 'organisers'
-    }),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: null,
-      action: 'campaign.create',
-      targetType: 'campaign',
-      targetId: campaignId,
-      detail: { site, siteCampaignId: input.siteCampaignId }
-    }),
-    d.insert(schema.siteBackports).values({
-      site,
-      siteCampaignId: input.siteCampaignId,
-      campaignId,
-      gmUserId: gm
-    })
-  ] as const
-  try {
-    if (owned) await d.batch(table)
-    else
+  // A second try picks another id: a table of the same name may have taken this one meanwhile.
+  for (const attempt of [1, 2]) {
+    const campaignId = attempt === 1 ? await freeId(env, base) : `${base}-${mintId().slice(0, 6)}`
+    try {
       await d.batch([
-        d.insert(schema.circles).values({
-          id: circleId,
-          name: 'My tables',
-          slug: `tables-${circleId.slice(0, 6)}`,
-          ownerUserId: gm
+        d.insert(schema.campaigns).values({
+          id: campaignId,
+          circleId,
+          name: input.name,
+          kind: 'run',
+          state: 'FORMING',
+          // Nobody sees it until its GM has signed in (`uncover` shows it then).
+          visibility: 'organisers'
         }),
         d.insert(schema.auditLog).values({
           id: crypto.randomUUID(),
           actorUserId: null,
-          action: 'circle.create',
-          targetType: 'circle',
-          targetId: circleId,
-          detail: { name: 'My tables', site }
+          action: 'campaign.create',
+          targetType: 'campaign',
+          targetId: campaignId,
+          detail: { site, siteCampaignId: input.siteCampaignId }
         }),
-        ...table
+        d.insert(schema.siteBackports).values({
+          site,
+          siteCampaignId: input.siteCampaignId,
+          campaignId,
+          gmUserId: gm
+        })
       ])
-  } catch (error) {
-    // Asked twice at once: the batch is all or nothing, so the other ask's table is the one.
-    const other = await standsFor(env, site, input.siteCampaignId)
-    if (other !== undefined) return { campaignId: other, created: false }
-    throw error
+      return { campaignId, created: true }
+    } catch (error) {
+      // Asked twice at once: the batch is all or nothing, so the other ask's table is the one.
+      const other = await standsFor(env, site, input.siteCampaignId, gm)
+      if (other !== undefined) return { campaignId: other, created: false }
+      if (attempt === 2) throw error
+    }
   }
-  return { campaignId, created: true }
+  throw new Error('unreachable')
 }
