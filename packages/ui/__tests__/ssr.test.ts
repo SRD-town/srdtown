@@ -116,6 +116,30 @@ describe('campaign pieces on the server', () => {
     expect(page).toContain('class="body has-rail"')
     expect(page).not.toContain('<main')
   })
+
+  test('a share renders its answer checked, its link filled and a filled qr slot shown', async () => {
+    const out = await renderElement(
+      'st-share',
+      {
+        value: 'link',
+        url: 'https://example.test/x',
+        slots: 'qr',
+        choices: [
+          { value: 'private', label: 'Only me' },
+          { value: 'link', label: 'Anyone with the link' }
+        ]
+      },
+      '<svg slot="qr"></svg>'
+    )
+    const radios = [...out.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(([tag]) => tag)
+    expect(radios).toHaveLength(2)
+    expect(radios[0]).not.toMatch(/\bchecked\b/)
+    expect(radios[1]).toMatch(/\bchecked\b/)
+    expect(out).toMatch(
+      /part="url"[^>]*value="https:\/\/example\.test\/x"|value="https:\/\/example\.test\/x"[^>]*part="url"/
+    )
+    expect(out).toContain('class="qr filled"')
+  })
 })
 
 describe('sheet pieces on the server', () => {

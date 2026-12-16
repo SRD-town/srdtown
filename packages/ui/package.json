@@ -987,7 +987,26 @@
         "default": "./dist/vue/sheet-columns.js"
       }
     },
-    "./astro/sheet-columns": "./astro/SheetColumns.astro"
+    "./astro/sheet-columns": "./astro/SheetColumns.astro",
+    "./share": {
+      "import": {
+        "types": "./dist/share.d.ts",
+        "default": "./dist/share.js"
+      }
+    },
+    "./react/share": {
+      "import": {
+        "types": "./dist/react/share.d.ts",
+        "default": "./dist/react/share.js"
+      }
+    },
+    "./vue/share": {
+      "import": {
+        "types": "./dist/vue/share.d.ts",
+        "default": "./dist/vue/share.js"
+      }
+    },
+    "./astro/share": "./astro/Share.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
