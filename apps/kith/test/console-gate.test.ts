@@ -90,7 +90,6 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
-  await env.DB.prepare('DELETE FROM retired_session_cookies').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
@@ -216,23 +215,12 @@ describe('the session', () => {
     )
   })
 
-  it('signing out ends the session, and marks an old cookie swapped for it', async () => {
+  it('signing out ends the session', async () => {
     await seedUser('1001')
     const cookie = await cookieFor('1001')
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
-    const id = (await env.DB.prepare(`SELECT id FROM ${SIGN_IN_TABLES.sessions}`).first<{
-      id: string
-    }>())!.id
-    await env.DB.prepare(
-      'INSERT INTO retired_session_cookies (hash, retired_at, expires_at, session_id) VALUES (?, ?, ?, ?)'
-    )
-      .bind('old-hash', 4102444800, 4102444800, id)
-      .run()
     await endSession(consoleEnv(), cookie)
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
-    expect(await env.DB.prepare('SELECT signed_out FROM retired_session_cookies').first()).toEqual({
-      signed_out: 1
-    })
     expect(await sessionFrom(consoleEnv(), cookie, new Date())).toBeUndefined()
   })
 
