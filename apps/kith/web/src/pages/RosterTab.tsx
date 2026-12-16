@@ -4,6 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { Status } from '@kithtown/ui/react/status'
 import {
+  ApiError,
   useInviteLink,
   useMe,
   useMyTables,
@@ -240,6 +241,8 @@ function InvitePanel({ id }: { id: string }) {
   const reset = useResetInvite(id)
   const [copied, setCopied] = useState(false)
   const [replacing, setReplacing] = useState(false)
+  // A table Kith doesn't run, or a test table, has no link: no panel either.
+  if (link.error instanceof ApiError && link.error.status === 409) return null
   const copy = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url)
