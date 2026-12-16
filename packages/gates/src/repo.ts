@@ -33,6 +33,7 @@ export interface Manifest {
   readonly scripts?: Readonly<Record<string, string>>
   readonly dependencies?: Readonly<Record<string, string>>
   readonly devDependencies?: Readonly<Record<string, string>>
+  readonly overrides?: Readonly<Record<string, unknown>>
   readonly workspaces?: readonly string[] | { readonly packages?: readonly string[] }
 }
 

@@ -57,3 +57,22 @@ export type { Git, MigrationsOptions } from './migrations'
 export { baseMigrations, blobId, migrationProblems, migrations } from './migrations'
 export type { ObservabilityOptions } from './observability'
 export { codeOf, observability, observabilityProblems } from './observability'
+export type { Step, WorkflowContext, WorkflowFile, Yaml } from './workflow-yaml'
+export { executable, isObject, loadWorkflowContext, needsOf, stepsOf } from './workflow-yaml'
+export type {
+  AggregatorOptions,
+  EnvironmentDeclaration,
+  SecretsEnvOptions,
+  WorkflowsOptions,
+  WorkflowVerdict
+} from './workflows'
+export {
+  checkAggregator,
+  checkPinning,
+  checkSecretsEnv,
+  runnerCalls,
+  runWorkflows,
+  toolIsPinned,
+  workflowInvariants,
+  workflows
+} from './workflows'
