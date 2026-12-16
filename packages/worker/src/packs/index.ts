@@ -106,7 +106,10 @@ export interface PackShelf {
   setHidden(id: string, hidden: boolean, now?: number): Promise<void>
   /** Clear a pack's reports and leave it shown. */
   dismiss(id: string): Promise<void>
-  /** The site admin's queue. */
+  /**
+   * The site admin's queue, of listed packs: a takedown on a pack its maker
+   * has since unlisted waits out of the queue, and still holds when they list it again.
+   */
   queue(): Promise<PackQueue>
   /** A reader's own reports, for their account export. */
   reportsBy(reporterId: string): Promise<{ reason: string; at: number }[]>
@@ -115,8 +118,8 @@ export interface PackShelf {
    * batch. A row another owner already holds is left as it is.
    */
   list(row: PackListingRow): D1Statement
-  /** The statement that drops a listing row; its reports and takedown stay. */
-  unlist(id: string): D1Statement
+  /** The statement that drops `ownerId`'s listing row; its reports and takedown stay. */
+  unlist(id: string, ownerId: string): D1Statement
   /**
    * The statements that remove an account: its reports, and its listed packs
    * with their reports and takedowns. A pack it no longer lists leaves no row
@@ -367,14 +370,23 @@ export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf
         .bind(...values)
     },
 
-    unlist(id) {
-      return db.prepare(`delete from ${listings} where ${key} = ?1`).bind(id)
+    unlist(id, ownerId) {
+      return db
+        .prepare(`delete from ${listings} where ${key} = ?1 and owner_id = ?2`)
+        .bind(id, ownerId)
     },
 
     forget(ownerId, packIds = []) {
+      const heldByOthers = `select ${key} from ${listings} where owner_id <> ?2`
       const unlisted = packIds.flatMap(id => [
-        db.prepare(`delete from ${reports} where ${key} = ?1`).bind(id),
-        db.prepare(`delete from ${moderation} where ${key} = ?1`).bind(id)
+        db
+          .prepare(`delete from ${reports} where ${key} = ?1 and ${key} not in (${heldByOthers})`)
+          .bind(id, ownerId),
+        db
+          .prepare(
+            `delete from ${moderation} where ${key} = ?1 and ${key} not in (${heldByOthers})`
+          )
+          .bind(id, ownerId)
       ])
       return [
         db

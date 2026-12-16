@@ -96,7 +96,7 @@ describe('packShelf', () => {
       { id: 'a', name: 'Pack a', madeBy: 'Wick', reportCount: 0, reasons: [], hiddenAt: 50 }
     ])
 
-    await db.batch([shelf.unlist('a')])
+    await db.batch([shelf.unlist('a', 'maker')])
     await listOne(shelf, db, 'a')
     expect(await shelf.standing('a', null)).toMatchObject({ hidden: true, listed: false })
     await shelf.setHidden('a', false)
@@ -112,7 +112,7 @@ describe('packShelf', () => {
     await shelf.setHidden('mine', true)
     await listOne(shelf, db, 'old', { ownerId: 'gone' })
     await shelf.setHidden('old', true)
-    await db.batch([shelf.unlist('old')])
+    await db.batch([shelf.unlist('old', 'gone')])
     await db.batch(shelf.forget('gone', ['old']))
     expect((await shelf.listed()).map(p => p.id)).toEqual(['theirs'])
     expect(await shelf.reportsBy('gone')).toEqual([])
@@ -146,6 +146,8 @@ describe('packShelf', () => {
     expect(await shelf.report({ id: 'a', reporterId: 'r', reason: 'x' })).toBe('not-listed')
     await listOne(shelf, db, 'a', { ownerId: 'thief' })
     expect(await shelf.standing('a', null)).toMatchObject({ ownerId: 'maker' })
+    await db.batch([shelf.unlist('a', 'thief'), ...shelf.forget('thief', ['a'])])
+    expect(await shelf.standing('a', null)).toMatchObject({ ownerId: 'maker', hidden: true })
   })
 
   it('refuses a name that is not an SQL identifier', () => {
