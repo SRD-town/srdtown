@@ -1,0 +1,152 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button } from '@kithtown/ui/react/button'
+import { sitePathOf } from '@kithtown/ui/sign-in'
+import { useState } from 'react'
+
+/** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
+interface Session {
+  name: string | null
+  email?: string
+  emailVerified?: boolean
+}
+
+async function post(path: string, body: unknown = {}): Promise<Response> {
+  return fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+}
+
+/**
+ * An account made with an email address or Google: who it is, confirming the
+ * address, signing out and deleting it. It signs its holder in to the game
+ * sites (Sign in with Kith); Kith's own pages come to it later.
+ */
+export function SignedIn() {
+  const client = useQueryClient()
+  const session = useQuery({
+    queryKey: ['auth-session'],
+    queryFn: async () => {
+      const response = await fetch('/auth/session/')
+      if (response.status === 401) return null
+      if (!response.ok) throw new Error(`Kith.town answered ${response.status}.`)
+      return (await response.json()) as Session
+    }
+  })
+  const [note, setNote] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const say = async (response: Response, ok: string) => {
+    if (response.ok) return setNote(ok)
+    const answer = (await response.json().catch(() => null)) as { errorMessage?: string } | null
+    setNote(answer?.errorMessage ?? `Kith.town answered ${response.status}.`)
+  }
+
+  if (session.isPending) return <main className="page" aria-busy="true" />
+  if (session.error)
+    return (
+      <main className="page">
+        <p className="notice error">{session.error.message}</p>
+      </main>
+    )
+  if (!session.data)
+    return (
+      <main className="page">
+        <h1>Signed out</h1>
+        <p>
+          <a href="/sign-in/">Sign in</a>
+        </p>
+      </main>
+    )
+  const who = session.data
+  // Where a game site's sign-in resumes once the address is confirmed.
+  const to = sitePathOf(new URLSearchParams(window.location.search).get('to'))
+  const waiting = to !== null && who.email !== undefined && who.emailVerified !== true
+  if (to !== null && !waiting) {
+    window.location.replace(to)
+    return <main className="page" aria-busy="true" />
+  }
+  return (
+    <main className="page">
+      <h1>Signed in{who.name ? ` as ${who.name}` : ''}</h1>
+      {waiting ? (
+        <p className="notice" role="status">
+          Confirm your email to carry on: open the link we sent to {who.email}, then come back here.{' '}
+          <Button variant="primary" onClick={() => void session.refetch()}>
+            I’ve confirmed it
+          </Button>
+        </p>
+      ) : null}
+      <p>
+        This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in with
+        Kith there.
+      </p>
+      {who.email ? (
+        <p>
+          {who.email}
+          {who.emailVerified
+            ? ' (confirmed)'
+            : ' is not confirmed yet: open the link we emailed you.'}
+        </p>
+      ) : null}
+      {who.email && !who.emailVerified ? (
+        <Button
+          variant="secondary"
+          onClick={async () =>
+            say(await post('/auth/password/change/', { resend: true }), 'Sent: check your inbox.')
+          }
+        >
+          Send the link again
+        </Button>
+      ) : null}
+      <p>
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            await post('/auth/sign-out/')
+            await client.invalidateQueries()
+            window.location.assign('/')
+          }}
+        >
+          Sign out
+        </Button>
+      </p>
+      <p>
+        <Button variant="secondary" href="/auth/export-account/">
+          Download my data
+        </Button>
+      </p>
+      {deleting ? (
+        <p>
+          Delete this account? You can no longer sign in with it anywhere. What you made on a game
+          site stays there until you delete it on that site.{' '}
+          <Button
+            variant="danger"
+            onClick={async () => {
+              const response = await post('/auth/delete-account/')
+              if (response.ok) return window.location.assign('/')
+              await say(response, '')
+            }}
+          >
+            Delete it
+          </Button>{' '}
+          <Button variant="secondary" onClick={() => setDeleting(false)}>
+            Keep it
+          </Button>
+        </p>
+      ) : (
+        <p>
+          <Button variant="secondary" onClick={() => setDeleting(true)}>
+            Delete this account
+          </Button>
+        </p>
+      )}
+      {note ? (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      ) : null}
+    </main>
+  )
+}

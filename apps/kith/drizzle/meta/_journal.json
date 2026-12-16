@@ -351,6 +351,13 @@
       "when": 1797423400000,
       "tag": "0049_circle_gm_from_organisers",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797429776406,
+      "tag": "0050_password_sign_in",
+      "breakpoints": true
     }
   ]
 }

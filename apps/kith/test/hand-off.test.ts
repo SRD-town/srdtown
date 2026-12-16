@@ -28,6 +28,20 @@ const get = (path: string, cookie?: string) =>
     env
   )
 
+const post = (path: string, body: unknown) =>
+  app.fetch(
+    new Request(`https://kith.test${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://kith.test' },
+      body: JSON.stringify(body)
+    }),
+    env,
+    {
+      waitUntil: () => undefined,
+      passThroughOnException: () => undefined
+    } as unknown as ExecutionContext
+  )
+
 const redeem = (body: unknown) =>
   app.fetch(
     new Request(`https://kith.test${HAND_OFF_PATH}`, {
@@ -49,6 +63,8 @@ async function ask(cookie?: string, extra = '') {
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sign_in_passes').run()
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
+  await env.DB.prepare('DELETE FROM sign_in_tokens').run()
+  await env.DB.prepare('DELETE FROM sign_in_attempts').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
   await env.DB.prepare(
@@ -83,10 +99,116 @@ describe('Sign in with Kith', () => {
     expect(page.searchParams.get('site')).toBe('salvageunion')
     const resume = page.searchParams.get('to') ?? ''
     expect(resume.startsWith(`${HAND_OFF_PATH}?for=salvageunion`)).toBe(true)
+    // The shared sign-in page (the SPA's), which names the game.
     const login = await get(`${page.pathname}${page.search}`)
-    expect(login.headers.get('location')).toBe(
-      `/console/login?${new URLSearchParams({ next: resume })}`
+    expect(login.status).toBe(200)
+    expect(login.headers.get('content-type')).toContain('text/html')
+    // Its Continue with Discord: Kith's own sign-in, coming back to the hand-off.
+    const discord = await get(`/console/login?${new URLSearchParams({ to: resume })}`)
+    expect(discord.status).toBe(302)
+    expect(discord.headers.get('set-cookie')).toContain(
+      `${NEXT_COOKIE}=${encodeURIComponent(resume)}`
     )
+  })
+
+  it('gives an account made by email a pass once its address is confirmed', async () => {
+    const made = await post('/auth/sign-up/', {
+      name: 'Bea',
+      email: 'bea@example.com',
+      password: 'a long enough password'
+    })
+    expect(made.status).toBe(200)
+    const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    expect(cookie.startsWith(`${SESSION_COOKIE}=`)).toBe(true)
+    // Not yet confirmed: the site gets nobody, and from its button the
+    // visitor waits on the account's page for the confirmation.
+    const early = await ask(cookie)
+    expect(new URL(early.headers.get('location') ?? '').searchParams.get('none')).toBe('1')
+    const button = new URL(
+      (await ask(cookie, '&sign-in=1')).headers.get('location') ?? '',
+      'https://kith.test'
+    )
+    expect(button.pathname).toBe('/signed-in/')
+    expect(button.searchParams.get('to')?.startsWith(`${HAND_OFF_PATH}?for=salvageunion`)).toBe(
+      true
+    )
+
+    await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = 1').run()
+    const res = await ask(cookie)
+    const code = new URL(res.headers.get('location') ?? '').searchParams.get('code') ?? ''
+    expect(code).toMatch(/^[0-9a-f]{64}$/)
+    const who = (await (
+      await redeem({ code, verifier: VERIFIER, for: 'salvageunion' })
+    ).json()) as { account: string; discordId: string | null; name: string }
+    expect(who.discordId ?? null).toBeNull()
+    expect(who.name).toBe('Bea')
+    expect(who.account).toMatch(/\S/)
+  })
+
+  it('lets an account made by email sign out and delete itself, but never one born by Discord', async () => {
+    const made = await post('/auth/sign-up/', {
+      name: 'Bea',
+      email: 'bea@example.com',
+      password: 'a long enough password'
+    })
+    expect((await made.json()) as { to: string }).toEqual({ to: '/signed-in/' })
+    const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    const send = (path: string, who: string) =>
+      app.fetch(
+        new Request(`https://kith.test${path}`, {
+          method: 'POST',
+          headers: { cookie: who, origin: 'https://kith.test' }
+        }),
+        env
+      )
+    const discord = `${SESSION_COOKIE}=${await signedIn(env, '1001')}`
+    expect((await send('/auth/delete-account/', discord)).status).toBe(409)
+    expect(
+      await env.DB.prepare("SELECT count(*) AS n FROM users WHERE discord_id = '1001'").first<{
+        n: number
+      }>()
+    ).toEqual({ n: 1 })
+
+    const file = await app.fetch(
+      new Request('https://kith.test/auth/export-account/', { headers: { cookie } }),
+      env
+    )
+    expect(file.status).toBe(200)
+    expect(await file.text()).toContain('bea@example.com')
+    expect((await send('/auth/delete-account/', cookie)).ok).toBe(true)
+    const left = await env.DB.prepare(
+      'SELECT count(*) AS n FROM sign_in_accounts WHERE password_email IS NOT NULL'
+    ).first<{ n: number }>()
+    expect(left?.n).toBe(0)
+  })
+
+  it('offers Google on the sign-in page only once its client is set', async () => {
+    expect(await (await get('/auth/methods/')).json()).toEqual({ methods: 'email discord' })
+    const withGoogle = await app.fetch(new Request('https://kith.test/auth/methods/'), {
+      ...env,
+      GOOGLE_SIGN_IN_CLIENT_ID: 'id',
+      GOOGLE_SIGN_IN_CLIENT_SECRET: 'secret'
+    })
+    expect(await withGoogle.json()).toEqual({ methods: 'email google discord' })
+  })
+
+  it('keeps an account made by email signed in while it is used, as Kith does its own', async () => {
+    const made = await post('/auth/sign-up/', {
+      name: 'Bea',
+      email: 'bea@example.com',
+      password: 'a long enough password'
+    })
+    const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    // Half-way through its life, a visit renews it.
+    await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
+      .bind(Date.now() + 1000)
+      .run()
+    const visit = await get('/auth/methods/', cookie)
+    expect(visit.headers.get('set-cookie') ?? '').toContain(`${SESSION_COOKIE}=`)
+    const row = await env.DB.prepare('SELECT expires_at FROM sign_in_sessions').first<{
+      expires_at: number
+    }>()
+    expect(row?.expires_at ?? 0).toBeGreaterThan(Date.now() + 86_400_000)
   })
 
   it('sends a visitor who cancelled Discord back to the site signed out, not round again', async () => {
