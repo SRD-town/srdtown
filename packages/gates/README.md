@@ -43,14 +43,15 @@ kithtown-gates hygiene               # the kit's own gates, below
 A check runs a command (`cmd`) or a function in-process (`run`). The kit's built-in gates are `run` checks: each factory returns a whole registry entry, so a site configures one in `gates.config.ts` and keeps no script of its own. Each takes `profiles` and, optionally, `areas`, `id`, `guards` and `fix`.
 
 ```ts
-import { defineGates, fileSize, testLayout } from '@kithtown/gates'
+import { defineGates, fileSize, migrations, testLayout } from '@kithtown/gates'
 
 const ALL = ['full', 'fast', 'ci']
 export default defineGates({
   profiles: ALL,
   checks: [
     fileSize({ max: 600, overBudget: { 'src/big.ts': 655 }, floor: 400, profiles: ALL }),
-    testLayout({ floor: 300, script: 'bun test', profiles: ALL })
+    testLayout({ floor: 300, script: 'bun test', profiles: ALL }),
+    migrations({ dir: 'apps/web/migrations', profiles: ALL })
   ]
 })
 ```
@@ -59,6 +60,7 @@ export default defineGates({
 |-|-|
 | `fileSize` | No source file over `max` lines (600); a file already over is held at its size in `overBudget`, and an entry with slack fails. Tests and generated files are not held. |
 | `testLayout` | Every `*.test.ts(x)` sits in `__tests__/`, no other file `bun test` would run, and (with `script`) every workspace's `test` script is that one. |
+| `migrations` | Against `origin/main`: no D1 migration edited or deleted, a new one numbered after them and named `NNNN_snake_case.sql`, a drop or rename only with a `-- contract:` line. Skips locally (fails in CI) when main can't be read. |
 
 A scanning gate takes a `floor` (see `assertScanFloor`). Files are read with `git ls-files`, tracked and new.
 
