@@ -7,6 +7,7 @@ export default defineConfig({
     'src/backup/index.ts',
     'src/photos/index.ts',
     'src/feedback/index.ts',
+    'src/kith/index.ts',
     'src/rooms/index.ts',
     'src/d1/index.ts',
     'src/d1/testing.ts',

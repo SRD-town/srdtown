@@ -84,6 +84,12 @@
         "types": "./dist/errors/check.d.ts",
         "default": "./dist/errors/check.js"
       }
+    },
+    "./kith": {
+      "import": {
+        "types": "./dist/kith/index.d.ts",
+        "default": "./dist/kith/index.js"
+      }
     }
   },
   "scripts": {
@@ -96,6 +102,7 @@
     "provenance": true
   },
   "dependencies": {
+    "@kithtown/client": "workspace:^",
     "arctic": "3.7.0"
   }
 }

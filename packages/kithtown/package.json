@@ -1107,6 +1107,12 @@
         "default": "./dist/worker/errors/check/index.js"
       }
     },
+    "./worker/kith": {
+      "import": {
+        "types": "./dist/worker/kith/index.d.ts",
+        "default": "./dist/worker/kith/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

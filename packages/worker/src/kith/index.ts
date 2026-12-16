@@ -1,0 +1,375 @@
+/**
+ * A game site's side of Kith: the half of linking a site's game to a Kith
+ * table that is the same on every site. Each site keeps what is its own: where
+ * a link is stored, which channel binding it writes, the words a player reads
+ * and its `KithSite` entrypoint class (a `WorkerEntrypoint` Kith's Worker
+ * binds). This holds the wire:
+ *
+ *   - {@link kithSiteAnswer}: a `KithSite` call answered as Kith reads it, from
+ *     Kith's binding only (`props.caller` `kith`), a refusal in words and
+ *     anything else logged here and kept back;
+ *   - {@link provisionInput} and {@link adoptInput}: what Kith sends to
+ *     `provision` and `adopt`, checked, since an RPC caller's types are not
+ *     enforced on the wire;
+ *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
+ *     {@link answerKithSession}, {@link syncKithSeat} and {@link pressKithStop}:
+ *     Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
+ *     with a code the site turns into its own words.
+ *
+ * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
+ */
+
+import type { KithBinding, KithClient, ManagedTable } from '@kithtown/client'
+import { KithError, kithCampaignId, kithGateway, managedTable } from '@kithtown/client'
+
+/** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
+export class ProvisionRefusal extends Error {
+  override name = 'ProvisionRefusal'
+}
+
+/** What a `KithSite` call answers Kith: what was made, or why not in words for the GM. */
+export type KithSiteAnswer<T extends object> = ({ ok: true } & T) | { ok: false; refusal: string }
+
+/** The props Kith's service binding sets on a site's `KithSite` entrypoint. */
+export interface KithSiteProps {
+  caller?: string
+}
+
+/**
+ * One of Kith's calls to a site's `KithSite`, answered. Only a binding whose
+ * props say `caller: 'kith'` is served: the prop is a label, so a binding made
+ * for something else (a preview, a test) is refused rather than trusted. A
+ * {@link ProvisionRefusal} answers `{ ok: false, refusal }`; anything else is
+ * logged here and reaches Kith as a bare `<call>_failed`, its text kept back.
+ */
+export async function kithSiteAnswer<T extends object>(
+  props: KithSiteProps | undefined,
+  call: string,
+  work: () => Promise<T>
+): Promise<KithSiteAnswer<T>> {
+  // A binding made for something else is a mistake in its set-up, not a GM's refusal.
+  if (props?.caller !== 'kith') throw new Error('not_kith')
+  try {
+    return { ok: true, ...(await work()) }
+  } catch (error) {
+    if (error instanceof ProvisionRefusal) return { ok: false, refusal: error.message }
+    console.error(`Kith’s ${call} failed`, error)
+    throw new Error(`${call}_failed`)
+  }
+}
+
+/** A Discord id. */
+export const DISCORD_ID: RegExp = /^\d{1,20}$/
+/** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
+export const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
+/** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
+export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
+
+/** What Kith knows of the GM and the table they made there, for `KithSite.provision`. */
+export interface ProvisionInput {
+  /** Their Discord id: the one key both products share. */
+  discordId: string
+  /** Their Discord username, when Kith sent a well-formed one. */
+  username?: string
+  /** Their name on Discord, as Kith last saw it (blank when none). */
+  name: string
+  /** Their Discord avatar, or null: anything but a Discord CDN address is dropped. */
+  avatarUrl: string | null
+  /** The Kith table's campaign id, and its name. */
+  kithCampaignId: string
+  campaignName: string
+}
+
+/** The words for a game in a refusal: `Game` on one site, `campaign` on another. */
+export interface ProvisionWords {
+  /** As in "A Game needs a name". Default `campaign`. */
+  game?: string
+}
+
+/** A Discord avatar, as sign-in keeps one: theirs, or Discord's default. */
+const avatarOf = (discordId: string, url: unknown): string | null =>
+  typeof url === 'string' &&
+  (url.startsWith(`https://cdn.discordapp.com/avatars/${discordId}/`) ||
+    url.startsWith('https://cdn.discordapp.com/embed/avatars/'))
+    ? url
+    : null
+
+/** The Discord id Kith sent, or a refusal. */
+function discordIdOf(raw: unknown): string {
+  if (typeof raw !== 'string' || !DISCORD_ID.test(raw))
+    throw new ProvisionRefusal('Not a Discord account')
+  return raw
+}
+
+/** The Kith campaign id Kith sent, or a refusal. */
+function campaignIdOf(raw: unknown): string {
+  if (typeof raw !== 'string' || !KITH_CAMPAIGN_ID.test(raw))
+    throw new ProvisionRefusal('Not a Kith table')
+  return raw
+}
+
+/** `provision`'s input, checked, or a {@link ProvisionRefusal}. */
+export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
+  const input = (raw ?? {}) as Record<string, unknown>
+  const discordId = discordIdOf(input.discordId)
+  const kithCampaignId = campaignIdOf(input.kithCampaignId)
+  const { campaignName, username, name } = input
+  if (typeof campaignName !== 'string' || campaignName.trim() === '')
+    throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
+  return {
+    discordId,
+    kithCampaignId,
+    campaignName,
+    ...(typeof username === 'string' && DISCORD_USERNAME.test(username) ? { username } : {}),
+    name: typeof name === 'string' ? name : '',
+    avatarUrl: avatarOf(discordId, input.avatarUrl)
+  }
+}
+
+/** A game made on the site alone, and the Kith table Kith has made for it since. */
+export interface AdoptInput {
+  /** Whoever Kith made the table for: the game's GM. */
+  discordId: string
+  /** The game's id on the site. */
+  gameId: string
+  kithCampaignId: string
+}
+
+/**
+ * `adopt`'s input, checked, or a {@link ProvisionRefusal}. The site's own id is
+ * read from `idKey` (default `gameId`), as its `KithSite` names it.
+ */
+export function adoptInput(
+  raw: unknown,
+  words: ProvisionWords & { idKey?: string } = {}
+): AdoptInput {
+  const input = (raw ?? {}) as Record<string, unknown>
+  const discordId = discordIdOf(input.discordId)
+  const kithCampaignId = campaignIdOf(input.kithCampaignId)
+  const gameId = input[words.idKey ?? 'gameId']
+  if (typeof gameId !== 'string' || gameId === '')
+    throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
+  return { discordId, gameId, kithCampaignId }
+}
+
+/** How long a call to Kith may take before Kith counts as away. */
+export const KITH_TIMEOUT_MS = 8_000
+
+/**
+ * Kith's gateway (`KITH`, a service binding) as `viewer` (their Discord id): a
+ * call that outlasts `timeoutMs` fails, so a slow Kith never holds a page.
+ */
+export function siteGateway(
+  kith: KithBinding,
+  viewer: string,
+  timeoutMs: number = KITH_TIMEOUT_MS
+): KithClient {
+  return kithGateway(
+    {
+      fetch: request =>
+        new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error('Kith did not answer in time')),
+            timeoutMs
+          )
+          // Read whole inside the deadline, so a body that stalls after its headers fails too.
+          kith
+            .fetch(request)
+            .then(async response => {
+              const body = await response.arrayBuffer()
+              // A 204 (and the like) may carry no body, not even an empty one.
+              return new Response(body.byteLength === 0 ? null : body, response)
+            })
+            .then(resolve, reject)
+            .finally(() => clearTimeout(timer))
+        })
+    },
+    viewer
+  )
+}
+
+/** A Kith table as `client` sees it, or null: Kith away, refusing or saying something odd. */
+export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
+  return managedTable(client, campaignId).catch(() => null)
+}
+
+/**
+ * Why a Kith call refused, as a code the site words its own way:
+ *
+ *   - `notALink`: not a Kith table's address;
+ *   - `unreachable`: no binding, or Kith away;
+ *   - `notFound`: Kith shows the viewer no such table;
+ *   - `notYours`: the viewer doesn't run it, so may not link to it;
+ *   - `notLinked`: the site's game has no Kith table;
+ *   - `notNext`: not the table's next session;
+ *   - `kith`: Kith's own refusal (`status` below 500), its words in `message`.
+ */
+export type KithRefusalCode =
+  | 'notALink'
+  | 'unreachable'
+  | 'notFound'
+  | 'notYours'
+  | 'notLinked'
+  | 'notNext'
+  | 'kith'
+
+export class KithRefusal extends Error {
+  override name = 'KithRefusal'
+  readonly code: KithRefusalCode
+  /** Kith's status, for `kith`; otherwise what an HTTP answer would say. */
+  readonly status: number
+
+  constructor(code: KithRefusalCode, status: number, message: string = code) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+/** The status a code answers with over HTTP. */
+const STATUS: Record<Exclude<KithRefusalCode, 'kith'>, number> = {
+  notALink: 400,
+  unreachable: 503,
+  notFound: 404,
+  notYours: 403,
+  notLinked: 404,
+  notNext: 409
+}
+
+const refuse = (code: Exclude<KithRefusalCode, 'kith'>): KithRefusal =>
+  new KithRefusal(code, STATUS[code])
+
+/** Kith's own refusal passed on, or `unreachable` for anything else. */
+const passOn = (error: unknown): KithRefusal =>
+  error instanceof KithError && error.status < 500
+    ? new KithRefusal('kith', error.status, error.message)
+    : refuse('unreachable')
+
+/**
+ * The Kith table a pasted `link` names, as `viewer` sees it, for the site to
+ * link its game to: only one they run. Refuses `notALink`, `unreachable`,
+ * `notFound` or `notYours`. The site stores the link and binds its channel.
+ * `managedTable` does not tell a table Kith won't show from Kith away, so
+ * `notFound` covers both: its words say so ("no such table you can see, or
+ * can't be reached just now").
+ */
+export async function linkKithTable(
+  kith: KithBinding | undefined,
+  viewer: string,
+  link: string
+): Promise<ManagedTable> {
+  const campaignId = kithCampaignId(link)
+  if (campaignId === undefined) throw refuse('notALink')
+  if (kith === undefined) throw refuse('unreachable')
+  const table = await kithTableOf(siteGateway(kith, viewer), campaignId)
+  if (table === null) throw refuse('notFound')
+  if (!table.runs) throw refuse('notYours')
+  return table
+}
+
+export type KithIntent = 'in' | 'maybe' | 'out'
+
+/** The answers a player may give a session. */
+export const KITH_INTENTS: ReadonlySet<string> = new Set<KithIntent>(['in', 'maybe', 'out'])
+
+/**
+ * The viewer's in, maybe or out for the linked Kith table's next session
+ * (`campaignId`, null when the site's game has none); answers the table again.
+ * Refuses `notLinked`, `unreachable`, `notNext` or Kith's own `kith`. A
+ * table Kith won't read back is `unreachable` either way (`managedTable` does
+ * not tell refusing from away): the site's words ask them to try again.
+ */
+export async function answerKithSession(
+  kith: KithBinding | undefined,
+  viewer: string,
+  campaignId: string | null,
+  sessionId: string,
+  intent: KithIntent
+): Promise<ManagedTable> {
+  if (campaignId === null) throw refuse('notLinked')
+  if (kith === undefined) throw refuse('unreachable')
+  const client = siteGateway(kith, viewer)
+  const table = await kithTableOf(client, campaignId)
+  if (table === null) throw refuse('unreachable')
+  if (table.next === null || table.next.sessionId !== sessionId) throw refuse('notNext')
+  try {
+    await client.rsvp(sessionId, { intent })
+  } catch (error) {
+    throw passOn(error)
+  }
+  // Kith has the answer; if it can't be read back, say the table as it was, answered.
+  const after = await kithTableOf(client, campaignId)
+  return after ?? { ...table, next: { ...table.next, myIntent: intent } }
+}
+
+/** Kith's limit on a character's name (`CHARACTER_LIMITS` in Kith's hub). */
+export const KITH_NAME_LIMIT = 80
+
+/** Kith's limit on a sheet link (`CHARACTER_LIMITS` in Kith's hub). */
+export const KITH_SHEET_URL_LIMIT = 500
+
+/** A sheet link Kith keeps (http or https, within its limit), or null. */
+function sheetUrlOf(url: string | null): string | null {
+  if (url === null || url.length > KITH_SHEET_URL_LIMIT) return null
+  return /^https?:\/\//i.test(url) ? url : null
+}
+
+/** A character as a player's seat on Kith shows it. */
+export interface KithSeatCharacter {
+  name: string
+  /** Its sheet's address on the site, or null when it is private. */
+  sheetUrl: string | null
+}
+
+/**
+ * Put the viewer's character on their player's seat at the Kith table, when
+ * the seat says otherwise: what Kith holds is the record, so a seat cleared or
+ * edited there is put right, and a description written there is kept. Nothing
+ * for a GM's seat or a blank name. Answers whether the seat now shows it; Kith
+ * refusing or away answers false and changes nothing here.
+ */
+export async function syncKithSeat(
+  kith: KithBinding | undefined,
+  viewer: string,
+  campaignId: string,
+  character: KithSeatCharacter
+): Promise<boolean> {
+  // Trimmed again once cut, as Kith keeps it, so the seat compares equal next time.
+  const name = character.name.trim().slice(0, KITH_NAME_LIMIT).trim()
+  const sheetUrl = sheetUrlOf(character.sheetUrl)
+  if (kith === undefined || name === '') return false
+  try {
+    const client = siteGateway(kith, viewer)
+    const { roster } = await client.roster(campaignId)
+    const seat = roster.find(s => s.mine && s.role === 'player')
+    if (seat === undefined) return false
+    if (seat.character === name && seat.sheetUrl === sheetUrl) return true
+    await client.character(campaignId, {
+      name,
+      sheetUrl,
+      description: seat.description
+    })
+    return true
+  } catch (error) {
+    console.warn('[kith] putting a character on its Kith seat failed', error)
+    return false
+  }
+}
+
+/**
+ * The stop sign, pressed for the linked Kith table: Kith runs it for every
+ * site. Refuses `notLinked`, `unreachable` or Kith's own `kith`.
+ */
+export async function pressKithStop(
+  kith: KithBinding | undefined,
+  viewer: string,
+  campaignId: string | null
+): Promise<Awaited<ReturnType<KithClient['stop']>>> {
+  if (campaignId === null) throw refuse('notLinked')
+  if (kith === undefined) throw refuse('unreachable')
+  try {
+    return await siteGateway(kith, viewer).stop(campaignId)
+  } catch (error) {
+    throw passOn(error)
+  }
+}
