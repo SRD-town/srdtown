@@ -1045,7 +1045,6 @@
       }
     },
     "./astro/share": "./astro/Share.astro",
-    "./astro/sheet-columns": "./astro/SheetColumns.astro",
     "./licence-tick": {
       "import": {
         "types": "./dist/licence-tick.d.ts",
