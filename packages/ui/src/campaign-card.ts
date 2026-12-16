@@ -28,7 +28,10 @@ import { StElement, define, emit } from './internal/element'
 import { relFor } from './internal/rel'
 import { lantern } from './internal/lantern'
 import { tokens } from './internal/styles'
-import { KITHTOWN_STAMP_MARK, KITHTOWN_STAMP_MARK_VIEWBOX } from './internal/kithtown-stamp-art'
+import {
+  KITHTOWN_STAMP_MARK_SMALL,
+  KITHTOWN_STAMP_MARK_VIEWBOX
+} from './internal/kithtown-stamp-art'
 
 /** One campaign, as Kith.town shows it to anybody: its public directory entry. */
 export interface CampaignCardData {
@@ -669,7 +672,7 @@ export class StCampaignCard extends StElement {
     const go = gm && game.next === null ? this.scheduleLabel : this.kithLabel
     return html`<section part="card" aria-label=${`Kith.town: ${game.name}`}>
       <header part="head">
-        ${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK}></path></svg>`}
+        ${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`}
         <span class="title"
           ><span class="kith">Kith.town</span><span class="table" part="name">${game.name}</span></span
         >
@@ -876,7 +879,7 @@ export class StCampaignCard extends StElement {
 
   #by(): TemplateResult {
     return html`<span class="by" part="by"
-      >${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK}></path></svg>`}${this.byLabel}</span
+      >${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`}${this.byLabel}</span
     >`
   }
 }

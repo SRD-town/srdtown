@@ -149,8 +149,8 @@ describe("a game's manifest", () => {
       start_url: '/games/umbra',
       scope: '/games/umbra',
       display: 'standalone',
-      background_color: '#211d1b',
-      theme_color: '#211d1b',
+      background_color: '#160f0b',
+      theme_color: '#160f0b',
       icons: [
         {
           src: '/media/01AB.01CD.png/app-icon/192',

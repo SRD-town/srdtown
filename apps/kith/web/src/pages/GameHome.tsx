@@ -173,7 +173,7 @@ function BaseHero({
         <div className="hero" style={{ backgroundImage: `url("${encodeURI(heroUrl)}")` }} />
       ) : null}
       {heroUrl ? null : <TableMotif />}
-      <Header over={Boolean(heroUrl)} />
+      <Header over={Boolean(heroUrl)} coal />
       <main>
         {/* Over a picture the words sit on a soft frosted card, so bright art can't wash them out. */}
         <div className={heroUrl ? 'hero-words words-card' : 'hero-words'}>

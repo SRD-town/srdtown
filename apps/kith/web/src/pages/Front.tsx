@@ -7,7 +7,6 @@ import { FRONT_HIGHLIGHT, SITE_COPY } from '../../../src/site-copy.ts'
 import { useDirectory } from '../api.ts'
 import { signInHref } from '../signin.ts'
 import { Header } from '../components/Header.tsx'
-import { Skyline } from '../components/Skyline.tsx'
 import { clearFarewell, farewell } from '../farewell.ts'
 
 /** The first circle's slug, as drizzle/0027_circles.sql made it (its id, `FIRST_CIRCLE_ID`, too): Kith's own tables. */
@@ -17,7 +16,7 @@ const HOME_CIRCLE_SLUG = 'kith'
  * The front page for somebody who has not signed in: what Kith is, a way to
  * start a circle (sign in, then add the bot on the dashboard), and Kith's
  * own tables. Behind the words, the campaigns Kith shows the world drift by
- * as their campaign cards, and the town at the foot stands in front of them.
+ * as their campaign cards, over the shared-seats lattice.
  * The slideshow of Kith's own tables is at `/slideshow`.
  */
 export function Front() {
@@ -29,8 +28,12 @@ export function Front() {
   return (
     <>
       <Header />
-      <div className="front-stage">
-        {campaigns.length > 0 ? <Drift campaigns={campaigns} /> : null}
+      <div className="front-stage seats-ground">
+        {campaigns.length > 0 ? (
+          <Drift campaigns={campaigns} />
+        ) : (
+          <img className="lit-seat" src="/brand/kith-mark-auto.svg" alt="" aria-hidden="true" />
+        )}
         <main className="page front">
           <div className="front-words">
             {said ? (
@@ -51,11 +54,7 @@ export function Front() {
               </Link>
             </div>
           </div>
-          {campaigns.length > 0 ? null : (
-            <img className="front-mark" src="/mark.svg" alt="" aria-hidden="true" />
-          )}
         </main>
-        <Skyline />
       </div>
     </>
   )

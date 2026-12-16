@@ -13,19 +13,19 @@
   --st-raised: #26211e;
   --st-sunken: #141110;
   --st-overlay: rgb(12 10 9 / 0.7);
-  --st-line: #4a403a;
-  --st-line-strong: #8f8177;
-  --st-ink: #f4eee8;
-  --st-ink-muted: #c4b8ad;
+  --st-line: #4a382c;
+  --st-line-strong: #8f7b6b;
+  --st-ink: #fff6ec;
+  --st-ink-muted: #cdbcad;
   --st-ink-subtle: #a3968b;
-  --st-brand: #ff8a4c;
-  --st-on-brand: #1c1714;
-  --st-accent: #e2c48e;
+  --st-brand: #ff6a2b;
+  --st-on-brand: #160f0b;
+  --st-accent: #f3c35c;
   --st-danger: #ff7a7a;
-  --st-on-danger: #1c1714;
+  --st-on-danger: #160f0b;
   --st-success: #5fbf7a;
   --st-warning: #f2c94c;
-  --st-focus: #ff8a4c;
+  --st-focus: #ff6a2b;
   --st-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
   /* The dev cue: a faint brass draughting grid, one 24px cell per tile. */
   --st-texture:
