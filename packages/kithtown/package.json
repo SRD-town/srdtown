@@ -166,6 +166,12 @@
         "default": "./dist/rules/fidelity/index.js"
       }
     },
+    "./rules/web": {
+      "import": {
+        "types": "./dist/rules/web/index.d.ts",
+        "default": "./dist/rules/web/index.js"
+      }
+    },
     "./ui/account-menu": {
       "import": {
         "types": "./dist/ui/account-menu/index.d.ts",
@@ -1276,9 +1282,12 @@
     "@lit-labs/ssr": ">=3",
     "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.0 >=5",
+    "node-html-parser": "^9.0.0",
     "react": ">=18",
     "satori": ">=0.64",
     "svelte": ">=5",
+    "turndown": "^7.2.0",
+    "turndown-plugin-gfm": "^1.0.2",
     "vue": ">=3.3"
   },
   "peerDependenciesMeta": {
@@ -1291,6 +1300,9 @@
     "astro": {
       "optional": true
     },
+    "node-html-parser": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
@@ -1298,6 +1310,12 @@
       "optional": true
     },
     "svelte": {
+      "optional": true
+    },
+    "turndown": {
+      "optional": true
+    },
+    "turndown-plugin-gfm": {
       "optional": true
     },
     "vue": {
