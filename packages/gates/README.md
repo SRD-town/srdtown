@@ -43,6 +43,22 @@ kithtown-gates hygiene               # the kit's own gates, below
 - `noRulesText`: no file under `rules/` (where a site checks out the private rules text) is tracked by git.
 - `botOnly`: sites reach Discord through `@kithtown/bot`, never `@randsum/discord` (no import, no dependency).
 
+## Playwright (`@kithtown/gates/playwright`)
+
+The kit's half of a site's browser specs. The preset, axe scan, `shot` and `gallery` are generic and live in `jrvs-works-ci/playwright`; this adds what only kit sites agree on.
+
+```ts
+import { scanPages } from 'jrvs-works-ci/playwright/axe'
+import { kitSettled, needlessScroll } from '@kithtown/gates/playwright'
+
+const { violations } = await scanPages({ browser, baseURL, pages: ['/'], settled: kitSettled })
+await page.goto('/about/')
+expect(await needlessScroll(page)).toEqual([])
+```
+
+- `kitSettled(page, { timeout })`: an Astro page is settled once its `load`/`idle`/`only` islands and on-screen `visible` ones have mounted (`interaction` islands never wait), no `[role=status][aria-label=Loading]` skeleton shows and nothing is `aria-busy`.
+- `needlessScroll(page)`: the No needless scrolling rule as findings, `[]` when it holds. A page that scrolls while `main` is taller than its content, a short page whose footer is not at the foot of the screen, and a fixed or sticky footer each fail.
+
 ## Workers Builds (`@kithtown/gates/workers-builds`)
 
 Cloudflare Workers Builds runs one command per dashboard line; point each at a script in the site's repo, so what a build does is reviewed in git. The subpath holds what every site's script repeats:

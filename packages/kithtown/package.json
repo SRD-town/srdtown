@@ -118,6 +118,12 @@
         "default": "./dist/gates/workers-builds/index.js"
       }
     },
+    "./gates/playwright": {
+      "import": {
+        "types": "./dist/gates/playwright/index.d.ts",
+        "default": "./dist/gates/playwright/index.js"
+      }
+    },
     "./rules": {
       "import": {
         "types": "./dist/rules/index.d.ts",

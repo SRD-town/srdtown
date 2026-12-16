@@ -33,6 +33,12 @@
         "types": "./dist/workers-builds.d.ts",
         "default": "./dist/workers-builds.js"
       }
+    },
+    "./playwright": {
+      "import": {
+        "types": "./dist/playwright.d.ts",
+        "default": "./dist/playwright.js"
+      }
     }
   },
   "scripts": {
