@@ -29,6 +29,7 @@ import type {
 import type { NoteTone } from './note'
 import type { StatusTone } from './status'
 import type { VisibilityAudience } from './visibility'
+import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
 import type { StInstallEvent } from './install-prompt'
 import type { StampVariant } from './jrvs-works-stamp'
 import type { StThemeEvent, ThemeChoice } from './theme-toggle'
@@ -45,6 +46,7 @@ declare module 'svelte/elements' {
       readonly tone?: BoxTone
       readonly pad?: Space
       readonly flush?: boolean
+      readonly native?: boolean
     }
     'st-stack': Base & { readonly gap?: Space; readonly align?: 'start' | 'center' | 'end' }
     'st-cluster': Base & {
@@ -236,6 +238,29 @@ declare module 'svelte/elements' {
     }
     'st-visibility': Base & {
       readonly audience?: VisibilityAudience
+    }
+    'st-sheet': Base & {
+      readonly 'rail-label'?: string
+    }
+    'st-stat-row': Base & {
+      readonly label?: string
+      readonly tiles?: boolean
+    }
+    'st-sheet-columns': Base
+    'st-share': Base & {
+      readonly value?: ShareVisibility | ''
+      readonly choices?: readonly ShareChoice[]
+      readonly url?: string
+      readonly name?: string
+      readonly disabled?: boolean
+      readonly 'link-value'?: ShareVisibility
+      readonly legend?: string
+      readonly 'url-label'?: string
+      readonly 'copy-label'?: string
+      readonly 'copy-text'?: string
+      readonly 'copied-text'?: string
+      readonly 'copy-failed'?: string
+      readonly 'onst-change'?: (event: StShareChangeEvent) => void
     }
     'st-inbox-item': Base & {
       readonly heading?: string

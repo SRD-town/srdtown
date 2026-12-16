@@ -1,0 +1,37 @@
+# Publishes {{name}} once CI is green on main: the static Astro build
+# as assets on the `{{worker}}` Worker (wrangler.jsonc).
+#
+# It runs the shared Deploy from jrvs-works/ci: only main's green head ships,
+# one deploy at a time, and the Cloudflare credentials come from the
+# 1Password Environment kith-town-ci (kith-town org secret OP_SERVICE_ACCOUNT_TOKEN,
+# org variable OP_ENVIRONMENT_ID). There is no manual trigger: to redeploy, re-run
+# the last green Deploy run. Like every workflow_run trigger, this file is read
+# from main.
+name: Deploy
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] the shared Deploy acts only on main's green CI
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: jrvs-works/ci/.github/workflows/deploy.yml@v1
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+      deployments: read
+    with:
+      name: "{{worker}}"
+      build: bun run build
+      run: bunx wrangler deploy
+      op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
+      url: https://{{domain}}
+      health-url: https://{{domain}}/
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}

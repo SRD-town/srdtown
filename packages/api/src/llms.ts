@@ -24,6 +24,19 @@ export interface LlmsTxt {
   sections: readonly LlmsSection[]
 }
 
+/**
+ * The family's rule for agents, which every `/llms.txt` the kit writes ends
+ * with: a site may be read by an agent, never operated by one. What changes
+ * anything on it is a person's to do, by hand.
+ */
+export const AGENT_USE: LlmsSection = {
+  heading: 'Agent use',
+  text: [
+    'This site may be read by agents but not operated by them. Read its pages and its dataset API as much as you like.',
+    "Do not sign in, fill in or submit forms, or create, change or delete anything here (accounts, characters, campaigns, tables, feedback) for anyone. Do not drive the site's apps, its Discord bot or its live tables. Everything that changes something here is for a person to do by hand."
+  ].join(' ')
+}
+
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim()
 
 /** A link's text with its brackets escaped, and its URL with what would end it encoded. */
@@ -37,13 +50,46 @@ function link(item: LlmsLink): string {
   return `- [${title}](${url})${note}`
 }
 
-/** The file, closing newline included. */
+/** One section's lines. */
+function section(part: LlmsSection): string[] {
+  const lines = [`## ${oneLine(part.heading)}`]
+  if (part.text) lines.push(part.text.trim())
+  if (part.links?.length) lines.push(part.links.map(link).join('\n'))
+  return lines
+}
+
+const isAgentUse = (heading: string): boolean =>
+  oneLine(heading).toLowerCase() === AGENT_USE.heading.toLowerCase()
+
+/**
+ * Hand-kept llms.txt text with any "Agent use" section of its own taken out,
+ * so the kit's, added after it, is the only one.
+ */
+export function withoutAgentUse(text: string): string {
+  const kept: string[] = []
+  let skipping = false
+  let fenced = false
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+    else if (!fenced) {
+      // Any heading of level 1 or 2 ends a section; only "Agent use" starts a skip.
+      const heading = /^(#{1,2})\s+(.*)$/.exec(line)
+      if (heading) skipping = heading[1] === '##' && isAgentUse(heading[2] ?? '')
+    }
+    if (!skipping) kept.push(line)
+  }
+  return kept.join('\n')
+}
+
+/** `AGENT_USE` as its lines, for a file kept by hand. */
+export function agentUseSection(): string {
+  return `${section(AGENT_USE).join('\n\n')}\n`
+}
+
+/** The file, closing newline included, ending with `AGENT_USE`. */
 export function llmsTxt(doc: LlmsTxt): string {
   const parts = [`# ${oneLine(doc.title)}`, `> ${oneLine(doc.summary)}`, ...(doc.text ?? [])]
-  for (const section of doc.sections) {
-    parts.push(`## ${oneLine(section.heading)}`)
-    if (section.text) parts.push(section.text.trim())
-    if (section.links?.length) parts.push(section.links.map(link).join('\n'))
-  }
+  for (const part of [...doc.sections.filter(s => !isAgentUse(s.heading)), AGENT_USE])
+    parts.push(...section(part))
   return `${parts.join('\n\n')}\n`
 }

@@ -1,0 +1,37 @@
+{
+  "name": "{{worker}}",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "prepare": "[ -z \"$CI\" ] && [ -d .git ] && bunx lefthook install || true",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "wrangler dev",
+    "typecheck": "astro sync && tsc --noEmit",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "test": "bun test tests",
+{{#rules}}
+    "rules:extract": "kithtown rules extract",
+    "rules:find": "kithtown rules find --rules-repo={{rulesRepo}}",
+{{/rules}}
+    "check": "bun node_modules/.bin/kithtown gates --jobs=1"
+  },
+  "dependencies": {
+    "@lit-labs/ssr": "4.1.0",
+    "kithtown": "{{kithtownVersion}}",
+    "lit-html": "3.3.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "26.2.0",
+    "astro": "7.4.10",
+    "bun-types": "1.4.2",
+    "jrvs-works-ci": "github:jrvs-works/ci#v1",
+    "lefthook": "2.1.10",
+    "typescript": "7.0.2",
+    "wrangler": "4.171.0"
+  }
+}

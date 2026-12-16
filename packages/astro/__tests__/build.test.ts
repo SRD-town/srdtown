@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { agentUseSection } from '@kithtown/api'
 import { build } from 'astro'
 import kithtown, { BuildRefusal, type KithTownOptions } from '../src'
 import { game } from './game'
@@ -84,6 +85,44 @@ describe('an Astro build with kithtown()', () => {
     expect(listed).not.toContain('/spells/')
     expect(listed).not.toContain('/404')
     expect(listed).not.toContain('/old-spells/')
+  }, 60_000)
+
+  test("a renderer that reads the site's pages gets the build served, then closed", async () => {
+    let origin = ''
+    let closed = 0
+    const out = await buildSite({
+      previews: {
+        list: () => [['/og/site.png', '/spells/lantern-light/']],
+        pages: true,
+        render: async (page: string, site) => {
+          origin = site.url
+          const html = await (await fetch(new URL(page.slice(1), site.url))).text()
+          return new TextEncoder().encode(
+            html.includes('<title>') ? 'drawn from the page' : 'no page'
+          )
+        },
+        close: () => void closed++
+      }
+    })
+    expect(await read(out, 'og/site.png')).toBe('drawn from the page')
+    expect(origin).toStartWith('http://127.0.0.1:')
+    expect(closed).toBe(1)
+    // The server is gone once the previews are drawn.
+    await expect(fetch(origin)).rejects.toThrow()
+  }, 60_000)
+
+  test('a renderer that reads no pages is told the site and nothing is served', async () => {
+    let origin = ''
+    await buildSite({
+      previews: {
+        list: () => [['/og/site.png', 'site']],
+        render: (_preview: string, site) => {
+          origin = site.url
+          return new Uint8Array([1])
+        }
+      }
+    })
+    expect(origin).toBe('https://lantern.example/')
   }, 60_000)
 
   test('refuses a dead link', async () => {
@@ -192,7 +231,7 @@ describe('an Astro build with kithtown()', () => {
       ]
     })
     expect(await read(outDir, 'llms.txt')).toBe(
-      '# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n'
+      `# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n\n${agentUseSection()}`
     )
     expect(await readdir(join(outDir, 'api')).catch(() => [])).toEqual([])
     expect(await read(outDir, 'sitemap-0.xml')).toContain('<loc>https://tool.example/</loc>')

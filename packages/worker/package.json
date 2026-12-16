@@ -43,6 +43,12 @@
         "default": "./dist/feedback/index.js"
       }
     },
+    "./packs": {
+      "import": {
+        "types": "./dist/packs/index.d.ts",
+        "default": "./dist/packs/index.js"
+      }
+    },
     "./photos": {
       "import": {
         "types": "./dist/photos/index.d.ts",
@@ -84,6 +90,30 @@
         "types": "./dist/errors/check.d.ts",
         "default": "./dist/errors/check.js"
       }
+    },
+    "./activity": {
+      "import": {
+        "types": "./dist/activity/index.d.ts",
+        "default": "./dist/activity/index.js"
+      }
+    },
+    "./activity/browser": {
+      "import": {
+        "types": "./dist/activity/browser.d.ts",
+        "default": "./dist/activity/browser.js"
+      }
+    },
+    "./activity/mappings": {
+      "import": {
+        "types": "./dist/activity/mappings.d.ts",
+        "default": "./dist/activity/mappings.js"
+      }
+    },
+    "./kith": {
+      "import": {
+        "types": "./dist/kith/index.d.ts",
+        "default": "./dist/kith/index.js"
+      }
     }
   },
   "scripts": {
@@ -96,6 +126,8 @@
     "provenance": true
   },
   "dependencies": {
+    "@kithtown/client": "workspace:^",
+    "@kithtown/core": "workspace:^",
     "arctic": "3.7.0"
   }
 }

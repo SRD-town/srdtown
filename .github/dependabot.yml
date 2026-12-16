@@ -3,12 +3,16 @@
 # workspace packages here, so they need no updater.
 version: 2
 updates:
-  # RANDSUM, the day it ships: one grouped PR. No cooldown, like bunfig.toml's
-  # minimumReleaseAgeExcludes for it.
-  - package-ecosystem: "bun" # zizmor: ignore[dependabot-cooldown] own libraries, same day
+  # RANDSUM, the day it ships: one grouped PR. Dependabot holds every release
+  # back 3 days unless told otherwise, so the cooldown exempts it, like
+  # bunfig.toml's minimumReleaseAgeExcludes for it.
+  - package-ecosystem: "bun"
     directory: "/"
     schedule:
       interval: "daily"
+    cooldown:
+      default-days: 7
+      exclude: ["@randsum/*"]
     allow:
       - dependency-name: "@randsum/*"
     groups:

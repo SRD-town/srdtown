@@ -68,6 +68,12 @@
         "default": "./dist/astro/urlset/index.js"
       }
     },
+    "./astro/og": {
+      "import": {
+        "types": "./dist/astro/og/index.d.ts",
+        "default": "./dist/astro/og/index.js"
+      }
+    },
     "./astro/Head.astro": "./files/astro/astro/Head.astro",
     "./bot": {
       "import": {
@@ -93,6 +99,30 @@
         "default": "./dist/bot/components/index.js"
       }
     },
+    "./bot/custom-id": {
+      "import": {
+        "types": "./dist/bot/custom-id/index.d.ts",
+        "default": "./dist/bot/custom-id/index.js"
+      }
+    },
+    "./bot/deploy-commands": {
+      "import": {
+        "types": "./dist/bot/deploy-commands/index.d.ts",
+        "default": "./dist/bot/deploy-commands/index.js"
+      }
+    },
+    "./bot/verify": {
+      "import": {
+        "types": "./dist/bot/verify/index.d.ts",
+        "default": "./dist/bot/verify/index.js"
+      }
+    },
+    "./bot/relay": {
+      "import": {
+        "types": "./dist/bot/relay/index.d.ts",
+        "default": "./dist/bot/relay/index.js"
+      }
+    },
     "./client": {
       "import": {
         "types": "./dist/client/index.d.ts",
@@ -116,6 +146,12 @@
       "import": {
         "types": "./dist/gates/workers-builds/index.d.ts",
         "default": "./dist/gates/workers-builds/index.js"
+      }
+    },
+    "./gates/playwright": {
+      "import": {
+        "types": "./dist/gates/playwright/index.d.ts",
+        "default": "./dist/gates/playwright/index.js"
       }
     },
     "./rules": {
@@ -1047,6 +1083,82 @@
       }
     },
     "./ui/astro/visibility": "./files/ui/astro/Visibility.astro",
+    "./ui/sheet": {
+      "import": {
+        "types": "./dist/ui/sheet/index.d.ts",
+        "default": "./dist/ui/sheet/index.js"
+      }
+    },
+    "./ui/react/sheet": {
+      "import": {
+        "types": "./dist/ui/react/sheet/index.d.ts",
+        "default": "./dist/ui/react/sheet/index.js"
+      }
+    },
+    "./ui/vue/sheet": {
+      "import": {
+        "types": "./dist/ui/vue/sheet/index.d.ts",
+        "default": "./dist/ui/vue/sheet/index.js"
+      }
+    },
+    "./ui/astro/sheet": "./files/ui/astro/Sheet.astro",
+    "./ui/stat-row": {
+      "import": {
+        "types": "./dist/ui/stat-row/index.d.ts",
+        "default": "./dist/ui/stat-row/index.js"
+      }
+    },
+    "./ui/react/stat-row": {
+      "import": {
+        "types": "./dist/ui/react/stat-row/index.d.ts",
+        "default": "./dist/ui/react/stat-row/index.js"
+      }
+    },
+    "./ui/vue/stat-row": {
+      "import": {
+        "types": "./dist/ui/vue/stat-row/index.d.ts",
+        "default": "./dist/ui/vue/stat-row/index.js"
+      }
+    },
+    "./ui/astro/stat-row": "./files/ui/astro/StatRow.astro",
+    "./ui/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/sheet-columns/index.d.ts",
+        "default": "./dist/ui/sheet-columns/index.js"
+      }
+    },
+    "./ui/react/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/react/sheet-columns/index.d.ts",
+        "default": "./dist/ui/react/sheet-columns/index.js"
+      }
+    },
+    "./ui/vue/sheet-columns": {
+      "import": {
+        "types": "./dist/ui/vue/sheet-columns/index.d.ts",
+        "default": "./dist/ui/vue/sheet-columns/index.js"
+      }
+    },
+    "./ui/astro/sheet-columns": "./files/ui/astro/SheetColumns.astro",
+    "./ui/share": {
+      "import": {
+        "types": "./dist/ui/share/index.d.ts",
+        "default": "./dist/ui/share/index.js"
+      }
+    },
+    "./ui/react/share": {
+      "import": {
+        "types": "./dist/ui/react/share/index.d.ts",
+        "default": "./dist/ui/react/share/index.js"
+      }
+    },
+    "./ui/vue/share": {
+      "import": {
+        "types": "./dist/ui/vue/share/index.d.ts",
+        "default": "./dist/ui/vue/share/index.js"
+      }
+    },
+    "./ui/astro/share": "./files/ui/astro/Share.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
@@ -1069,6 +1181,12 @@
       "import": {
         "types": "./dist/worker/feedback/index.d.ts",
         "default": "./dist/worker/feedback/index.js"
+      }
+    },
+    "./worker/packs": {
+      "import": {
+        "types": "./dist/worker/packs/index.d.ts",
+        "default": "./dist/worker/packs/index.js"
       }
     },
     "./worker/photos": {
@@ -1113,6 +1231,30 @@
         "default": "./dist/worker/errors/check/index.js"
       }
     },
+    "./worker/activity": {
+      "import": {
+        "types": "./dist/worker/activity/index.d.ts",
+        "default": "./dist/worker/activity/index.js"
+      }
+    },
+    "./worker/activity/browser": {
+      "import": {
+        "types": "./dist/worker/activity/browser/index.d.ts",
+        "default": "./dist/worker/activity/browser/index.js"
+      }
+    },
+    "./worker/activity/mappings": {
+      "import": {
+        "types": "./dist/worker/activity/mappings/index.d.ts",
+        "default": "./dist/worker/activity/mappings/index.js"
+      }
+    },
+    "./worker/kith": {
+      "import": {
+        "types": "./dist/worker/kith/index.d.ts",
+        "default": "./dist/worker/kith/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -1138,9 +1280,11 @@
   },
   "peerDependencies": {
     "@lit-labs/ssr": ">=3",
+    "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.0 >=5",
     "node-html-parser": "^9.0.0",
     "react": ">=18",
+    "satori": ">=0.64",
     "svelte": ">=5",
     "turndown": "^7.2.0",
     "turndown-plugin-gfm": "^1.0.2",
@@ -1150,6 +1294,9 @@
     "@lit-labs/ssr": {
       "optional": true
     },
+    "@resvg/resvg-js": {
+      "optional": true
+    },
     "astro": {
       "optional": true
     },
@@ -1157,6 +1304,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "satori": {
       "optional": true
     },
     "svelte": {

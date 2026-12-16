@@ -7,12 +7,17 @@ export default defineConfig({
     'src/backup/index.ts',
     'src/photos/index.ts',
     'src/feedback/index.ts',
+    'src/kith/index.ts',
+    'src/packs/index.ts',
     'src/rooms/index.ts',
     'src/d1/index.ts',
     'src/d1/testing.ts',
     'src/errors/index.ts',
     'src/errors/browser.ts',
-    'src/errors/check.ts'
+    'src/errors/check.ts',
+    'src/activity/index.ts',
+    'src/activity/browser.ts',
+    'src/activity/mappings.ts'
   ],
   sourceBase: './src',
   format: ['esm'],

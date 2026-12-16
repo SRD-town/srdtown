@@ -22,7 +22,9 @@ jobs:
     with:
       # Kith's Workers test pool and Astro run under Node 22.
       node-version: "22"
-      run: bun run check && bun scripts/publish.ts --dry-run && bun run kith:check
+      # Every gate (build, Biome, typecheck, tests, plugin, site, publish
+      # dry run, Kith): gates.config.ts.
+      run: bun run check
   audit:
     uses: jrvs-works/ci/.github/workflows/audit.yml@v1
   review:

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyDiscordRequest } from '@kithtown/bot/verify'
 import { legacyRedirect } from './legacy-host.ts'
 import { API_HOSTS, tokenDoorFetch } from '../api/token-door.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
@@ -6,7 +7,6 @@ import { noteVisit } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS, uncover } from '../backport.ts'
 import type { Env } from '../env.ts'
-import { verifyDiscordRequest } from '../discord/verify.ts'
 import { handleInteraction } from '../discord/interactions.ts'
 import { actorOf, type Interaction } from '../discord/types.ts'
 import {
@@ -186,12 +186,13 @@ export function createApp() {
    */
   app.post('/interactions', async c => {
     const body = await c.req.text()
-    const valid = await verifyDiscordRequest(
-      c.env.DISCORD_PUBLIC_KEY,
-      c.req.header('x-signature-ed25519') ?? null,
-      c.req.header('x-signature-timestamp') ?? null,
-      body
-    )
+    const valid = await verifyDiscordRequest({
+      // Trimmed: a secret pasted with a trailing newline must not 401 every press.
+      publicKey: c.env.DISCORD_PUBLIC_KEY.trim(),
+      signature: c.req.header(SIGNATURE_HEADER) ?? null,
+      timestamp: c.req.header(TIMESTAMP_HEADER) ?? null,
+      rawBody: body
+    })
     if (!valid) return c.text('invalid request signature', 401)
 
     const interaction = JSON.parse(body) as Interaction

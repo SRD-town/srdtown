@@ -1,0 +1,59 @@
+[install]
+# Use isolated linker for better dependency isolation and security
+linker = 'isolated'
+
+# `bun add` and `bun update` write an exact pin, so every manifest names the
+# version bun.lock holds.
+exact = true
+
+# Supply-chain cooldown: refuse versions published less than 3 days ago.
+#
+# Nobody reads the tarballs of an upgrade. Three days is roughly how long a
+# hijacked npm release survives before it is noticed and unpublished, so this
+# makes the compromised version unresolvable here. .github/dependabot.yml's
+# `cooldown` holds GitHub Actions updates back for 7 days.
+#
+# A pin the gate cannot satisfy is a hard error, and it says so:
+#   error: No version matching "typescript" found for specifier "7.0.2"
+#          (blocked by minimum-release-age: N seconds)
+#
+# `bun install --frozen-lockfile` is unaffected: it installs what bun.lock
+# already resolved and does no resolution, so CI and every deploy target never
+# see this gate. It only applies where a version is being chosen.
+#
+# WHEN IT BLOCKS SOMETHING YOU ACTUALLY WANT, the escape hatch is
+# `minimumReleaseAgeExcludes` below — not lowering this number.
+minimumReleaseAge = 259200 # 3 days, in seconds
+
+# `bun-types` moves with packageManager, in the same change, and it is an exact
+# pin, so the cooldown would turn a routine Bun upgrade into a hard install
+# error for three days. It carries no
+# install scripts and no runtime code (type declarations only), so the cooldown
+# buys nothing here that it does not already cost.
+#
+# The JRVS.works libraries, `kithtown` and `@kithtown/*` (kith-town/kith-town) and `@randsum/*`
+# (RANDSUM), are exempt: each is published only by its
+# Release workflow with npm provenance, and this site takes a release the day
+# it ships. That is a trade-off, not a free pass: a hijacked release of one
+# would not be held back. Only the packages installed here are listed (bun
+# matches names, not scopes): add one as it is adopted.
+minimumReleaseAgeExcludes = [
+  "bun-types",
+  "kithtown",
+  "@kithtown/core",
+  "@kithtown/gates",
+  "@kithtown/rules",
+  "@kithtown/worker",
+  "@kithtown/ui",
+  "@kithtown/astro",
+  "@kithtown/api",
+  "@kithtown/bot",
+  "@kithtown/client",
+  "@randsum/discord",
+  "@randsum/games",
+  "@randsum/roller",
+  "@randsum/ui",
+]
+
+# No `[test]` section: each workspace's bunfig owns its preloads, so tests run
+# per workspace (`bun run test`, or a workspace's own), never a root `bun test`.

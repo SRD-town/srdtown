@@ -17,6 +17,8 @@ import { join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '..')
 const dryRun = process.argv.includes('--dry-run')
+/** Packages that write a new site pinned to `kithtown` at their own version (`bun create kithtown`). */
+const STARTERS: ReadonlySet<string> = new Set(['create-kithtown'])
 
 interface Pkg {
   readonly name: string
@@ -49,7 +51,11 @@ async function readPackages(): Promise<{ pkg: Pkg; dir: string }[]> {
     ordered.push(item)
   }
   for (const item of found) visit(item, new Set())
-  return ordered
+  // Starters last: they pin `kithtown` at their own version, so it must be on npm first.
+  return [
+    ...ordered.filter(({ pkg }) => !STARTERS.has(pkg.name)),
+    ...ordered.filter(({ pkg }) => STARTERS.has(pkg.name))
+  ]
 }
 
 async function onNpm(name: string, version: string): Promise<boolean> {
@@ -81,6 +87,17 @@ try {
   for (const { pkg, dir } of await readPackages()) {
     if (!dryRun && (await onNpm(pkg.name, pkg.version))) {
       console.log(`skip ${pkg.name}@${pkg.version}: already on npm`)
+      continue
+    }
+    if (
+      STARTERS.has(pkg.name) &&
+      !dryRun &&
+      (failed.length > 0 || !(await onNpm('kithtown', pkg.version)))
+    ) {
+      console.error(
+        `hold ${pkg.name}@${pkg.version}: kithtown@${pkg.version} is not on npm, so its sites could not install`
+      )
+      failed.push(pkg.name)
       continue
     }
     try {

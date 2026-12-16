@@ -5,7 +5,9 @@
  * so a link to one works in both.
  */
 
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** A file body: text, or bytes for an image. */
@@ -20,14 +22,31 @@ export type FileSource =
   | AsyncIterable<SiteFile>
   | (() => Iterable<SiteFile> | AsyncIterable<SiteFile> | Promise<Iterable<SiteFile>>)
 
+/** Where the site's pages are while previews are drawn. */
+export interface PreviewSite {
+  /**
+   * The site's root, Astro's `base` included, ending in `/`:
+   * `http://127.0.0.1:4321/` (the dev server, or in a build the server over its output).
+   */
+  readonly url: string
+}
+
 /** Link preview images: what each path shows, and how to draw one. */
 export interface Previews<P> {
   /** Every preview: its served path (`/og/spells/fireball.png`) and what it shows. */
   list(): Iterable<readonly [path: string, preview: P]>
-  /** Draws one preview as image bytes (Satori and resvg, say). */
-  render(preview: P): Promise<Uint8Array> | Uint8Array
+  /** Draws one preview as image bytes (Satori and resvg, or a screenshot of one of the site's pages). */
+  render(preview: P, site: PreviewSite): Promise<Uint8Array> | Uint8Array
   /** How many are drawn at once in a build. Default 8. */
   concurrency?: number
+  /**
+   * `render` reads the site's own pages (a screenshot): the build serves its
+   * output on a local port while the previews are drawn. Without it, a build's
+   * `site.url` is the site's address and nothing is served.
+   */
+  pages?: boolean
+  /** Called once a build has drawn every preview: a browser to close, say. */
+  close?(): Promise<void> | void
 }
 
 /** Why a served path cannot be written, or `null` when it can. */
@@ -180,7 +199,8 @@ export async function writeFiles(dir: string, files: Iterable<SiteFile>): Promis
 export async function writePreviews<P>(
   dir: string,
   previews: Previews<P>,
-  list: readonly (readonly [string, P])[]
+  list: readonly (readonly [string, P])[],
+  site: PreviewSite
 ): Promise<number> {
   const folders = new Set(list.map(([path]) => dirname(fileIn(dir, path))))
   for (const folder of folders) await mkdir(folder, { recursive: true })
@@ -191,7 +211,7 @@ export async function writePreviews<P>(
     for (let i = next++; i < list.length && !failed; i = next++) {
       const [path, preview] = list[i] as readonly [string, P]
       try {
-        await writeFile(fileIn(dir, path), await previews.render(preview))
+        await writeFile(fileIn(dir, path), await previews.render(preview, site))
       } catch (error) {
         failed = true
         throw error
@@ -202,4 +222,63 @@ export async function writePreviews<P>(
   const lanes = Math.max(1, Math.min(Number.isFinite(asked) ? Math.floor(asked) : 8, list.length))
   await Promise.all(Array.from({ length: lanes }, work))
   return list.length
+}
+
+/** A static server over a build's client directory, on a free local port. */
+export interface DirServer extends PreviewSite {
+  close(): Promise<void>
+}
+
+/** The file a request names under `base`, or null when it names none. */
+async function requested(dir: string, url: string, base: string): Promise<string | null> {
+  let path = decodeURIComponent(new URL(url, 'http://x').pathname)
+  if (base !== '') {
+    if (path !== base && !path.startsWith(`${base}/`)) return null
+    path = path.slice(base.length) || '/'
+  }
+  // As the asset server answers either build format: `dir/index.html` or `dir.html`.
+  const candidates = path.endsWith('/')
+    ? [`${path}index.html`, ...(path === '/' ? [] : [`${path.slice(0, -1)}.html`])]
+    : [path, `${path}/index.html`, `${path}.html`]
+  for (const candidate of candidates)
+    if (pathProblem(candidate) === null && (await isFile(fileIn(dir, candidate)))) return candidate
+  return null
+}
+
+/**
+ * Serves `dir` as the asset server would, under Astro's `base` ('' at the
+ * root, '/srd' under one): a file by its path, a folder by its `index.html`,
+ * anything else a 404. Local only, for the build's own previews.
+ */
+export async function serveDir(dir: string, base = ''): Promise<DirServer> {
+  const server = createServer(async (req, res) => {
+    try {
+      const path = await requested(dir, req.url ?? '/', base)
+      if (path === null) {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+        res.end('not found')
+        return
+      }
+      const body = await readFile(fileIn(dir, path))
+      res.writeHead(200, { 'content-type': contentType(path) })
+      res.end(body)
+    } catch {
+      // A malformed address or an unreadable file: an answer, never a crashed build.
+      if (!res.headersSent) res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('bad request')
+    }
+  })
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}${base}/`,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections()
+        server.close(error => (error ? reject(error) : resolve()))
+      })
+  }
 }

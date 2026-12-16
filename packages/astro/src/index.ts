@@ -26,7 +26,9 @@ import {
   INFO_PATH,
   jsonFile,
   type LlmsTxt,
-  llmsTxt
+  llmsTxt,
+  agentUseSection,
+  withoutAgentUse
 } from '@kithtown/api'
 import type { GameConfig } from '@kithtown/core'
 import type { AstroIntegration, AstroIntegrationLogger } from 'astro'
@@ -37,6 +39,7 @@ import {
   fileIn,
   filePathProblems,
   reusable,
+  serveDir,
   type Previews,
   type SiteFile,
   writeFiles,
@@ -61,7 +64,7 @@ import {
 } from './refusals'
 import { type SitemapOptions, sitemapFilter } from './sitemap'
 
-export type { FileBody, FileSource, Previews, SiteFile } from './files'
+export type { DirServer, FileBody, FileSource, Previews, PreviewSite, SiteFile } from './files'
 export type { BaselineChanges } from './headers'
 export {
   BASELINE_HEADERS,
@@ -71,7 +74,7 @@ export {
   siteWideHeaders,
   withBaseline
 } from './headers'
-export { contentType, pathProblem } from './files'
+export { contentType, pathProblem, serveDir } from './files'
 export type { Redirect } from './redirects'
 export { redirectProblems } from './redirects'
 export type {
@@ -177,14 +180,24 @@ const isLlmsOptions = (llms: LlmsTxt | string | LlmsOptions): llms is LlmsOption
 
 /**
  * The text of `/llms.txt`, closing newline included; with `pages` (the URLs
- * the sitemap lists), a last section of them under the options' heading.
+ * the sitemap lists), a section of them under the options' heading. It
+ * always ends with the kit's `AGENT_USE` section, a hand-kept file too.
  */
 export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly string[]): string {
   const doc = isLlmsOptions(llms) ? llms.text : llms
-  const head = typeof doc === 'string' ? `${doc.trimEnd()}\n` : llmsTxt(doc)
-  if (!isLlmsOptions(llms) || !pages?.length) return head
-  const lines = pages.map(url => `- ${url}`).join('\n')
-  return `${head}\n## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${lines}\n`
+  const listed =
+    isLlmsOptions(llms) && pages?.length
+      ? `## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${pages.map(url => `- ${url}`).join('\n')}\n`
+      : undefined
+  if (typeof doc !== 'string') {
+    const body = llmsTxt(doc)
+    if (listed === undefined) return body
+    // The pages go before the agent rule, which stays last.
+    const rule = agentUseSection()
+    return `${body.slice(0, body.length - rule.length)}${listed}\n${rule}`
+  }
+  const head = `${withoutAgentUse(doc).trimEnd()}\n`
+  return `${head}${listed === undefined ? '' : `\n${listed}`}\n${agentUseSection()}`
 }
 
 /** The files `/api/info.json` and `/llms.txt` add, then the site's own. */
@@ -474,6 +487,11 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         refuseWith(clashes, logger)
       },
 
+      'astro:server:done': async () => {
+        // A renderer's browser, started by a dev preview, closes with the server.
+        await options.previews?.close?.()
+      },
+
       'astro:server:setup': ({ server, logger }) => {
         let previews: Map<string, P> | undefined
         // The last good set of files. Requests read it while a new one is made, so
@@ -538,7 +556,12 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
           }
           if (preview === undefined) return next()
           try {
-            const image = await options.previews.render(preview)
+            // The dev server's own address, never the request's Host header.
+            const local = server.resolvedUrls?.local[0]
+            const origin = local
+              ? new URL(local).origin
+              : `http://localhost:${server.config.server.port}`
+            const image = await options.previews.render(preview, { url: `${origin}${base}/` })
             res.setHeader('content-type', contentType(path))
             return res.end(image)
           } catch (error) {
@@ -640,7 +663,23 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         }
         if (options.previews) {
           const started = performance.now()
-          const drawn = await writePreviews(out, options.previews, previewList)
+          // A renderer that reads the site's pages gets the build served on a local port.
+          const served = options.previews.pages ? await serveDir(out, base) : undefined
+          let drawn: number
+          try {
+            drawn = await writePreviews(
+              out,
+              options.previews,
+              previewList,
+              served ?? { url: `${new URL(site).origin}${base}/` }
+            )
+          } finally {
+            // Both are closed whatever happens, and a failed close never hides a failed preview.
+            const closing = await Promise.allSettled([served?.close(), options.previews.close?.()])
+            for (const result of closing)
+              if (result.status === 'rejected')
+                logger.warn(`previews: closing failed: ${String(result.reason)}`)
+          }
           logger.info(
             `${drawn} preview images in ${Math.round((performance.now() - started) / 1000)}s`
           )

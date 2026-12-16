@@ -37,3 +37,37 @@ export type { StopSignWords } from './stop-sign'
 export { stopSignContent, stopSignWords } from './stop-sign'
 export type { FoundTerm, Term, TermFinderOptions } from './terms'
 export { createTermFinder } from './terms'
+export type {
+  PostAlertRequest,
+  PostEventsRequest,
+  PostStopRequest,
+  PostToChannelOptions,
+  RelayBinding,
+  RelayClient,
+  RelayClientOptions,
+  RelayDesign,
+  RelayMessage,
+  RelayOptions,
+  RelayPostResult,
+  RelayRoute
+} from './relay'
+export {
+  ALERT_POST_MAX,
+  DISCORD_POST_TIMEOUT_MS,
+  EVENT_LINE_MAX,
+  EVENTS_POST_MAX_CHARS,
+  EVENTS_POST_MAX_LINES,
+  RELAY_POST_ALERT_PATH,
+  RELAY_POST_EVENTS_PATH,
+  RELAY_POST_STOP_PATH,
+  RELAY_TIMEOUT_MS,
+  alertText,
+  createRelay,
+  discordFailure,
+  eventLines,
+  isChannelId,
+  postToChannel,
+  relayAnswer,
+  relayClient,
+  relayUrl
+} from './relay'

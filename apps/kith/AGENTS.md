@@ -76,8 +76,10 @@ rules that are easy to violate by accident.
   scheduling channel is a test server's, so a test there may fall back to it.
 - **No needless scrolling** (Jrvs): a page scrolls only when its content demands it. On a short page
   the footer sits at the foot of the screen (`#root` is a screen-tall column), in the flow, never fixed.
-- Every component id goes through `src/discord/custom-id.ts`. Unknown ids must degrade to
-  the retired-post response, never to "interaction failed".
+- Every component id goes through `src/discord/custom-id.ts` (the kit's `customIds`), and a new
+  action joins its `ACTIONS`. Unknown ids must degrade to the retired-post response, never to
+  "interaction failed". The request check and command registration are the kit's too
+  (`@kithtown/bot/verify`, `@kithtown/bot/deploy-commands`).
 
 ## Shape
 
@@ -94,8 +96,9 @@ Domain tables arrive with the phase that uses them — don't add schema ahead of
 ## Build & validation
 
 Bun runs everything, from this directory (`bun install` runs at the repo root).
-The repo root's `bun run kith:check` is what CI runs: Kith's typecheck, the
-API contract check and its tests.
+The repo root's `bun run kith:check` checks Kith: its typecheck, the API
+contract check and its tests. CI runs it as the `kith` gate of the root's
+`bun run check`.
 
 ```bash
 bun install          # at the repo root
@@ -127,7 +130,7 @@ slicing, and `bun run stack -- status p1` is where the chain's state lives.
 - Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (jrvs-works/ci@v1)
 - Deploy: production. A green main commit deploys when anything since Kith's last deploy touches Kith (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
-- Before pushing: `bun run kith:check` at the repo root, main green, /code-review, then the
+- Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review
 - Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `design/` (design assets) and `drizzle/` (drizzle-kit writes it)
 - Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the kith-town-ci 1Password Environment); fix or revert before landing anything else

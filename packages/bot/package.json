@@ -42,6 +42,30 @@
         "types": "./dist/components.d.ts",
         "default": "./dist/components.js"
       }
+    },
+    "./custom-id": {
+      "import": {
+        "types": "./dist/custom-id.d.ts",
+        "default": "./dist/custom-id.js"
+      }
+    },
+    "./deploy-commands": {
+      "import": {
+        "types": "./dist/deploy-commands.d.ts",
+        "default": "./dist/deploy-commands.js"
+      }
+    },
+    "./verify": {
+      "import": {
+        "types": "./dist/verify.d.ts",
+        "default": "./dist/verify.js"
+      }
+    },
+    "./relay": {
+      "import": {
+        "types": "./dist/relay.d.ts",
+        "default": "./dist/relay.js"
+      }
     }
   },
   "dependencies": {

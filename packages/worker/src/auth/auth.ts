@@ -11,6 +11,10 @@
  *   - `GET  session`      → who is signed in ({@link SessionAnswer}), or 401.
  *   - `POST sign-out`     → the session closed.
  *   - `POST delete-account` → `removeAccount`, then the sign-in and every session.
+ *   - `GET  export-account` → everything the account holds, as one JSON file
+ *     ({@link AccountExport}): its sign-in, less any credential, and what
+ *     `exportAccount` answers for the site. Served only where the site sets
+ *     `exportAccount`, so no file claims to be whole that is not.
  *
  * Opt-ins a site turns on in {@link AuthConfig}:
  *
@@ -50,6 +54,7 @@ import {
   testAccountIdOf,
   testSecret
 } from './store'
+import { activityOrigin } from '../activity/mappings'
 
 /** The sign-in's addresses. Matched with or without a closing slash. */
 export interface AuthPaths {
@@ -58,6 +63,8 @@ export interface AuthPaths {
   session: string
   signOut: string
   deleteAccount: string
+  /** The account's data as a file ({@link AccountExport}); unnamed, `AUTH_PATHS.exportAccount`. */
+  exportAccount?: string | undefined
   /** The Discord Activity's sign-in (`AuthConfig.activity`); unnamed, `AUTH_PATHS.activity`. */
   activity?: string | undefined
   /** The test seam (`AuthConfig.testSignIn`); unnamed, `AUTH_PATHS.testSignIn`. */
@@ -71,6 +78,7 @@ export const AUTH_PATHS: AuthPaths = {
   session: '/auth/session/',
   signOut: '/auth/sign-out/',
   deleteAccount: '/auth/delete-account/',
+  exportAccount: '/auth/export-account/',
   activity: '/auth/activity/',
   testSignIn: '/auth/test-sign-in/'
 }
@@ -87,6 +95,26 @@ export interface Identity {
   avatarUrl: string | null
   /** A Discord id `AuthConfig.adminIds` lists. */
   admin: boolean
+}
+
+/**
+ * What `export-account` answers: one file a person keeps. Sessions and any
+ * secret stay out, so a copy of the file is never a way into the account.
+ */
+export interface AccountExport {
+  /** Which site's file this is: `AuthConfig.cookiePrefix`. */
+  site: string
+  exportedAt: string
+  /** The sign-in the site keeps. */
+  account: {
+    accountId: string
+    discordId: string | null
+    name: string | null
+    avatarUrl: string | null
+    email: string | null
+  }
+  /** What the site keeps for the account (`AuthConfig.exportAccount`), by section. */
+  data: Record<string, unknown>
 }
 
 /** What `session` answers when signed in. */
@@ -127,6 +155,13 @@ export interface AuthConfig {
    * goes: `null` once done, or the answer that refuses the deletion.
    */
   removeAccount?: ((who: Identity) => Promise<Response | null>) | undefined
+  /**
+   * Everything else the site keeps for the account, by section, for
+   * `export-account` (the counterpart of `removeAccount`), or the answer that
+   * refuses the export. Leave out anything that signs in: tokens, secrets.
+   * Unset, `export-account` is not served.
+   */
+  exportAccount?: ((who: Identity) => Promise<Record<string, unknown> | Response>) | undefined
   /**
    * Let a first sign-in take over an account made ahead under its Discord
    * username (`waitingFor`). Off by default: a username can be given up and
@@ -179,8 +214,7 @@ function sameText(a: string, b: string): boolean {
 /** How a test account (no Discord) is named to the rooms. */
 const TEST_SUBJECT = 'test:'
 
-/** The Discord Activity's frame origin for this application. */
-export const activityOrigin = (clientId: string): string => `https://${clientId}.discordsays.com`
+export { activityOrigin }
 
 /**
  * A cookie for the Activity's frame. Discord shows it on discord.com, so the
@@ -226,6 +260,8 @@ export function createAuth(config: AuthConfig): Auth {
   // An opt-in a site turns on is answered at its default path when its own paths name none.
   const paths: AuthPaths = {
     ...given,
+    exportAccount:
+      given.exportAccount ?? (config.exportAccount ? AUTH_PATHS.exportAccount : undefined),
     activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
     testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined)
   }
@@ -290,6 +326,16 @@ export function createAuth(config: AuthConfig): Auth {
   /** A write from this site's own page, or from its Activity's frame. */
   const fromSite = (request: Request, url: URL): boolean =>
     sameOrigin(request, url) || (frame() !== null && request.headers.get('origin') === frame())
+
+  /**
+   * A GET that this site's own page (or the Activity's frame, which Discord
+   * proxies on the site's behalf) or the address bar made, by its
+   * `Sec-Fetch-Site`; a browser too old to send one is let through.
+   */
+  const fromPage = (request: Request): boolean => {
+    const site = request.headers.get('sec-fetch-site')
+    return site === null || site === 'same-origin' || site === 'none'
+  }
 
   /** The session cookie as this request's browser keeps it: partitioned in the Activity's frame. */
   const sessionSet = (request: Request, url: URL, value: string, maxAgeS: number): string =>
@@ -492,6 +538,42 @@ export function createAuth(config: AuthConfig): Auth {
     return closed(request, url)
   }
 
+  /**
+   * `GET export-account`: the account's file ({@link AccountExport}), as a
+   * download. Read only, so a plain link starts it; the answer is never cached,
+   * and another site's script cannot read it.
+   */
+  async function exportAccount(request: Request): Promise<Response> {
+    const raw = readCookie(request, sessionCookie)
+    const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
+    if (found === null) return json({ errorMessage: 'Not signed in' }, 401)
+    const { account } = found
+    const data = (await config.exportAccount?.(await identityFor(account))) ?? {}
+    if (data instanceof Response) return data
+    const at = new Date(now())
+    const file: AccountExport = {
+      site: config.cookiePrefix,
+      exportedAt: at.toISOString(),
+      account: {
+        accountId: account.accountId,
+        discordId: account.discordId,
+        name: account.name,
+        avatarUrl: account.avatarUrl,
+        email: account.email ?? account.testEmail ?? null
+      },
+      data
+    }
+    const day = file.exportedAt.slice(0, 10)
+    return new Response(JSON.stringify(file, null, 2), {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'content-disposition': `attachment; filename="${config.cookiePrefix}-account-${day}.json"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff'
+      }
+    })
+  }
+
   /** `GET activity`: the client id the Activity's SDK starts with, or 503 unset. */
   function activityClient(): Response {
     if (!config.discord) return new Response('Sign-in is not configured here', { status: 503 })
@@ -612,6 +694,12 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? guarded(() => signOut(request, url)) : postOnly()
         case 'deleteAccount':
           return post ? guarded(() => deleteAccount(request, url)) : postOnly()
+        case 'exportAccount':
+          if (!config.exportAccount) return null
+          if (!get) return postOnly('GET')
+          return fromPage(request)
+            ? exportAccount(request)
+            : new Response('Forbidden', { status: 403 })
         case 'activity':
           if (!config.activity) return null
           if (get) return activityClient()

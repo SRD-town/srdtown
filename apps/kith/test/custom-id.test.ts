@@ -10,17 +10,25 @@ describe('custom ids', () => {
 
   it('drops trailing empty segments', () => {
     expect(encodeCustomId({ action: 'ping' })).toBe('o1:ping')
-    expect(encodeCustomId({ action: 'refresh', target: 's_1' })).toBe('o1:refresh::s_1')
-    expect(decodeCustomId('o1:refresh::s_1')).toEqual({ action: 'refresh', target: 's_1' })
+    expect(encodeCustomId({ action: 'recap', target: 's_1' })).toBe('o1:recap::s_1')
+    expect(decodeCustomId('o1:recap::s_1')).toEqual({ action: 'recap', target: 's_1' })
+    expect(encodeCustomId({ action: 'privacy', arg: 'delete' })).toBe('o1:privacy:delete')
+    expect(decodeCustomId('o1:privacy:delete')).toEqual({ action: 'privacy', arg: 'delete' })
   })
 
   it("refuses ids over Discord's 100-character limit", () => {
-    expect(() => encodeCustomId({ action: 'a', target: 'x'.repeat(100) })).toThrow(/too long/)
+    expect(() => encodeCustomId({ action: 'ping', target: 'x'.repeat(100) })).toThrow(/too long/)
   })
 
   it('returns undefined for anything Kith did not mint', () => {
     // Hermuz-era ids, and ids from a hypothetical older schema version.
     for (const raw of ['', 'attend_in_123', 'gameday:rsvp:yes', 'o0:attend:in:1', 'o1', 'o1:']) {
+      expect(decodeCustomId(raw)).toBeUndefined()
+    }
+  })
+
+  it('returns undefined for an action Kith no longer answers', () => {
+    for (const raw of ['o1:refresh::s_1', 'o1:retired-thing:x', 'r:anything']) {
       expect(decodeCustomId(raw)).toBeUndefined()
     }
   })
