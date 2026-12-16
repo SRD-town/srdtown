@@ -49,6 +49,18 @@
         "default": "./dist/packs/index.js"
       }
     },
+    "./usage": {
+      "import": {
+        "types": "./dist/usage/index.d.ts",
+        "default": "./dist/usage/index.js"
+      }
+    },
+    "./usage/browser": {
+      "import": {
+        "types": "./dist/usage/browser.d.ts",
+        "default": "./dist/usage/browser.js"
+      }
+    },
     "./photos": {
       "import": {
         "types": "./dist/photos/index.d.ts",

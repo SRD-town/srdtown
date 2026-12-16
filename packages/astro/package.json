@@ -50,6 +50,12 @@
         "default": "./dist/urlset.js"
       }
     },
+    "./changelog": {
+      "import": {
+        "types": "./dist/changelog.d.ts",
+        "default": "./dist/changelog.js"
+      }
+    },
     "./og": {
       "import": {
         "types": "./dist/og.d.ts",

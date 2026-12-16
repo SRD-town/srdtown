@@ -74,6 +74,17 @@ import Head from '@kithtown/astro/Head.astro'
 
 `componentEmbed={json}` on `<Head>` (or `componentEmbedScript(json)`) adds the card Discord draws when the page's link is pasted, built with `kithtown/bot/components`.
 
+## Changelog
+
+`@kithtown/astro/changelog` turns `main`'s history into a changelog at build time, so a player who visits once a session can see what moved. `readChangelog(cwd, { scopes, repo })` keeps the `feat`, `fix` and `perf` squash titles under the site's own scopes, one entry a day, newest first, each pull request linked (`changelogFromLog` is the same over a log you already have). `changelogFeed(entries, { site, title, author })` is the Atom feed for `/changelog.xml`, each entry linking its day's heading on the page (give the heading the date as its id); `changelogItemHtml` renders one item's links. A build with no history gets an empty list, never an error, so clone with full history (`fetch-depth: 0`) where the page matters.
+
+```ts
+// src/pages/changelog.xml.ts
+import { changelogFeed, readChangelog } from 'kithtown/astro/changelog'
+const entries = readChangelog(process.cwd(), { scopes: ['web'], repo: 'https://github.com/kith-town/duality-town' })
+export const GET = () => new Response(changelogFeed(entries, { site: 'https://duality.town', title: 'Changelog · Duality.town', author: 'Duality.town' }), { headers: { 'content-type': 'application/atom+xml; charset=utf-8' } })
+```
+
 ## Service worker
 
 `@kithtown/astro/sw` is a site's offline worker. `serviceWorkerSource({ site, config, strategyFor })` is the text of `/sw.js`: serve it from a pre-rendered route with a new `config.version` each build. Pages come from the network first; offline (or after `pageTimeout` on a stalled connection) the page as last seen, then an app's one page (`apps`), then `offline`. Hashed `/_astro/` files come from the cache first, data from the cache with a fresh copy fetched behind it. Install fetches `shell` and every hashed file its pages name; every cache is named for `prefix`, and only those are touched. The site's `strategyFor` says which of those a request gets (`bypass` leaves it to the browser: sign-in, an account's API, writes); it must be self-contained, as it is written into the worker as source. A page can post `{ type: 'warm', page, urls }` to keep the page that registered the worker.
