@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import type { AuthConfig, Identity, SessionAnswer } from '../src/auth'
+import type { AccountExport, AuthConfig, Identity, SessionAnswer } from '../src/auth'
 import {
   AUTH_PATHS,
   activityOrigin,
@@ -323,6 +323,91 @@ describe('deleting an account', () => {
 
   test('signed out is a 401', async () => {
     expect((await answer(post(AUTH_PATHS.deleteAccount), config())).status).toBe(401)
+  })
+})
+
+describe('exporting an account', () => {
+  test('answers the sign-in and the site’s sections as a download, never cached', async () => {
+    const asked: Identity[] = []
+    const c = config({
+      exportAccount: async who => {
+        asked.push(who)
+        return { characters: [{ name: 'Ash' }] }
+      },
+      now: () => Date.parse('2026-12-16T09:00:00Z')
+    })
+    const session = await signedIn(c)
+    const res = await answer(get(AUTH_PATHS.exportAccount ?? '', session), c)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-disposition')).toBe(
+      'attachment; filename="tt-account-2026-12-16.json"'
+    )
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const file = (await res.json()) as AccountExport
+    expect(file).toEqual({
+      site: 'tt',
+      exportedAt: '2026-12-16T09:00:00.000Z',
+      account: {
+        accountId: file.account.accountId,
+        discordId: '80351110224678912',
+        name: 'Wren',
+        avatarUrl: 'https://cdn.discordapp.com/embed/avatars/5.png',
+        email: null
+      },
+      data: { characters: [{ name: 'Ash' }] }
+    })
+    expect(asked.map(w => w.discordId)).toEqual(['80351110224678912'])
+    expect(JSON.stringify(file)).not.toContain(session.split('=')[1] ?? 'no session')
+  })
+
+  test('with no exportAccount, the route is the site’s to answer', async () => {
+    const c = config()
+    const session = await signedIn(c)
+    expect(await createAuth(c).handle(get('/auth/export-account/', session))).toBeNull()
+  })
+
+  test('another site cannot start it', async () => {
+    const c = config({ exportAccount: async () => ({}) })
+    const session = await signedIn(c)
+    const from = (site: string) =>
+      new Request(`${ORIGIN}${AUTH_PATHS.exportAccount}`, {
+        headers: { cookie: session, 'sec-fetch-site': site }
+      })
+    expect((await answer(from('cross-site'), c)).status).toBe(403)
+    expect((await answer(from('same-site'), c)).status).toBe(403)
+    expect((await answer(from('same-origin'), c)).status).toBe(200)
+    expect((await answer(from('none'), c)).status).toBe(200)
+  })
+
+  test('a refusal stands', async () => {
+    const c = config({
+      exportAccount: async () => new Response('Try again soon', { status: 409 })
+    })
+    const session = await signedIn(c)
+    expect((await answer(get(AUTH_PATHS.exportAccount ?? '', session), c)).status).toBe(409)
+  })
+
+  test('signed out is a 401, and only GET is served', async () => {
+    const c = config({ exportAccount: async () => ({}) })
+    expect((await answer(get(AUTH_PATHS.exportAccount ?? ''), c)).status).toBe(401)
+    const session = await signedIn(c)
+    const posted = await answer(post(AUTH_PATHS.exportAccount ?? '', session), c)
+    expect(posted.status).toBe(405)
+    expect(posted.headers.get('allow')).toBe('GET')
+  })
+
+  test('a site’s own paths still get the export at its default', async () => {
+    const c = config({
+      paths: {
+        signIn: '/a/in',
+        callback: '/a/back',
+        session: '/a/who',
+        signOut: '/a/out',
+        deleteAccount: '/a/delete'
+      },
+      exportAccount: async () => ({})
+    })
+    expect((await answer(get('/auth/export-account/'), c)).status).toBe(401)
   })
 })
 
