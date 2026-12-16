@@ -289,7 +289,18 @@ export async function joinAsPlayer(
     if (outcome === 'unchanged')
       return { ok: true, campaignId, outcome: 'already', onRoster: false }
     // Started a moment ago: it seats people on its roster now, below.
-    if (outcome === 'not-forming') return joinAsPlayer(env, { ...table, state: 'RUNNING' }, userId)
+    if (outcome === 'not-forming') {
+      // It moved on a moment ago: read where to, and seat as that table does now.
+      const now = await d
+        .select({ state: schema.campaigns.state })
+        .from(schema.campaigns)
+        .where(eq(schema.campaigns.id, campaignId))
+        .get()
+      if (!now) return { ok: false, why: 'unknown' }
+      if (now.state === 'CONCLUDED') return { ok: false, why: 'ended' }
+      if (now.state === 'FORMING') return { ok: false, why: 'unknown' }
+      return joinAsPlayer(env, { ...table, state: now.state }, userId)
+    }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
       userId,

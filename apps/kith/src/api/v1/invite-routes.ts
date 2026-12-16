@@ -204,7 +204,9 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     if (campaign.state === 'CONCLUDED') return refuseInvite(c, 'ended')
     // The gateway takes the site's word for who is asking; whether the table is
-    // linked there and they are seated on it, Kith asks the site itself.
+    // linked there and they are seated on it, Kith asks the site itself. The
+    // site's own invite is its GM's say-so, as Kith's link is Kith's: replacing
+    // Kith's link doesn't stop the site's, which is replaced on the site.
     if (!(await siteVouches(c.env, site, campaign.id, userId)))
       return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     // Somebody a site seats may never have used Kith: their row, with no names yet.
