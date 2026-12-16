@@ -26,7 +26,9 @@ import {
   INFO_PATH,
   jsonFile,
   type LlmsTxt,
-  llmsTxt
+  llmsTxt,
+  agentUseSection,
+  withoutAgentUse
 } from '@kithtown/api'
 import type { GameConfig } from '@kithtown/core'
 import type { AstroIntegration, AstroIntegrationLogger } from 'astro'
@@ -177,14 +179,24 @@ const isLlmsOptions = (llms: LlmsTxt | string | LlmsOptions): llms is LlmsOption
 
 /**
  * The text of `/llms.txt`, closing newline included; with `pages` (the URLs
- * the sitemap lists), a last section of them under the options' heading.
+ * the sitemap lists), a section of them under the options' heading. It
+ * always ends with the kit's `AGENT_USE` section, a hand-kept file too.
  */
 export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly string[]): string {
   const doc = isLlmsOptions(llms) ? llms.text : llms
-  const head = typeof doc === 'string' ? `${doc.trimEnd()}\n` : llmsTxt(doc)
-  if (!isLlmsOptions(llms) || !pages?.length) return head
-  const lines = pages.map(url => `- ${url}`).join('\n')
-  return `${head}\n## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${lines}\n`
+  const listed =
+    isLlmsOptions(llms) && pages?.length
+      ? `## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${pages.map(url => `- ${url}`).join('\n')}\n`
+      : undefined
+  if (typeof doc !== 'string') {
+    const body = llmsTxt(doc)
+    if (listed === undefined) return body
+    // The pages go before the agent rule, which stays last.
+    const rule = agentUseSection()
+    return `${body.slice(0, body.length - rule.length)}${listed}\n${rule}`
+  }
+  const head = `${withoutAgentUse(doc).trimEnd()}\n`
+  return `${head}${listed === undefined ? '' : `\n${listed}`}\n${agentUseSection()}`
 }
 
 /** The files `/api/info.json` and `/llms.txt` add, then the site's own. */

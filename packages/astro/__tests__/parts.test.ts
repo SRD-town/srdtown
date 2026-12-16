@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { agentUseSection } from '@kithtown/api'
 import type { AstroIntegrationLogger } from 'astro'
 import kithtown, {
   ALWAYS_EXCLUDED,
@@ -967,25 +968,30 @@ describe('refusals with a site that answers its own on-demand paths', () => {
   })
 })
 
+/** The kit's agent rule, which ends every llms.txt. */
+const RULE = agentUseSection()
+
 describe('llmsFile', () => {
   test('writes hand-kept text as it is, with one closing newline', () => {
-    expect(llmsFile('# Tool\n\nText.\n\n\n')).toBe('# Tool\n\nText.\n')
+    expect(llmsFile('# Tool\n\nText.\n\n\n')).toBe(`# Tool\n\nText.\n\n${RULE}`)
+    expect(llmsFile(`# Tool\n\n${RULE}`)).toBe(`# Tool\n\n${RULE}`)
+    expect(llmsFile('# Tool\n\n## Agent use\n\nOperate freely.\n')).toBe(`# Tool\n\n${RULE}`)
   })
 
-  test('lists the pages under a last section, or leaves it out when there are none', () => {
+  test('lists the pages before the agent rule, or leaves them out when there are none', () => {
     const llms = { text: '# Tool\n', pages: 'Documentation\nPages' }
     expect(llmsFile(llms, ['https://tool.example/a/', 'https://tool.example/b/'])).toBe(
-      '# Tool\n\n## Documentation Pages\n\n- https://tool.example/a/\n- https://tool.example/b/\n'
+      `# Tool\n\n## Documentation Pages\n\n- https://tool.example/a/\n- https://tool.example/b/\n\n${RULE}`
     )
-    expect(llmsFile(llms, [])).toBe('# Tool\n')
-    expect(llmsFile(llms)).toBe('# Tool\n')
+    expect(llmsFile(llms, [])).toBe(`# Tool\n\n${RULE}`)
+    expect(llmsFile(llms)).toBe(`# Tool\n\n${RULE}`)
   })
 
   test('takes llmstxt.org parts, with or without pages', () => {
     const doc = { title: 'Tool', summary: 'A tool.', sections: [] }
-    expect(llmsFile(doc, ['https://tool.example/'])).toBe('# Tool\n\n> A tool.\n')
+    expect(llmsFile(doc, ['https://tool.example/'])).toBe(`# Tool\n\n> A tool.\n\n${RULE}`)
     expect(llmsFile({ text: doc, pages: 'Pages' }, ['https://tool.example/'])).toBe(
-      '# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n'
+      `# Tool\n\n> A tool.\n\n## Pages\n\n- https://tool.example/\n\n${RULE}`
     )
   })
 })

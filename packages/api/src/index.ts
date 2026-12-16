@@ -26,4 +26,4 @@ export {
   readInfo
 } from './info'
 export type { LlmsLink, LlmsSection, LlmsTxt } from './llms'
-export { llmsTxt } from './llms'
+export { AGENT_USE, agentUseSection, llmsTxt, withoutAgentUse } from './llms'
