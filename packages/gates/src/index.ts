@@ -76,3 +76,27 @@ export {
   workflowInvariants,
   workflows
 } from './workflows'
+export type { DocCheck, DocDriftOptions, DocSizes, DocVerdict, PathRoots } from './doc-drift'
+export {
+  checkDocSizes,
+  checkFixHints,
+  checkLinks,
+  checkPaths,
+  checkScripts,
+  citationReadsAsHistoryOrProposal,
+  docDrift,
+  docDriftChecks,
+  liveDocs,
+  pathCandidate
+} from './doc-drift'
+export type { MarkdownBlock } from './markdown'
+export {
+  gitignoredMatcher,
+  headingSlug,
+  headingSlugs,
+  importsOf,
+  lineOf,
+  markdownIn,
+  sentenceBounds,
+  splitMarkdownBlocks
+} from './markdown'
