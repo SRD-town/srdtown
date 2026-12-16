@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
-import { atTheDoor, checkLater, inServer, isProvisional } from '../hub/server-door.ts'
+import { atTheDoor, checkLater, isProvisional } from '../hub/server-door.ts'
 import { roleJob } from '../hub/game-role.ts'
 import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
@@ -119,7 +119,7 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'door' | 'waiting'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -186,10 +186,9 @@ export type Redeemed =
  * the public listing asks (whether it is open, who may see it); only they
  * can share it, and a new one revokes it.
  * A forming table asks the circle's server door as a signup does
- * (`atTheDoor`; `accepted()` seats only those let in). A running table is
- * its GM putting them on the roster, as the Roster tab does, with no door
- * and no role job (the Roster tab arms none); only somebody the server
- * turned away, and who isn't in it since, is refused.
+ * (`atTheDoor`; `accepted()` seats only those let in). A running table
+ * seats them at once, so it asks the same door and seats only somebody in
+ * the server or let in; one still waiting is told to come back.
  */
 export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
@@ -269,23 +268,18 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
     return { ok: true, campaignId, outcome }
   }
 
-  // A running table: the link is its GM putting them on the roster, as the
-  // Roster tab does, which asks no door. Only a "Not this time" stands, and
-  // not for somebody who is in the server since (as `atTheDoor` reads it).
-  const turnedAway = await d
-    .select({ state: schema.serverRequests.state })
-    .from(schema.serverRequests)
-    .where(
-      and(
-        eq(schema.serverRequests.userId, userId),
-        eq(schema.serverRequests.circleId, target.circleId),
-        eq(schema.serverRequests.state, 'declined')
-      )
-    )
-    .get()
-  // Discord slow or away: the benefit of the doubt, as a forming table's door gives it.
-  if (turnedAway && !(await inServer(env, userId, target.circleId).catch(() => true)))
-    return { ok: false, why: 'door' }
+  // A running table seats them on its roster at once, so only somebody in the
+  // circle's server (or let in) takes a seat: a roster member who can't see
+  // Discord would count as "in" every week. Discord slow or away: the benefit
+  // of the doubt, as a forming table's door gives it, and asked again soon.
+  try {
+    const standing = await atTheDoor(env, userId, target.circleId)
+    if (standing === 'declined') return { ok: false, why: 'door' }
+    if (standing === 'pending') return { ok: false, why: 'waiting' }
+  } catch (error) {
+    console.warn('server membership check failed; checking again later', error)
+    await checkLater(env, userId, target.circleId)
+  }
 
   // The seat, decided by SQLite: none past capacity, however many press at once.
   // With its audit row in one write, the row only when the seat was taken.
@@ -346,5 +340,7 @@ export const INVITE_REFUSALS = {
   ended: 'That table has ended, so it isn’t taking players.',
   full: 'That table is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
-  door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.'
+  door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.',
+  waiting:
+    'Kith has asked to let you into its Discord server. Follow the link again once you’re in.'
 } as const
