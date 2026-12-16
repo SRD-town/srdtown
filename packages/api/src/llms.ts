@@ -37,7 +37,15 @@ export const AGENT_USE: LlmsSection = {
   ].join(' ')
 }
 
-const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim()
+// Lines joined with one space, each trimmed and blank ones dropped: the same as
+// replacing /\s*\n\s*/ with a space, without a regex that backtracks (CodeQL
+// js/polynomial-redos).
+const oneLine = (text: string): string =>
+  text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '')
+    .join(' ')
 
 /** A link's text with its brackets escaped, and its URL with what would end it encoded. */
 function link(item: LlmsLink): string {
@@ -86,10 +94,18 @@ export function agentUseSection(): string {
   return `${section(AGENT_USE).join('\n\n')}\n`
 }
 
-/** The file, closing newline included, ending with `AGENT_USE`. */
-export function llmsTxt(doc: LlmsTxt): string {
+/**
+ * The file, closing newline included, ending with `AGENT_USE` in place of any
+ * section of its own by that name. `{ agentUse: false }`, only for a site
+ * outside the game-site family that invites agents in (RANDSUM's docs), keeps
+ * the doc's sections as they are and adds no rule.
+ */
+export function llmsTxt(doc: LlmsTxt, options: { agentUse?: boolean } = {}): string {
   const parts = [`# ${oneLine(doc.title)}`, `> ${oneLine(doc.summary)}`, ...(doc.text ?? [])]
-  for (const part of [...doc.sections.filter(s => !isAgentUse(s.heading)), AGENT_USE])
-    parts.push(...section(part))
+  const sections =
+    options.agentUse === false
+      ? doc.sections
+      : [...doc.sections.filter(s => !isAgentUse(s.heading)), AGENT_USE]
+  for (const part of sections) parts.push(...section(part))
   return `${parts.join('\n\n')}\n`
 }
