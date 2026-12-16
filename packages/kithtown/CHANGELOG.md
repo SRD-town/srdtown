@@ -1,5 +1,32 @@
 # srdtown
 
+## 2.13.0
+
+### Minor Changes
+
+- [#243](https://github.com/kith-town/kith-town/pull/243) [`03e5a7e`](https://github.com/kith-town/kith-town/commit/03e5a7e15e4ee9cb8ed3fa285a1dd41274427ce0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A Discord Activity in the kit: `@kithtown/worker/activity` (the launch at the root, and checks that hold the portal's URL Mappings to a checked-in list, offline and live), `@kithtown/worker/activity/browser` (launch detection, the Embedded App SDK sign-in against `createAuth`'s `activity`, the Activity store, frame URL mapping and link routing) and `@kithtown/worker/activity/mappings`. The SDK stays the site's own dependency.
+
+- [#247](https://github.com/kith-town/kith-town/pull/247) [`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every `/llms.txt` the kit writes now ends with an "Agent use" section (`AGENT_USE`): a site may be read by agents but not operated by them; signing in, submitting forms and changing anything are for a person to do by hand. `llmsTxt` and `kithtown/astro`'s `llms` (hand-kept text included) always add it, last; `agentUseSection()` gives its text.
+
+- [#251](https://github.com/kith-town/kith-town/pull/251) [`05c05d9`](https://github.com/kith-town/kith-town/commit/05c05d9e3579fcc37d822da8224a87c19da57142) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `pageShots` in `@kithtown/astro/og` draws previews by photographing the site's own pages at build, for a look Satori can't draw. A `previews` renderer that sets `pages: true` gets the build served on a local port while it draws (`render(preview, { url })`, the site's root with its base; the dev server's in dev), and `close()` once every preview is drawn. `serveDir` is exported for builds that aren't Astro's.
+
+- [#220](https://github.com/kith-town/kith-town/pull/220) [`9225bfd`](https://github.com/kith-town/kith-town/commit/9225bfdedddeca910d29be2a9d525a9997b026b1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/astro/og` draws a site's link preview images ahead, at build: `linkPreviews({ list, template })` hands the integration every image, drawn with Satori and resvg in Node from the site's own template (`h`, `img`, `dataUri`, `packageFile`, `tint`). `satori` and `@resvg/resvg-js` are optional peers.
+
+- [#240](https://github.com/kith-town/kith-town/pull/240) [`53a36ef`](https://github.com/kith-town/kith-town/commit/53a36ef2569ecc17e1d65b9dbd6bffc55c941097) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-share` (`@kithtown/ui/share`, with React, Vue and Astro wrappers): one share dialog body for every site. "Who can see it" as radios over the core's `Visibility`, in the site's own answers and words; the link answer opens onto the address and a Copy button, with `qr` and `aside` slots. Its `st-change` is cancelable, so a page can save first.
+
+### Patch Changes
+
+- Updated dependencies [[`5e8af16`](https://github.com/kith-town/kith-town/commit/5e8af16bb1566bdc97b8531f6447eb263b67069b), [`03e5a7e`](https://github.com/kith-town/kith-town/commit/03e5a7e15e4ee9cb8ed3fa285a1dd41274427ce0), [`334ea8e`](https://github.com/kith-town/kith-town/commit/334ea8ea99e7e697c5bdf73df73d37a44bde476e), [`2dccbf9`](https://github.com/kith-town/kith-town/commit/2dccbf91fc5d2a1b9ccdbe2ec7c532c76c5c61f5), [`04cfe1d`](https://github.com/kith-town/kith-town/commit/04cfe1db1058699f723bdca5767c2b9283cbf397), [`3041990`](https://github.com/kith-town/kith-town/commit/3041990cbab7812e229dbfe210f2a604c9fb331d), [`b45cf73`](https://github.com/kith-town/kith-town/commit/b45cf73e60e51ed2b7937e868125f073136dbc79), [`484d622`](https://github.com/kith-town/kith-town/commit/484d6222fe25337dcc8d897b816f15883dcd9623), [`d8da616`](https://github.com/kith-town/kith-town/commit/d8da616c4aa38c024654e4e3c9a0a0c7ac132cb2), [`c933eec`](https://github.com/kith-town/kith-town/commit/c933eecac0587229c30977096db1849c1ec8dce3), [`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372), [`05c05d9`](https://github.com/kith-town/kith-town/commit/05c05d9e3579fcc37d822da8224a87c19da57142), [`9225bfd`](https://github.com/kith-town/kith-town/commit/9225bfdedddeca910d29be2a9d525a9997b026b1), [`1f34981`](https://github.com/kith-town/kith-town/commit/1f34981f63a7ba4691d58a644d805f438835dbd7), [`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251), [`53a36ef`](https://github.com/kith-town/kith-town/commit/53a36ef2569ecc17e1d65b9dbd6bffc55c941097), [`7c1e58b`](https://github.com/kith-town/kith-town/commit/7c1e58bf4d191d9ef2aa8f9a376c95b20bbee42b)]:
+  - @kithtown/worker@2.13.0
+  - @kithtown/bot@2.13.0
+  - @kithtown/ui@2.13.0
+  - @kithtown/gates@2.13.0
+  - @kithtown/api@2.13.0
+  - @kithtown/astro@2.13.0
+  - @kithtown/core@2.13.0
+  - @kithtown/client@2.13.0
+  - @kithtown/rules@2.13.0
+
 ## 2.12.0
 
 ### Patch Changes

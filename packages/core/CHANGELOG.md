@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 2.13.0
+
+### Minor Changes
+
+- [#222](https://github.com/kith-town/kith-town/pull/222) [`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Link codes: one way to carry a value whole in a link. `encodeLinkCode` / `decodeLinkCode` (plain base64url JSON, synchronous, as Vellum's `?c=` always was) and `packLinkCode` / `unpackLinkCode` (deflated, as scoundrel.town's share fragments were; `unpackLinkCode` reads both forms). `streamCharacter` and `vellumUrl` build the link that opens a sheet's Daggerheart character in Vellum.
+
 ## 2.12.0
 
 No changes in this release.

@@ -1,5 +1,20 @@
 # @srdtown/ui
 
+## 2.13.0
+
+### Minor Changes
+
+- [#234](https://github.com/kith-town/kith-town/pull/234) [`04cfe1d`](https://github.com/kith-town/kith-town/commit/04cfe1db1058699f723bdca5767c2b9283cbf397) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-box` takes `native`: the site's own panel goes in the slot (or the host wears the site's classes) and the element draws nothing, as `st-button`, `st-field` and `st-checkbox` already do.
+
+- [#240](https://github.com/kith-town/kith-town/pull/240) [`53a36ef`](https://github.com/kith-town/kith-town/commit/53a36ef2569ecc17e1d65b9dbd6bffc55c941097) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-share` (`@kithtown/ui/share`, with React, Vue and Astro wrappers): one share dialog body for every site. "Who can see it" as radios over the core's `Visibility`, in the site's own answers and words; the link answer opens onto the address and a Copy button, with `qr` and `aside` slots. Its `st-change` is cancelable, so a page can save first.
+
+- [#227](https://github.com/kith-town/kith-town/pull/227) [`7c1e58b`](https://github.com/kith-town/kith-town/commit/7c1e58bf4d191d9ef2aa8f9a376c95b20bbee42b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Character sheet layout pieces every game site renders in its own style: `st-sheet` (name, pages to its right, actions, one or two stat rows that fold into a sticky bar, the page and an At the table rail), `st-stat-row` (a row of stats with Undo and Roll at its end) and `st-sheet-columns` (the Sheet page's sections side by side), each with React, Vue and Astro wrappers.
+
+### Patch Changes
+
+- Updated dependencies [[`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251)]:
+  - @kithtown/core@2.13.0
+
 ## 2.12.0
 
 ### Minor Changes
