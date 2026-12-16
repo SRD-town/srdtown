@@ -24,6 +24,7 @@ const SU = 'https://su.example'
 const KITH = 'https://kith.example'
 const SITES = { su: `${SU}/auth/hand-off/`, kith: `${KITH}/auth/hand-off/` }
 const WREN = '80351110224678912'
+const ON = { trusts: 'kith', centralNames: true }
 
 let clock: number
 let su: AuthConfig
@@ -579,12 +580,19 @@ describe('tying accounts', () => {
       suDb(),
       'account:kith-mail',
       { name: 'Mail', avatarUrl: null },
-      clock
+      clock,
+      ON
     )
     expect(ahead.person).toBe('account:kith-mail')
     expect(central(ahead.accountId)?.central_id).toBe('kith:kith-mail')
     expect(
-      await accountForPerson(suDb(), 'account:kith-mail', { name: null, avatarUrl: null }, clock)
+      await accountForPerson(
+        suDb(),
+        'account:kith-mail',
+        { name: null, avatarUrl: null },
+        clock,
+        ON
+      )
     ).toEqual(ahead)
     const session = `kith_session=${await openSession(kith.sql, 'kith-mail', clock)}`
     const who = await whoOnSu(cookieNamed((await handedOff(session)).back, 'su_session'))
@@ -597,7 +605,8 @@ describe('tying accounts', () => {
       suDb(),
       'account:kith-mail',
       { name: 'Mail', avatarUrl: null },
-      clock
+      clock,
+      ON
     )
     // Kith's name first (the Discord they attached there), then the one this site knows.
     expect(
@@ -605,15 +614,16 @@ describe('tying accounts', () => {
         suDb(),
         [WREN, 'account:kith-mail'],
         { name: null, avatarUrl: null },
-        clock
+        clock,
+        ON
       )
     ).toEqual(ahead)
-    expect(await accountIdOfPerson(suDb(), [WREN, 'account:kith-mail'])).toBe(ahead.accountId)
+    expect(await accountIdOfPerson(suDb(), [WREN, 'account:kith-mail'], ON)).toBe(ahead.accountId)
     // None known: made under Kith's name.
-    const made = await accountForPerson(suDb(), [WREN], { name: null, avatarUrl: null }, clock)
+    const made = await accountForPerson(suDb(), [WREN], { name: null, avatarUrl: null }, clock, ON)
     expect(made.person).toBe(WREN)
     await expect(
-      accountForPerson(suDb(), ['test:abc'], { name: null, avatarUrl: null }, clock)
+      accountForPerson(suDb(), ['test:abc'], { name: null, avatarUrl: null }, clock, ON)
     ).rejects.toThrow()
   })
 
@@ -624,16 +634,18 @@ describe('tying accounts', () => {
     suDb().sqlite.run(
       "update accounts set discord_id = null, central_id = case account_id when 'su-tied' then 'kith:k1' end where account_id <> 'su-wren'"
     )
-    expect(await accountIdOfPerson(suDb(), WREN)).toBe('su-wren')
-    expect(await accountIdOfPerson(suDb(), 'account:k1')).toBe('su-tied')
-    expect(await accountIdOfPerson(suDb(), 'account:su-own')).toBe('su-own')
+    expect(await accountIdOfPerson(suDb(), WREN, ON)).toBe('su-wren')
+    expect(await accountIdOfPerson(suDb(), 'account:k1', ON)).toBe('su-tied')
+    expect(await accountIdOfPerson(suDb(), 'account:su-own', ON)).toBe('su-own')
     // A tied account is named by Kith's id, never its own.
-    expect(await accountIdOfPerson(suDb(), 'account:su-tied')).toBeNull()
-    expect(await accountIdOfPerson(suDb(), 'account:')).toBeNull()
-    expect(await accountIdOfPerson(suDb(), 'account:nobody')).toBeNull()
-    expect(await accountIdOfPerson(suDb(), [])).toBeNull()
+    expect(await accountIdOfPerson(suDb(), 'account:su-tied', ON)).toBeNull()
+    expect(await accountIdOfPerson(suDb(), 'account:', ON)).toBeNull()
+    expect(await accountIdOfPerson(suDb(), 'account:nobody', ON)).toBeNull()
+    expect(await accountIdOfPerson(suDb(), [], ON)).toBeNull()
     // Both known: the tie, where their hand-off lands, before the Discord id.
-    expect(await accountIdOfPerson(suDb(), [WREN, 'account:k1'])).toBe('su-tied')
+    expect(await accountIdOfPerson(suDb(), [WREN, 'account:k1'], ON)).toBe('su-tied')
+    // Only for a site whose sign-in names people the same way.
+    expect(accountIdOfPerson(suDb(), WREN, { trusts: 'kith' })).rejects.toThrow('centralNames')
   })
 
   test('an account made ahead under a Discord username is theirs', async () => {
@@ -642,11 +654,12 @@ describe('tying accounts', () => {
       suDb(),
       WREN,
       { name: null, avatarUrl: null, username: 'Rook' },
-      clock
+      clock,
+      ON
     )
     expect(found).toEqual({ accountId: 'su-ahead', person: WREN })
     // Claimed: found by the Discord id alone from now on.
-    expect(await accountIdOfPerson(suDb(), WREN)).toBe('su-ahead')
+    expect(await accountIdOfPerson(suDb(), WREN, ON)).toBe('su-ahead')
   })
 
   test('a tie that names an account without Discord stays, though Kith gains a Discord another account here has', async () => {
@@ -886,7 +899,7 @@ describe('a new password on a site that takes hand-offs', () => {
       [WREN]
     )
     const none = { name: null, avatarUrl: null }
-    expect((await accountForPerson(db, WREN, none, clock)).accountId).toBe('su-mail')
+    expect((await accountForPerson(db, WREN, none, clock, ON)).accountId).toBe('su-mail')
     const token = await openLink(su.sql, 'su-mail', 'reset', clock)
     await createAuth(su).handle(
       new Request(`${SU}${AUTH_PATHS.resetPassword}`, {
@@ -895,7 +908,7 @@ describe('a new password on a site that takes hand-offs', () => {
         body: JSON.stringify({ token, password: 'a whole new one' })
       })
     )
-    expect((await accountForPerson(db, WREN, none, clock)).accountId).toBe('su-mail')
+    expect((await accountForPerson(db, WREN, none, clock, ON)).accountId).toBe('su-mail')
     const count = db.sqlite.query('select count(*) as n from accounts').get() as { n: number }
     expect(count.n).toBe(1)
   })

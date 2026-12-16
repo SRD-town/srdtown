@@ -462,6 +462,23 @@ export function centralPersonOf(centralId: string, central: string): string | nu
     : null
 }
 
+/**
+ * A site's hand-off as the person helpers read it (`HandOffConfig`): they name
+ * people as the central site does, so only a site with `centralNames` on, and
+ * the site it trusts, may use them.
+ */
+export interface CentralNaming {
+  trusts?: string | undefined
+  centralNames?: boolean | undefined
+}
+
+/** The central site's name, or a throw: a site's sign-in would name people otherwise. */
+function centralOf(handOff: CentralNaming): string {
+  if (!handOff.centralNames || !handOff.trusts)
+    throw new Error('Needs handOff.centralNames and handOff.trusts: sign-in names people otherwise')
+  return handOff.trusts
+}
+
 /** How a test account (no Discord) is named to the rooms: `test:` and its email's SHA-256. */
 export const TEST_SUBJECT = 'test:'
 
@@ -485,17 +502,18 @@ export async function personOfAccount(a: Account, central?: string): Promise<str
  * central site's account `<id>`, else one born here without Discord under that
  * id. Given several names for one person, a tie's (`account:`) first, as
  * their hand-off finds it, then the rest in order. For a site whose hand-off
- * names people as the central site does (`HandOffConfig.centralNames`). On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
+ * names people as the central site does: `handOff` is its `HandOffConfig`, with `centralNames` on. On a site that takes hand-offs from `central` (Sign in with Kith: `kith`).
  */
 export async function accountIdOfPerson(
   sql: Sql,
   person: string | readonly string[],
-  central = 'kith',
+  handOff: CentralNaming,
   tables: SignInTables = SIGN_IN_TABLES,
   now: number = Date.now(),
   /** Their Discord username, only where the site sets `claimWaiting`: an account made ahead under it is theirs ({@link waitingFor}). */
   username?: string
 ): Promise<string | null> {
+  const central = centralOf(handOff)
   const names = typeof person === 'string' ? [person] : person
   // A tie first, as a hand-off finds it: their Sign in with Kith lands there.
   const ordered = [
@@ -558,20 +576,21 @@ async function accountIdOfName(
  * where it sets `claimWaiting`, one made ahead under it is theirs): by Discord id, or for `account:<id>`, tied to the central
  * site's account `<id>`, which their first hand-off then signs in to. Two made
  * at once: the first stands. Refuses a test account's name, which only its own
- * sign-in makes. For a site with `HandOffConfig.centralNames`.
+ * sign-in makes. `handOff` is the site's `HandOffConfig`, with `centralNames` on.
  */
 export async function accountForPerson(
   sql: Sql,
   names: string | readonly string[],
   profile: { name: string | null; avatarUrl: string | null; username?: string | undefined },
   now: number,
-  central = 'kith',
+  handOff: CentralNaming,
   tables: SignInTables = SIGN_IN_TABLES
 ): Promise<{ accountId: string; person: string }> {
+  const central = centralOf(handOff)
   const all = typeof names === 'string' ? [names] : names
   const { username, ...saved } = profile
   const found = async (): Promise<{ accountId: string; person: string } | null> => {
-    const accountId = await accountIdOfPerson(sql, all, central, tables, now, username)
+    const accountId = await accountIdOfPerson(sql, all, handOff, tables, now, username)
     if (accountId === null) return null
     const account = await accountById(sql, accountId, tables)
     if (account === null) return null
