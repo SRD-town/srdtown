@@ -2,7 +2,7 @@
  * Writes a new Kith.town game site from `template/`. Every file is copied as it is, with
  * two renames and the site's values filled in:
  *
- * - `_gitignore`, `_github/` and `_claude/` become `.gitignore`, `.github/` and `.claude/`,
+ * - `_gitignore`, `_bun-version`, `_github/` and `_claude/` gain their dot back,
  *   because npm drops or renames some dotfiles from a tarball (`.gitignore` above all). Only
  *   those: `public/_headers` and an Astro `_partial` keep their underscore;
  * - a trailing `.tmpl` is dropped (`package.json.tmpl`), so the monorepo's own tools never
@@ -58,7 +58,7 @@ export function placeholders(options: SiteOptions): Readonly<Record<string, stri
 }
 
 /** Template names that stand for a dotfile or dot-folder at the site's root. */
-const DOTTED: ReadonlySet<string> = new Set(['_gitignore', '_github', '_claude'])
+const DOTTED: ReadonlySet<string> = new Set(['_gitignore', '_github', '_claude', '_bun-version'])
 
 /** Where a template path lands in the new site. */
 export function outputPath(templatePath: string): string {

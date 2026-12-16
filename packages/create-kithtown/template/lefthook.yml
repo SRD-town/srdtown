@@ -1,0 +1,14 @@
+# https://github.com/evilmartians/lefthook
+pre-commit:
+  parallel: true
+  commands:
+    biome-check:
+      glob: "*.{ts,tsx,js,jsx,json,jsonc,css,astro}"
+      run: bunx biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+
+pre-push:
+  commands:
+    checks:
+      # Every gate except the build, from the one registry in gates.config.ts.
+      run: bun run check --fast

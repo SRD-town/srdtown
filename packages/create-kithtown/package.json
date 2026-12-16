@@ -32,7 +32,7 @@
   },
   "scripts": {
     "build": "bunup",
-    "test": "bun test",
+    "test": "bun test __tests__",
     "typecheck": "tsc --noEmit -p ."
   },
   "publishConfig": {
