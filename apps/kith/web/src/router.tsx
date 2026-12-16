@@ -42,6 +42,8 @@ import { TableSessions } from './pages/TableSessions.tsx'
 import { CampaignTab } from './pages/CampaignTab.tsx'
 import { RosterTab } from './pages/RosterTab.tsx'
 import { RecordTab } from './pages/RecordTab.tsx'
+import { SignInPage } from './pages/SignIn.tsx'
+import { SignedIn } from './pages/SignedIn.tsx'
 
 /**
  * Every page here wears the site header, and every one of them is for people
@@ -308,6 +310,33 @@ const invite = createRoute({
   component: Invite
 })
 
+/**
+ * The sign-in pages, open to everyone: sign in, create an account, forgot and
+ * reset password, confirm an email. The emails link to the last two.
+ */
+const signInPages = (
+  [
+    ['/sign-in', 'sign-in'],
+    ['/sign-up', 'sign-up'],
+    ['/forgot-password', 'forgot'],
+    ['/reset-password', 'reset'],
+    ['/verify-email', 'verify']
+  ] as const
+).map(([path, view]) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: () => <SignInPage view={view} />
+  })
+)
+
+/** An account made with email or Google: who it is, sign out, delete it. */
+const signedIn = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/signed-in',
+  component: SignedIn
+})
+
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
     find,
@@ -347,7 +376,9 @@ const routeTree = rootRoute.addChildren([
   gameHome,
   circlePublic,
   join,
-  invite
+  invite,
+  signedIn,
+  ...signInPages
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' })

@@ -60,6 +60,13 @@ export interface Env {
   DISCORD_BOT_TOKEN: string
   DISCORD_CLIENT_SECRET: string
   DISCORD_GUILD_ID: string
+  /**
+   * Sign in with Google (`src/console/hand-off.ts`): its OAuth client, whose
+   * redirect URI is https://kith.town/auth/google/callback/. Unset, Google
+   * sign-in is not offered.
+   */
+  GOOGLE_SIGN_IN_CLIENT_ID?: string
+  GOOGLE_SIGN_IN_CLIENT_SECRET?: string
   GOOGLE_CALENDAR_ID: string
   GOOGLE_SERVICE_ACCOUNT_EMAIL: string
   GOOGLE_SERVICE_ACCOUNT_KEY: string

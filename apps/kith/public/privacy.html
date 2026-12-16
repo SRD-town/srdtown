@@ -32,7 +32,7 @@
   <body>
     <main>
       <h1>What Kith.town knows about you</h1>
-      <p class="as-of">Last updated 13 September 2026.</p>
+      <p class="as-of">Last updated 16 December 2026.</p>
 
       <p>
         Kith.town schedules games for one Discord server. It is run by the server's own
@@ -42,7 +42,10 @@
 
       <h2>What it stores</h2>
       <ul>
-        <li><strong>Your Discord user id.</strong> This is how Kith.town knows who you are. It is the only identity Kith.town uses.</li>
+        <li><strong>Your Discord user id</strong>, if you sign in with Discord. This is how Kith.town knows who you are there.</li>
+        <li><strong>If you make an account with an email address</strong>: the address, a one-way hash of your password (never the password), when you confirmed the address, and short-lived one-way hashes of the reset and confirm links it emails you. The address is used only to sign you in and to send you those links. This account signs you in to SalvageUnion.io and Duality.town too.</li>
+        <li><strong>If you sign in with Google</strong>: Google's id for your account, the email address Google confirmed for it, and your name and picture as Google gives them, and nothing else from Google. Kith.town keeps no Google token.</li>
+        <li><strong>How often sign-in is tried</strong>, by a one-way hash of the address and of the network it came from, kept a day at most, so nobody can guess passwords or flood an inbox.</li>
         <li><strong>Your username, display name and avatar</strong> (the avatar as Discord's short id for the picture, not the image), cached so posts can name you without asking Discord every time. Kith.town treats these as a copy, never as the truth.</li>
         <li><strong>What you said about sessions</strong> — in, out, maybe, any note you attached, and afterwards whether you came.</li>
         <li><strong>Your sign-in</strong>: for each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith.town), with your Discord name and avatar beside them. Signing out ends that browser's; deleting your data ends them all.</li>
@@ -62,7 +65,7 @@
       <h2>What it does not store</h2>
       <ul>
         <li>No message content, beyond what you type into Kith.town's own buttons and forms.</li>
-        <li>No email address, no password. Sign-in is Discord's <code>identify</code> scope alone — Kith.town never asks Discord for the list of servers you are in.</li>
+        <li>No password, only its one-way hash. Discord sign-in is Discord's <code>identify</code> scope alone — Kith.town never asks Discord for your email or the list of servers you are in.</li>
         <li>No Discord token. Discord's answer to your sign-in is used once, to ask who you are, and not kept, so Kith.town can't act as you on Discord.</li>
         <li>No payment details. Kith.town takes no money.</li>
       </ul>
@@ -77,7 +80,10 @@
 
       <h2>Getting it, or deleting it</h2>
       <p>
-        <strong>Download my data</strong> on your <a href="/account">Account</a> gives you all of it as one file, less your feed token and API token hashes.
+        <strong>Download my data</strong> on your <a href="/account">Account</a> (or, for an account made with an email address or Google, on <a href="/signed-in/">its own page</a>) gives you all of it as one file, less your feed token and API token hashes.
+      </p>
+      <p>
+        An account made with an email address or Google is deleted from <a href="/signed-in/">its own page</a>: choose <strong>Delete this account</strong>. SalvageUnion.io and Duality.town keep their own copy of what you made there; delete it on each site.
       </p>
       <p>
         Open your <a href="/account">Account</a> (<code>/console</code> in the server sends a sign-in link) and choose <strong>Delete my data</strong>. It asks once

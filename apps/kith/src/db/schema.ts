@@ -949,8 +949,46 @@ export const signInAccounts = sqliteTable('sign_in_accounts', {
   avatarUrl: text('avatar_url'),
   email: text('email'),
   createdAt: integer('created_at').notNull(),
-  updatedAt: integer('updated_at').notNull()
+  updatedAt: integer('updated_at').notNull(),
+  // Email-and-password sign-in (`passwordSignInSql`): the address it signs in
+  // with, the PBKDF2 hash, and when the address was confirmed.
+  passwordEmail: text('password_email').unique('sign_in_accounts_by_password_email'),
+  passwordHash: text('password_hash'),
+  emailVerifiedAt: integer('email_verified_at'),
+  // Google sign-in (`googleSignInSql`): the Google account's `sub`.
+  googleId: text('google_id').unique('sign_in_accounts_by_google_id'),
+  // A Discord attached by hand to an account born by email or Google
+  // (`linkedDiscordSql`); never ties a hand-off.
+  linkedDiscordId: text('linked_discord_id').unique('sign_in_accounts_by_linked_discord_id')
 })
+
+/**
+ * The kit's one-time tokens (`passwordSignInSql`): reset and confirm links,
+ * proof of a recent sign-in, and taken-off records. Only each token's SHA-256.
+ */
+export const signInTokens = sqliteTable(
+  'sign_in_tokens',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => signInAccounts.accountId, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    expiresAt: integer('expires_at').notNull()
+  },
+  t => [index('sign_in_tokens_by_account').on(t.accountId)]
+)
+
+/** The kit's sign-in rate limits (`passwordSignInSql`), per caller and per address. */
+export const signInAttempts = sqliteTable(
+  'sign_in_attempts',
+  {
+    key: text('key').primaryKey(),
+    windowStart: integer('window_start').notNull(),
+    count: integer('count').notNull()
+  },
+  t => [index('sign_in_attempts_by_window').on(t.windowStart)]
+)
 
 export const signInSessions = sqliteTable(
   'sign_in_sessions',

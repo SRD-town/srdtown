@@ -27,12 +27,21 @@ import {
   endSession,
   kitSessionCookie,
   openKithSession,
+  centralOnlySession,
   sessionFrom,
+  unconfirmedSession,
   stillHeld,
   renewSession
 } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
-import { HAND_OFF_PATH, handOffAuth, SIGN_IN_PAGE } from '../console/hand-off.ts'
+import {
+  HAND_OFF_PATH,
+  KIT_AUTH_PATHS,
+  kithAuth,
+  SIGN_IN_METHODS_PATH,
+  SIGN_IN_PAGE,
+  SIGNED_IN_PAGE
+} from '../console/hand-off.ts'
 import { getUser, rememberUser } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
@@ -284,25 +293,65 @@ export function createApp() {
     }
     const request = c.req.method === 'GET' ? new Request(url, c.req.raw) : c.req.raw
     // A pass only for somebody Kith still holds (their users row as well as
-    // the session), as every Kith page asks: anyone else asks signed out.
-    if (request.method === 'GET' && !(await sessionFrom(c.env, c.req.header('cookie'), new Date())))
+    // the session), as every Kith page asks, or for an account born by email
+    // or Google, which has no users row: anyone else asks signed out.
+    const cookie = c.req.header('cookie')
+    const now = new Date()
+    // An address not yet confirmed gets no pass: from a site's button, the
+    // visitor waits for it on the account's page, which then comes back here.
+    if (
+      request.method === 'GET' &&
+      url.searchParams.get('sign-in') === '1' &&
+      (await unconfirmedSession(c.env, cookie, now))
+    )
+      return c.redirect(
+        `${SIGNED_IN_PAGE}?${new URLSearchParams({ to: `${url.pathname}${url.search}` })}`,
+        302
+      )
+    if (
+      request.method === 'GET' &&
+      !(await sessionFrom(c.env, cookie, now)) &&
+      !(await centralOnlySession(c.env, cookie, now))
+    )
       request.headers.delete('cookie')
-    const answer = await handOffAuth(c.env).handle(request)
+    const answer = await kithAuth(c.env).handle(request)
+    return answer ?? c.text('Not Found', 404)
+  })
+
+  /**
+   * The kit's email-and-password and Google sign-in (`KIT_AUTH_PATHS`), which
+   * make Kith's central accounts. Only these: Kith keeps its own Discord
+   * sign-in, sign-out and account deletion.
+   */
+  /** Which sign-ins the shared sign-in page offers: Google only once its client is set. */
+  app.get(SIGN_IN_METHODS_PATH, c =>
+    c.json({
+      methods:
+        c.env.GOOGLE_SIGN_IN_CLIENT_ID && c.env.GOOGLE_SIGN_IN_CLIENT_SECRET
+          ? 'email google discord'
+          : 'email discord'
+    })
+  )
+
+  app.on(['GET', 'POST'], KIT_AUTH_PATHS, async c => {
+    // Hono throws reading a context it was not given (a test's fetch).
+    const ctx = (() => {
+      try {
+        return c.executionCtx
+      } catch {
+        return undefined
+      }
+    })()
+    const answer = await kithAuth(c.env).handle(c.req.raw, ctx)
     return answer ?? c.text('Not Found', 404)
   })
 
   /**
    * The sign-in page a game site's "Sign in with Kith" sends a signed-out
-   * visitor to (`SIGN_IN_PAGE`), with `site` and `to`. For now Discord's: the
-   * shared sign-in page, which names the site it came from, takes its place.
+   * visitor to (`SIGN_IN_PAGE`), with `site` and `to`: the site's page
+   * (web/src/pages/SignIn.tsx), the kit's shared one, which names the game.
    */
-  app.get(SIGN_IN_PAGE, c => {
-    const to = safeNext(c.req.query('to'))
-    return c.redirect(
-      to ? `/console/login?${new URLSearchParams({ next: to })}` : '/console/login',
-      302
-    )
-  })
+  app.get(SIGN_IN_PAGE, c => c.env.ASSETS.fetch(c.req.raw))
 
   app.get('/console/login', async c => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
@@ -311,7 +360,8 @@ export function createApp() {
     c.header('set-cookie', stateCookie(state))
     // The site passes the page it was on; the slash command's link passes
     // nothing and lands on the inbox (the old console address redirects there).
-    const next = safeNext(c.req.query('next'))
+    // `to` from the shared sign-in page's Continue with Discord.
+    const next = safeNext(c.req.query('next') ?? c.req.query('to'))
     c.header('set-cookie', next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true })
     await track(c.env, 'signin.start', {
       persist: false,

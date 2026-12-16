@@ -52,6 +52,62 @@ async function standing(
   return row ? { id, discordId: row.discord_id, expiresAt: row.expires_at } : undefined
 }
 
+/**
+ * Whether the cookie's session stands for an account born by email or Google:
+ * no Discord of its own, so no users row and none of Kith's pages, but the
+ * central account a game site's player signs in with (Sign in with Kith).
+ */
+export async function centralOnlySession(
+  env: Env,
+  cookieHeader: string | undefined,
+  now: Date
+): Promise<boolean> {
+  const raw = readCookie(cookieHeader, SESSION_COOKIE)
+  if (!raw || !KIT_TOKEN.test(raw)) return false
+  return (await centralStanding(env, raw, now)) !== undefined
+}
+
+/**
+ * Whether the cookie's session stands for an account born by email whose
+ * address is not confirmed yet: no game site gets a pass for it until it is.
+ */
+export async function unconfirmedSession(
+  env: Env,
+  cookieHeader: string | undefined,
+  now: Date
+): Promise<boolean> {
+  const raw = readCookie(cookieHeader, SESSION_COOKIE)
+  if (!raw || !KIT_TOKEN.test(raw)) return false
+  const { accounts, sessions } = SIGN_IN_TABLES
+  const row = await sqlOf(env).first<{ n: number }>(
+    `select 1 as n from ${sessions}
+     join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
+     where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null
+       and ${accounts}.password_email is not null and ${accounts}.email_verified_at is null`,
+    await sha256Hex(raw),
+    now.getTime()
+  )
+  return row !== null
+}
+
+/** {@link standing} for an account born by email or Google (no Discord of its own). */
+async function centralStanding(
+  env: Env,
+  token: string,
+  now: Date
+): Promise<{ id: string; expiresAt: number } | undefined> {
+  const { accounts, sessions } = SIGN_IN_TABLES
+  const id = await sha256Hex(token)
+  const row = await sqlOf(env).first<{ expires_at: number }>(
+    `select ${sessions}.expires_at from ${sessions}
+     join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
+     where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null`,
+    id,
+    now.getTime()
+  )
+  return row ? { id, expiresAt: row.expires_at } : undefined
+}
+
 /** A kit session's token: 32 random bytes, hex. Anything else is no session. */
 const KIT_TOKEN = /^[0-9a-f]{64}$/
 
@@ -156,8 +212,9 @@ export async function renewSession(
 ): Promise<string | undefined> {
   const raw = readCookie(cookieHeader, SESSION_COOKIE)
   if (!raw || !KIT_TOKEN.test(raw)) return undefined
-  // Only while it stands.
-  const found = await standing(env, raw, now)
+  // Only while it stands: Kith's own person, or an account born by email or
+  // Google, which has no users row but signs in to the game sites.
+  const found = (await standing(env, raw, now)) ?? (await centralStanding(env, raw, now))
   if (!found || found.expiresAt - now.getTime() >= SESSION_MS / 2) return undefined
   await sqlOf(env).run(
     `update ${SIGN_IN_TABLES.sessions} set expires_at = ? where id = ?`,

@@ -1,4 +1,4 @@
-import { AUTH_PATHS, type Auth, createAuth } from '@kithtown/worker/auth'
+import { AUTH_PATHS, type Auth, cloudflareMailer, createAuth } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import type { Env } from '../env.ts'
 import { HAND_OFF_SITES } from '../hand-off-sites.ts'
@@ -21,13 +21,95 @@ export const HAND_OFF_PATH = AUTH_PATHS.handOff ?? '/auth/hand-off/'
  */
 export const SIGN_IN_PAGE = '/sign-in/'
 
-/** The kit's sign-in over Kith's tables and cookie, answering the hand-off alone. */
-export function handOffAuth(env: Env): Auth {
+/** The sign-ins the shared sign-in page offers (`methods`), as JSON. */
+export const SIGN_IN_METHODS_PATH = '/auth/methods/'
+
+/** Where an account born by email or Google is shown, signed out of and deleted. */
+export const SIGNED_IN_PAGE = '/signed-in/'
+
+/** The kit's sign-in routes Kith answers, besides the hand-off. */
+export const KIT_AUTH_PATHS: string[] = (
+  [
+    'signUp',
+    'passwordSignIn',
+    'forgotPassword',
+    'resetPassword',
+    'verifyEmail',
+    'changePassword',
+    'googleSignIn',
+    'googleCallback',
+    // For an account born by email or Google: who it is, signing out, and
+    // deleting it (`removeAccount` refuses one born by Discord, whose data
+    // only Kith's own Delete my data removes).
+    'session',
+    'signOut',
+    'deleteAccount',
+    'exportAccount'
+  ] as const
+).map(name => {
+  const path = AUTH_PATHS[name]
+  if (path === undefined) throw new Error(`No kit path for ${name}`)
+  return path
+})
+
+/** Kith's own pages for the emailed links and for a taken-off sign-in. */
+export const EMAIL_PAGES = {
+  reset: '/reset-password/',
+  verify: '/verify-email/',
+  signIn: SIGN_IN_PAGE
+} as const
+
+/** Whether the account signs in by a Discord of its own: Kith's users row is keyed by it. */
+async function bornByDiscord(env: Env, accountId: string): Promise<boolean> {
+  const row = await d1Sql(env.DB).first<{ discord_id: string | null }>(
+    `select discord_id from ${SIGN_IN_TABLES.accounts} where account_id = ?`,
+    accountId
+  )
+  return row?.discord_id != null
+}
+
+/**
+ * The kit's sign-in over Kith's tables and cookie: the hand-off, and the
+ * email-and-password (and, once its client is set, Google) sign-in that makes
+ * a Kith account without Discord: the central account a game site's player
+ * signs in with. Discord sign-in stays Kith's own (`/console/login`).
+ */
+export function kithAuth(env: Env): Auth {
+  const google =
+    env.GOOGLE_SIGN_IN_CLIENT_ID && env.GOOGLE_SIGN_IN_CLIENT_SECRET
+      ? { clientId: env.GOOGLE_SIGN_IN_CLIENT_ID, clientSecret: env.GOOGLE_SIGN_IN_CLIENT_SECRET }
+      : undefined
   return createAuth({
     sql: d1Sql(env.DB),
     tables: SIGN_IN_TABLES,
     // `kith_session`, Kith's own cookie (`SESSION_COOKIE`).
     cookiePrefix: 'kith',
-    handOff: { self: 'kith', sites: HAND_OFF_SITES, signInPage: SIGN_IN_PAGE }
+    handOff: { self: 'kith', sites: HAND_OFF_SITES, signInPage: SIGN_IN_PAGE },
+    // A sign-in by email or Google with nowhere to go lands on its account's page.
+    frontDoor: SIGNED_IN_PAGE,
+    removeAccount: async who =>
+      (await bornByDiscord(env, who.accountId))
+        ? Response.json(
+            { errorMessage: 'Delete this account from your Account page: Delete my data.' },
+            { status: 409 }
+          )
+        : null,
+    // Kith keeps nothing else for an account born by email or Google; one born
+    // by Discord downloads its data from its Account page.
+    exportAccount: async who =>
+      (await bornByDiscord(env, who.accountId))
+        ? Response.json(
+            { errorMessage: 'Download your data from your Account page.' },
+            { status: 409 }
+          )
+        : {},
+    password: {
+      site: 'Kith.town',
+      ...(env.EMAIL
+        ? { mail: cloudflareMailer(env.EMAIL, env.EMAIL_FROM ?? 'kith@kith.town', 'Kith.town') }
+        : {}),
+      pages: EMAIL_PAGES
+    },
+    ...(google ? { google } : {})
   })
 }
