@@ -189,6 +189,10 @@ describe('serviceWorkerSource', () => {
     expect(() =>
       serviceWorkerSource({ site: 'x', config: { ...config, prefix: 'l-h' }, strategyFor })
     ).toThrow('letters and digits')
+    for (const assets of ['/', 'assets/', '/assets'])
+      expect(() =>
+        serviceWorkerSource({ site: 'x', config: { ...config, assets }, strategyFor })
+      ).toThrow('folder path')
   })
 })
 
@@ -214,6 +218,17 @@ describe('precacheFiles', () => {
         '/_astro/font-latin-400.4d.woff2',
         '/_astro/site.3c.css'
       ])
+      await expect(precacheFiles(dir, { assets: '/nowhere/' })).rejects.toThrow(
+        'no /nowhere/ folder'
+      )
+      // A folder there but holding nothing to list is an empty build: nothing listed.
+      await mkdir(join(dir, 'empty'))
+      expect(await precacheFiles(dir, { assets: '/empty/' })).toEqual([])
+      // An exclude that leaves nothing is the site's choice, not a wrong folder.
+      expect(await precacheFiles(dir, { exclude: /./ })).toEqual([])
+      await expect(precacheFiles(dir, { assets: 'assets' })).rejects.toThrow('folder path')
+      // The default folder may be missing: a build with no scripts and inlined CSS has none.
+      expect(await precacheFiles(join(dir, 'empty'))).toEqual([])
       expect(await precacheFiles(`${dir}/`, { exclude: /deep\// })).toEqual([
         '/_astro/app.1a.js',
         '/_astro/font-latin-400.4d.woff2',
@@ -433,6 +448,37 @@ describe('the worker', () => {
       }
     })
     await expect(lifecycle('install')).rejects.toThrow('deleted while installing')
+  })
+
+  test('assets: a site whose hashed files are elsewhere has them followed there', async () => {
+    const { stores, lifecycle } = boot(
+      {
+        ...site(),
+        '/': () =>
+          new Response('<script type="module" src="/assets/app-1a.js"></script>', {
+            headers: { 'Content-Type': 'text/html' }
+          }),
+        '/assets/app-1a.js': () =>
+          new Response('import("./chunk-2b.js");import("/assets/deep/x-3c.js")', {
+            headers: { 'Content-Type': 'text/javascript' }
+          }),
+        '/assets/chunk-2b.js': () => new Response(''),
+        '/assets/deep/x-3c.js': () =>
+          new Response('import("../up-4d.js");import("../../outside-5e.js")', {
+            headers: { 'Content-Type': 'text/javascript' }
+          }),
+        '/assets/up-4d.js': () => new Response(''),
+        '/outside-5e.js': () => new Response('')
+      },
+      { assets: '/assets/' }
+    )
+    await lifecycle('install')
+    expect([...(stores.get('lh-assets-v1')?.keys() ?? [])].sort()).toEqual([
+      `${ORIGIN}/assets/app-1a.js`,
+      `${ORIGIN}/assets/chunk-2b.js`,
+      `${ORIGIN}/assets/deep/x-3c.js`,
+      `${ORIGIN}/assets/up-4d.js`
+    ])
   })
 
   test('precache: one missing file fails the install', async () => {
