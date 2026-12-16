@@ -271,6 +271,7 @@ declare module 'svelte/elements' {
       readonly 'out-label'?: string
       readonly 'channel-label'?: string
       readonly 'channel-open-label'?: string
+      readonly 'channel-name-label'?: string
       readonly 'no-channel-label'?: string
       readonly 'coming-label'?: string
       readonly 'recap-label'?: string

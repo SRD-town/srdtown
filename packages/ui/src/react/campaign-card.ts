@@ -8,8 +8,11 @@ import type {
   CampaignCardData,
   CampaignCardRecap,
   CampaignCardSeat,
-  CampaignCardVariant
+  CampaignCardTally,
+  CampaignCardVariant,
+  MemberTable
 } from '../campaign-card'
+export { memberCampaign } from '../campaign-card'
 import '../campaign-card'
 
 export type {
@@ -19,7 +22,9 @@ export type {
   CampaignCardData,
   CampaignCardRecap,
   CampaignCardSeat,
-  CampaignCardVariant
+  CampaignCardTally,
+  CampaignCardVariant,
+  MemberTable
 }
 
 export interface CampaignCardProps {
@@ -46,6 +51,7 @@ export interface CampaignCardProps {
   readonly outLabel?: string
   readonly channelLabel?: string
   readonly channelOpenLabel?: string
+  readonly channelNameLabel?: string
   readonly noChannelLabel?: string
   readonly comingLabel?: string
   readonly recapLabel?: string

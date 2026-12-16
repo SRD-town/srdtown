@@ -28,6 +28,7 @@ export type CampaignCardProps = {
   readonly outLabel?: string
   readonly channelLabel?: string
   readonly channelOpenLabel?: string
+  readonly channelNameLabel?: string
   readonly noChannelLabel?: string
   readonly comingLabel?: string
   readonly recapLabel?: string
@@ -64,6 +65,7 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'outLabel',
     'channelLabel',
     'channelOpenLabel',
+    'channelNameLabel',
     'noChannelLabel',
     'comingLabel',
     'recapLabel',

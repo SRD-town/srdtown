@@ -49,6 +49,9 @@ export function kithChannel(url: string | null | undefined): KithChannel | null 
 /** How many played sessions, with their recaps, a site's panel is given. */
 export const MANAGED_RECENT = 3
 
+/** How many sessions after the next one a site's panel is given. */
+export const MANAGED_UPCOMING = 3
+
 /** A campaign's page on kith.town. */
 export function kithCampaignUrl(campaignId: string): string {
   return `${KITH_ORIGIN}/table/campaign/${encodeURIComponent(campaignId)}`
@@ -67,6 +70,8 @@ export interface ManagedTable {
   readonly runs: boolean
   /** Its next session that is still to play, or `null` when none is scheduled. */
   readonly next: AgendaEntry | null
+  /** The sessions on the calendar after `next`, soonest first (up to `MANAGED_UPCOMING`). */
+  readonly upcoming: readonly AgendaEntry[]
   /**
    * Its Discord channel, for the person at it or running its circle, so the
    * site's bot posts the table's rolls there; `null` when it has none or the
@@ -111,6 +116,7 @@ export async function managedTable(
     member: campaign.value.member,
     runs: campaign.value.canEdit,
     next: sessions.value.upcoming[0] ?? null,
+    upcoming: sessions.value.upcoming.slice(1, 1 + MANAGED_UPCOMING),
     channel: kithChannel(campaign.value.listing.channelUrl),
     recent: sessions.value.past.slice(0, MANAGED_RECENT)
   }

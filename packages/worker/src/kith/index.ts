@@ -19,7 +19,7 @@
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
  */
 
-import type { KithBinding, KithClient, ManagedTable } from '@kithtown/client'
+import type { AgendaEntry, KithBinding, KithClient, ManagedTable } from '@kithtown/client'
 import { KithError, kithCampaignId, kithGateway, managedTable } from '@kithtown/client'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
@@ -299,7 +299,18 @@ export async function answerKithSession(
   }
   // Kith has the answer; if it can't be read back, say the table as it was, answered.
   const after = await kithTableOf(client, campaignId)
-  return after ?? { ...table, next: { ...table.next, myIntent: intent } }
+  return after ?? { ...table, next: answered(table.next, intent) }
+}
+
+/** The session as the viewer's answer leaves it: their intent, and the tally moved to match. */
+function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
+  const tally = { ...next.tally }
+  const before = next.myIntent
+  if (before === intent) return next
+  if (before === null) tally.noReply = Math.max(0, tally.noReply - 1)
+  else tally[before] = Math.max(0, tally[before] - 1)
+  tally[intent] += 1
+  return { ...next, myIntent: intent, tally }
 }
 
 /** Kith's limit on a character's name (`CHARACTER_LIMITS` in Kith's hub). */

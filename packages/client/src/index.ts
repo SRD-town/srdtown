@@ -227,5 +227,6 @@ export {
   kithCampaignUrl,
   kithChannel,
   MANAGED_RECENT,
+  MANAGED_UPCOMING,
   managedTable
 } from './managed'

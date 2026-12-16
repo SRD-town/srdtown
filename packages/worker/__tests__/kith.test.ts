@@ -268,6 +268,9 @@ describe('answerKithSession', () => {
     }
     const after = await answerKithSession(binding, VIEWER, 'c1', 's1', 'out')
     expect(after.next?.myIntent).toBe('out')
+    // The read-back failed, so the tally is moved by hand: one fewer unanswered, one more out.
+    expect(after.next?.tally.out).toBe(next.tally.out + 1)
+    expect(after.next?.tally.noReply).toBe(next.tally.noReply - 1)
   })
 
   it('refuses with a code, and passes Kith’s own refusal on', async () => {

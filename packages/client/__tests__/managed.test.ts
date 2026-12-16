@@ -113,6 +113,7 @@ describe('managedTable', () => {
       member: true,
       runs: false,
       next: entry as never,
+      upcoming: [],
       channel: null,
       recent: []
     })
@@ -157,6 +158,19 @@ describe('managedTable', () => {
     })
     expect(table?.recent.map(s => s.sessionId)).toEqual(['p4', 'p3', 'p2'])
     expect(table?.recent[0]?.recaps[0]?.body).toBe('We lit the lanterns.')
+  })
+
+  test('carries up to three sessions after the next', async () => {
+    const at = (n: number) => ({ ...entry, sessionId: `u${n}`, startsAt: 1_800_000_000 + n })
+    const table = await managedTable(
+      kith({
+        '/campaigns/c1': [200, campaign],
+        '/campaigns/c1/sessions': [200, { upcoming: [1, 2, 3, 4, 5].map(at), past: [] }]
+      }),
+      'c1'
+    )
+    expect(table?.next?.sessionId).toBe('u1')
+    expect(table?.upcoming.map(s => s.sessionId)).toEqual(['u2', 'u3', 'u4'])
   })
 
   test('says nothing is scheduled when nothing is', async () => {
