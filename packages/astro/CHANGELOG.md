@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 2.16.0
+
+### Minor Changes
+
+- [#265](https://github.com/kith-town/kith-town/pull/265) [`335d97c`](https://github.com/kith-town/kith-town/commit/335d97c232b2f3edd1421946507cec0200dfd12c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Two new entries. `@kithtown/worker/usage` (and `/usage/browser`) counts which parts of a site get used, with no cookie, address, account, query or hash: page views and named events as Workers Analytics Engine points, ids taken out of each route, nothing sent when the browser asks not to be tracked. `@kithtown/astro/changelog` reads a site's changelog from `main`'s history at build time (`readChangelog`, `changelogFromLog`, by the day each change reached main) and writes its Atom feed (`changelogFeed`).
+
+### Patch Changes
+
+- Updated dependencies [[`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
+  - @kithtown/core@2.16.0
+  - @kithtown/api@2.16.0
+
 ## 2.15.0
 
 ### Patch Changes

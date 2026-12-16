@@ -1,5 +1,20 @@
 # @srdtown/ui
 
+## 2.16.0
+
+### Minor Changes
+
+- [#264](https://github.com/kith-town/kith-town/pull/264) [`32b8c1f`](https://github.com/kith-town/kith-town/commit/32b8c1fb5903e0ad29ae02b5b975fd25ae2d01f2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-card variant="member">` is now the Kith section for a game site's campaign sidebar: a collapsible panel in Kith's Lantern colours (not a link) with the next session, who's coming and the reader's In / Maybe / Out (`st-answer`, which the site saves and hands back as `answer`; `closed` folds it, `st-toggle` when the reader does), the Discord channel, the sessions after it, the last recap and a button to the campaign on Kith.town. It reads new optional member fields on `CampaignCardData` (`role`, `session`, `attendance`, `answer`, `channel`, `upcoming`, `recap`) and keeps the `member` slot for a site's own extras. The public card is unchanged. This replaces the placeholder `member` variant shipped in 2.14.0 (the public card plus a `member` slot), which no site uses.
+
+- [#263](https://github.com/kith-town/kith-town/pull/263) [`977ee09`](https://github.com/kith-town/kith-town/commit/977ee09d55f7507baa2b310aad199237a66ff200) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live`, the live dashboard every game site and Kith.town share: a thin top bar, the main area with a side column to its right and a bottom row under both (centred, the main area capped by `--st-live-main-max`), tabs at the foot on a phone, and a table mode that shows one focus screen and keeps the screen awake. With React, Vue and Astro wrappers.
+
+- [#263](https://github.com/kith-town/kith-town/pull/263) [`977ee09`](https://github.com/kith-town/kith-town/commit/977ee09d55f7507baa2b310aad199237a66ff200) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-track`, `st-clock` and `st-feed`: the trackers, progress clocks and table log a live dashboard shares.
+
+### Patch Changes
+
+- Updated dependencies [[`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
+  - @kithtown/core@2.16.0
+
 ## 2.15.0
 
 ### Minor Changes
