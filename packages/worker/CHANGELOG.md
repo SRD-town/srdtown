@@ -1,5 +1,13 @@
 # @srdtown/worker
 
+## 2.21.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@2.21.2
+  - @kithtown/core@2.21.2
+
 ## 2.21.1
 
 ### Patch Changes
