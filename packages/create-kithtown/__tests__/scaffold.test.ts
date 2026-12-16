@@ -231,7 +231,7 @@ describe('scaffold', () => {
   test('with a rules repo: rules:find and rules:extract, a gitignored rules/, and how to cite', () => {
     const { files, read } = site('moves-rules')
     const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
-    expect(pkg.scripts['rules:find']).toBe('kithtown rules find --rules-repo=moves-rules --limit=0')
+    expect(pkg.scripts['rules:find']).toBe('kithtown rules find --rules-repo=moves-rules')
     expect(pkg.scripts['rules:extract']).toBe('kithtown rules extract')
     expect(files).toContain(join('rules', '.gitkeep'))
     expect(read('.gitignore')).toContain('rules/*\n!rules/.gitkeep')
