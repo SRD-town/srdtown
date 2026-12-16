@@ -3,10 +3,7 @@ import type { Env } from '../env.ts'
 /**
  * Kith's cookies, and the signing key's other uses (sign-in links, connect state).
  *
- * The session cookie now holds a kit session's token (`src/console/session.ts`).
- * Before that it was signed here: a Discord id and an expiry. Such a cookie
- * still reads (`readSessionClaim`) until its first request swaps it for a kit
- * session; nothing writes one any more but the tests that check that swap.
+ * The session cookie holds a kit session's token (`src/console/session.ts`).
  *
  * `HttpOnly` so script cannot read it, `Secure` so it never crosses plaintext,
  * `SameSite=Lax` so a form on another origin cannot act as the user while still
@@ -18,8 +15,6 @@ export const STATE_COOKIE = 'kith_oauth_state'
 /** Where to land after the callback: the page "Sign in" was pressed on. */
 export const NEXT_COOKIE = 'kith_next'
 
-/** How long an old signed session cookie lasted: sixty days from when it was written. */
-export const SESSION_SECONDS = 60 * 24 * 60 * 60
 /** How long a sign-in link from Discord (`/console`) stays good. */
 export const LOGIN_LINK_SECONDS = 10 * 60
 /** Long enough to log in, short enough that a leaked link is not a key. */
@@ -30,45 +25,12 @@ const STATE_SECONDS = 10 * 60
  * *inside* the signed bytes.
  *
  * Without that, two things signed over the same shape of payload with the same
- * key are interchangeable — a short-lived token meant only to start a login
- * would be a valid session cookie, and it travels in a URL, where a browser
- * puts it in history and a link preview fetches it. The prefix is what makes
- * "this is a session" a thing the signature attests to rather than a thing the
- * reader assumes.
+ * key are interchangeable — a sign-in link's token would pass for a connect
+ * state, or the other way round. The prefix is what makes "this is a sign-in
+ * link" a thing the signature attests to rather than a thing the reader
+ * assumes.
  */
-export type Purpose = 'session' | 'login' | 'connect' | 'swap'
-
-/**
- * How a session was begun. `oauth` is Discord's authorize page, and lives only
- * while Kith's stored token pair for that person still refreshes. `discord` is a
- * link the bot handed that person inside Discord (`/console`): Discord already
- * told Kith who clicked, so there is no token pair to check.
- *
- * An `oauth` cookie is written exactly as before this existed, so every cookie
- * already in a browser still reads.
- */
-export type SessionVia = 'oauth' | 'discord'
-
-export interface SessionClaim {
-  userId: string
-  via: SessionVia
-  /** Unix seconds. */
-  expiresAt: number
-  /** Unix seconds: when this cookie was written (sessions are all one length). */
-  issuedAt: number
-}
-
-/** An old signed session cookie. Only the tests write one now, to check the swap. */
-export async function issueSession(
-  env: Env,
-  userId: string,
-  now: Date,
-  via: SessionVia = 'oauth'
-): Promise<string> {
-  const expiresAt = Math.floor(now.getTime() / 1000) + SESSION_SECONDS
-  const payload = via === 'oauth' ? `${userId}.${expiresAt}` : `${userId}.${expiresAt}.${via}`
-  return `${payload}.${await sign(env, 'session', payload)}`
-}
+export type Purpose = 'login' | 'connect'
 
 /**
  * A sign-in link's token: for ten minutes it can sign a browser in as `userId`,
@@ -99,34 +61,6 @@ export async function readLoginToken(
   if (!(await verify(env, 'login', `${userId}.${expiresAt}`, signature))) return undefined
   if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
   return userId
-}
-
-/** The whole of what a session cookie says, if it is ours and unexpired. */
-export async function readSessionClaim(
-  env: Env,
-  cookie: string | undefined,
-  now: Date
-): Promise<SessionClaim | undefined> {
-  if (!cookie) return undefined
-
-  const cut = cookie.lastIndexOf('.')
-  if (cut < 0) return undefined
-
-  const payload = cookie.slice(0, cut)
-  const signature = cookie.slice(cut + 1)
-  if (!(await verify(env, 'session', payload, signature))) return undefined
-
-  const [userId, expiresAt, via = 'oauth', ...rest] = payload.split('.')
-  if (!userId || !expiresAt || rest.length > 0) return undefined
-  if (via !== 'oauth' && via !== 'discord') return undefined
-  if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
-
-  return {
-    userId,
-    via,
-    expiresAt: Number(expiresAt),
-    issuedAt: Number(expiresAt) - SESSION_SECONDS
-  }
 }
 
 export function stateCookie(value: string): string {

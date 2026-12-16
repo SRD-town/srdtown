@@ -176,12 +176,8 @@ describe('delete-my-data', () => {
       "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', 'age-of-umbra', '1001', 'in')"
     ).run()
 
-    // Their sign-in: the kit's account and a session in a browser, and the
-    // Discord token pair Kith kept before that.
+    // Their sign-in: the kit's account and a session in a browser.
     await kitSession(env, '1001')
-    await env.DB.prepare(
-      "INSERT INTO discord_tokens (user_id, access_token, refresh_token, expires_at) VALUES ('1001', 'a', 'r', 1)"
-    ).run()
 
     await env.DB.prepare(
       "INSERT INTO session_logs (session_id, author, body) VALUES ('age-of-umbra-s12', '1001', 'a recap')"
@@ -226,7 +222,6 @@ describe('delete-my-data', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
-      'discord_tokens',
       'funnel_events',
       'interest_claims',
       'session_logs',
@@ -243,7 +238,6 @@ describe('delete-my-data', () => {
       attendance: 1,
       campaign_members: 1,
       signups: 1,
-      discord_tokens: 1,
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
@@ -267,7 +261,6 @@ describe('delete-my-data', () => {
       'attendance',
       'campaign_members',
       'signups',
-      'discord_tokens',
       'sign_in_sessions',
       'sign_in_accounts',
       'funnel_events',
@@ -373,7 +366,6 @@ describe('delete my data, from the console', () => {
       'attendance',
       'campaign_members',
       'circle_visits',
-      'discord_tokens',
       'funnel_events',
       'interest_claims',
       'session_logs',
