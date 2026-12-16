@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   decodeLinkCode,
   encodeLinkCode,
+  MAX_UNPACKED_BYTES,
   packLinkCode,
   streamCharacter,
   unpackLinkCode,
@@ -77,6 +78,12 @@ describe('packed link codes', () => {
     expect(await unpackLinkCode(vellumLegacyEncode(VALUE))).toEqual(VALUE)
   })
 
+  test('a code that would inflate past the cap unpacks to undefined', async () => {
+    const bomb = await packLinkCode({ zeros: '0'.repeat(MAX_UNPACKED_BYTES + 10) })
+    expect(bomb.length).toBeLessThan(20_000)
+    expect(await unpackLinkCode(bomb)).toBeUndefined()
+  })
+
   test('anything else unpacks to undefined', async () => {
     for (const bad of ['', 'a', 'not base64!', 'AAAA', encodeLinkCode('x').slice(0, -1)]) {
       expect(await unpackLinkCode(bad)).toBeUndefined()
@@ -124,6 +131,7 @@ describe('streamCharacter', () => {
     expect(c.identity.name).toBe('Unknown')
     expect(c.identity.class).toBe('Unknown')
     expect(c.stats.hp).toEqual([0, 1, 2])
+    expect(streamCharacter({ ...sheet, hope: 8 }).stats.hope).toBe(6)
   })
 
   test('vellumUrl carries it in ?c=', () => {

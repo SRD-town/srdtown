@@ -2,9 +2,11 @@ export type { StreamCharacter, StreamCharacterInput, StreamCondition, StreamTrac
 export {
   decodeLinkCode,
   encodeLinkCode,
+  MAX_UNPACKED_BYTES,
   packLinkCode,
   STREAM_CHARACTER_VERSION,
   STREAM_CONDITIONS,
+  STREAM_MAX_HOPE,
   streamCharacter,
   unpackLinkCode,
   VELLUM_APP_URL,

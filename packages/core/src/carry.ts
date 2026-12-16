@@ -47,12 +47,38 @@ function readJson(bytes: Uint8Array): unknown {
   }
 }
 
+/** The most bytes a packed code may inflate to: a link is never this big honestly. */
+export const MAX_UNPACKED_BYTES: number = 4 * 1024 * 1024
+
+/**
+ * Run `bytes` through a (de)compression stream. Undefined once the output
+ * passes `limit` bytes, so a small hostile link cannot inflate to gigabytes.
+ */
 async function pipe(
   bytes: Uint8Array,
-  stream: CompressionStream | DecompressionStream
-): Promise<Uint8Array> {
-  const out = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(stream)
-  return new Uint8Array(await new Response(out).arrayBuffer())
+  stream: CompressionStream | DecompressionStream,
+  limit = Number.POSITIVE_INFINITY
+): Promise<Uint8Array | undefined> {
+  const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(stream).getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > limit) {
+      await reader.cancel()
+      return undefined
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return out
 }
 
 /** A JSON value as a plain link code: `{"a":1}` is `eyJhIjoxfQ`. */
@@ -73,12 +99,13 @@ export function decodeLinkCode(code: string): unknown {
 /** A JSON value as a packed (deflated) link code, for big values. */
 export async function packLinkCode(value: unknown): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(value))
-  return toBase64Url(await pipe(json, new CompressionStream('deflate-raw')))
+  return toBase64Url((await pipe(json, new CompressionStream('deflate-raw'))) ?? new Uint8Array())
 }
 
 /**
  * Read a link code of either form back: plain first, then packed. Undefined
- * when it is neither. As with {@link decodeLinkCode}, check the shape.
+ * when it is neither, or when it would inflate past {@link MAX_UNPACKED_BYTES}.
+ * As with {@link decodeLinkCode}, check the shape.
  */
 export async function unpackLinkCode(code: string): Promise<unknown> {
   const bytes = fromBase64Url(code)
@@ -86,7 +113,8 @@ export async function unpackLinkCode(code: string): Promise<unknown> {
   const plain = readJson(bytes)
   if (plain !== undefined) return plain
   try {
-    return readJson(await pipe(bytes, new DecompressionStream('deflate-raw')))
+    const json = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_UNPACKED_BYTES)
+    return json ? readJson(json) : undefined
   } catch {
     return undefined
   }
@@ -97,6 +125,9 @@ export const VELLUM_APP_URL = 'https://vellumhud.com/app/'
 
 /** The schema version of {@link StreamCharacter}: Vellum's character v1. */
 export const STREAM_CHARACTER_VERSION = 1
+
+/** The most Hope a Daggerheart character holds (SRD), and so the most Vellum draws. */
+export const STREAM_MAX_HOPE = 6
 
 /** The conditions every Daggerheart character can have (SRD: Hidden, Restrained, Vulnerable). */
 export const STREAM_CONDITIONS = ['hidden', 'restrained', 'vulnerable'] as const
@@ -195,7 +226,7 @@ export function streamCharacter(input: StreamCharacterInput): StreamCharacter {
       ...(input.level !== undefined ? { level: count(input.level, 10) } : {})
     },
     stats: {
-      hope: count(input.hope, 99),
+      hope: count(input.hope, STREAM_MAX_HOPE),
       hp: hp.marked,
       stress: stress.marked,
       armorSlots: armor.marked
