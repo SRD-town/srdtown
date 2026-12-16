@@ -892,6 +892,7 @@
     "./button.css": "./css/button.css",
     "./field.css": "./css/field.css",
     "./choice.css": "./css/choice.css",
+    "./sign-in.css": "./css/sign-in.css",
     "./package.json": "./package.json",
     "./campaign": {
       "import": {
@@ -988,6 +989,25 @@
       }
     },
     "./astro/visibility": "./astro/Visibility.astro",
+    "./sign-in": {
+      "import": {
+        "types": "./dist/sign-in.d.ts",
+        "default": "./dist/sign-in.js"
+      }
+    },
+    "./react/sign-in": {
+      "import": {
+        "types": "./dist/react/sign-in.d.ts",
+        "default": "./dist/react/sign-in.js"
+      }
+    },
+    "./vue/sign-in": {
+      "import": {
+        "types": "./dist/vue/sign-in.d.ts",
+        "default": "./dist/vue/sign-in.js"
+      }
+    },
+    "./astro/sign-in": "./astro/SignIn.astro",
     "./sheet": {
       "import": {
         "types": "./dist/sheet.d.ts",

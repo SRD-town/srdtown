@@ -41,6 +41,11 @@ describe('server rendering', () => {
     )
   })
 
+  test('the sign-in page renders on the server without throwing', async () => {
+    const out = await renderElement('st-sign-in', { site: 'Kith.town' })
+    expect(out).toContain('<st-sign-in')
+  })
+
   test('renderElement does not render already-rendered content a second time', async () => {
     const card = await renderElement('st-entity-card', {
       name: 'Tinker',

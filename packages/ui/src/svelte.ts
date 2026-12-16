@@ -36,6 +36,7 @@ import type {
 } from './search'
 import type { NoteTone } from './note'
 import type { StatusTone } from './status'
+import type { SignInPaths, SignInView } from './sign-in'
 import type { VisibilityAudience } from './visibility'
 import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
 import type { StInstallEvent } from './install-prompt'
@@ -296,6 +297,20 @@ declare module 'svelte/elements' {
     }
     'st-visibility': Base & {
       readonly audience?: VisibilityAudience
+    }
+    'st-sign-in': Base & {
+      readonly view?: SignInView
+      readonly methods?: string
+      readonly site?: string
+      readonly sites?: Readonly<Record<string, string>>
+      readonly to?: string
+      readonly token?: string
+      readonly 'sign-in-href'?: string
+      readonly 'sign-up-href'?: string
+      readonly 'forgot-href'?: string
+      readonly 'cookie-prefix'?: string
+      readonly paths?: Partial<SignInPaths>
+      readonly 'onst-signed-in'?: (event: CustomEvent<{ readonly to: string }>) => void
     }
     'st-sheet': Base & {
       readonly 'rail-label'?: string

@@ -1,0 +1,322 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import '../src/sign-in'
+import type { StSignIn } from '../src/sign-in'
+import { sitePathOf } from '../src/sign-in'
+
+let calls: { url: string; body: Record<string, unknown> }[]
+let answer: (url: string) => Response
+let went: string[]
+
+beforeEach(() => {
+  calls = []
+  went = []
+  answer = () => Response.json({ to: '/app/' })
+  spyOn(globalThis, 'fetch').mockImplementation((async (input: string, init?: RequestInit) => {
+    calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) })
+    return answer(String(input))
+  }) as unknown as typeof fetch)
+})
+afterEach(() => {
+  ;(globalThis.fetch as unknown as { mockRestore(): void }).mockRestore()
+  document.body.replaceChildren()
+  sessionStorage.clear()
+  setAddress('/')
+})
+
+/** happy-dom's own way to change the page's address. */
+const setAddress = (path: string): void =>
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+    `https://site.example${path}`
+  )
+
+async function mount(markup: string, address = '/sign-in/'): Promise<StSignIn> {
+  setAddress(address)
+  document.body.innerHTML = markup
+  const element = document.body.firstElementChild as StSignIn
+  // Go nowhere: record where it would go.
+  element.addEventListener('st-signed-in', event => {
+    event.preventDefault()
+    went.push((event as CustomEvent<{ to: string }>).detail.to)
+  })
+  await element.updateComplete
+  return element
+}
+
+const part = (el: Element, name: string): HTMLElement | null =>
+  el.querySelector<HTMLElement>(`[part~="${name}"]`)
+
+async function submit(el: StSignIn, values: Record<string, string>): Promise<void> {
+  for (const [name, value] of Object.entries(values)) {
+    const input = el.querySelector<HTMLInputElement>(`input[name="${name}"]`)
+    if (input === null) throw new Error(`no ${name} field`)
+    input.value = value
+  }
+  part(el, 'form')?.dispatchEvent(new Event('submit', { cancelable: true }))
+  for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+  await el.updateComplete
+}
+
+describe('st-sign-in', () => {
+  test('draws its form in the page, for password managers', async () => {
+    const el = await mount('<st-sign-in site="Kith.town"></st-sign-in>')
+    expect(part(el, 'heading')?.textContent).toBe('Sign in to Kith.town')
+    expect(el.querySelector('input[name="password"]')?.getAttribute('autocomplete')).toBe(
+      'current-password'
+    )
+    expect(part(el, 'form')?.getAttribute('method')).toBe('post')
+  })
+
+  test('signs in by email and goes to the address’s `to`', async () => {
+    const el = await mount('<st-sign-in></st-sign-in>', '/sign-in/?to=/campaigns/x/')
+    await submit(el, { email: 'wren@example.com', password: 'correct horse' })
+    expect(calls[0]?.url).toBe('/auth/password/sign-in/')
+    expect(calls[0]?.body).toEqual({
+      email: 'wren@example.com',
+      password: 'correct horse',
+      to: '/campaigns/x/'
+    })
+    expect(went).toEqual(['/app/'])
+  })
+
+  test('never leads off the site', async () => {
+    expect(sitePathOf('//evil.example/')).toBeNull()
+    expect(sitePathOf('/\\evil.example/')).toBeNull()
+    expect(sitePathOf('https://evil.example/')).toBeNull()
+    expect(sitePathOf('/\t/evil.example/')).toBeNull()
+    expect(sitePathOf('/.//evil.example')).toBeNull()
+    expect(sitePathOf('/x/..//evil.example')).toBeNull()
+    expect(sitePathOf('/%2e//evil.example')).toBeNull()
+    expect(sitePathOf('/ok/?a=1')).toBe('/ok/?a=1')
+    answer = () => Response.json({ to: '//evil.example/' })
+    const el = await mount('<st-sign-in></st-sign-in>', '/sign-in/?to=//evil.example/')
+    await submit(el, { email: 'wren@example.com', password: 'correct horse' })
+    expect(calls[0]?.body.to).toBeUndefined()
+    expect(went).toEqual(['/'])
+  })
+
+  test('says what the site answered when it refuses', async () => {
+    answer = () =>
+      Response.json(
+        { errorMessage: 'That email and password don’t match an account' },
+        { status: 401 }
+      )
+    const el = await mount('<st-sign-in></st-sign-in>')
+    await submit(el, { email: 'wren@example.com', password: 'nope nope' })
+    expect(part(el, 'message')?.textContent).toBe('That email and password don’t match an account')
+    expect(part(el, 'message')?.getAttribute('role')).toBe('alert')
+    expect(went).toEqual([])
+  })
+
+  test('creates an account, checking the password twice', async () => {
+    const el = await mount('<st-sign-in view="sign-up"></st-sign-in>')
+    await submit(el, {
+      name: 'Wren',
+      email: 'wren@example.com',
+      password: 'abcdefgh',
+      confirm: 'abcdefgx'
+    })
+    expect(calls).toHaveLength(0)
+    expect(part(el, 'message')?.textContent).toBe('The two passwords don’t match.')
+    await submit(el, {
+      name: 'Wren',
+      email: 'wren@example.com',
+      password: 'abcdefgh',
+      confirm: 'abcdefgh'
+    })
+    expect(calls[0]?.url).toBe('/auth/sign-up/')
+    expect(calls[0]?.body).toEqual({
+      name: 'Wren',
+      email: 'wren@example.com',
+      password: 'abcdefgh'
+    })
+  })
+
+  test('forgot sends the link and says so the same whether or not there is an account', async () => {
+    answer = () => new Response(null, { status: 204 })
+    const el = await mount('<st-sign-in view="forgot"></st-sign-in>')
+    await submit(el, { email: 'wren@example.com' })
+    expect(calls[0]?.url).toBe('/auth/password/forgot/')
+    expect(part(el, 'message')?.textContent).toContain('If an account uses that address')
+  })
+
+  test('reset reads the emailed token', async () => {
+    const el = await mount(
+      '<st-sign-in view="reset"></st-sign-in>',
+      '/reset-password/?token=abc123'
+    )
+    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    expect(calls[0]?.url).toBe('/auth/password/reset/')
+    expect(calls[0]?.body).toEqual({ token: 'abc123', password: 'a whole new one' })
+    // Out of the address bar once read.
+    expect(location.search).toBe('')
+    expect(went).toEqual(['/app/'])
+  })
+
+  test('verify confirms on arrival, and asks to sign in first when signed out', async () => {
+    answer = () => new Response(null, { status: 204 })
+    const ok = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t1')
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await ok.updateComplete
+    expect(calls[0]).toEqual({ url: '/auth/email/verify/', body: { token: 't1' } })
+    expect(part(ok, 'heading')?.textContent).toBe('Email confirmed')
+    answer = () => Response.json({ errorMessage: 'Sign in' }, { status: 401 })
+    const out = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t2')
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await out.updateComplete
+    expect(part(out, 'message')?.textContent).toContain('Sign in to the account first')
+  })
+
+  test('offers Discord and Google as links that carry `to`', async () => {
+    const el = await mount(
+      '<st-sign-in methods="google discord email"></st-sign-in>',
+      '/sign-in/?to=/x/'
+    )
+    const links = [...el.querySelectorAll('[part="provider"]')].map(a => a.getAttribute('href'))
+    expect(links).toEqual(['/auth/sign-in/?to=%2Fx%2F', '/auth/google/sign-in/?to=%2Fx%2F'])
+  })
+
+  test('without email, it is the providers alone', async () => {
+    const el = await mount('<st-sign-in methods="discord"></st-sign-in>')
+    expect(part(el, 'form')).toBeNull()
+    expect(el.querySelectorAll('[part="provider"]')).toHaveLength(1)
+  })
+
+  test('names the sibling it signs in for, from `sites`, and ignores one it does not know', async () => {
+    const markup = `<st-sign-in site="Kith.town" sites='{"su":"SalvageUnion.io"}'></st-sign-in>`
+    const su = await mount(markup, '/sign-in/?site=su&to=/auth/hand-off/')
+    expect(part(su, 'heading')?.textContent).toBe('Sign in to SalvageUnion.io')
+    expect(part(su, 'for')?.textContent).toContain('kept by Kith.town')
+    const odd = await mount(markup, '/sign-in/?site=evil')
+    expect(part(odd, 'heading')?.textContent).toBe('Sign in to Kith.town')
+    expect(part(odd, 'for')).toBeNull()
+  })
+
+  test('switching views never carries what was typed into another field', async () => {
+    const el = await mount('<st-sign-in></st-sign-in>')
+    ;(el.querySelector('input[name="password"]') as HTMLInputElement).value = 'secret words'
+    el.view = 'sign-up'
+    await el.updateComplete
+    for (const input of el.querySelectorAll('input')) expect(input.value).toBe('')
+  })
+
+  test('with no `to`, the site picks where a sign-in goes', async () => {
+    const el = await mount('<st-sign-in methods="discord email"></st-sign-in>')
+    expect(el.querySelector('[part="provider"]')?.getAttribute('href')).toBe('/auth/sign-in/')
+  })
+
+  test('moves between sign in, create account and forgot in place, keeping `to` and `site` on links', async () => {
+    const el = await mount('<st-sign-in></st-sign-in>')
+    ;(el.querySelector('a[href="#sign-up"]') as HTMLAnchorElement).click()
+    await el.updateComplete
+    expect(el.view).toBe('sign-up')
+    const linked = await mount(
+      '<st-sign-in sign-up-href="/join/"></st-sign-in>',
+      '/sign-in/?site=su&to=/a/'
+    )
+    expect(linked.querySelector('[part="switch"][href^="/join/"]')?.getAttribute('href')).toBe(
+      '/join/?to=%2Fa%2F&site=su'
+    )
+  })
+
+  test('says once when a new password took the sign-in off', async () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: the test plays the site's Worker
+    document.cookie = 'kt_linked=taken-off; Path=/'
+    const el = await mount('<st-sign-in cookie-prefix="kt"></st-sign-in>')
+    expect(part(el, 'message')?.textContent).toContain('taken off your account')
+    expect(document.cookie).not.toContain('kt_linked=taken-off')
+  })
+
+  test('a reset link survives a reload, and is forgotten once used', async () => {
+    const first = await mount(
+      '<st-sign-in view="reset"></st-sign-in>',
+      '/reset-password/?token=keep1'
+    )
+    expect(location.search).toBe('')
+    first.remove()
+    // The reload: same page, the token gone from the address.
+    const again = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
+    await submit(again, { password: 'a whole new one', confirm: 'a whole new one' })
+    expect(calls[0]?.body).toEqual({ token: 'keep1', password: 'a whole new one' })
+    again.remove()
+    const after = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
+    expect(part(after, 'form')).toBeNull()
+    expect(part(after, 'message')?.textContent).toContain('needs the link from your email')
+  })
+
+  test('a spent link is forgotten, so a reload asks for a new one', async () => {
+    answer = () => Response.json({ errorMessage: 'This reset link has expired' }, { status: 410 })
+    const el = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/?token=old')
+    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    expect(part(el, 'message')?.textContent).toContain('expired')
+    el.remove()
+    const again = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
+    expect(part(again, 'form')).toBeNull()
+  })
+
+  test('a reset link works where the browser refuses storage', async () => {
+    const refuse = spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    try {
+      const el = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/?token=p1')
+      expect(location.search).toBe('')
+      await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+      expect(calls[0]?.body).toEqual({ token: 'p1', password: 'a whole new one' })
+    } finally {
+      refuse.mockRestore()
+    }
+  })
+
+  test('links to the other pages carry a `to` the site set', async () => {
+    const el = await mount('<st-sign-in to="/app/" sign-up-href="/sign-up/"></st-sign-in>')
+    expect(el.querySelector('[part="switch"][href^="/sign-up/"]')?.getAttribute('href')).toBe(
+      '/sign-up/?to=%2Fapp%2F'
+    )
+  })
+
+  test('reset and verify without a link say so and send nothing', async () => {
+    const reset = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
+    expect(part(reset, 'form')).toBeNull()
+    expect(part(reset, 'message')?.textContent).toContain('needs the link from your email')
+    reset.remove()
+    const verify = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/')
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await verify.updateComplete
+    expect(calls).toEqual([])
+    expect(part(verify, 'message')?.textContent).toContain('needs the link from your email')
+  })
+
+  test('signing in from a signed-out verify comes back to finish it', async () => {
+    answer = () => Response.json({ errorMessage: 'Sign in' }, { status: 401 })
+    const el = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t4')
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await el.updateComplete
+    el.querySelector<HTMLAnchorElement>('[part="switch"]')?.click()
+    await el.updateComplete
+    expect(el.view).toBe('sign-in')
+    answer = () => Response.json({ to: '/verify-email/' })
+    await submit(el, { email: 'a@b.example', password: 'long enough words' })
+    expect(calls[1]?.body).toMatchObject({ to: '/verify-email/' })
+  })
+
+  test('verify offers to try again when the network fails', async () => {
+    answer = () => {
+      throw new TypeError('offline')
+    }
+    const el = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t3')
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await el.updateComplete
+    expect(calls).toHaveLength(1)
+    const retry = el.querySelector<HTMLButtonElement>('button[part~="submit"]')
+    expect(retry?.textContent?.trim()).toBe('Try again')
+    answer = () => new Response(null, { status: 204 })
+    retry?.click()
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await el.updateComplete
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.body).toEqual({ token: 't3' })
+    expect(part(el, 'heading')?.textContent).toBe('Email confirmed')
+    expect(part(el, 'message')?.textContent?.trim()).toBe('')
+    expect(part(el, 'switch')).toBeNull()
+  })
+})
