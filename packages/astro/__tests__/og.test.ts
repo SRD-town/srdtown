@@ -209,18 +209,78 @@ describe('pageShots', () => {
     await expect(shots.render('missing', SITE)).rejects.toThrow(
       '/card/missing/ answered 404 (the page must be prerendered'
     )
+    // A page that never gets ready is drawn once more on a new page; a 404 is not.
     expect(fake.log).toEqual([
       'new 1 600x300',
       '1 goto http://127.0.0.1:9000/card/bad/',
       '1 closed',
       'new 2 600x300',
-      '2 goto http://127.0.0.1:9000/card/good/',
-      '2 ready body',
-      '2 goto http://127.0.0.1:9000/card/also/',
-      '2 ready body',
-      '2 goto http://127.0.0.1:9000/card/missing/',
-      '2 closed'
+      '2 goto http://127.0.0.1:9000/card/bad/',
+      '2 closed',
+      'new 3 600x300',
+      '3 goto http://127.0.0.1:9000/card/good/',
+      '3 ready body',
+      '3 goto http://127.0.0.1:9000/card/also/',
+      '3 ready body',
+      '3 goto http://127.0.0.1:9000/card/missing/',
+      '3 closed'
     ])
+  })
+
+  test('a redrawn page that never gets ready is drawn again on a newly loaded page', async () => {
+    const log: string[] = []
+    let pages = 0
+    let fails = 1
+    const shots = pageShots({
+      list: () => [],
+      browser: async () => ({
+        newPage: async () => {
+          const id = ++pages
+          return {
+            goto: async (url: string) => {
+              log.push(`${id} goto ${url}`)
+              return null
+            },
+            waitForSelector: async (selector: string) => {
+              if (selector === '#hauler' && fails-- > 0) throw new Error('never ready')
+              log.push(`${id} ready ${selector}`)
+            },
+            evaluate: async (script: string) => {
+              if (!script.startsWith('Promise.race')) log.push(`${id} run ${script}`)
+            },
+            screenshot: async () => new Uint8Array([id]),
+            close: async () => void log.push(`${id} closed`)
+          }
+        },
+        close: async () => undefined
+      }),
+      path: (p: string) => `/card/?item=${p}`,
+      ready: p => `#${p}`,
+      redraw: p => `show(${JSON.stringify(p)})`
+    })
+    await shots.render('mule', SITE)
+    expect([...(await shots.render('hauler', SITE))]).toEqual([2])
+    expect(log).toEqual([
+      '1 goto http://127.0.0.1:9000/card/?item=mule',
+      '1 ready #mule',
+      '1 run show("hauler")',
+      '1 closed',
+      '2 goto http://127.0.0.1:9000/card/?item=hauler',
+      '2 ready #hauler'
+    ])
+  })
+
+  test('retries: 0 draws once', async () => {
+    const fake = fakeBrowser()
+    const shots = pageShots({
+      list: () => [],
+      browser: fake.launch,
+      path: (item: string) => `/card/${item}/`,
+      ready: () => '#broken',
+      retries: 0
+    })
+    await expect(shots.render('bad', SITE)).rejects.toThrow('never ready')
+    expect(fake.log.filter(line => line.includes('goto'))).toHaveLength(1)
   })
 })
 
