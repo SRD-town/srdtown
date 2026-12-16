@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
 import { GAME_WORD_LIMITS, gameWordsOf } from '../cms/game-words.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
 import { canAct } from '../hub/visibility.ts'
@@ -226,11 +225,12 @@ function standing(state: string): string {
 }
 
 /**
- * `escapeMarkdown`, and brackets and `<` too: no masked link, mention, channel
- * or timestamp rides in on a card Kith signs.
+ * `escapeMarkdown`'s set (backslash included), and brackets and `<` too: no
+ * masked link, mention, channel or timestamp rides in on a card Kith signs.
+ * One pass, so a backslash is escaped in the same breath as what follows it.
  */
 function escapeText(text: string): string {
-  return escapeMarkdown(text).replace(/[[\]()<]/g, '\\$&')
+  return text.replace(/[*_`~|\\[\]()<]/g, '\\$&')
 }
 
 function oneLine(text: string): string {
@@ -239,9 +239,9 @@ function oneLine(text: string): string {
 
 /**
  * The recap as a quote. Each line is escaped, and so is a line's opening `#`,
- * `>`, `-` or `+`, and the `.` or `)` after a leading number, so nothing in it can open a heading, a list or a code
- * block, or carry a masked link, and nothing it leaves open reaches the lines
- * after it.
+ * `>`, `-` or `+`, and the `.` or `)` after a leading number, so nothing in
+ * it can open a heading, a list or a code block, or carry a masked link, and
+ * nothing it leaves open reaches the lines after it.
  */
 function quote(body: string): string[] {
   const cut = body.length > RECAP_CHARS ? `${body.slice(0, RECAP_CHARS).trimEnd()}…` : body
