@@ -792,7 +792,7 @@ export function createAuth(config: AuthConfig): Auth {
       sessionSet(request, url, token, SESSION_MS / 1000)
     ])
 
-  /** Emails a link of this kind to the address; `false` where no mailer is set. Errors are reported, never shown. */
+  /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
   async function sendLink(
     url: URL,
     kind: LinkKind,
@@ -801,13 +801,13 @@ export function createAuth(config: AuthConfig): Auth {
   ): Promise<boolean> {
     const password = config.password
     if (!password?.mail) return false
-    const token = await openLink(config.sql, accountId, kind, now())
     const page =
       kind === 'reset'
         ? (password.pages?.reset ?? '/reset-password/')
         : (password.pages?.verify ?? '/verify-email/')
-    const link = `${url.origin}${sitePath(page, '/')}?token=${token}`
     try {
+      const token = await openLink(config.sql, accountId, kind, now())
+      const link = `${url.origin}${sitePath(page, '/')}?token=${token}`
       await password.mail(linkMail(kind, email, password.site, link))
       return true
     } catch (err) {
@@ -926,16 +926,12 @@ export function createAuth(config: AuthConfig): Auth {
     const accountId = await useLink(config.sql, body.token, 'reset', at)
     if (accountId === null)
       return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
-    await setPassword(
-      config.sql,
-      tables.accounts,
-      accountId,
-      await hashPassword(body.password as string),
-      at
-    )
-    await markVerified(config.sql, tables.accounts, accountId, at)
-    await dropLinks(config.sql, accountId, 'reset')
+    const hash = await hashPassword(body.password as string)
+    // Sessions close first: should a later step fail, no one who was in stays in.
     await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    await setPassword(config.sql, tables.accounts, accountId, hash, at)
+    await dropLinks(config.sql, accountId, 'reset')
+    await markVerified(config.sql, tables.accounts, accountId, at)
     return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
   }
 
