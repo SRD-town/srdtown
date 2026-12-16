@@ -51,6 +51,10 @@
 //   gives way to the tabs. A site footer that must show (an attribution) goes
 //   in a region, or set `--st-live-height` to leave room for it after the host.
 //   `refit()` re-measures when something above changes.
+// - Insets: `--st-live-inset-top`, `-right`, `-bottom` and `-left` keep the
+//   whole dashboard (bar and tabs too) that far in from the host's edges, for a
+//   frame drawn under someone else's chrome. In a Discord Activity, set them
+//   from Discord's `--discord-safe-area-inset-*`.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import {
@@ -114,8 +118,13 @@ export class StLive extends StElement {
         display: grid;
         grid-template-rows: auto auto auto minmax(0, 1fr) auto;
         grid-template-areas: 'bar' 'strip' 'pinned' 'body' 'tabs';
+        box-sizing: border-box;
         block-size: 100%;
         inline-size: 100%;
+        /* A frame that draws over the screen's edges (a Discord Activity on a
+           phone) names how far in the dashboard must stay. */
+        padding: var(--st-live-inset-top, 0px) var(--st-live-inset-right, 0px)
+          var(--st-live-inset-bottom, 0px) var(--st-live-inset-left, 0px);
       }
       [part='bar'] {
         grid-area: bar;
