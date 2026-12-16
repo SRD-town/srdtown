@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, useBotDms, useMe, useSetBotDms } from '../api.ts'
+import { api, useBotDms, useFeedback, useMe, useSetBotDms } from '../api.ts'
 import { initials } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
@@ -63,6 +63,8 @@ export function Account() {
 
       <Tokens />
 
+      <Feedback />
+
       <section className="panel">
         <h2 className="panel-head label">You and Kith</h2>
         <div className="panel-body">
@@ -108,6 +110,86 @@ interface FeedsPanel {
  * makes new ones. The token in them is a credential, so the panel is only
  * ever read off the session cookie, and new links stop the old ones at once.
  */
+/**
+ * Suggest or report: a note about Kith itself (not a game: that is the game's
+ * suggestion box), filed within the hour as a public GitHub issue with no
+ * name on it. The form says it goes public before anybody types.
+ */
+function Feedback() {
+  const send = useFeedback()
+  const [kind, setKind] = useState<'suggestion' | 'report'>('suggestion')
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(false)
+  return (
+    <section className="panel" id="feedback">
+      <h2 className="panel-head label">Suggest or report</h2>
+      <form
+        className="panel-body"
+        onSubmit={e => {
+          e.preventDefault()
+          const note = text.trim()
+          if (!note) return
+          send.mutate(
+            { kind, text: note, page: '/account/' },
+            {
+              onSuccess: () => {
+                setText('')
+                setSent(true)
+              }
+            }
+          )
+        }}
+      >
+        <p className="muted" style={{ margin: 0 }}>
+          An idea for Kith, or something broken? It becomes a public issue on{' '}
+          <a href="https://github.com/kith-town/kith-town/issues?q=label%3Afeedback">
+            Kith's GitHub
+          </a>{' '}
+          within the hour, with no name on it. Don't put anything private in it.
+        </p>
+        <div className="row" style={{ gap: 16 }}>
+          <label className="row" style={{ gap: 8 }}>
+            <input
+              type="radio"
+              name="feedback-kind"
+              checked={kind === 'suggestion'}
+              onChange={() => setKind('suggestion')}
+            />
+            <span>A suggestion</span>
+          </label>
+          <label className="row" style={{ gap: 8 }}>
+            <input
+              type="radio"
+              name="feedback-kind"
+              checked={kind === 'report'}
+              onChange={() => setKind('report')}
+            />
+            <span>Something broken</span>
+          </label>
+        </div>
+        <label className="field" style={{ flex: 'none' }}>
+          <span className="visually-hidden">Your note</span>
+          <textarea
+            value={text}
+            maxLength={2000}
+            onChange={e => {
+              setText(e.target.value)
+              setSent(false)
+            }}
+          />
+        </label>
+        {send.error ? <p className="notice error">{send.error.message}</p> : null}
+        {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
+        <div className="row">
+          <SubmitButton variant="primary" disabled={send.isPending || !text.trim()}>
+            {send.isPending ? 'Sending…' : 'Send'}
+          </SubmitButton>
+        </div>
+      </form>
+    </section>
+  )
+}
+
 function Feeds() {
   const client = useQueryClient()
   const feeds = useQuery({

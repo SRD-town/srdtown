@@ -5,6 +5,7 @@ import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
 import { sweepBackports } from '../backport.ts'
+import { sweepFeedback } from '../feedback.ts'
 
 /**
  * The clock. One cron expression, every minute, and the five logical schedules
@@ -15,7 +16,7 @@ import { sweepBackports } from '../backport.ts'
 import { pruneFunnel } from '../obs/funnel.ts'
 import { pruneViews } from '../obs/views.ts'
 
-export type Tick = 'drain' | 'horizon' | 'watch-renew' | 'reconcile' | 'backports'
+export type Tick = 'drain' | 'horizon' | 'watch-renew' | 'reconcile' | 'backports' | 'feedback'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -26,6 +27,7 @@ export function ticksDueAt(when: Date): Tick[] {
   if (hour === 4 && minute === 0) ticks.push('watch-renew')
   if (hour === 5 && minute === 30) ticks.push('reconcile')
   if (minute === 45) ticks.push('backports')
+  if (minute === 23) ticks.push('feedback')
   return ticks
 }
 
@@ -84,6 +86,17 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // Game-site campaigns brought onto Kith whose GM signed in while their
         // site was away (src/backport.ts). Hourly, apart from the other ticks.
         await sweepBackports(env, new Date(event.scheduledTime))
+        break
+
+      case 'feedback':
+        // Suggest-or-report notes waiting to be filed as GitHub issues
+        // (src/feedback.ts). A failed sweep files them next hour.
+        try {
+          const result = await sweepFeedback(env, event.scheduledTime)
+          console.log(JSON.stringify({ evt: 'feedback-sweep', ...result }))
+        } catch (error) {
+          console.error('feedback: sweep failed', error)
+        }
         break
     }
   }

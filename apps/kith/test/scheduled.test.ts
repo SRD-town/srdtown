@@ -23,4 +23,8 @@ describe('the clock', () => {
   it('sweeps the game sites’ back-ported tables at a quarter to every hour', () => {
     expect(ticksDueAt(new Date('2026-09-13T05:45:00Z'))).toEqual(['drain', 'backports'])
   })
+
+  it('files waiting feedback at 23 past every hour', () => {
+    expect(ticksDueAt(new Date('2026-09-13T05:23:00Z'))).toEqual(['drain', 'feedback'])
+  })
 })

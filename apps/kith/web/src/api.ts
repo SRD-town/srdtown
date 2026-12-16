@@ -488,6 +488,14 @@ export function useSuggestion(slug: string) {
   })
 }
 
+/** Suggest or report: a public GitHub issue within the hour, with no name on it. */
+export function useFeedback() {
+  return useMutation({
+    mutationFn: (input: { kind: 'suggestion' | 'report'; text: string; page: string }) =>
+      api<{ ok: true }>('/api/v1/feedback', { method: 'POST', body: input })
+  })
+}
+
 /** A player's own character on a campaign they're on the roster of. */
 export function useCharacter(slug: string) {
   const client = useQueryClient()
