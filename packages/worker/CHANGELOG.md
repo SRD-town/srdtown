@@ -1,5 +1,13 @@
 # @srdtown/worker
 
+## 2.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`8c78ab8`](https://github.com/kith-town/kith-town/commit/8c78ab8b068ec8cd8e96fe61d4276513f09edf3c), [`995ff05`](https://github.com/kith-town/kith-town/commit/995ff05cf149968f613aa9170b9bfbf23c1571b6)]:
+  - @kithtown/client@2.18.0
+  - @kithtown/core@2.18.0
+
 ## 2.17.0
 
 ### Patch Changes
