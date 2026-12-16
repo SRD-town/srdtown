@@ -93,6 +93,12 @@
         "default": "./dist/bot/components/index.js"
       }
     },
+    "./bot/relay": {
+      "import": {
+        "types": "./dist/bot/relay/index.d.ts",
+        "default": "./dist/bot/relay/index.js"
+      }
+    },
     "./client": {
       "import": {
         "types": "./dist/client/index.d.ts",
