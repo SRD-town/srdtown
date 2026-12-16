@@ -102,7 +102,8 @@ function ownRows(table: HTMLElement): HTMLElement[] {
  * rows is followed by empty cells wherever it reached, so every later cell keeps its column.
  */
 export function unspanTables(body: HTMLElement): void {
-  for (const table of body.querySelectorAll('table')) {
+  // innermost first: rewriting a row rebuilds the tables nested in its cells
+  for (const table of body.querySelectorAll('table').reverse()) {
     // Columns a rowspan above still covers: row index to column indexes.
     const owed = new Map<number, Set<number>>()
     for (const [r, row] of ownRows(table).entries()) {
