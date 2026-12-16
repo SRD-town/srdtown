@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 2.20.0
+
+### Minor Changes
+
+- [#284](https://github.com/kith-town/kith-town/pull/284) [`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `loadAbout()` reads Jrvs's "About the dev" bio from jrvs-works/about at build, parsed into a heading and paragraphs of text and link runs for a site to render in its own look; offline it falls back to the kit's copy. `parseAbout` holds a file to the shape.
+
 ## 2.19.0
 
 No changes in this release.

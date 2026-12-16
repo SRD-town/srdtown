@@ -1,5 +1,17 @@
 # @srdtown/astro
 
+## 2.20.0
+
+### Minor Changes
+
+- [#290](https://github.com/kith-town/kith-town/pull/290) [`cd08f90`](https://github.com/kith-town/kith-town/commit/cd08f90f63d054e50bea3eb024cf6c157fded56a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `llms: { text, pages, agentUse: false }` leaves the kit's "Agent use" section out of `/llms.txt`, for a site outside the game-site family that invites agents in (RANDSUM's docs). Game sites keep the rule. `llmsTxt(doc, { agentUse: false })` is the same in `@kithtown/api`.
+
+### Patch Changes
+
+- Updated dependencies [[`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9), [`cd08f90`](https://github.com/kith-town/kith-town/commit/cd08f90f63d054e50bea3eb024cf6c157fded56a)]:
+  - @kithtown/core@2.20.0
+  - @kithtown/api@2.20.0
+
 ## 2.19.0
 
 ### Patch Changes
