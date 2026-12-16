@@ -372,6 +372,71 @@ describe('coming back', () => {
     expect(cookieNamed(back, 'su_session')).toBe('')
   })
 
+  describe('the failed mark (`failedMark`), so the page can say so', () => {
+    const mark = 'su_failed'
+    beforeEach(() => {
+      su = site('su', SU, { failedMark: `${mark}=1` }).config
+    })
+
+    test('a sibling that refuses marks the sign-in failed', async () => {
+      const kithSession = await signedInOnKith()
+      const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x&sign-in=1`)
+      const give = await answer(kith, location(leave), kithSession)
+      clock += PASS_MS
+      const back = await answer(
+        su,
+        location(give),
+        cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+      )
+      expect(location(back)).toBe('/x')
+      expect(cookieNamed(back, mark)).toBe(`${mark}=1`)
+    })
+
+    test('a plain link that goes wrong only lands, unmarked', async () => {
+      const kithSession = await signedInOnKith()
+      const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x`)
+      const give = await answer(kith, location(leave), kithSession)
+      clock += PASS_MS
+      const refused = await answer(
+        su,
+        location(give),
+        cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
+      )
+      expect(location(refused)).toBe('/x')
+      expect(cookieNamed(refused, mark)).toBe('')
+      const lost = await answer(su, location(give))
+      expect(cookieNamed(lost, mark)).toBe('')
+    })
+
+    test('a button’s lost hand-off cookie marks it failed', async () => {
+      const kithSession = await signedInOnKith()
+      const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x&sign-in=1`)
+      const give = await answer(kith, location(leave), kithSession)
+      const back = await answer(su, location(give))
+      expect(cookieNamed(back, 'su_session')).toBe('')
+      expect(cookieNamed(back, mark)).toBe(`${mark}=1`)
+    })
+
+    test('the button back signed out marks it failed; a plain link does not', async () => {
+      const button = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/x&sign-in=1`)
+      const giveButton = await answer(kith, location(button))
+      const backButton = await answer(
+        su,
+        location(giveButton),
+        cookies(button).find(c => c.startsWith('su_handoff_')) ?? ''
+      )
+      expect(cookieNamed(backButton, mark)).toBe(`${mark}=1`)
+      const { back } = await handedOff('')
+      expect(cookieNamed(back, mark)).toBe('')
+    })
+
+    test('signed in, the mark is cleared', async () => {
+      const { back } = await handedOff(await signedInOnKith())
+      expect(cookieNamed(back, 'su_session')).not.toBe('')
+      expect(cookieNamed(back, mark)).toBe(`${mark}=`)
+    })
+  })
+
   test('with claimWaiting, a first visit signs in with Discord instead', async () => {
     su = site('su', SU, { claimWaiting: true }).config
     const { back } = await handedOff(await signedInOnKith(), '/x')
