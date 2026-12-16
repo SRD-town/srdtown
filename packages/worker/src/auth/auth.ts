@@ -703,7 +703,10 @@ export function createAuth(config: AuthConfig): Auth {
               linked
             })
         }
-        return { token: await openFresh(request, linked, at), accountId: linked }
+        const token = await openWhileHeld(request, linked, at, async () => {
+          return (await linkedAccountIdOf(config.sql, user.id, tables)) === linked
+        })
+        return { token, accountId: linked }
       }
     }
     const username = config.claimWaiting ? user.username : undefined
@@ -737,10 +740,36 @@ export function createAuth(config: AuthConfig): Auth {
       const linked = await linkedAccountIdOf(config.sql, user.id, tables).catch(() => null)
       if (linked !== null && linked !== accountId) {
         await forgetAccount(config.sql, accountId, tables)
-        return { token: await openFresh(request, linked, at), accountId: linked }
+        const token = await openWhileHeld(request, linked, at, async () => {
+          return (await linkedAccountIdOf(config.sql, user.id, tables)) === linked
+        })
+        return { token, accountId: linked }
       }
     }
     return { token: await openFresh(request, accountId, at), accountId }
+  }
+
+  /**
+   * A session opened through a sign-in that may be detached meanwhile: opened,
+   * then the sign-in checked again, and closed (an error) if it came off.
+   */
+  async function openWhileHeld(
+    request: Request,
+    accountId: string,
+    at: number,
+    held: () => Promise<boolean>
+  ): Promise<string> {
+    const token = await openSession(config.sql, accountId, at, tables)
+    if (!(await held())) {
+      await closeSession(config.sql, token, tables)
+      throw new Error('The sign-in was detached while signing in')
+    }
+    const earlier = readCookie(request, sessionCookie)
+    if (earlier)
+      await closeSession(config.sql, earlier, tables).catch(err =>
+        reportError(err, { step: 'close-earlier-session' })
+      )
+    return token
   }
 
   /** A new session for the account; then the one the request's cookie named is closed. */
@@ -1184,8 +1213,8 @@ export function createAuth(config: AuthConfig): Auth {
 
   /**
    * `POST password/reset {token, password, to?}`: the new password set, every
-   * session of the account closed (whoever else was in is out), and this
-   * browser signed in. Opening the emailed link also confirms the address.
+   * session of the account closed and any attached Google or Discord taken off
+   * (whoever else was in stays out), and this browser signed in. Opening the emailed link also confirms the address.
    */
   async function resetPassword(request: Request, url: URL): Promise<Response> {
     const body = await bodyOf(request)
@@ -1200,6 +1229,19 @@ export function createAuth(config: AuthConfig): Auth {
     const hash = await hashPassword(body.password as string)
     // Sessions close first: should a later step fail, no one who was in stays in.
     await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    // Google and Discord attached to the account come off too: whoever attached
+    // them may be who the reset shuts out. The owner attaches them again.
+    if (config.google)
+      await config.sql.run(
+        `update ${tables.accounts} set google_id = null where account_id = ? and password_email is not null`,
+        accountId
+      )
+    await config.sql
+      .run(`update ${tables.accounts} set linked_discord_id = null where account_id = ?`, accountId)
+      .catch(err => {
+        // Without LINKED_DISCORD_SQL nothing was attached.
+        if (!/no such column/i.test(String(err))) throw err
+      })
     await setPassword(config.sql, tables.accounts, accountId, hash, at)
     await dropLinks(config.sql, accountId, 'reset')
     await markVerified(config.sql, tables.accounts, accountId, at)
@@ -1386,7 +1428,10 @@ export function createAuth(config: AuthConfig): Auth {
         if (made === null) throw error
         accountId = made
       }
-      const token = await openFresh(request, accountId, at)
+      const owner = accountId
+      const token = await openWhileHeld(request, owner, at, async () => {
+        return (await googleAccountIdOf(config.sql, googleId, tables)) === owner
+      })
       return redirect(to, [
         clear,
         setCookie(url, sessionCookie, token, SESSION_MS / 1000),

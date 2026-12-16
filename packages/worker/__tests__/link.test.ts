@@ -8,6 +8,7 @@ import {
   SIGN_IN_SQL
 } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
+import { openLink } from '../src/auth/password'
 
 const ORIGIN = 'https://site.example'
 let discordUser: Record<string, unknown>
@@ -340,6 +341,71 @@ describe('attaching a sign-in to the account', () => {
       c
     )
     expect(res.status).toBe(204)
+  })
+
+  test('a password reset takes attached Google and Discord off', async () => {
+    const c = config()
+    const session = await emailAccount(c)
+    await discord(c, '?link=1&to=/account/', session)
+    await google(c, '?link=1&to=/account/', session)
+    const account = (await who(c, session))?.account ?? 'none'
+    expect((await who(c, session))?.methods).toEqual({
+      discord: true,
+      google: true,
+      password: true
+    })
+    const token = await openLink(c.sql, account, 'reset', Date.now())
+    const res = await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.resetPassword}`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password: 'a whole new one' })
+      }),
+      c
+    )
+    expect(res.status).toBe(200)
+    expect((await who(c, jar(res)))?.methods).toEqual({
+      discord: false,
+      google: false,
+      password: true
+    })
+    // That Discord and that Google now sign in to accounts of their own.
+    expect((await who(c, jar(await discord(c))))?.account).not.toBe(account)
+    expect((await who(c, jar(await google(c))))?.account).not.toBe(account)
+  })
+
+  test('a sign-in detached while someone signs in with it opens no session', async () => {
+    for (const [column, signIn] of [
+      ['google_id', google],
+      ['linked_discord_id', discord]
+    ] as const) {
+      const base = config()
+      const session = await emailAccount(base)
+      await google(base, '?link=1&to=/account/', session)
+      await discord(base, '?link=1&to=/account/', session)
+      // The owner detaches it just as the session is being opened.
+      const sql = base.sql
+      const racing: AuthConfig = {
+        ...base,
+        sql: {
+          async run(query, ...bindings) {
+            await sql.run(query, ...bindings)
+            if (/insert into sessions/.test(query))
+              await sql.run(`update accounts set ${column} = null`)
+          },
+          first: (q, ...b) => sql.first(q, ...b),
+          all: (q, ...b) => sql.all(q, ...b)
+        }
+      }
+      const res = await signIn(racing)
+      expect(cookie(res, 'tt_session')).toBe('')
+      expect(res.headers.get('location')).toBe('/app/x')
+      const left = await sql.first<{ n: number }>('select count(*) as n from sessions')
+      expect(left?.n).toBe(1)
+    }
+    expect(
+      String((console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls)
+    ).toContain('detached while signing in')
   })
 
   test('signed out, it attaches nothing and says so', async () => {

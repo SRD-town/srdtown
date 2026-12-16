@@ -399,7 +399,8 @@ export async function saveGoogleAccount(
        name = coalesce(${accounts}.name, excluded.name),
        avatar_url = coalesce(${accounts}.avatar_url, excluded.avatar_url),
        email = coalesce(${accounts}.email, excluded.email),
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at
+     where ${accounts}.google_id = excluded.google_id`,
     account.accountId,
     account.googleId,
     account.name,
