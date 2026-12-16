@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.9.0
+
+### Minor Changes
+
+- [#205](https://github.com/kith-town/kith-town/pull/205) [`afac9c7`](https://github.com/kith-town/kith-town/commit/afac9c7e9bb413dd217a2ca2d2bc8b1e6b92e4f5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's /v1 contract: making a table (`POST /circles/{id}/campaigns`) takes `alsoOn` (`salvageunion` or `duality-town`) to make it on that game site too, and answers `also` with the page made there or why it wasn't.
+
 ## 2.8.0
 
 No changes in this release.
