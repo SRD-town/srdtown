@@ -235,7 +235,7 @@ img {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  padding: 8px var(--gutter);
+  padding: 0 var(--gutter);
   min-height: 52px;
   background: var(--panel);
   border-bottom: 1px solid var(--deep);
@@ -2406,10 +2406,10 @@ a.month-session:hover {
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+/* A phone's headline runs the full width: no spare room for the lit table without covering words. */
 @media (max-width: 760px) {
   .lit-seat {
-    left: 80%;
-    top: 12%;
+    display: none;
   }
 }
 /* Snapped to the lattice where round() is known; elsewhere near enough. */
@@ -2417,12 +2417,6 @@ a.month-session:hover {
   .lit-seat {
     left: round(nearest, 74%, var(--seat-w));
     top: round(nearest, 42%, var(--seat-h));
-  }
-  @media (max-width: 760px) {
-    .lit-seat {
-      left: round(nearest, 80%, var(--seat-w));
-      top: round(nearest, 12%, var(--seat-h));
-    }
   }
 }
 
