@@ -82,7 +82,7 @@ export class StPackEditor extends StElement {
 
   declare status: PackEditorStatus | undefined
   /** Why it cannot be listed for everyone yet, in the maker's words; empty when it can. */
-  declare refusals: readonly string[]
+  declare refusals: readonly string[] | null | undefined
 
   constructor() {
     super()
@@ -102,10 +102,10 @@ export class StPackEditor extends StElement {
       <div class="sections" part="sections"><slot></slot></div>
       <footer part="foot">
         ${
-          this.refusals.length === 0
+          (this.refusals ?? []).length === 0
             ? nothing
             : html`<ul part="refusals" aria-label="Before it can be listed">
-              ${this.refusals.map(refusal => html`<li>${refusal}</li>`)}
+              ${(this.refusals ?? []).map(refusal => html`<li>${refusal}</li>`)}
             </ul>`
         }
         <slot name="licence"></slot>

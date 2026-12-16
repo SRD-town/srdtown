@@ -73,6 +73,10 @@ describe('st-report-queue', () => {
     for (const button of root.querySelectorAll('st-button')) (button as HTMLElement).click()
     expect(asked).toEqual(['hide:p-1', 'dismiss:p-1', 'show:p-2'])
 
+    queue.queue = undefined
+    await queue.updateComplete
+    expect(root.textContent).toContain('No pack is reported.')
+    queue.queue = { reported: [item], hidden: [] }
     queue.busy = 'p-1'
     await queue.updateComplete
     expect(root.querySelector('st-button')?.hasAttribute('disabled')).toBe(true)
@@ -90,6 +94,9 @@ describe('st-pack-editor', () => {
     editor.refusals = ['Give it a name']
     await editor.updateComplete
     expect(root.querySelector('[part="refusals"]')?.textContent).toContain('Give it a name')
+    editor.refusals = undefined
+    await editor.updateComplete
+    expect(root.querySelector('[part="refusals"]')).toBeNull()
     for (const name of ['heading', 'meta', 'licence', 'actions']) {
       expect(root.querySelector(`slot[name="${name}"]`)).not.toBeNull()
     }

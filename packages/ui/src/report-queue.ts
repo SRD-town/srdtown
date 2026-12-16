@@ -102,7 +102,7 @@ export class StReportQueue extends StElement {
     busy: { type: String }
   }
 
-  declare queue: ReportQueueData
+  declare queue: ReportQueueData | null | undefined
   /** What a pack is called on the site, for the empty lines: "pattern". Defaults to "pack". */
   declare noun: string
   /** The id of a pack whose act is under way: its buttons wait. */
@@ -150,7 +150,7 @@ export class StReportQueue extends StElement {
   }
 
   protected override render(): TemplateResult {
-    const { reported, hidden } = this.queue
+    const { reported, hidden } = this.queue ?? { reported: [], hidden: [] }
     return html`<section part="reported" aria-labelledby="reported">
         <h2 id="reported">Reported</h2>
         ${

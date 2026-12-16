@@ -12,7 +12,19 @@ interface Props {
 }
 
 const { class: className, ...properties } = Astro.props
-const inner = Astro.slots.has('default') ? await Astro.slots.render('default') : ''
+// Each named slot wrapped in a box that carries its slot name, as Astro keeps
+// a child's slot="…" for itself.
+const parts: string[] = []
+for (const name of ['heading', 'meta', 'default', 'licence', 'actions']) {
+  const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
+  if (rendered === '') continue
+  parts.push(
+    name === 'default'
+      ? rendered
+      : `<div slot="${name}" style="display: contents">${rendered}</div>`
+  )
+}
+const inner = parts.join('')
 const html = await renderElement('st-pack-editor', { ...properties, class: className }, inner)
 ---
 
