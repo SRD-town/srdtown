@@ -1,5 +1,12 @@
 # @srdtown/gates
 
+## 2.20.0
+
+### Patch Changes
+
+- Updated dependencies [[`1e06717`](https://github.com/kith-town/kith-town/commit/1e06717e85c1e2047c91c76bb183ac597d4dfafd)]:
+  - @kithtown/worker@2.20.0
+
 ## 2.19.0
 
 ### Patch Changes

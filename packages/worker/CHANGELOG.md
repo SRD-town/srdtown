@@ -1,5 +1,17 @@
 # @srdtown/worker
 
+## 2.20.0
+
+### Minor Changes
+
+- [#279](https://github.com/kith-town/kith-town/pull/279) [`1e06717`](https://github.com/kith-town/kith-town/commit/1e06717e85c1e2047c91c76bb183ac597d4dfafd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Email-and-password sign-in in `createAuth` (`password: { site, mail }`): create account, sign in, forgot and reset password, confirm email and change password, each rate-limited per caller and per address. Passwords are PBKDF2-SHA-256 with a salt per account; reset and confirm links work once and are kept only as hashes; a reset or a password change closes every session on the site (the browser that changed it gets a new one) and spends the account's hand-off passes not yet redeemed (sessions a sibling already opened end there). Its tables come from `PASSWORD_SIGN_IN_SQL` (or `passwordSignInSql(accounts)`), and `cloudflareMailer` sends the emails through Cloudflare Email Sending. Pass the Worker's `ctx` to `handle(request, ctx)` so forgot-password emails after answering. An account with no Discord id is `account:<id>` to the rooms, and `Identity.emailVerified` says whether its address is confirmed. Rate limits count an IPv6 caller by its /64 and never stop an address signing in; reset emails to one address are capped at 10 an hour, so a flood of requests can hold them back for that hour. With `handOff`, an email account is carried on to a sibling only once its address is confirmed.
+
+### Patch Changes
+
+- Updated dependencies [[`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9), [`b7fd69e`](https://github.com/kith-town/kith-town/commit/b7fd69eed81714f6ac212feda51680e45fffb264)]:
+  - @kithtown/core@2.20.0
+  - @kithtown/client@2.20.0
+
 ## 2.19.0
 
 ### Patch Changes

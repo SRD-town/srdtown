@@ -1,5 +1,12 @@
 # @srdtown/ui
 
+## 2.20.0
+
+### Patch Changes
+
+- Updated dependencies [[`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9)]:
+  - @kithtown/core@2.20.0
+
 ## 2.19.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.20.0
+
+### Minor Changes
+
+- [#260](https://github.com/kith-town/kith-town/pull/260) [`b7fd69e`](https://github.com/kith-town/kith-town/commit/b7fd69eed81714f6ac212feda51680e45fffb264) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's `/v1` contract gains table invite links: `GET`/`POST /campaigns/{id}/invite` (read or replace a table's link, for whoever runs it), `GET /invites/{code}` (the table a link seats you at) and `POST /invites/{code}` (take a player's seat).
+
 ## 2.19.0
 
 ### Minor Changes
