@@ -76,7 +76,7 @@ export function Markdown({ source }: { source: string }) {
 const TOKEN =
   /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[[^\]]+\]\([^)\s]+\))/g
 
-function inline(text: string): ReactNode {
+export function inline(text: string): ReactNode {
   const out: ReactNode[] = []
   let last = 0
   let n = 0

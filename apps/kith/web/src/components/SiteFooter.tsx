@@ -12,6 +12,14 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
     <Footer className="site-footer" label="Kith.town">
       {/* The code of conduct is behind sign-in, like the rest of the app. */}
       {signedIn ? <Link to="/coc">Code of conduct</Link> : null}
+      {/* Suggest or report sits on Account, behind sign-in (the five-a-day limit needs a name). */}
+      {signedIn ? (
+        <Link to="/account" hash="feedback">
+          Suggest or report
+        </Link>
+      ) : null}
+      {/* What's new lives in the signed-in shell, like the rest of the app. */}
+      {signedIn ? <Link to="/changelog">What's new</Link> : null}
       {/* The Worker serves the privacy page, so it is a plain link. */}
       <a href="/privacy">Privacy</a>
     </Footer>
