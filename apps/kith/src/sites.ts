@@ -100,9 +100,12 @@ export const SITES = {
 export type Site = keyof typeof SITES
 
 /**
- * The sites that take a person without Discord (`account:<id>`) in Kith's
- * calls and from their gateway: each joins once its `KithSite` finds and makes
- * accounts as people (`accountForPerson`, `withoutDiscord` in `kithtown/worker`).
+ * The sites whose gateway calls may name a person without Discord
+ * (`account:<Kith account id>`), and for whom Kith makes a table for such a
+ * GM: each joins once its sign-in names people as Kith does and its `KithSite`
+ * finds and makes accounts as people (`centralNames`, `accountForPerson`,
+ * `withoutDiscord` in `kithtown/worker`). Kith's own calls send such a person
+ * to every site; one that has not joined refuses them, as before.
  */
 export const TAKES_WITHOUT_DISCORD: ReadonlySet<Site> = new Set<Site>([])
 

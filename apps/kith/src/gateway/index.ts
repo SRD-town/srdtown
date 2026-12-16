@@ -117,6 +117,9 @@ export async function gatewayFetch(
   const named = request.headers.get(VIEWER_HEADER) ?? undefined
   if (named !== undefined && !PERSON.test(named))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
+  // Only a site that names people as Kith does says `account:<Kith's id>`; any other's is its own.
+  if (named !== undefined && isStandIn(named) && !TAKES_WITHOUT_DISCORD.has(site))
+    return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
   // A site names somebody without Discord by their Kith sign-in account: read
   // as whoever that is now (the Discord they attached since, say). A name Kith
   // has no sign-in account for (an account born on the site alone) is nobody
@@ -127,10 +130,7 @@ export async function gatewayFetch(
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
     // A table its site would refuse to link (its GM no Discord id there) is never made.
-    if (
-      ((named !== undefined && isStandIn(named)) || (known !== undefined && isStandIn(known))) &&
-      !TAKES_WITHOUT_DISCORD.has(site)
-    )
+    if (known !== undefined && isStandIn(known) && !TAKES_WITHOUT_DISCORD.has(site))
       return refuse('forbidden', 'This site does not take Kith.town accounts without Discord yet.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }

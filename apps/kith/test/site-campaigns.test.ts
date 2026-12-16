@@ -5,6 +5,7 @@ import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { VIEWER_HEADER, gatewayFetch } from '../src/gateway/index.ts'
 import { siteCampaign, siteCampaignInput } from '../src/site-campaigns.ts'
+import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
 
 /**
  * A campaign made on a game site gets its Kith side at once
@@ -139,9 +140,18 @@ describe('POST /v1/site-campaigns through the gateway', () => {
       .insert(schema.signInAccounts)
       .values({ accountId: 'by-mail', discordId: null, createdAt: AT, updatedAt: AT })
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' }, 'account:by-mail')
-    expect(res.status).toBe(403)
-    const stranger = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' }, 'account:nobody')
-    expect(stranger.status).toBe(403)
+    expect(res.status).toBe(400)
+    // Even from a site that names people as Kith does: one Kith has no sign-in account for.
+    ;(TAKES_WITHOUT_DISCORD as Set<Site>).add('salvageunion')
+    try {
+      const stranger = await post(
+        { siteCampaignId: 'g-9', name: 'The Salt Road' },
+        'account:nobody'
+      )
+      expect(stranger.status).toBe(403)
+    } finally {
+      ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
+    }
     expect(asked).toEqual([])
     expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
   })

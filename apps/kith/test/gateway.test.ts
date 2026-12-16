@@ -5,6 +5,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
 import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gateway/index.ts'
+import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
 import { KithGateway } from '../src/index.ts'
 import { resetSettings } from './reset-settings.ts'
 
@@ -155,6 +156,18 @@ describe('who may come through', () => {
 })
 
 describe('reads, as the person the site names', () => {
+  beforeEach(() => {
+    ;(TAKES_WITHOUT_DISCORD as Set<Site>).add('salvageunion')
+  })
+  afterEach(() => {
+    ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
+  })
+
+  it('takes a name without Discord only from a site that names people as Kith does', async () => {
+    ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
+    expect((await call('/me', { viewer: MAIL })).status).toBe(400)
+  })
+
   it('answers who they are', async () => {
     const res = await call('/me', { viewer: ROWAN })
     expect(res.status).toBe(200)
