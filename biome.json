@@ -77,6 +77,9 @@
           }
         }
       }
+    },
+    "domains": {
+      "playwright": "none"
     }
   },
   "overrides": [
@@ -88,6 +91,14 @@
             "noUnusedVariables": "off",
             "noUnusedImports": "off"
           }
+        }
+      }
+    },
+    {
+      "includes": ["**/e2e/**", "**/playwright.config.ts"],
+      "linter": {
+        "domains": {
+          "playwright": "recommended"
         }
       }
     }

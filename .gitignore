@@ -7,3 +7,9 @@ coverage/
 .astro/
 apps/site/public/storybook/
 packages/kithtown/files/
+
+# Playwright output, bun run shot / gallery (jrvs-works-ci)
+test-results/
+playwright-report/
+.shots/
+.gallery/

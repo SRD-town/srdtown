@@ -73,6 +73,13 @@ export default defineGates({
       fix: 'fix what bun run kith:check prints',
       cmd: ['bun', 'run', 'kith:check'],
       profiles: FULL
+    },
+    {
+      id: 'kith-e2e',
+      guards: "Kith's public pages in Chromium: WCAG 2.2 AA (axe) and No needless scrolling",
+      fix: 'read the failing spec in apps/kith/e2e (bun run --filter kith shot / to look)',
+      cmd: ['bun', 'run', 'kith:e2e'],
+      profiles: FULL
     }
   ]
 })
