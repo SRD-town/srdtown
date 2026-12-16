@@ -52,7 +52,7 @@ export interface CampaignCardProps {
   readonly scheduleLabel?: string
   readonly expandLabel?: string
   readonly collapseLabel?: string
-  /** Member variant: the reader picked an answer; cancel it to keep the old one. */
+  /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
   readonly onStAnswer?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
   /** Member variant: opened or closed. */
   readonly onStToggle?: (event: CustomEvent<{ readonly open: boolean }>) => void

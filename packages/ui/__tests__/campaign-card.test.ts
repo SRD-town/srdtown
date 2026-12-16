@@ -170,7 +170,7 @@ describe('st-campaign-card', () => {
     expect(shadow.querySelector('.recap')?.textContent).toBe('We crossed the glass.')
   })
 
-  test('member: picking an answer fires st-answer and shows it; cancelling keeps the old one', async () => {
+  test('member: picking an answer fires st-answer; the card shows what the site hands back', async () => {
     const card = await mount(MEMBER, 'variant="member"')
     const heard: string[] = []
     card.addEventListener('st-answer', event => {
@@ -186,24 +186,12 @@ describe('st-campaign-card', () => {
     button('Maybe').click()
     await card.updateComplete
     expect(heard).toEqual(['maybe'])
-    expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
-
-    const veto = (event: Event): void => event.preventDefault()
-    card.addEventListener('st-answer', veto)
-    button('Out').click()
-    await card.updateComplete
-    expect(heard).toEqual(['maybe', 'out'])
-    expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
-
-    // A new campaign is the site's word: its answer replaces the pick.
-    card.campaign = { ...MEMBER }
-    await card.updateComplete
     expect(button('In').getAttribute('aria-pressed')).toBe('true')
 
-    card.removeEventListener('st-answer', veto)
-    card.campaign = { ...MEMBER, answer: 'out' }
+    card.campaign = { ...MEMBER, answer: 'maybe' }
     await card.updateComplete
-    expect(button('Out').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Maybe').getAttribute('aria-pressed')).toBe('true')
+    expect(button('In').getAttribute('aria-pressed')).toBe('false')
   })
 
   test('member: no answer buttons when the reader cannot answer', async () => {

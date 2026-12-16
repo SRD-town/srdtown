@@ -16,12 +16,14 @@
 // a game site puts at the top of a campaign's sidebar for the people on its
 // table. It is not a link but a collapsible panel in Kith's own Lantern
 // colours, whatever the site's theme: the next session and who's coming (with
-// the reader's In / Maybe / Out, fired as `st-answer`), the Discord channel,
-// the sessions after it, the last recap and a button to the campaign on
-// Kith.town. Its data is the same `campaign`, with the optional member fields
-// filled in; a site's own extras go in its `member` slot, above that button. The words are the site's (`open-label`, `next-label`, …).
+// the reader's In / Maybe / Out, fired as `st-answer` for the site to save
+// and hand back), the Discord channel, the sessions after it, the last recap
+// and a button to the campaign on Kith.town. Its data is the same `campaign`,
+// with the optional member fields filled in; a site's own extras go in its
+// `member` slot, above that button. The words are the site's (`open-label`,
+// `next-label`, …).
 import { css, html, isServer, nothing, svg } from 'lit'
-import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
+import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
 import { relFor } from './internal/rel'
 import { lantern } from './internal/lantern'
@@ -517,8 +519,7 @@ export class StCampaignCard extends StElement {
     kithLabel: { type: String, attribute: 'kith-label' },
     scheduleLabel: { type: String, attribute: 'schedule-label' },
     expandLabel: { type: String, attribute: 'expand-label' },
-    collapseLabel: { type: String, attribute: 'collapse-label' },
-    picked: { state: true }
+    collapseLabel: { type: String, attribute: 'collapse-label' }
   }
 
   /** The campaign, as Kith's public directory gives it. Without one the card draws nothing. */
@@ -579,12 +580,6 @@ export class StCampaignCard extends StElement {
   /** The toggle's name, closed and open. */
   declare expandLabel: string
   declare collapseLabel: string
-  /**
-   * The reader's pick, shown at once and until the site hands a new
-   * `campaign`, whose `answer` is then the word: a site that rebuilds the
-   * object while it saves puts the pending answer in it.
-   */
-  declare picked: CampaignCardAnswer | undefined
 
   constructor() {
     super()
@@ -615,11 +610,6 @@ export class StCampaignCard extends StElement {
     this.scheduleLabel = 'Schedule it on Kith.town'
     this.expandLabel = 'Show Kith.town'
     this.collapseLabel = 'Hide Kith.town'
-    this.picked = undefined
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('campaign')) this.picked = undefined
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -656,7 +646,7 @@ export class StCampaignCard extends StElement {
   /** The Kith section: a panel, not a link, that folds to its header and one line. */
   #member(game: CampaignCardData): TemplateResult {
     const open = !this.closed
-    const answer = this.picked ?? game.answer
+    const answer = game.answer
     const canAnswer = game.answer !== undefined && game.next !== null
     const gm = game.role === 'gm'
     const go = gm && game.next === null ? this.scheduleLabel : this.kithLabel
@@ -836,9 +826,12 @@ export class StCampaignCard extends StElement {
     emit(this, 'st-toggle', { open: !this.closed }, false, false)
   }
 
-  /** Shows the pick at once and fires `st-answer`; a listener that cancels it keeps the old one. */
+  /**
+   * Fires `st-answer`. The card shows only the `answer` it is handed, so the
+   * site sets the new one on `campaign` (at once, or once it has saved).
+   */
   #answer(answer: CampaignCardAnswer): void {
-    if (emit<CampaignCardAnswerDetail>(this, 'st-answer', { answer }, true)) this.picked = answer
+    emit<CampaignCardAnswerDetail>(this, 'st-answer', { answer })
   }
 
   /** Signing up: the seats. Otherwise: when it meets next, if it is on the calendar. */
