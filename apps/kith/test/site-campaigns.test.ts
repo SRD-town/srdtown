@@ -73,20 +73,21 @@ describe('a campaign made on a site', () => {
       siteCampaignId: 'g-9',
       name: 'The Salt Road'
     })
-    expect(made).toEqual({ campaignId: 'the-salt-road', created: true })
-    const table = await campaign('the-salt-road')
+    expect(made.created).toBe(true)
+    expect(made.campaignId).toMatch(/^the-salt-road-[a-z0-9]{6}$/)
+    const table = await campaign(made.campaignId)
     expect(table).toMatchObject({ name: 'The Salt Road', kind: 'run', visibility: 'organisers' })
     const circle = await db(env)
       .select()
       .from(schema.circles)
       .where(eq(schema.circles.id, table?.circleId ?? ''))
       .get()
-    expect(circle).toMatchObject({ name: 'My tables', slug: `tables-${GM}`, ownerUserId: GM })
+    expect(circle).toMatchObject({ name: 'My tables', slug: `tables_${GM}`, ownerUserId: GM })
     const row = await db(env).select().from(schema.siteBackports).get()
     expect(row).toMatchObject({
       site: 'salvageunion',
       siteCampaignId: 'g-9',
-      campaignId: 'the-salt-road',
+      campaignId: made.campaignId,
       gmUserId: GM,
       state: 'waiting'
     })
@@ -108,7 +109,7 @@ describe('a campaign made on a site', () => {
       siteCampaignId: 'g-9',
       name: '鉄の道'
     })
-    expect(made.campaignId).toBe('table')
+    expect(made.campaignId).toMatch(/^table-[a-z0-9]{6}$/)
   })
 })
 
@@ -120,9 +121,9 @@ describe('POST /v1/site-campaigns through the gateway', () => {
       .values({ accountId: `acc-${GM}`, discordId: GM, createdAt: AT, updatedAt: AT })
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(res.status).toBe(201)
-    expect(await res.json()).toEqual({ campaignId: 'the-salt-road' })
-    expect(asked).toEqual([{ discordId: GM, gameId: 'g-9', kithCampaignId: 'the-salt-road' }])
-    expect((await campaign('the-salt-road'))?.visibility).toBe('members')
+    const { campaignId } = (await res.json()) as { campaignId: string }
+    expect(asked).toEqual([{ discordId: GM, gameId: 'g-9', kithCampaignId: campaignId }])
+    expect((await campaign(campaignId))?.visibility).toBe('members')
     const again = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(again.status).toBe(200)
   })
@@ -131,7 +132,8 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(res.status).toBe(201)
     expect(asked).toEqual([])
-    expect((await campaign('the-salt-road'))?.visibility).toBe('organisers')
+    const { campaignId } = (await res.json()) as { campaignId: string }
+    expect((await campaign(campaignId))?.visibility).toBe('organisers')
   })
 
   it('refuses an ask with no GM or no name, and any other method', async () => {
@@ -160,19 +162,42 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     const name = 'word '.repeat(20).trim()
     const first = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name })
     const second = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-2', name })
-    expect(first.campaignId.length).toBeLessThanOrEqual(57)
+    expect(first.campaignId.length).toBeLessThanOrEqual(64)
     expect(second.campaignId.length).toBeLessThanOrEqual(64)
     expect(second.campaignId).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
   })
 
-  it('never puts a site table in a test circle', async () => {
+  it("goes in the GM's own \"My tables\", never a server's, a test or somebody else's circle", async () => {
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id, staging) VALUES ('test-c', 'Test', 'test-c', ?1, 1)"
+      `INSERT INTO circles (id, name, slug, owner_user_id, guild_id, staging) VALUES
+        ('server-c', 'Our server', 'our-server', ?1, '999999999999999999', 0),
+        ('test-c', 'My tables', 'tables-test', ?1, NULL, 1),
+        ('hand-c', 'My tables', 'my-tables', ?1, NULL, 0),
+        ('theirs-c', 'My tables', 'tables-theirs', ?2, NULL, 0)`
+    )
+      .bind(GM, OTHER)
+      .run()
+    const made = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-9', name: 'A' })
+    const circleId = (await campaign(made.campaignId))?.circleId
+    expect(['server-c', 'test-c', 'hand-c', 'theirs-c']).not.toContain(circleId)
+  })
+
+  it('uses the "My tables" circle the back-port made for the GM', async () => {
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('bp-c', 'My tables', 'tables-bpc123', ?1)"
     )
       .bind(GM)
       .run()
     const made = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-9', name: 'A' })
-    expect((await campaign(made.campaignId))?.circleId).not.toBe('test-c')
+    expect((await campaign(made.campaignId))?.circleId).toBe('bp-c')
+  })
+
+  it('never takes the bare name a GM on Kith may want', async () => {
+    const made = await siteCampaign(env, 'salvageunion', GM, {
+      siteCampaignId: 'g-9',
+      name: 'Salt'
+    })
+    expect(made.campaignId).not.toBe('salt')
   })
 
   it('makes one "My tables" circle when two asks come at once', async () => {

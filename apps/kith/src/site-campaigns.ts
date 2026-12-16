@@ -3,8 +3,8 @@
  * 2026-12-16: "creating a campaign automatically sets up the kith side").
  *
  * The site's Worker asks through KithGateway (`POST /v1/site-campaigns`) as
- * the GM who made it. Kith makes a table for it in the GM's own circle (their
- * oldest, or a new "My tables") and a `site_backports` row saying which
+ * the GM who made it. Kith makes a table for it in the GM's own "My tables"
+ * circle, its id the name's slug plus a mark, and a `site_backports` row saying which
  * campaign on which site it stands for: the same as a back-ported campaign,
  * so the rest is `src/backport.ts`'s. A GM who has signed in to Kith has the
  * table shown and run by them at once and the site asked to link it
@@ -14,11 +14,14 @@
  * Asked twice for one campaign, it answers the same table: a site that lost
  * the first answer asks again safely.
  */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull, like } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
 import type { Site } from './sites.ts'
+
+/** The circle a GM's site tables go in. */
+const MY_TABLES = 'My tables'
 
 /** The longest name or site id Kith takes from a site. */
 export const SITE_NAME_LIMIT = 100
@@ -93,23 +96,32 @@ async function standsFor(
 }
 
 /**
- * The circle a GM's site tables go in: the oldest one they own that isn't a
- * test circle, or their own "My tables", made the first time. Its slug is
- * theirs alone, so two asks at once find the same one.
+ * The circle a GM's site tables go in: their own "My tables" (the back-port
+ * made one for most site GMs), made the first time. Never a server's circle
+ * or a test one, so nobody else, organisers included, sees a table its GM
+ * has not yet signed in for. The slug made here has an underscore, which no
+ * circle named on Kith can have (`slugify`), so two asks at once find the
+ * same one and nobody can take it first.
  */
 async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
   const d = db(env)
+  const mine = and(
+    eq(schema.circles.ownerUserId, gm),
+    eq(schema.circles.name, MY_TABLES),
+    isNull(schema.circles.guildId),
+    eq(schema.circles.staging, 0)
+  )
   const owned = await d
     .select({ id: schema.circles.id })
     .from(schema.circles)
-    .where(and(eq(schema.circles.ownerUserId, gm), eq(schema.circles.staging, 0)))
+    .where(and(mine, like(schema.circles.slug, 'tables%')))
     .orderBy(asc(schema.circles.createdAt))
     .get()
   if (owned) return owned.id
-  const slug = `tables-${gm}`
+  const slug = `tables_${gm}`
   const made = await d
     .insert(schema.circles)
-    .values({ id: mintId(), name: 'My tables', slug, ownerUserId: gm })
+    .values({ id: mintId(), name: MY_TABLES, slug, ownerUserId: gm })
     .onConflictDoNothing()
     .returning({ id: schema.circles.id })
   const circle = made[0]
@@ -120,26 +132,17 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
       action: 'circle.create',
       targetType: 'circle',
       targetId: circle.id,
-      detail: { name: 'My tables', site }
+      detail: { name: MY_TABLES, site }
     })
     return circle.id
   }
   const other = await d
     .select({ id: schema.circles.id })
     .from(schema.circles)
-    .where(eq(schema.circles.slug, slug))
+    .where(and(mine, eq(schema.circles.slug, slug)))
     .get()
-  if (!other) throw new Error(`No circle ${slug} after making it.`)
+  if (!other) throw new Error(`Circle ${slug} is not ${gm}'s "${MY_TABLES}".`)
   return other.id
-}
-
-async function freeId(env: Env, base: string): Promise<string> {
-  const taken = await db(env)
-    .select({ id: schema.campaigns.id })
-    .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, base))
-    .get()
-  return taken ? `${base}-${mintId().slice(0, 6)}` : base
 }
 
 /**
@@ -160,9 +163,10 @@ export async function siteCampaign(
   const d = db(env)
   const circleId = await circleFor(env, site, gm)
   const base = slugOf(input.name)
-  // A second try picks another id: a table of the same name may have taken this one meanwhile.
+  // Always a marked id: a hidden table never takes a name a GM on Kith may want, and a
+  // second try picks another mark in the unlikely case the first was taken meanwhile.
   for (const attempt of [1, 2]) {
-    const campaignId = attempt === 1 ? await freeId(env, base) : `${base}-${mintId().slice(0, 6)}`
+    const campaignId = `${base}-${mintId().slice(0, 6)}`
     try {
       await d.batch([
         d.insert(schema.campaigns).values({
