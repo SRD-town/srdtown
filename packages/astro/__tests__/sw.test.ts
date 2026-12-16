@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
+  precacheFiles,
   type RoutedRequest,
   type Strategy,
   serviceWorkerSource,
@@ -57,9 +61,22 @@ function network(files: Record<string, () => Response>) {
 
 type Listener = (event: unknown) => void
 
+/** A kept answer as a cache gives it back: a copy, still `basic` as a browser keeps it. */
+const copy = (response: Response | undefined): Response | undefined => {
+  if (!response) return undefined
+  const clone = response.clone() as Response
+  Object.defineProperty(clone, 'type', { value: response.type })
+  return clone
+}
+
 /** Run the built `/sw.js` in a fake scope; returns its events and caches. */
-function boot(files: Record<string, () => Response>) {
+function boot(
+  files: Record<string, () => Response>,
+  overrides: Partial<WorkerConfig> = {},
+  windows: string[] = []
+) {
   const net = network(files)
+  const skipped = { count: 0 }
   const stores = new Map<string, Map<string, Response>>()
   const listeners = new Map<string, Listener>()
   const scope = {
@@ -69,7 +86,7 @@ function boot(files: Record<string, () => Response>) {
         const store = stores.get(name) ?? new Map<string, Response>()
         stores.set(name, store)
         return {
-          match: async (key: string) => store.get(key)?.clone(),
+          match: async (key: string) => copy(store.get(key)),
           put: async (key: string, response: Response) => {
             store.delete(key)
             store.set(key, response)
@@ -79,14 +96,31 @@ function boot(files: Record<string, () => Response>) {
         }
       },
       keys: async () => [...stores.keys()],
-      delete: async (name: string) => stores.delete(name)
+      delete: async (name: string) => stores.delete(name),
+      match: async (key: string) => {
+        for (const store of stores.values()) {
+          const hit = store.get(key)
+          if (hit) return copy(hit)
+        }
+        return undefined
+      }
     },
     fetch: net.fetchImpl,
-    clients: { claim: async () => undefined },
-    skipWaiting: async () => undefined,
+    clients: {
+      claim: async () => undefined,
+      // A window's id is its path, unless the path is open twice (`/build/#2`).
+      matchAll: async () => windows.map(id => ({ id, url: `${ORIGIN}${id.replace(/#.*/, '')}` }))
+    },
+    skipWaiting: async () => {
+      skipped.count += 1
+    },
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener)
   }
-  const source = serviceWorkerSource({ site: 'Lantern Hollow', config, strategyFor })
+  const source = serviceWorkerSource({
+    site: 'Lantern Hollow',
+    config: { ...config, ...overrides },
+    strategyFor
+  })
   new Function('self', source)(scope)
 
   const lifecycle = async (type: 'install' | 'activate') => {
@@ -110,12 +144,16 @@ function boot(files: Record<string, () => Response>) {
     await Promise.race([Promise.all(work), new Promise(resolve => setTimeout(resolve, 200))])
     return response
   }
-  const warm = async (data: unknown) => {
+  const warm = async (data: unknown, from?: string) => {
     const work: Promise<unknown>[] = []
-    listeners.get('message')?.({ data, waitUntil: (p: Promise<unknown>) => work.push(p) })
+    listeners.get('message')?.({
+      data,
+      source: from === undefined ? null : { id: from },
+      waitUntil: (p: Promise<unknown>) => work.push(p)
+    })
     await Promise.all(work)
   }
-  return { net, stores, lifecycle, request, warm, source }
+  return { net, stores, lifecycle, request, warm, source, skipped }
 }
 
 const site = () => ({
@@ -151,6 +189,39 @@ describe('serviceWorkerSource', () => {
     expect(() =>
       serviceWorkerSource({ site: 'x', config: { ...config, prefix: 'l-h' }, strategyFor })
     ).toThrow('letters and digits')
+  })
+})
+
+describe('precacheFiles', () => {
+  test('lists the hashed scripts, styles and Latin fonts of a built site, as site paths', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sw-'))
+    try {
+      await mkdir(join(dir, '_astro', 'deep'), { recursive: true })
+      for (const file of [
+        '_astro/app.1a.js',
+        '_astro/deep/chunk.2b.js',
+        '_astro/site.3c.css',
+        '_astro/font-latin-400.4d.woff2',
+        '_astro/font-cyrillic-400.6f.woff2',
+        '_astro/photo.5e.png',
+        'sw.js',
+        'index.html'
+      ])
+        await writeFile(join(dir, file), '')
+      expect(await precacheFiles(dir)).toEqual([
+        '/_astro/app.1a.js',
+        '/_astro/deep/chunk.2b.js',
+        '/_astro/font-latin-400.4d.woff2',
+        '/_astro/site.3c.css'
+      ])
+      expect(await precacheFiles(`${dir}/`, { exclude: /deep\// })).toEqual([
+        '/_astro/app.1a.js',
+        '/_astro/font-latin-400.4d.woff2',
+        '/_astro/site.3c.css'
+      ])
+    } finally {
+      await rm(dir, { recursive: true })
+    }
   })
 })
 
@@ -242,5 +313,173 @@ describe('the worker', () => {
   test('what the site bypasses is left to the browser', async () => {
     const { request } = boot(site())
     expect(await request('/auth/sign-in/')).toBeUndefined()
+  })
+
+  test('precache: every listed file is kept at install, even one no page names', async () => {
+    const lazy = () => new Response('lazy', { headers: { 'Content-Type': 'text/javascript' } })
+    const { net, stores, lifecycle, request } = boot(
+      { ...site(), '/_astro/lazy.9z.js': lazy },
+      { precache: ['/_astro/lazy.9z.js'] }
+    )
+    await lifecycle('install')
+    expect(stores.get('lh-precache-20261215')?.has(`${ORIGIN}/_astro/lazy.9z.js`)).toBe(true)
+    net.state.offline = true
+    expect(await (await request('/_astro/lazy.9z.js', 'no-cors'))?.text()).toBe('lazy')
+  })
+
+  test('precache: kept past maxAssets, and never trimmed for other files', async () => {
+    const js = (body: string) => () =>
+      new Response(body, { headers: { 'Content-Type': 'text/javascript' } })
+    const files: Record<string, () => Response> = { ...site() }
+    const precache: string[] = []
+    for (let i = 0; i < 12; i += 1) {
+      files[`/_astro/p${i}.js`] = js(`p${i}`)
+      precache.push(`/_astro/p${i}.js`)
+    }
+    for (let i = 0; i < 15; i += 1) files[`/_astro/r${i}.js`] = js(`r${i}`)
+    const { stores, lifecycle, request } = boot(files, { precache })
+    await lifecycle('install')
+    await lifecycle('activate')
+    for (let i = 0; i < 15; i += 1) await request(`/_astro/r${i}.js`, 'no-cors')
+    expect([...(stores.get('lh-precache-20261215')?.keys() ?? [])].length).toBe(12)
+    // maxAssets (10) bounds the rest: the first runtime files are gone.
+    const kept = [...(stores.get('lh-assets-v1')?.keys() ?? [])]
+    expect(kept.length).toBe(10)
+    expect(kept).toContain(`${ORIGIN}/_astro/r14.js`)
+    expect(kept).not.toContain(`${ORIGIN}/_astro/r0.js`)
+  })
+
+  test('precache: follows what a listed stylesheet names; an older build’s precache goes on activate', async () => {
+    const { net, stores, lifecycle, request } = boot(
+      {
+        ...site(),
+        '/_astro/app.1a.css': () =>
+          new Response('a{background:url(/_astro/bg.2b.svg)}', {
+            headers: { 'Content-Type': 'text/css' }
+          }),
+        '/_astro/bg.2b.svg': () => new Response('<svg/>')
+      },
+      { precache: ['/_astro/app.1a.css'] }
+    )
+    const basic = (body: string) => {
+      const response = new Response(body, { headers: { 'Content-Type': 'text/css' } })
+      Object.defineProperty(response, 'type', { value: 'basic' })
+      return response
+    }
+    stores.set(
+      'lh-precache-old',
+      new Map([
+        [`${ORIGIN}/_astro/old.js`, new Response('old')],
+        [`${ORIGIN}/_astro/app.1a.css`, basic('a{background:url(/_astro/bg.2b.svg)}')]
+      ])
+    )
+    await lifecycle('install')
+    expect(stores.get('lh-assets-v1')?.has(`${ORIGIN}/_astro/bg.2b.svg`)).toBe(true)
+    // Unchanged across the deploy: copied from the old build's precache, not fetched.
+    expect(net.state.hits).not.toContain('/_astro/app.1a.css')
+    await lifecycle('activate')
+    expect(stores.has('lh-precache-old')).toBe(false)
+    // A precached file a page loads is also kept with the hashed files, for after the next deploy.
+    await request('/_astro/app.1a.css', 'no-cors')
+    expect(stores.get('lh-assets-v1')?.has(`${ORIGIN}/_astro/app.1a.css`)).toBe(true)
+    expect(stores.has('lh-precache-20261215')).toBe(true)
+  })
+
+  test('precache: an install whose precache was deleted meanwhile fails, to be retried', async () => {
+    const { stores, lifecycle } = boot(
+      {
+        ...site(),
+        '/_astro/a.1.js': () => {
+          // An older build's worker activates mid-install and deletes every other precache.
+          queueMicrotask(() => stores.delete('lh-precache-20261215'))
+          return new Response('a', { headers: { 'Content-Type': 'text/javascript' } })
+        }
+      },
+      { precache: ['/_astro/a.1.js'] }
+    )
+    await expect(lifecycle('install')).rejects.toThrow('deleted while installing')
+  })
+
+  test('precache: a listed file the shell’s pages name is also kept with the hashed files', async () => {
+    const { net, stores, lifecycle } = boot(site(), { precache: ['/_astro/site.abc.css'] })
+    await lifecycle('install')
+    expect(stores.get('lh-precache-20261215')?.has(`${ORIGIN}/_astro/site.abc.css`)).toBe(true)
+    expect(stores.get('lh-assets-v1')?.has(`${ORIGIN}/_astro/site.abc.css`)).toBe(true)
+    // Fetched once, for the precache; the kept copy is taken from it.
+    expect(net.state.hits.filter(path => path === '/_astro/site.abc.css').length).toBe(1)
+  })
+
+  test('activate leaves alone the caches of a build that began installing after it', async () => {
+    const { stores, lifecycle } = boot(site())
+    await lifecycle('install')
+    stores.set('lh-shell-older', new Map())
+    // A newer build starts installing (notes itself first), then this older one activates.
+    await new Promise(resolve => setTimeout(resolve, 5))
+    stores.get('lh-builds')?.set(`${ORIGIN}/__builds/newer`, new Response(`${Date.now()}`))
+    stores.set('lh-shell-newer', new Map())
+    stores.set('lh-precache-newer', new Map())
+    await lifecycle('activate')
+    expect(stores.has('lh-shell-older')).toBe(false)
+    expect(stores.has('lh-shell-newer')).toBe(true)
+    expect(stores.has('lh-precache-newer')).toBe(true)
+  })
+
+  test('an install whose shell was deleted meanwhile fails, to be retried', async () => {
+    const { stores, lifecycle } = boot({
+      ...site(),
+      '/build/': () => {
+        queueMicrotask(() => stores.delete('lh-shell-20261215'))
+        return new Response(html('builder'), { headers: { 'Content-Type': 'text/html' } })
+      }
+    })
+    await expect(lifecycle('install')).rejects.toThrow('deleted while installing')
+  })
+
+  test('precache: one missing file fails the install', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => `/_astro/gone${i}.js`)
+    const { net, stores, lifecycle, skipped } = boot(site(), { precache: many })
+    await expect(lifecycle('install')).rejects.toThrow('precache /_astro/gone')
+    expect(skipped.count).toBe(0)
+    expect(stores.has('lh-precache-20261215')).toBe(false)
+    // The runners stop at the first failure: no more than one file each.
+    expect(
+      net.state.hits.filter(path => path.startsWith('/_astro/gone')).length
+    ).toBeLessThanOrEqual(6)
+  })
+
+  test('holdWhile: waits while an app tab is open, until a page says go', async () => {
+    const held = boot(site(), { holdWhile: ['/build/'] }, ['/rules/', '/build/c/1/'])
+    await held.lifecycle('install')
+    expect(held.skipped.count).toBe(0)
+    // Another page can't release it while the app is open; the app's own page can.
+    await held.warm({ type: 'skip-waiting' }, '/rules/')
+    expect(held.skipped.count).toBe(0)
+    await held.warm({ type: 'skip-waiting' }, '/build/c/1/')
+    expect(held.skipped.count).toBe(1)
+  })
+
+  test('holdWhile: an app tab reloading lets it go, though its next page is already open', async () => {
+    const held = boot(site(), { holdWhile: ['/build/'] }, ['/build/c/1/', '/build/c/1/#next'])
+    await held.lifecycle('install')
+    await held.warm({ type: 'skip-waiting' }, '/build/c/1/')
+    expect(held.skipped.count).toBe(1)
+  })
+
+  test('holdWhile: any page releases it once the app tab has closed', async () => {
+    const windows = ['/rules/', '/build/c/1/']
+    const held = boot(site(), { holdWhile: ['/build/'] }, windows)
+    await held.lifecycle('install')
+    windows.pop()
+    await held.warm({ type: 'skip-waiting' }, '/rules/')
+    expect(held.skipped.count).toBe(1)
+  })
+
+  test('holdWhile: takes over at once with no app tab open', async () => {
+    const free = boot(site(), { holdWhile: ['/build/'] }, ['/rules/', '/buildings/'])
+    await free.lifecycle('install')
+    expect(free.skipped.count).toBe(1)
+    const plain = boot(site(), {}, ['/build/'])
+    await plain.lifecycle('install')
+    expect(plain.skipped.count).toBe(1)
   })
 })

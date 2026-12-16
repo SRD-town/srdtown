@@ -17,6 +17,9 @@
  * - Pages opened, hashed files and data are kept across builds in caches of
  *   their own, so a page seen last week still opens offline after a deploy,
  *   with the hashed files it names. They are bounded by count, oldest out first.
+ * - A site can list a build's every hashed file (`config.precache`, from {@link precacheFiles}),
+ *   so an app opens offline in parts no page names, and hold a new build's worker while one of
+ *   its apps is open (`config.holdWhile`), until that tab asks it to take over.
  */
 
 /**
@@ -67,6 +70,22 @@ export interface WorkerConfig {
   pageTimeout: number
   /** How long (ms) one request may take while the worker installs. */
   installTimeout: number
+  /**
+   * Files fetched on install into the hashed-file cache, every one of them, or the install fails
+   * and is retried: a build's whole list of chunks, so an app opens offline in any part of it,
+   * not only the parts its pages name. {@link precacheFiles} reads the list from the built site.
+   * Kept in a cache of this build's own, never trimmed and not counted against `maxAssets`, and
+   * deleted whole once a newer build takes over (files unchanged are copied, not fetched again).
+   */
+  precache?: string[] | undefined
+  /**
+   * Apps a tab may stay open in for a long session (`/build/`). If a window is open under one when
+   * a new build's worker installs, it waits instead of taking over, until a page asks it to with
+   * `postMessage({ type: 'skip-waiting' })` or every tab closes. So every page should post that at
+   * its next page change once a worker is waiting (`registration.waiting`), not only the app's.
+   * With none open at install it takes over at once.
+   */
+  holdWhile?: string[] | undefined
 }
 
 interface CacheLike {
@@ -87,6 +106,8 @@ interface FetchLike extends LifecycleEvent {
 
 interface MessageLike extends LifecycleEvent {
   data: unknown
+  /** The page that sent it. */
+  source?: { id: string } | null | undefined
 }
 
 /** The parts of `ServiceWorkerGlobalScope` the worker uses. */
@@ -96,9 +117,16 @@ export interface WorkerScope {
     open(name: string): Promise<CacheLike>
     keys(): Promise<string[]>
     delete(name: string): Promise<boolean>
+    match(key: string): Promise<Response | undefined>
   }
   fetch(input: string | Request, init?: RequestInit): Promise<Response>
-  clients: { claim(): Promise<void> }
+  clients: {
+    claim(): Promise<void>
+    matchAll(options: {
+      type: 'window'
+      includeUncontrolled: boolean
+    }): Promise<readonly { url: string; id: string }[]>
+  }
   skipWaiting(): Promise<void>
   addEventListener(type: 'install' | 'activate', listener: (event: LifecycleEvent) => void): void
   addEventListener(type: 'fetch', listener: (event: FetchLike) => void): void
@@ -116,7 +144,16 @@ export function serviceWorker(
   const PAGES = `${config.prefix}-pages-v1`
   const ASSETS = `${config.prefix}-assets-v1`
   const DATA = `${config.prefix}-data-v1`
+  /** When each build's worker began installing, so activate never deletes a newer build's caches. */
+  const BUILDS = `${config.prefix}-builds`
+  const buildKey = (version: string) => `${origin}/__builds/${encodeURIComponent(version)}`
+  /** This build's `config.precache`: a cache of its own, so no other build's worker trims it. */
+  const PRECACHE = `${config.prefix}-precache-${config.version}`
   const inShell = new Set(config.shell)
+
+  /** Whether `path` is `root` or under it. */
+  const under = (path: string, root: string) =>
+    path === root || path.startsWith(root.endsWith('/') ? root : `${root}/`)
 
   /** The cache a response belongs in, and the most it may hold (0: no limit). */
   const home = (strategy: Strategy, path: string): [name: string, max: number] => {
@@ -141,6 +178,12 @@ export function serviceWorker(
     !/no-store|private/i.test(response.headers.get('Cache-Control') ?? '') &&
     (strategy !== 'page' || /text\/html/i.test(response.headers.get('Content-Type') ?? ''))
 
+  /** A hashed file kept in any cache on the origin, if that copy is one that may be kept. */
+  const anyCopy = async (key: string) => {
+    const copy = await sw.caches.match(key)
+    return copy && storable(copy, 'immutable') ? copy : undefined
+  }
+
   const trim = async (name: string, max: number) => {
     if (!max) return
     const cache = await sw.caches.open(name)
@@ -149,9 +192,38 @@ export function serviceWorker(
     for (const key of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(key.url)
   }
 
-  const read = async (strategy: Strategy, url: URL) => {
+  /**
+   * A hashed file is read from this build's precache first. One a page loads from it is copied to
+   * the hashed files kept across builds (handed to `later`), so a page seen now still opens
+   * offline after the next deploy deletes this precache.
+   */
+  const read = async (
+    strategy: Strategy,
+    url: URL,
+    later: (work: Promise<unknown>) => void = () => undefined
+  ) => {
     const [name] = home(strategy, url.pathname)
-    return (await sw.caches.open(name)).match(keyOf(strategy, url))
+    const key = keyOf(strategy, url)
+    const cache = await sw.caches.open(name)
+    if (strategy === 'immutable') {
+      // This build's precache, then any build's: a tab that loaded a newer build while this
+      // worker still runs (held, or before the first build with a precache) finds that build's
+      // chunks too. Hashed names make any copy the right one.
+      const kept =
+        (config.precache?.length ? await (await sw.caches.open(PRECACHE)).match(key) : undefined) ??
+        (await anyCopy(key))
+      if (kept) {
+        const copy = kept.clone() as Response
+        later(
+          (async () => {
+            // Not trimmed here: one app session's chunks never push out each other.
+            if (!(await cache.match(key))) await cache.put(key, copy)
+          })().catch(() => undefined)
+        )
+        return kept
+      }
+    }
+    return cache.match(key)
   }
 
   const write = async (strategy: Strategy, url: URL, response: Response) => {
@@ -200,14 +272,42 @@ export function serviceWorker(
     return found
   }
 
+  /** Whether `url` is in a `holdWhile` app. */
+  const inHeldApp = (url: string) => {
+    const path = new URL(url).pathname
+    return (config.holdWhile ?? []).some(root => under(path, root))
+  }
+
   /**
-   * Install: fetch the shell, then every hashed file the shell's pages need, followed through
-   * the scripts' own imports. The list is read from the built pages instead of being written
-   * into the worker, so it cannot disagree with them. A shell path that fails fails the install;
-   * a hashed file that fails is only missed. Every
-   * request has a time limit, so one that stalls cannot hold the install open.
+   * Whether a window is open in a `holdWhile` app. A worker can't tell which build a tab runs, so
+   * a tab opened after the deploy holds it too, until it unloads; meanwhile the active worker
+   * serves that tab the new build's chunks from the new build's precache.
+   */
+  const heldOpen = async () =>
+    (config.holdWhile ?? []).length > 0 &&
+    (await sw.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(client =>
+      inHeldApp(client.url)
+    )
+
+  /**
+   * Install: fetch the shell, then `config.precache` into this build's own cache, then every
+   * hashed file the shell's pages need, followed through the scripts' own imports. The list is
+   * read from the built pages instead of being written into the worker, so it cannot disagree
+   * with them. A shell path or a precache file that fails fails the install; any other hashed
+   * file that fails is only missed. Every request has a time limit, so one that stalls cannot
+   * hold the install open. Then take over, unless a `holdWhile` app is open.
    */
   const install = async () => {
+    // Noted before this build makes a cache, so an older build's worker activating meanwhile
+    // knows this build's caches are newer and leaves them alone. A count, not the clock, which
+    // can be wrong or set back. A build installing again keeps its place.
+    const builds = await sw.caches.open(BUILDS)
+    if (!(await builds.match(buildKey(config.version)))) {
+      let last = 0
+      for (const key of await builds.keys())
+        last = Math.max(last, Number((await (await builds.match(key.url))?.text()) ?? 0) || 0)
+      await builds.put(buildKey(config.version), new Response(`${last + 1}`))
+    }
     const shell = await sw.caches.open(SHELL)
     const queue: URL[] = []
     await Promise.all(
@@ -228,14 +328,62 @@ export function serviceWorker(
 
     const assets = await sw.caches.open(ASSETS)
     const seen = new Set<string>()
+    // The site's own list, into this build's own cache: every file, or no install. A few at a
+    // time, so each request's time limit runs while it is sent, not while it waits behind
+    // hundreds of others.
+    /**
+     * The time limit covers waiting for an answer, not the download: a large chunk on a slow
+     * connection is let finish, or that device could never install a new build.
+     */
+    const answered = async (href: string) => {
+      const abort = new AbortController()
+      const timer = setTimeout(() => abort.abort(), config.installTimeout)
+      try {
+        return await sw.fetch(href, { signal: abort.signal })
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    const list = [...(config.precache ?? [])]
+    const listed = new Set(list.map(path => new URL(path, origin).href))
+    const precache = list.length ? await sw.caches.open(PRECACHE) : undefined
+    const precacheOne = async (path: string) => {
+      const url = new URL(path, origin)
+      // Held anywhere (an earlier build's precache, or the hashed files): copied, not fetched.
+      const response = (await anyCopy(url.href)) ?? (await answered(url.href))
+      if (!storable(response, 'immutable')) throw new Error(`precache ${path}: ${response.status}`)
+      // What it names that isn't listed itself (a stylesheet's image) joins the hashed files.
+      if (/\.(js|css)$/.test(url.pathname))
+        queue.push(
+          ...referenced(await response.clone().text(), url).filter(ref => !listed.has(ref.href))
+        )
+      await precache?.put(url.href, response)
+    }
+    // One failure fails the install: the other runners stop taking files, every runner is let
+    // finish its file, and nothing half-filled is left behind for the next install.
+    const runs = await Promise.allSettled(
+      Array.from({ length: Math.min(6, list.length) }, async () => {
+        for (let path = list.shift(); path !== undefined; path = list.shift())
+          await precacheOne(path).catch(error => {
+            list.length = 0
+            throw error
+          })
+      })
+    )
+    const failed = runs.find(run => run.status === 'rejected')
+    if (failed) {
+      await sw.caches.delete(PRECACHE)
+      throw failed.reason
+    }
     for (let url = queue.shift(); url; url = queue.shift()) {
       if (seen.has(url.href)) continue
       seen.add(url.href)
       try {
-        // A file already held is put again, not fetched: that makes it the newest, so the
-        // count limit drops files of old builds before files this build still uses.
+        // A file already held (with the hashed files, or just precached) is put again, not
+        // fetched: that makes it the newest, so the count limit drops files of old builds before
+        // files this build's pages use.
         const response =
-          (await assets.match(url.href)) ??
+          (await anyCopy(url.href)) ??
           (await sw.fetch(url.href, { signal: AbortSignal.timeout(config.installTimeout) }))
         if (!storable(response, 'immutable')) continue
         if (/\.(js|css)$/.test(url.pathname))
@@ -245,22 +393,44 @@ export function serviceWorker(
         // Missed now; cached when a page asks for it.
       }
     }
-    // Take over at once. Safe here because nothing the worker serves is tied to its build:
-    // pages come from the network and hashed files are kept across builds, so an open tab on
-    // the old build keeps working under the new worker.
+    // Wait while a long session is open in a held app: it moves onto the new build when it asks.
+    const hold = await heldOpen()
+    // An older build's (held) worker that activated meanwhile deletes every shell and precache
+    // but its own: then this install fails and is retried, rather than taking over with nothing
+    // kept. Checked last; once installed this worker is the one waiting, so no older one
+    // activates after it.
+    const left = await sw.caches.keys()
+    if (!left.includes(SHELL) || (precache && !left.includes(PRECACHE)))
+      throw new Error('install: its caches were deleted while installing')
+    if (hold) return
+    // Otherwise take over at once. Pages come from the network, and hashed files a page loaded
+    // are kept across builds, so an open tab on the old build keeps working under the new worker.
+    // The exception is a chunk that only the old build's `config.precache` held and the tab never
+    // loaded: it goes with that precache on activate, as with Workbox. Only a long session in an
+    // app is likely to want one, which is what `holdWhile` is for; anywhere else a page change is
+    // a full load of the new build.
     await sw.skipWaiting()
   }
 
   const activate = async () => {
-    const keep = [SHELL, PAGES, ASSETS, DATA]
-    // Only this worker's own kinds of cache: an earlier build's shell, or a retired version.
-    for (const name of await sw.caches.keys())
-      if (
-        name.startsWith(`${config.prefix}-`) &&
-        /^(shell-.+|(pages|assets|data)-v\d+)$/.test(name.slice(config.prefix.length + 1)) &&
-        !keep.includes(name)
-      )
-        await sw.caches.delete(name)
+    const keep = [SHELL, PAGES, ASSETS, DATA, PRECACHE]
+    const builds = await sw.caches.open(BUILDS)
+    const began = async (version: string) =>
+      Number((await (await builds.match(buildKey(version)))?.text()) ?? 0)
+    const mine = await began(config.version)
+    // Only this worker's own kinds of cache: an earlier build's shell or precache, or a retired
+    // version; never a build that began installing after this one (it may be filling them now).
+    // An earlier build's precache goes whole, as Workbox's does: a tab still on that build is a
+    // long session only in a `holdWhile` app, which moves on at its next page change.
+    for (const name of await sw.caches.keys()) {
+      const kind = name.startsWith(`${config.prefix}-`) ? name.slice(config.prefix.length + 1) : ''
+      const build = /^(?:shell|precache)-(.+)$/.exec(kind)?.[1]
+      if (!/^(shell-.+|precache-.+|(pages|assets|data)-v\d+)$/.test(kind) || keep.includes(name))
+        continue
+      if (build !== undefined && (await began(build)) > mine) continue
+      await sw.caches.delete(name)
+      if (build !== undefined) await builds.delete(buildKey(build))
+    }
     await trim(ASSETS, config.maxAssets)
     // Control the page that registered the worker, so what it opens next is kept.
     await sw.clients.claim()
@@ -280,10 +450,7 @@ export function serviceWorker(
     const saved = async () => (await read('page', url)) ?? (await read('page', slashed))
 
     // An address inside an app (`/build/c/<id>/`) is that app's one page: offline, its shell.
-    const app = config.apps.find(
-      root =>
-        url.pathname === root || url.pathname.startsWith(root.endsWith('/') ? root : `${root}/`)
-    )
+    const app = config.apps.find(root => under(url.pathname, root))
     const appShell = async () => (app ? read('page', new URL(app, origin)) : undefined)
 
     const network = fetchAndKeep('page', url, event.request, later)
@@ -309,7 +476,7 @@ export function serviceWorker(
   }
 
   const cacheFirst = async (event: FetchLike, url: URL) =>
-    (await read('immutable', url)) ??
+    (await read('immutable', url, work => event.waitUntil(work))) ??
     fetchAndKeep('immutable', url, event.request, work => event.waitUntil(work))
 
   /** The cached copy now, and a fresh one for next time, asked of the server, not the HTTP cache. */
@@ -348,7 +515,7 @@ export function serviceWorker(
     for (const [strategy, url] of wanted) {
       try {
         url.hash = ''
-        if (!(await read(strategy, url)))
+        if (!(await read(strategy, url, work => writes.push(work))))
           await fetchAndKeep(strategy, url, url.href, work => writes.push(work))
       } catch {
         // Offline already, or the file is gone: nothing to keep.
@@ -381,6 +548,18 @@ export function serviceWorker(
     const data = event.data as { type?: unknown; page?: unknown; urls?: unknown } | null
     if (data?.type === 'warm' && Array.isArray(data.urls))
       event.waitUntil(warm(data.page, data.urls))
+    // A held worker's go-ahead, from a page moving onto the new build. An app tab's is taken at
+    // once: it is the session the hold was for (a second app tab open at the same time recovers
+    // as any page whose chunks a deploy removed). Any other page's, once no app tab is open.
+    if (data?.type === 'skip-waiting')
+      event.waitUntil(
+        (async () => {
+          const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true })
+          const sender = windows.find(client => client.id === event.source?.id)
+          if (sender && inHeldApp(sender.url)) return sw.skipWaiting()
+          if (!(await heldOpen())) return sw.skipWaiting()
+        })()
+      )
   })
 }
 
@@ -425,4 +604,40 @@ export function serviceWorkerSource(options: ServiceWorkerSourceOptions): string
     `)`,
     ''
   ].join('\n')
+}
+
+/** What {@link precacheFiles} takes. */
+export interface PrecacheFilesOptions {
+  /**
+   * Files to list, by their path from `dir` (`_astro/app.1a2b.js`). Default: the hashed scripts
+   * and styles in `_astro/`, and its Latin WOFF2 fonts (the ones an English page loads). Only list files whose name carries their hash: they are
+   * served from the cache first, so a file whose content changes under one name would go stale.
+   */
+  include?: RegExp | undefined
+  /** Files to leave out, by the same path. */
+  exclude?: RegExp | undefined
+}
+
+/**
+ * The files under `dir` (a built site, `dist/` or `dist/client/`) for `config.precache`, as
+ * site paths (`/_astro/app.1a2b.js`), sorted. Build-time only (it reads the disk): call it once
+ * the client files are written, from an `astro:build:done` hook that writes `/sw.js` with
+ * {@link serviceWorkerSource}.
+ */
+export async function precacheFiles(
+  dir: string,
+  options: PrecacheFilesOptions = {}
+): Promise<string[]> {
+  const { readdir } = await import('node:fs/promises')
+  const { join, relative, sep } = await import('node:path')
+  const include = options.include ?? /^_astro\/(.+\.(js|css)|[^/]*-latin-\d[^/]*\.woff2)$/
+  const found: string[] = []
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    // `parentPath` from Node 20.12; `path` before it.
+    const parent = entry.parentPath ?? (entry as { path?: string }).path ?? dir
+    const path = relative(dir, join(parent, entry.name)).split(sep).join('/')
+    if (include.test(path) && !options.exclude?.test(path)) found.push(`/${path}`)
+  }
+  return found.sort()
 }
