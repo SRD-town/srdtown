@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import type { Previews } from './files'
+import type { Previews, PreviewSite } from './files'
 
 /** The size Discord, Slack, iMessage and X show a large link card at. */
 export const PREVIEW_WIDTH = 1200
@@ -151,4 +151,149 @@ export function linkPreviews<P>(options: {
   return options.concurrency === undefined
     ? previews
     : { ...previews, concurrency: options.concurrency }
+}
+
+/** The part of a Playwright (or Puppeteer-like) page `pageShots` uses. */
+export interface ShotPage {
+  /** Loads a page; Playwright's answers the response, whose `ok()` must be true. */
+  goto(
+    url: string,
+    options?: { readonly timeout?: number }
+  ): Promise<{ ok(): boolean; status(): number } | null>
+  waitForSelector(
+    selector: string,
+    options?: { readonly timeout?: number; readonly state?: 'attached' }
+  ): Promise<unknown>
+  evaluate(script: string): Promise<unknown>
+  screenshot(options: {
+    readonly type: 'png'
+    readonly clip: {
+      readonly x: number
+      readonly y: number
+      readonly width: number
+      readonly height: number
+    }
+  }): Promise<Uint8Array>
+  close(): Promise<void>
+}
+
+/** The part of a browser `pageShots` uses: Playwright's `chromium.launch()` is one. */
+export interface ShotBrowser {
+  newPage(options: {
+    readonly viewport: { readonly width: number; readonly height: number }
+  }): Promise<ShotPage>
+  close(): Promise<void>
+}
+
+/** How a site's own page draws its previews, for `pageShots`. */
+export interface PageShotOptions<P> {
+  /** Every preview: its served path and what it shows. */
+  readonly list: () => Iterable<readonly [path: string, preview: P]>
+  /** Starts the browser, once, on the first preview: the site picks it (`chromium.launch()`). */
+  readonly browser: () => Promise<ShotBrowser>
+  /** The page, by path, that draws one preview: `/og-card/?schema=chassis&item=mule`. */
+  path(preview: P): string
+  /**
+   * A selector that matches once the page has drawn this preview, and only
+   * this one: required with `redraw`, where `body` would match the page before
+   * it redraws. Default `body`.
+   */
+  ready?(preview: P): string
+  /**
+   * A script that redraws an open page with another preview, without loading
+   * it again: a page that holds heavy data loads it once per lane. Only a page
+   * at the same path (query aside) is redrawn; any other is loaded.
+   */
+  redraw?(preview: P): string
+  /** How long a page may take to load, and a preview to be ready, in ms. Default 30 000. */
+  readonly timeout?: number
+  readonly width?: number
+  readonly height?: number
+  /** How many are drawn at once in a build. Default 8. */
+  readonly concurrency?: number
+}
+
+/**
+ * Waits for the page's fonts, and its eager images to load and decode (a
+ * redraw has no load event), for at most `ms`: a lazy image never decodes.
+ */
+const settled = (ms: number): string =>
+  `Promise.race([document.fonts.ready.then(() => Promise.all([...document.images].filter(i => i.loading !== 'lazy').map(i => i.decode().catch(() => undefined)))), new Promise(r => setTimeout(r, ${ms}))]).then(() => true)`
+
+/**
+ * Previews photographed from the site's own pages at build: the build serves
+ * its output on a local port, a browser opens the page that draws each
+ * preview, and the top-left `width` by `height` is the image. For a look that
+ * a text layout engine can't draw, because the page's own parts draw it.
+ */
+export function pageShots<P>(options: PageShotOptions<P>): Previews<P> {
+  const width = options.width ?? PREVIEW_WIDTH
+  const height = options.height ?? PREVIEW_HEIGHT
+  const timeout = options.timeout ?? 30_000
+  if (options.redraw && !options.ready)
+    throw new Error('pageShots: redraw needs ready, a selector only the redrawn preview matches')
+  let browser: Promise<ShotBrowser> | undefined
+  /** Bumped by `close()`: a page that finishes drawing after it is closed, not kept. */
+  let generation = 0
+  /** Open pages no lane is using, each with the page (address, query aside) it holds. */
+  const idle: { page: ShotPage; holds: string }[] = []
+
+  const open = (): Promise<ShotBrowser> => {
+    browser ??= options.browser().catch((error: unknown) => {
+      browser = undefined
+      throw error
+    })
+    return browser
+  }
+
+  const render = async (preview: P, site: PreviewSite): Promise<Uint8Array> => {
+    const started = generation
+    // The path is the site's: under Astro's base when there is one.
+    const url = new URL(options.path(preview).replace(/^\//, ''), site.url)
+    // A hash change is no navigation: the page would still show the last preview.
+    if (url.hash !== '') throw new Error(`pageShots: ${url.href} has a #fragment; use a query`)
+    const holds = `${url.origin}${url.pathname}`
+    const reused = options.redraw ? idle.findIndex(open => open.holds === holds) : -1
+    const held = reused === -1 ? undefined : idle.splice(reused, 1)[0]
+    const page =
+      held?.page ??
+      idle.pop()?.page ??
+      (await (await open()).newPage({ viewport: { width, height } }))
+    try {
+      if (held && options.redraw) await page.evaluate(options.redraw(preview))
+      else {
+        const response = await page.goto(url.href, { timeout })
+        // A missing or failing page would be photographed as a picture of its error.
+        if (response && !response.ok())
+          throw new Error(
+            `pageShots: ${url.href} answered ${response.status()} (the page must be prerendered: the build serves only its static output)`
+          )
+      }
+      // In the DOM is enough: a marker on <html>, or a body whose card is positioned, has no box.
+      await page.waitForSelector(options.ready?.(preview) ?? 'body', { timeout, state: 'attached' })
+      await page.evaluate(settled(timeout))
+      const png = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } })
+      if (started === generation) idle.push({ page, holds })
+      else await page.close().catch(() => undefined)
+      return png
+    } catch (error) {
+      // A page that failed may be in any state: it is never used again.
+      await page.close().catch(() => undefined)
+      throw error
+    }
+  }
+
+  return {
+    list: options.list,
+    render,
+    pages: true,
+    ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
+    close: async () => {
+      generation++
+      const started = browser
+      browser = undefined
+      idle.length = 0
+      if (started) await (await started).close()
+    }
+  }
 }
