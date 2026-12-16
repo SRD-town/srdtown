@@ -182,7 +182,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     // No site takes it, and never will: kept as a refusal, not asked again.
     await d
       .update(schema.siteBackports)
-      .set({ state: 'refused', refusal: 'Not a Kith table id the sites take', settledAt: at })
+      .set({ state: 'refused', refusal: 'Not a Kith.town table id the sites take', settledAt: at })
       .where(held)
     return
   }
@@ -210,7 +210,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     said?.ok === false && typeof said.refusal === 'string' ? said.refusal.slice(0, 200) : undefined
   if (url === undefined && refusal === undefined) {
     // Linked there or not, it can't be told: tried again once the claim runs out.
-    console.error(`backport: ${site} answered nothing Kith can keep`, row.siteCampaignId)
+    console.error(`backport: ${site} answered nothing Kith.town can keep`, row.siteCampaignId)
     return
   }
   // Settled in one go, and only while this try holds the row, so a try that

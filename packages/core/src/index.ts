@@ -1,3 +1,5 @@
+export type { About, AboutRun, LoadAboutOptions } from './about'
+export { ABOUT_FALLBACK, ABOUT_URL, loadAbout, parseAbout } from './about'
 export type { StreamCharacter, StreamCharacterInput, StreamCondition, StreamTrack } from './carry'
 export {
   decodeLinkCode,

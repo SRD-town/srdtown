@@ -1,5 +1,32 @@
 # @srdtown/ui
 
+## 2.19.0
+
+### Minor Changes
+
+- [#282](https://github.com/kith-town/kith-town/pull/282) [`a8dccb6`](https://github.com/kith-town/kith-town/commit/a8dccb65a1661e89b209c090b1e31f55a31efc20) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-tip-jar>` (`@kithtown/ui/tip-jar`, with React, Vue and Astro wrappers): a small mug-and-"Tip jar" link to Jrvs's Ko-fi (the one salvageunion.io already links), in the ink around it. `st-footer` draws it at link height ahead of the stamps (its `tip-jar` part, opening where `stamp-target` says), so no footer grows. An empty `href` hides it.
+
+### Patch Changes
+
+- [#286](https://github.com/kith-town/kith-town/pull/286) [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - User-facing words say "Kith.town", never bare "Kith".
+- Updated dependencies []:
+  - @kithtown/core@2.19.0
+
+## 2.18.0
+
+### Minor Changes
+
+- [#280](https://github.com/kith-town/kith-town/pull/280) [`383e07e`](https://github.com/kith-town/kith-town/commit/383e07ee5ddf4918f8b8535f4036fdfb3c99ce74) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live` takes a site's own tab row in a `tabs` slot: it stands where the kit's tabs would (on a narrow screen), the site sets `open` from it, and the kit still opens the right region and pane.
+
+- [#275](https://github.com/kith-town/kith-town/pull/275) [`6199832`](https://github.com/kith-town/kith-town/commit/61998323280014b8cf40994511402461bceab9bd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live` panes: a region's children marked `data-live-tab` (with `data-live-name`) each get their own phone tab, ordered by `tab-order`, so a region holding several things (Crew, Rolls, Feed, Rules) keeps one tab each on a phone. `open` and `st-live-open` now carry a tab's value: a region or a pane's name.
+  
+  `LiveTab` (a region or a pane's name) widens the type of `open` and of `st-live-open`'s `open` from `LiveRegion`; no site used `st-live` before this. An unknown `open` is kept (a pane may still be loading) and shows the main area.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.18.0
+
 ## 2.17.0
 
 ### Minor Changes

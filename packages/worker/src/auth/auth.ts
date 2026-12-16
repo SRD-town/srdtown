@@ -384,6 +384,8 @@ interface HandOffCookie {
   /** The sibling's name. */
   from: string
   to: string
+  /** A "Sign in with" button, not a link: coming back signed out is then a failure. */
+  signIn?: boolean
 }
 
 /**
@@ -876,8 +878,9 @@ export function createAuth(config: AuthConfig): Auth {
     sibling.searchParams.set('state', state)
     sibling.searchParams.set('challenge', await sha256Hex(verifier))
     // A "Sign in with" button, not a link: a sibling may ask the visitor to sign in.
-    if (url.searchParams.get('sign-in') === '1') sibling.searchParams.set('sign-in', '1')
-    const saved: HandOffCookie = { state, verifier, from, to }
+    const signIn = url.searchParams.get('sign-in') === '1'
+    if (signIn) sibling.searchParams.set('sign-in', '1')
+    const saved: HandOffCookie = { state, verifier, from, to, ...(signIn ? { signIn } : {}) }
     return redirect(sibling.href, [
       setCookie(url, handOffCookie(state), base64urlJson(saved), HAND_OFF_TTL_S, {
         path: handOffPath
@@ -900,6 +903,8 @@ export function createAuth(config: AuthConfig): Auth {
       return new Response('Not a hand-off this site gives', { status: 400 })
     back.searchParams.set('from', config.handOff?.self ?? '')
     back.searchParams.set('state', state)
+    // Echoed, so the sibling can say a button's sign-in failed even without its cookie.
+    if (query.get('sign-in') === '1') back.searchParams.set('sign-in', '1')
     const found = await signedInHere(request)
     if (found !== null && !isWaiting(found.account.discordId)) {
       const code = await issuePass(
@@ -934,7 +939,8 @@ export function createAuth(config: AuthConfig): Auth {
           state: value.state,
           verifier: value.verifier,
           from: value.from,
-          to: String(value.to ?? '')
+          to: String(value.to ?? ''),
+          ...(value.signIn === true ? { signIn: true } : {})
         }
       : null
   }
@@ -954,6 +960,15 @@ export function createAuth(config: AuthConfig): Auth {
     const to = sitePath(saved?.to, frontDoor)
     const code = url.searchParams.get('code') ?? ''
     const sibling = siblingAt(config.handOff, saved?.from ?? null, url)
+    // A "Sign in with" button that comes back signed out is marked failed
+    // (`failedMark`); a plain link only lands, whatever went wrong. The sibling
+    // echoes the button's ask, so a lost cookie still knows it.
+    // A stranger's link can show the message too, but never sign anyone in or out.
+    const button = saved?.signIn === true || url.searchParams.get('sign-in') === '1'
+    const backSignedOut = (): Response =>
+      redirect(to, [clear, ...(button ? failed(url, true) : [])])
+    if (saved !== null && !TOKEN.test(code) && url.searchParams.get('none') === '1')
+      return backSignedOut()
     if (
       saved === null ||
       sibling === null ||
@@ -966,7 +981,7 @@ export function createAuth(config: AuthConfig): Auth {
       // now, so the code, if it is ever seen, redeems nothing.
       if (TOKEN.test(code))
         await spend(siblingAt(config.handOff, config.handOff?.trusts ?? null, url), code)
-      return redirect(to, [clear])
+      return backSignedOut()
     }
     let profile: HandOffProfile
     // Saved as `<sibling>:<its account id>`, so two siblings' ids never meet.
@@ -994,7 +1009,7 @@ export function createAuth(config: AuthConfig): Auth {
       }
     } catch (err) {
       reportError(err, { step: 'hand-off', message: 'Hand-off from a sibling site failed' })
-      return redirect(to, [clear])
+      return backSignedOut()
     }
     try {
       const at = now()
@@ -1003,14 +1018,18 @@ export function createAuth(config: AuthConfig): Auth {
       if (accountId === 'discord') {
         // An account made ahead waits for its owner's username, which only
         // Discord gives: a first visit to such a site signs in with Discord.
-        if (discordClient(url) === null) return redirect(to, [clear])
+        if (discordClient(url) === null) return backSignedOut()
         return redirect(`${paths.signIn}?${new URLSearchParams({ to })}`, [clear])
       }
       const token = await openFresh(request, accountId, at)
-      return redirect(to, [clear, setCookie(url, sessionCookie, token, SESSION_MS / 1000)])
+      return redirect(to, [
+        clear,
+        ...failed(url, false),
+        setCookie(url, sessionCookie, token, SESSION_MS / 1000)
+      ])
     } catch (err) {
       reportError(err, { step: 'hand-off', message: 'Hand-off sign-in could not be saved' })
-      return redirect(to, [clear])
+      return backSignedOut()
     }
   }
 

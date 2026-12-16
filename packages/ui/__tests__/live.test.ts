@@ -342,4 +342,19 @@ describe('st-live, panes', () => {
     expect(feed?.hasAttribute('data-live-shut')).toBe(false)
     expect(crew?.hasAttribute('data-live-open')).toBe(true)
   })
+
+  test("a site's own tab row stands in the kit's, and its open value still picks the pane", async () => {
+    const live = await mount(
+      PANES.replace('<st-live ', '<st-live open="feed" ').replace(
+        '</st-live>',
+        '<nav slot="tabs"><button>Feed</button></nav></st-live>'
+      )
+    )
+    const root = shadow(live)
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(0)
+    expect(root.querySelector('[part="tabs"] slot[name="tabs"]')).not.toBeNull()
+    expect(root.querySelector('[part="tabs"]')?.hasAttribute('hidden')).toBe(false)
+    expect(root.querySelector('[part="bottom"]')?.hasAttribute('role')).toBe(false)
+    expect(live.querySelector('[data-live-name="crew"]')?.hasAttribute('data-live-shut')).toBe(true)
+  })
 })

@@ -16,6 +16,8 @@ import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
+import { circleToRun } from './circle-routes.ts'
+import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
  * A table's plan, settings and lifecycle (its Sessions and Settings tabs), for
@@ -107,10 +109,10 @@ const editRoute = createRoute({
   request: { params: Id, ...body(CampaignEdit) },
   responses: {
     200: json(CampaignPlan, 'Its plan, changed'),
-    400: refusal('Not a setting Kith keeps, or not one that fits'),
+    400: refusal('Not a setting Kith.town keeps, or not one that fits'),
     401: refusal('Not signed in'),
     403: refusal(
-      'Not sent from Kith, or a Discord setting only whoever runs its circle may change'
+      'Not sent from Kith.town, or a Discord setting only whoever runs its circle may change'
     ),
     404: refusal('Not a table you run'),
     415: refusal('Not JSON')
@@ -131,14 +133,37 @@ const transitionRoute = createRoute({
     ),
     400: refusal('Not a state'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("It can't go there from where it is"),
     415: refusal('Not JSON')
   }
 })
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const moveRoute = createRoute({
+  method: 'put',
+  path: '/campaigns/{id}/circle',
+  middleware: [writeGuard] as const,
+  summary:
+    'Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
+  description:
+    "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
+  request: {
+    params: Id,
+    ...body(z.object({ circleId: z.string().min(1).max(80) }).strict())
+  },
+  responses: {
+    200: json(CampaignPlan, 'Its plan, in its new circle'),
+    400: refusal('Not a circle id'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town, or you run the table but not its circle'),
+    404: refusal('Not a table you run, or not a circle you run'),
+    409: refusal('Somebody has signed up, or it has sessions or a poll'),
+    415: refusal('Not JSON')
+  }
+})
+
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean> {
@@ -272,6 +297,24 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       campaign.state === 'RUNNING'
     )
       await healDayOf(c.env, campaign.id, new Date(), circleId)
+    return plan(c, await planOf(c.env, campaign.id, userId))
+  })
+
+  v1.openapi(moveRoute, async c => {
+    const userId = c.get('userId')!
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    // Out of one circle and into another: whoever runs both, never a table's GM alone.
+    if (!(await runsCircle(c.env, userId, circleOf(campaign))))
+      return refuse(c, 'forbidden', 'Only whoever runs its circle can move it to another.')
+    const to = await circleToRun(c.env, c.req.valid('json').circleId, userId)
+    if (!to) return refuse(c, 'not_found', 'Kith.town has no circle there that you run.')
+    try {
+      await moveTable(c.env, campaign.id, to, userId)
+    } catch (error) {
+      if (error instanceof MoveRefused) return refuse(c, 'conflict', error.message)
+      throw error
+    }
     return plan(c, await planOf(c.env, campaign.id, userId))
   })
 

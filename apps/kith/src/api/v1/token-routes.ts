@@ -30,7 +30,7 @@ const makeRoute = createRoute({
     201: json(MadeToken, 'The new token'),
     400: refusal('No name, or a name too long'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     409: refusal(`Already ${MAX_TOKENS} tokens; revoke one first`),
     415: refusal('Not JSON')
   }
@@ -45,7 +45,7 @@ const revokeRoute = createRoute({
   responses: {
     200: json(ApiTokens, 'Your tokens now'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not one of your tokens')
   }
 })

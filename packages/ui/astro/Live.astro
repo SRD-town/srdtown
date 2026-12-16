@@ -22,7 +22,17 @@ const { class: className, ...properties } = Astro.props
 // Each slot as HTML, kept only when it renders something, so the server-rendered
 // element hides exactly the parts it was given nothing for.
 const filled: Record<string, string> = {}
-for (const name of ['default', 'bar', 'strip', 'pinned', 'side', 'bottom', 'foot', 'focus']) {
+for (const name of [
+  'default',
+  'bar',
+  'strip',
+  'pinned',
+  'side',
+  'bottom',
+  'foot',
+  'focus',
+  'tabs'
+]) {
   const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
   if (rendered !== '') filled[name] = rendered
 }

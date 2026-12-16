@@ -1,5 +1,39 @@
 # srdtown
 
+## 2.19.0
+
+### Minor Changes
+
+- [#282](https://github.com/kith-town/kith-town/pull/282) [`a8dccb6`](https://github.com/kith-town/kith-town/commit/a8dccb65a1661e89b209c090b1e31f55a31efc20) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-tip-jar>` (`@kithtown/ui/tip-jar`, with React, Vue and Astro wrappers): a small mug-and-"Tip jar" link to Jrvs's Ko-fi (the one salvageunion.io already links), in the ink around it. `st-footer` draws it at link height ahead of the stamps (its `tip-jar` part, opening where `stamp-target` says), so no footer grows. An empty `href` hides it.
+
+### Patch Changes
+
+- Updated dependencies [[`9bda02b`](https://github.com/kith-town/kith-town/commit/9bda02b08a149152fd7a2a59a627e5664f139a2f), [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da), [`46fe614`](https://github.com/kith-town/kith-town/commit/46fe614f8fc517834aae6cd1839a7111a9abce6a), [`a8dccb6`](https://github.com/kith-town/kith-town/commit/a8dccb65a1661e89b209c090b1e31f55a31efc20)]:
+  - @kithtown/worker@2.19.0
+  - @kithtown/ui@2.19.0
+  - @kithtown/client@2.19.0
+  - @kithtown/api@2.19.0
+  - @kithtown/astro@2.19.0
+  - @kithtown/bot@2.19.0
+  - @kithtown/core@2.19.0
+  - @kithtown/gates@2.19.0
+  - @kithtown/rules@2.19.0
+
+## 2.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`8c78ab8`](https://github.com/kith-town/kith-town/commit/8c78ab8b068ec8cd8e96fe61d4276513f09edf3c), [`995ff05`](https://github.com/kith-town/kith-town/commit/995ff05cf149968f613aa9170b9bfbf23c1571b6), [`383e07e`](https://github.com/kith-town/kith-town/commit/383e07ee5ddf4918f8b8535f4036fdfb3c99ce74), [`6199832`](https://github.com/kith-town/kith-town/commit/61998323280014b8cf40994511402461bceab9bd)]:
+  - @kithtown/client@2.18.0
+  - @kithtown/ui@2.18.0
+  - @kithtown/api@2.18.0
+  - @kithtown/astro@2.18.0
+  - @kithtown/bot@2.18.0
+  - @kithtown/core@2.18.0
+  - @kithtown/gates@2.18.0
+  - @kithtown/rules@2.18.0
+  - @kithtown/worker@2.18.0
+
 ## 2.17.0
 
 ### Minor Changes

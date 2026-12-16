@@ -17,7 +17,7 @@ export function WhatsNew() {
     queryKey: ['changelog'],
     queryFn: async () => {
       const response = await fetch('/changelog.json')
-      if (!response.ok) throw new Error(`Kith answered ${response.status}.`)
+      if (!response.ok) throw new Error(`Kith.town answered ${response.status}.`)
       return (await response.json()) as Day[]
     },
     staleTime: Number.POSITIVE_INFINITY

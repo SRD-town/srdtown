@@ -120,7 +120,7 @@ function foreignOrigin(c: Context<V1Env>) {
   const fetchSite = c.req.header('sec-fetch-site')
   const from = c.req.header('origin')
   if ((fetchSite && fetchSite !== 'same-origin') || (from && from !== new URL(c.req.url).origin)) {
-    return refuse(c, 'forbidden', 'That did not come from Kith.')
+    return refuse(c, 'forbidden', 'That did not come from Kith.town.')
   }
   return undefined
 }

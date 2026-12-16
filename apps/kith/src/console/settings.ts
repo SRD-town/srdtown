@@ -67,7 +67,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.schedulingChannelId,
     label: 'Scheduling channel',
     kind: 'channel',
-    help: "Where Kith posts anything that isn't for one table's own channel.",
+    help: "Where Kith.town posts anything that isn't for one table's own channel.",
     writable: true
   },
   {
@@ -82,14 +82,14 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.approvalsChannelId,
     label: 'Approvals channel',
     kind: 'channel',
-    help: 'Where Kith asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.',
+    help: 'Where Kith.town asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.',
     writable: true
   },
   {
     key: SETTING_KEYS.adminUserId,
     label: 'Admin',
     kind: 'person',
-    help: 'Who Kith DMs about anything with no GM to go to. Everything about a table goes to its GM.',
+    help: 'Who Kith.town DMs about anything with no GM to go to. Everything about a table goes to its GM.',
     caveat: 'Blank posts those in the approvals channel instead.',
     writable: true
   },
@@ -124,7 +124,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     kind: 'number',
     help: 'How many upcoming sessions each table keeps on its agenda and calendar.',
     caveat:
-      'Lowering it does not delete sessions already made; Kith adds no new ones until it catches up.',
+      'Lowering it does not delete sessions already made; Kith.town adds no new ones until it catches up.',
     writable: true
   },
   {
@@ -140,7 +140,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.jeopardyLeadHours,
     label: 'Still on? check',
     kind: 'number',
-    help: 'How many hours before a session Kith asks whether it still runs.',
+    help: 'How many hours before a session Kith.town asks whether it still runs.',
     writable: true
   },
   {
@@ -190,7 +190,7 @@ export async function putSetting(
   circleId: string = HOME_CIRCLE
 ): Promise<void> {
   const field = BY_KEY.get(key)
-  if (!field) throw new InvalidSetting(`${key} is not a setting Kith reads`)
+  if (!field) throw new InvalidSetting(`${key} is not a setting Kith.town reads`)
   if (!field.writable) {
     throw new InvalidSetting(
       `${field.label} can't be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`

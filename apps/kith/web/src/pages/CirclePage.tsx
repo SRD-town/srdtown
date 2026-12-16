@@ -91,8 +91,8 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group's corner of Kith: one Discord server, plus its tables and games.
-          Name it, then connect your server.
+          A circle is your group's corner of Kith.town: one Discord server, plus its tables and
+          games. Name it, then connect your server.
         </p>
         <div className="row">
           <input
@@ -159,7 +159,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           {circle && !circle.staging ? (
             <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
           ) : null}
-          {/* Up to five circles each: /circles?new is where another one starts. */}
+          {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /circles?new is where another one starts. */}
           <Button href="/circles?new">Start a circle</Button>
         </div>
       </div>

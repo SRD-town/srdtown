@@ -545,7 +545,7 @@ export function createApp() {
     // copied from. A hardcoded host is wrong everywhere but one place, and the
     // person copying it has no way to tell.
     const panel = await feedsPanel(c.env, session.userId, new URL(c.req.url).origin)
-    return panel ? c.json(panel) : c.json({ error: 'Kith does not know you yet.' }, 404)
+    return panel ? c.json(panel) : c.json({ error: 'Kith.town does not know you yet.' }, 404)
   })
 
   app.post('/console/me/feeds/rotate', async c => {
@@ -554,7 +554,7 @@ export function createApp() {
       return c.json({ error: 'Not signed in. Sign in with Discord on the front page.' }, 401)
 
     const rotated = await rotateFeedToken(c.env, session.userId)
-    if (!rotated) return c.json({ error: 'Kith does not know you yet.' }, 404)
+    if (!rotated) return c.json({ error: 'Kith.town does not know you yet.' }, 404)
 
     // The panel is re-read rather than the new token returned on its own: what
     // somebody needs is the URLs, and handing back a bare credential invites it

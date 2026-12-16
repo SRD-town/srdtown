@@ -47,7 +47,7 @@ export async function learnBots(env: Env, userIds: string[]): Promise<void> {
     try {
       user = await discordFetch<DiscordUser>(env, `/users/${id}`)
     } catch (error) {
-      console.warn("Kith couldn't ask Discord whether this account is a bot", id, error)
+      console.warn("Kith.town couldn't ask Discord whether this account is a bot", id, error)
       continue
     }
     const bot = user.bot === true ? 1 : 0

@@ -209,3 +209,16 @@ describe('the feed on the server', () => {
     expect(feed).not.toMatch(/part="empty"[^>]*hidden/)
   })
 })
+
+describe('the live dashboard on the server, tabs', () => {
+  test('draws its own tabs unless the slots name a site tab row', async () => {
+    const plain = await renderElement(
+      'st-live',
+      {},
+      '<p>Main</p><section slot="side">Seats</section>'
+    )
+    expect(plain).toContain('role="tab"')
+    const own = await renderElement('st-live', { slots: 'default side tabs' }, '<p>Main</p>')
+    expect(own).not.toContain('role="tab"')
+  })
+})

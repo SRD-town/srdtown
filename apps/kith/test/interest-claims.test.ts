@@ -234,7 +234,7 @@ describe('leaving a username', () => {
     await tellAboutClaim(env, c!.id)
     expect(await db(env).select().from(schema.signups).all()).toEqual([])
     expect((await claims())[0]).toMatchObject({ confirmedBy: null })
-    expect(dms[0]!.content).toContain('There is a @newcomer\\_42 in the Kith server')
+    expect(dms[0]!.content).toContain('There is a @newcomer\\_42 in the Kith.town server')
   })
 
   it('caps typed names per hour across Kith', async () => {

@@ -14,6 +14,7 @@ import { Home } from './pages/Home.tsx'
 import { Games } from './pages/Games.tsx'
 import { GameHome } from './pages/GameHome.tsx'
 import { Join } from './pages/Join.tsx'
+import { Invite } from './pages/Invite.tsx'
 import { Agenda } from './pages/Agenda.tsx'
 import { Account } from './pages/Account.tsx'
 import { Landing } from './pages/Landing.tsx'
@@ -28,6 +29,7 @@ import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFound } from './pages/NotFound.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
+import { About } from './pages/About.tsx'
 import { Rules } from './pages/Rules.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
@@ -240,6 +242,8 @@ const whatsNew = createRoute({
   path: '/changelog',
   component: WhatsNew
 })
+/** About: who makes Kith.town, Jrvs's shared bio. Open to everyone. */
+const aboutPage = createRoute({ getParentRoute: () => shell, path: '/about', component: About })
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
   getParentRoute: () => shell,
@@ -297,6 +301,13 @@ const join = createRoute({
   component: Join
 })
 
+/** A table's invite link: anybody may open it, so it is outside the shell; joining needs sign-in. */
+const invite = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/invite/$code',
+  component: Invite
+})
+
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
     find,
@@ -325,6 +336,7 @@ const routeTree = rootRoute.addChildren([
     ]),
     coc,
     whatsNew,
+    aboutPage,
     rules,
     profile,
     table,
@@ -334,7 +346,8 @@ const routeTree = rootRoute.addChildren([
   slideshow,
   gameHome,
   circlePublic,
-  join
+  join,
+  invite
 ])
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' })

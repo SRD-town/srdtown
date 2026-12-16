@@ -103,6 +103,28 @@ export interface KithClient {
     slug: string,
     body: Body<'/homes/{slug}/character', 'put'>
   ): Promise<Answer<'/homes/{slug}/character', 'put'>>
+  /**
+   * Gateway only, as the GM who made it: a campaign made on your site gets its
+   * Kith side, a table in the GM's own circle that Kith links to the
+   * campaign (at once if they have signed in to Kith, else at their first
+   * sign-in). Asked again for the same `siteCampaignId`, the same table; a
+   * `conflict` when another GM's table already stands for it. The one write
+   * the gateway takes beyond a player's own answers. Call it after the
+   * campaign is saved on your site: Kith may ask your site to link it at once.
+   */
+  siteCampaign(body: SiteCampaignBody): Promise<SiteCampaignAnswer>
+}
+
+/** A game site's own campaign, as `siteCampaign` sends it. */
+export interface SiteCampaignBody {
+  /** The site's own id for it: a Game id on salvageunion.io, a campaign id on Duality Town. */
+  readonly siteCampaignId: string
+  readonly name: string
+}
+
+/** The Kith table that stands for a site's campaign. */
+export interface SiteCampaignAnswer {
+  readonly campaignId: string
 }
 
 const DEFAULT_BASE = 'https://kith.town/api/v1'
@@ -200,7 +222,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
     directory: () => call('GET', '/directory/campaigns'),
     stop: slug => call('POST', `/homes/${id(slug)}/stop`),
-    character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body)
+    character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
+    siteCampaign: body => call('POST', '/site-campaigns', body)
   }
 }
 
@@ -217,7 +240,7 @@ function refusal(status: number, parsed: unknown): KithError {
   return new KithError(
     status,
     BY_STATUS[status] ?? (status >= 500 ? 'internal' : 'invalid'),
-    `Kith answered ${status}.`
+    `Kith.town answered ${status}.`
   )
 }
 

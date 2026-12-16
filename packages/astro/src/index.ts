@@ -135,6 +135,13 @@ export interface LlmsOptions {
    * knows its pages: the dev server serves the file without them.
    */
   pages: string
+  /**
+   * `false` leaves out the kit's `AGENT_USE` section, and the file keeps any
+   * agent guidance of its own. Only for a site outside the game-site family
+   * that invites agents in (RANDSUM, whose dice API and MCP server are for
+   * them); every game site keeps the rule. Default `true`.
+   */
+  agentUse?: boolean
 }
 
 export interface KithTownOptions<P = unknown> {
@@ -181,7 +188,8 @@ const isLlmsOptions = (llms: LlmsTxt | string | LlmsOptions): llms is LlmsOption
 /**
  * The text of `/llms.txt`, closing newline included; with `pages` (the URLs
  * the sitemap lists), a section of them under the options' heading. It
- * always ends with the kit's `AGENT_USE` section, a hand-kept file too.
+ * ends with the kit's `AGENT_USE` section, a hand-kept file too, unless the
+ * options say `agentUse: false`.
  */
 export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly string[]): string {
   const doc = isLlmsOptions(llms) ? llms.text : llms
@@ -189,6 +197,10 @@ export function llmsFile(llms: LlmsTxt | string | LlmsOptions, pages?: readonly 
     isLlmsOptions(llms) && pages?.length
       ? `## ${llms.pages.replace(/\s*\n\s*/g, ' ').trim()}\n\n${pages.map(url => `- ${url}`).join('\n')}\n`
       : undefined
+  if (isLlmsOptions(llms) && llms.agentUse === false) {
+    const own = typeof doc === 'string' ? `${doc.trimEnd()}\n` : llmsTxt(doc, { agentUse: false })
+    return listed === undefined ? own : `${own}\n${listed}`
+  }
   if (typeof doc !== 'string') {
     const body = llmsTxt(doc)
     if (listed === undefined) return body

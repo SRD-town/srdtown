@@ -50,7 +50,7 @@ export async function feedFor(
   const campaigns = onRosters.filter(feedShows).map(row => row.id)
   // A test table's own feed, subscribed to before it was kept off, still answers (an old address never 404s), empty.
   if (campaignId !== undefined && onRosters.some(row => row.id === campaignId && !feedShows(row))) {
-    return { name: `Kith — ${campaignId}`, events: [] }
+    return { name: `Kith.town — ${campaignId}`, events: [] }
   }
 
   // One campaign's feed is for whoever the site would show the campaign to:
@@ -84,7 +84,7 @@ export async function feedFor(
   }
 
   return {
-    name: campaignId === undefined ? 'Kith' : `Kith — ${campaignId}`,
+    name: campaignId === undefined ? 'Kith.town' : `Kith.town — ${campaignId}`,
     events
   }
 }
@@ -155,7 +155,7 @@ export async function retiredGameFeedFor(
     .where(eq(schema.games.id, gameId))
     .get()
   if (!game) return undefined
-  return { name: `Kith — ${game.name}`, events: [] }
+  return { name: `Kith.town — ${game.name}`, events: [] }
 }
 
 export async function icsResponse(

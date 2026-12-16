@@ -613,7 +613,7 @@ export class StCampaignCard extends StElement {
     this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
-    this.setUpLabel = "Set its day on Kith and Kith asks the table who's in."
+    this.setUpLabel = "Set its day on Kith.town and Kith.town asks the table who's in."
     this.whoLabel = "Who's coming"
     this.answerLabel = 'Your answer'
     this.inLabel = 'In'
@@ -623,7 +623,7 @@ export class StCampaignCard extends StElement {
     this.channelOpenLabel = 'Open'
     this.channelNameLabel = "The table's channel"
     this.noChannelLabel =
-      'No channel yet. Pick one on Kith and rolls, reminders and recaps go there.'
+      'No channel yet. Pick one on Kith.town and rolls, reminders and recaps go there.'
     this.comingLabel = 'Coming up'
     this.recapLabel = 'Last recap'
     this.kithLabel = 'Open on Kith.town'

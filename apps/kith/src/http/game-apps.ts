@@ -36,7 +36,11 @@ export function gameAppRoutes() {
       await viewerOf(c.env, c.req.header('cookie'))
     )
     if (!app)
-      return c.json({ error: 'Kith has no game here, or it is not yours to see.' }, 404, PRIVATE)
+      return c.json(
+        { error: 'Kith.town has no game here, or it is not yours to see.' },
+        404,
+        PRIVATE
+      )
     return c.body(JSON.stringify(manifestFor(app)), 200, {
       ...PRIVATE,
       'Content-Type': 'application/manifest+json'

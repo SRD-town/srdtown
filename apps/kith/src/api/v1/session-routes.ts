@@ -55,13 +55,13 @@ const pollRoute = createRoute({
   },
   responses: {
     201: json(z.object({ id: z.string() }), 'Opened'),
-    400: refusal("Days Kith couldn't read"),
+    400: refusal("Days Kith.town couldn't read"),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
     409: refusal('A poll is open on it already, or it is over, off or locked in'),
     415: refusal('Not JSON'),
-    500: refusal('Kith has nowhere to post it yet')
+    500: refusal('Kith.town has nowhere to post it yet')
   }
 })
 
@@ -74,7 +74,7 @@ const lockRoute = createRoute({
   responses: {
     200: json(z.object({ outcome: z.enum(['locked', 'already']) }), 'Locked'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
     409: refusal('It is over, or already off'),
     415: refusal('Not JSON')
@@ -102,14 +102,14 @@ const cancelRoute = createRoute({
   responses: {
     200: json(z.object({ outcome: z.enum(['cancelled', 'already']) }), 'Off'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
     409: refusal('Played already, or (with played) not played'),
     415: refusal('Not JSON')
   }
 })
 
-const NOT_YOURS = 'Kith has no session here that you run.'
+const NOT_YOURS = 'Kith.town has no session here that you run.'
 
 /** The session's campaign, when this person may run it; a session with no campaign (a retired game day) is nobody's here. */
 async function sessionToRun(

@@ -1,0 +1,28 @@
+---
+// /about: who makes Kith.town. The bio is Jrvs's one "About the dev" text, read at build from
+// jrvs-works/about by the kit's loadAbout (with the kit's own copy when offline); this page only
+// dresses it in the Lantern Dev look.
+import { loadAbout } from '@kithtown/core'
+import Base from '../layouts/Base.astro'
+
+const about = await loadAbout()
+---
+
+<Base title="About" description="Who makes Kith.town, the open-source framework for tabletop game sites.">
+  <section class="about">
+    <h2>{about.heading}</h2>
+    {
+      about.paragraphs.map(runs => (
+        <p>
+          {runs.map(run => (run.kind === 'link' ? <a href={run.href}>{run.text}</a> : run.text))}
+        </p>
+      ))
+    }
+  </section>
+</Base>
+
+<style>
+  .about p {
+    color: var(--st-ink);
+  }
+</style>

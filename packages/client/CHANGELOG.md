@@ -1,5 +1,23 @@
 # @srdtown/kith
 
+## 2.19.0
+
+### Minor Changes
+
+- [#285](https://github.com/kith-town/kith-town/pull/285) [`46fe614`](https://github.com/kith-town/kith-town/commit/46fe614f8fc517834aae6cd1839a7111a9abce6a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `siteCampaign({ siteCampaignId, name })`: through KithGateway, as the GM who made it, a campaign made on a game site gets its Kith side (a table in the GM's own circle, linked to the site's campaign once they have signed in to Kith). Asked again for the same campaign, the same table.
+
+### Patch Changes
+
+- [#286](https://github.com/kith-town/kith-town/pull/286) [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - User-facing words say "Kith.town", never bare "Kith".
+
+## 2.18.0
+
+### Minor Changes
+
+- [#273](https://github.com/kith-town/kith-town/pull/273) [`8c78ab8`](https://github.com/kith-town/kith-town/commit/8c78ab8b068ec8cd8e96fe61d4276513f09edf3c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `POST /v1/feedback`: Kith's Suggest or report, filed within the hour as a public GitHub issue with no name on it.
+
+- [#277](https://github.com/kith-town/kith-town/pull/277) [`995ff05`](https://github.com/kith-town/kith-town/commit/995ff05cf149968f613aa9170b9bfbf23c1571b6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `PUT /v1/campaigns/{id}/circle` moves a table to another circle you run while it is being set up: before anybody signs up, and before it has sessions or a poll.
+
 ## 2.17.0
 
 ### Minor Changes

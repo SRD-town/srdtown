@@ -638,7 +638,7 @@ function correctionBody(
     `**Who came?** ${escapeMarkdown(sessionTitle(target))}`,
     `${came.length} of ${register.length}${names}`,
     '',
-    'Kith guessed this from what people said. Tap anybody it got wrong.'
+    'Kith.town guessed this from what people said. Tap anybody it got wrong.'
   ]
 
   if (dropped > 0) {

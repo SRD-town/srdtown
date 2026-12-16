@@ -68,7 +68,7 @@ export function CircleSettingsTab() {
 
 const CONNECTED: Record<string, { text: string; error?: true }> = {
   connected: {
-    text: "You're hooked up. Kith's commands show up in your server within the hour."
+    text: "You're hooked up. Kith.town's commands show up in your server within the hour."
   },
   taken: {
     text: 'That server already belongs to another circle, and a server only gets one.',
@@ -109,8 +109,8 @@ function ConnectServer({ id }: { id: string }) {
           </div>
           <div className="panel-body stack" style={{ gap: 8 }}>
             <p className="muted">
-              Connect your group's Discord server: Kith's bot joins it to post your sessions, polls
-              and reminders there. You'll need permission to manage the server.
+              Connect your group's Discord server: Kith.town's bot joins it to post your sessions,
+              polls and reminders there. You'll need permission to manage the server.
             </p>
             <div className="row">
               <Button
@@ -162,7 +162,7 @@ function TestCircle({ id }: { id: string }) {
         </label>
         <p className="muted">
           Every table and game in a test circle is a test: only its organisers see it on the site,
-          nothing goes on the Kith calendar, and its posts go to its Staging channel, or its
+          nothing goes on the Kith.town calendar, and its posts go to its Staging channel, or its
           scheduling channel when it has none. Turning it off makes them all real again. It can only
           change before any of its tables has something scheduled.
         </p>
@@ -347,9 +347,9 @@ const STEP: Record<string, string> = {
   'door.asked': 'Asked about',
   'door.joined': 'Joined the server',
   'role.given': "Given a table's role",
-  'role.failed': "Role Kith couldn't give",
+  'role.failed': "Role Kith.town couldn't give",
   'door.turned-away': 'Turned away',
-  'door.invite-revoke-failed': "Invite Kith couldn't revoke",
+  'door.invite-revoke-failed': "Invite Kith.town couldn't revoke",
   'claim.noted': 'Name typed',
   'claim.confirmed': 'Name confirmed'
 }

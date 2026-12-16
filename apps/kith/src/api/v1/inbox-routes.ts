@@ -41,7 +41,7 @@ const gmCallRoute = createRoute({
     200: json(z.object({ outcome: z.enum(['cancelled', 'moving']), message: z.string() }), 'Done'),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
     409: refusal('Nothing to decide any more'),
     415: refusal('Not JSON')
@@ -84,7 +84,7 @@ const doorRoute = createRoute({
     ),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Nobody waiting that you may answer'),
     409: refusal('Answered already, Discord would not make an invite, or they are already in'),
     415: refusal('Not JSON')
@@ -101,7 +101,7 @@ const recapRoute = createRoute({
     201: json(z.object({ body: z.string() }), 'Written'),
     400: refusal('Nothing to write down'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you ran'),
     415: refusal('Not JSON')
   }
@@ -117,7 +117,7 @@ const suggestionRoute = createRoute({
     200: json(z.object({ read: z.boolean() }), 'Marked'),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a suggestion you may read'),
     415: refusal('Not JSON')
   }

@@ -76,9 +76,9 @@ const putWordsRoute = createRoute({
   },
   responses: {
     200: json(GameWords, 'Its words, saved'),
-    400: refusal('Not words Kith keeps'),
+    400: refusal('Not words Kith.town keeps'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
     409: refusal("Its address is a board game's too, or not one its page can be read by"),
     415: refusal('Not JSON')
@@ -107,10 +107,10 @@ const mediaRoute = createRoute({
     ),
     400: refusal('Empty, or too big'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith'),
+    403: refusal('Not sent from Kith.town'),
     404: refusal('Not a table you run'),
-    415: refusal('Not a type Kith keeps'),
-    503: refusal('Kith has nowhere to keep files')
+    415: refusal('Not a type Kith.town keeps'),
+    503: refusal('Kith.town has nowhere to keep files')
   }
 })
 
@@ -182,7 +182,7 @@ export async function campaignToRun(env: Env, id: string, userId: string | undef
   return may ? campaign : undefined
 }
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 export function tableRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(tablesRoute, async c => {
@@ -217,7 +217,8 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     const type = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-    if (!uploadType(type)) return refuse(c, 'unsupported', `Kith keeps ${UPLOAD_TYPES.join(', ')}.`)
+    if (!uploadType(type))
+      return refuse(c, 'unsupported', `Kith.town keeps ${UPLOAD_TYPES.join(', ')}.`)
     // Its length up front, so a file too big is refused before it is read.
     const length = Number(c.req.header('content-length'))
     if (!Number.isFinite(length) || length <= 0)
@@ -227,7 +228,7 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
       const url = await upload(c.env, type, await c.req.arrayBuffer(), userId, campaign.id)
       if (!url)
         return c.json(
-          { error: { code: 'internal' as const, message: 'Kith has nowhere to keep files.' } },
+          { error: { code: 'internal' as const, message: 'Kith.town has nowhere to keep files.' } },
           503
         )
       return c.json({ url }, 201)

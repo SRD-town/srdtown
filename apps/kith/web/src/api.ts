@@ -132,7 +132,10 @@ export async function api<T>(
   const text = await response.text()
   const parsed = text ? (JSON.parse(text) as unknown) : {}
   if (!response.ok) {
-    throw new ApiError(response.status, errorMessage(parsed) ?? `Kith answered ${response.status}.`)
+    throw new ApiError(
+      response.status,
+      errorMessage(parsed) ?? `Kith.town answered ${response.status}.`
+    )
   }
   return parsed as T
 }
@@ -773,12 +776,14 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
     throw new ApiError(
       response.status,
       errorMessage(parsed) ??
-        (response.status === 413 ? 'That file is too big.' : `Kith answered ${response.status}.`)
+        (response.status === 413
+          ? 'That file is too big.'
+          : `Kith.town answered ${response.status}.`)
     )
   }
   const url = (parsed as { url?: unknown }).url
   if (typeof url !== 'string')
-    throw new ApiError(response.status, "Kith didn't say where it kept that file.")
+    throw new ApiError(response.status, "Kith.town didn't say where it kept that file.")
   return url
 }
 
@@ -940,6 +945,22 @@ export function useSetBotDms() {
     mutationFn: (botDms: boolean) =>
       api<{ botDms: boolean }>('/api/v1/me/dms', { method: 'PUT', body: { botDms } }),
     onSuccess: now => client.setQueryData(['bot-dms'], now)
+  })
+}
+
+/** Move a table to another circle you run; its channels, role and game are the new circle's to pick. */
+export function useCampaignMove(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (circleId: string) =>
+      api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}/circle`, {
+        method: 'PUT',
+        body: { circleId }
+      }),
+    onSuccess: plan => {
+      afterCampaignChange(client, id, plan)
+      void client.invalidateQueries({ queryKey: ['circle-games'] })
+    }
   })
 }
 
@@ -1565,5 +1586,65 @@ export function useServerPeople(circleId: string | undefined, q: string) {
     enabled: Boolean(circleId) && query.length >= 2 && !/^\d{15,22}$/.test(query),
     staleTime: 60_000,
     retry: false
+  })
+}
+
+/** A table's invite link, for whoever runs it (Roster tab). */
+export type InviteLink = { code: string; url: string }
+
+export const useInviteLink = (id: string) =>
+  useQuery({
+    queryKey: ['invite-link', id],
+    queryFn: () => api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`),
+    retry: false
+  })
+
+/** Replace a table's invite link: the old one stops working. */
+export function useResetInvite(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`, {
+        method: 'POST',
+        body: {}
+      }),
+    onSuccess: data => client.setQueryData(['invite-link', id], data)
+  })
+}
+
+/** What an invite opens onto, read by anybody holding it. */
+export type InvitePreview = { campaign: { id: string; name: string }; gm: string | null }
+
+export const useInvite = (code: string) =>
+  useQuery({
+    queryKey: ['invite', code],
+    queryFn: () => api<InvitePreview>(`/api/v1/invites/${encodeURIComponent(code)}`),
+    retry: false
+  })
+
+/** Follow an invite: a player's seat at its table. */
+export function useJoinInvite(code: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }>(
+        `/api/v1/invites/${encodeURIComponent(code)}`,
+        {
+          method: 'POST',
+          body: {}
+        }
+      ),
+    onSuccess: data => {
+      // Everything a new seat changes: the table's page, its listing and your agenda.
+      for (const queryKey of [
+        ['home'],
+        ['homes'],
+        ['agenda'],
+        ['me'],
+        ['table', 'campaign', data.campaignId],
+        ['listing', 'campaign', data.campaignId]
+      ])
+        void client.invalidateQueries({ queryKey })
+    }
   })
 }

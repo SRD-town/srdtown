@@ -24,6 +24,7 @@
     "@randsum/ui": "0.6.0",
     "@srdtown/ui": "workspace:@kithtown/ui@*",
     "@kithtown/astro": "workspace:*",
+    "@kithtown/core": "workspace:*",
     "@kithtown/ui": "workspace:*",
     "astro": "^7.4.0",
     "lit": "^3.3.3",

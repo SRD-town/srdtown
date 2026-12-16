@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Kith API",
+    "title": "Kith.town API",
     "version": "1",
-    "description": "Your games on Kith: people, time and words."
+    "description": "Your games on Kith.town: people, time and words."
   },
   "servers": [
     {
@@ -83,7 +83,7 @@
           },
           "connected": {
             "type": "boolean",
-            "description": "Whether its Discord server is connected (Kith's bot added there)."
+            "description": "Whether its Discord server is connected (Kith.town's bot added there)."
           }
         },
         "required": [
@@ -1378,7 +1378,7 @@
                   },
                   "unconfirmed": {
                     "type": "boolean",
-                    "description": "Kith asked Discord to post it and never heard back."
+                    "description": "Kith.town asked Discord to post it and never heard back."
                   },
                   "emailed": {
                     "type": "boolean",
@@ -1564,7 +1564,7 @@
               "string",
               "null"
             ],
-            "description": "Its page's image: `/media/<key>` on Kith, or an https link."
+            "description": "Its page's image: `/media/<key>` on Kith.town, or an https link."
           },
           "logoUrl": {
             "type": [
@@ -1690,7 +1690,7 @@
               },
               "stated": {
                 "type": "boolean",
-                "description": "Both halves are set, so Kith makes its sessions."
+                "description": "Both halves are set, so Kith.town makes its sessions."
               }
             },
             "required": [
@@ -1916,6 +1916,75 @@
         },
         "required": [
           "members"
+        ]
+      },
+      "InviteLink": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address to share: kith.town/invite/<code>."
+          }
+        },
+        "required": [
+          "code",
+          "url"
+        ]
+      },
+      "InvitePreview": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "gm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its GM's name, when it has one."
+          }
+        },
+        "required": [
+          "campaign",
+          "gm"
+        ]
+      },
+      "InviteJoined": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "seated",
+              "waitlisted",
+              "held",
+              "already"
+            ],
+            "description": "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was."
+          }
+        },
+        "required": [
+          "campaignId",
+          "outcome"
         ]
       },
       "CampaignRecord": {
@@ -2584,7 +2653,7 @@
               "string",
               "null"
             ],
-            "description": "Null is Kith itself: the clock."
+            "description": "Null is Kith.town itself: the clock."
           },
           "actorName": {
             "type": [
@@ -3069,7 +3138,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "The people Kith lets run it beside its owner."
+            "description": "The people Kith.town lets run it beside its owner."
           },
           "candidates": {
             "type": "array",
@@ -3095,7 +3164,7 @@
         "properties": {
           "connected": {
             "type": "boolean",
-            "description": "False when the circle has no server yet, or Kith can't read it."
+            "description": "False when the circle has no server yet, or Kith.town can't read it."
           },
           "channels": {
             "type": "array",
@@ -3218,7 +3287,7 @@
             "properties": {
               "token": {
                 "type": "string",
-                "description": "The token itself, shown this once. Kith keeps only its hash."
+                "description": "The token itself, shown this once. Kith.town keeps only its hash."
               }
             },
             "required": [
@@ -4124,7 +4193,7 @@
             }
           },
           "400": {
-            "description": "Not a setting Kith keeps, or not one that fits",
+            "description": "Not a setting Kith.town keeps, or not one that fits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4144,7 +4213,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith, or a Discord setting only whoever runs its circle may change",
+            "description": "Not sent from Kith.town, or a Discord setting only whoever runs its circle may change",
             "content": {
               "application/json": {
                 "schema": {
@@ -4493,7 +4562,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -4605,7 +4674,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -4764,7 +4833,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -4910,7 +4979,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5026,7 +5095,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5131,7 +5200,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5339,7 +5408,7 @@
             }
           },
           "400": {
-            "description": "Not words Kith keeps",
+            "description": "Not words Kith.town keeps",
             "content": {
               "application/json": {
                 "schema": {
@@ -5359,7 +5428,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5517,7 +5586,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5537,7 +5606,7 @@
             }
           },
           "415": {
-            "description": "Not a type Kith keeps",
+            "description": "Not a type Kith.town keeps",
             "content": {
               "application/json": {
                 "schema": {
@@ -5547,7 +5616,7 @@
             }
           },
           "503": {
-            "description": "Kith has nowhere to keep files",
+            "description": "Kith.town has nowhere to keep files",
             "content": {
               "application/json": {
                 "schema": {
@@ -5607,6 +5676,117 @@
           },
           "404": {
             "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/circle": {
+      "put": {
+        "summary": "Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll",
+        "description": "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "circleId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "circleId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its plan, in its new circle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a circle id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town, or you run the table but not its circle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run, or not a circle you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody has signed up, or it has sessions or a poll",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -5707,7 +5887,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5810,7 +5990,7 @@
     },
     "/campaigns/{id}/members/{userId}": {
       "put": {
-        "summary": "Put somebody on a table, or change their role, character or ghost: anybody Kith knows, or any Discord id",
+        "summary": "Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id",
         "parameters": [
           {
             "schema": {
@@ -5897,7 +6077,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -5994,7 +6174,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6015,6 +6195,306 @@
           },
           "409": {
             "description": "You'd stop being able to run it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/invite": {
+      "get": {
+        "summary": "A table you run: its invite link, made the first time it's asked for",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its invite link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A test table, or one Kith doesn't run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Replace a table’s invite link: the old one stops working, nobody seated leaves",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its new invite link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A test table, or one Kith doesn't run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invites/{code}": {
+      "get": {
+        "summary": "The table an invite link seats you at, for anybody holding it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an invite code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invite, or one that was replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Its table has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Follow an invite link: take a player’s seat at its table",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "On the table",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteJoined"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an invite code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invite, or one that was replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Its table has ended or is full, you were taken off it, or its server turned you away",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -6237,7 +6717,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6306,7 +6786,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6447,7 +6927,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6558,7 +7038,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6582,7 +7062,7 @@
     },
     "/me/data": {
       "get": {
-        "summary": "Everything Kith holds about you, as one JSON file",
+        "summary": "Everything Kith.town holds about you, as one JSON file",
         "description": "Every row keyed to you, less your feed token, your Discord sign-in and the hashes of your API tokens.",
         "responses": {
           "200": {
@@ -6669,7 +7149,7 @@
                       "play",
                       "tracked"
                     ],
-                    "description": "Run (Kith schedules it), unless said otherwise."
+                    "description": "Run (Kith.town schedules it), unless said otherwise."
                   },
                   "gameId": {
                     "type": [
@@ -6781,7 +7261,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -6968,7 +7448,7 @@
             }
           },
           "400": {
-            "description": "Not a game Kith can keep, or a name another circle's game has",
+            "description": "Not a game Kith.town can keep, or a name another circle's game has",
             "content": {
               "application/json": {
                 "schema": {
@@ -6988,7 +7468,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -7127,7 +7607,7 @@
             }
           },
           "400": {
-            "description": "Not a game Kith can keep",
+            "description": "Not a game Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -7147,7 +7627,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -7245,7 +7725,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -7409,7 +7889,7 @@
             }
           },
           "400": {
-            "description": "Not a setting Kith reads, a read-only one, or not a value it can take",
+            "description": "Not a setting Kith.town reads, a read-only one, or not a value it can take",
             "content": {
               "application/json": {
                 "schema": {
@@ -7429,7 +7909,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -7813,7 +8293,7 @@
             }
           },
           "400": {
-            "description": "Days Kith couldn't read",
+            "description": "Days Kith.town couldn't read",
             "content": {
               "application/json": {
                 "schema": {
@@ -7833,7 +8313,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -7873,7 +8353,7 @@
             }
           },
           "500": {
-            "description": "Kith has nowhere to post it yet",
+            "description": "Kith.town has nowhere to post it yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -7946,7 +8426,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8054,7 +8534,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8169,7 +8649,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8189,7 +8669,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8313,7 +8793,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8333,7 +8813,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8424,7 +8904,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8444,7 +8924,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8569,7 +9049,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8589,7 +9069,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8678,7 +9158,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8698,7 +9178,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8882,7 +9362,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -8902,7 +9382,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -8942,7 +9422,7 @@
             }
           },
           "500": {
-            "description": "Kith has nowhere to post it yet",
+            "description": "Kith.town has nowhere to post it yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -9036,7 +9516,7 @@
             }
           },
           "400": {
-            "description": "Not something Kith can keep",
+            "description": "Not something Kith.town can keep",
             "content": {
               "application/json": {
                 "schema": {
@@ -9056,7 +9536,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9144,7 +9624,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9154,7 +9634,7 @@
             }
           },
           "409": {
-            "description": "You own 5 circles already",
+            "description": "You own 20 circles already",
             "content": {
               "application/json": {
                 "schema": {
@@ -9178,7 +9658,7 @@
     },
     "/circles/{id}/connect": {
       "get": {
-        "summary": "Where to add Kith's bot to your Discord server, for a circle you run that has none yet; kith.town only",
+        "summary": "Where to add Kith.town's bot to your Discord server, for a circle you run that has none yet; kith.town only",
         "parameters": [
           {
             "schema": {
@@ -9305,7 +9785,7 @@
     },
     "/circles/{id}/organisers/{userId}": {
       "put": {
-        "summary": "Let somebody run the circle: anybody Kith knows, or any Discord id",
+        "summary": "Let somebody run the circle: anybody Kith.town knows, or any Discord id",
         "parameters": [
           {
             "schema": {
@@ -9360,7 +9840,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9437,7 +9917,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9543,7 +10023,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9563,7 +10043,7 @@
             }
           },
           "409": {
-            "description": "Kith's own circle, or one whose tables already have something scheduled",
+            "description": "Kith.town's own circle, or one whose tables already have something scheduled",
             "content": {
               "application/json": {
                 "schema": {
@@ -9805,7 +10285,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -9874,7 +10354,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith",
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {
@@ -10107,7 +10587,7 @@
     },
     "/copy": {
       "get": {
-        "summary": "The site's own words, by slug, as kept in Kith's code",
+        "summary": "The site's own words, by slug, as kept in Kith.town's code",
         "responses": {
           "200": {
             "description": "The copy",
@@ -10656,7 +11136,7 @@
             }
           },
           "429": {
-            "description": "Kith is not taking names for this right now",
+            "description": "Kith.town is not taking names for this right now",
             "content": {
               "application/json": {
                 "schema": {
