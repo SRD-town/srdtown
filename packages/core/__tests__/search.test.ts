@@ -785,6 +785,9 @@ describe('suggestSearchQuery', () => {
   test('joins a split name', () => {
     expect(suggestSearchQuery('moon wikc', [...names, 'Moonwick'])).toBe('moonwick')
   })
+  test('joins a split name beside a known word when the slip has no fix of its own', () => {
+    expect(suggestSearchQuery('moon wikkc', ['Moonwick', 'Moon Altar'])).toBe('moonwick')
+  })
   test('a value after a name is never joined to it', () => {
     expect(suggestSearchQuery('glow 3', names)).toBeNull()
     expect(suggestSearchQuery('glwo 3', names)).toBe('glow 3')
