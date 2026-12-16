@@ -218,12 +218,20 @@ describe('signing in', () => {
     expect((await signIn(c, 'wren@example.com', 'correct horse', '198.51.100.7')).status).toBe(200)
   })
 
-  test('stops guesses at one address spread over many callers', async () => {
+  test('stops one caller guessing across many addresses', async () => {
     const c = config()
-    await signUp(c)
-    for (let i = 0; i < LIMITS.signInAddress.max; i++)
-      await signIn(c, 'wren@example.com', 'wrong horse', `10.0.${i >> 8}.${i & 255}`)
-    expect((await signIn(c, 'wren@example.com', 'correct horse', '192.0.2.1')).status).toBe(429)
+    for (let i = 0; i < LIMITS.signInCaller.max; i++)
+      await signIn(c, `guess${i}@example.com`, 'wrong horse', '198.51.100.7')
+    expect((await signIn(c, 'other@example.com', 'x', '198.51.100.7')).status).toBe(429)
+  })
+
+  test('limits one caller asking for resets across many addresses', async () => {
+    const c = config()
+    const ask = (email: string) =>
+      answer(call(AUTH_PATHS.forgotPassword ?? '', { body: { email } }), c)
+    for (let i = 0; i < LIMITS.forgotCaller.max; i++)
+      expect((await ask(`guess${i}@example.com`)).status).toBe(204)
+    expect((await ask('one-more@example.com')).status).toBe(429)
   })
 
   test('keeps no address in the clear in its counts', async () => {
@@ -291,6 +299,24 @@ describe('forgetting a password', () => {
     expect((await signIn(c, 'wren@example.com', 'correct horse')).status).toBe(401)
     expect((await signIn(c, 'wren@example.com', 'battery staple')).status).toBe(200)
     expect((await reset(tokenIn(mail))).status).toBe(410)
+  })
+
+  test('asking again leaves the link already sent working', async () => {
+    const c = config()
+    await signUp(c)
+    const ask = (ip: string) =>
+      answer(call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' }, ip }), c)
+    await ask('192.0.2.1')
+    const owners = sent.at(-1)
+    await ask('198.51.100.7')
+    await ask('198.51.100.8')
+    const res = await answer(
+      call(AUTH_PATHS.resetPassword ?? '', {
+        body: { token: tokenIn(owners), password: 'battery staple' }
+      }),
+      c
+    )
+    expect(res.status).toBe(200)
   })
 
   test('a reset link expires after an hour', async () => {
@@ -365,10 +391,8 @@ describe('changing a password', () => {
     )
     expect(res.status).toBe(204)
     expect(sent).toHaveLength(2)
-    // The first link was replaced by the second.
     const verify = (token: string) =>
       answer(call(AUTH_PATHS.verifyEmail ?? '', { body: { token } }), c)
-    expect((await verify(tokenIn(sent[0]))).status).toBe(410)
     expect((await verify(tokenIn(sent[1]))).status).toBe(204)
   })
 })

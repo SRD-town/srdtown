@@ -94,7 +94,14 @@ export const LINK_MS: Record<LinkKind, number> = {
   verify: 7 * 24 * 60 * 60 * 1000
 }
 
-/** A new link of this kind for the account: the token the email carries. Its kind's earlier links go. */
+/**
+ * How many links of one kind an account keeps live: as many as forgot lets
+ * anyone ask for one address in a reset link's hour (`LIMITS.forgotAddress`),
+ * so a stranger asking again never spends the one in its owner's inbox.
+ */
+const LIVE_LINKS = 10
+
+/** A new link of this kind for the account: the token the email carries. Expired links go, and the oldest past {@link LIVE_LINKS}. */
 export async function openLink(
   sql: Sql,
   accountId: string,
@@ -103,10 +110,18 @@ export async function openLink(
 ): Promise<string> {
   const token = randomToken()
   await sql.run(
-    'delete from sign_in_tokens where account_id = ? and (kind = ? or expires_at <= ?)',
+    'delete from sign_in_tokens where account_id = ? and expires_at <= ?',
+    accountId,
+    now
+  )
+  // Every link of a kind lasts as long, so the soonest to expire is the oldest.
+  await sql.run(
+    `delete from sign_in_tokens where id in (
+       select id from sign_in_tokens where account_id = ? and kind = ?
+       order by expires_at desc limit -1 offset ?)`,
     accountId,
     kind,
-    now
+    LIVE_LINKS - 1
   )
   await sql.run(
     'insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, ?, ?)',
@@ -186,17 +201,19 @@ export async function overLimit(
 }
 
 /**
- * The limits each route counts against. Sign-in and forgot count per caller
- * and address together, so someone else cannot lock an address out, and per
- * address alone at a higher ceiling, against a guesser spread over many callers.
+ * The limits each route counts against. Sign-in counts per caller, and per
+ * caller and address together; never per address alone, so no one can lock an
+ * address's owner out by guessing at it. Forgot also counts per address, as it
+ * sends mail there.
  */
 export const LIMITS: Record<
-  'signIn' | 'signInAddress' | 'signUp' | 'forgot' | 'forgotAddress' | 'link',
+  'signInCaller' | 'signIn' | 'signUp' | 'forgotCaller' | 'forgot' | 'forgotAddress' | 'link',
   Limit
 > = {
+  signInCaller: { max: 30, windowMs: 15 * 60 * 1000 },
   signIn: { max: 10, windowMs: 15 * 60 * 1000 },
-  signInAddress: { max: 100, windowMs: 15 * 60 * 1000 },
   signUp: { max: 5, windowMs: 60 * 60 * 1000 },
+  forgotCaller: { max: 10, windowMs: 60 * 60 * 1000 },
   forgot: { max: 3, windowMs: 60 * 60 * 1000 },
   forgotAddress: { max: 10, windowMs: 60 * 60 * 1000 },
   link: { max: 20, windowMs: 15 * 60 * 1000 }

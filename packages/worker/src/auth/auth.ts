@@ -866,13 +866,10 @@ export function createAuth(config: AuthConfig): Auth {
     const password = typeof body.password === 'string' ? body.password : ''
     // A whole table can share one network address, so it gets more tries than one account does.
     const over =
-      (await limited('sign-in', { ...LIMITS.signIn, max: LIMITS.signIn.max * 3 }, [
-        callerOf(request)
-      ])) ??
+      (await limited('sign-in-caller', LIMITS.signInCaller, [callerOf(request)])) ??
       (email === null
         ? null
-        : ((await limited('sign-in', LIMITS.signIn, [`${callerOf(request)} ${email}`])) ??
-          (await limited('sign-in-address', LIMITS.signInAddress, [email]))))
+        : await limited('sign-in', LIMITS.signIn, [`${callerOf(request)} ${email}`]))
     if (over !== null) return over
     const found = email === null ? null : await passwordAccount(config.sql, tables.accounts, email)
     const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
@@ -891,6 +888,7 @@ export function createAuth(config: AuthConfig): Auth {
     const email = normalEmail((await bodyOf(request)).email)
     if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
     const over =
+      (await limited('forgot-caller', LIMITS.forgotCaller, [callerOf(request)])) ??
       (await limited('forgot', LIMITS.forgot, [`${callerOf(request)} ${email}`])) ??
       (await limited('forgot-address', LIMITS.forgotAddress, [email]))
     if (over !== null) return over
