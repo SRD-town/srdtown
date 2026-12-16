@@ -574,7 +574,8 @@ async function run(tool: Tool, args: Readonly<Record<string, unknown>>): Promise
  * A dataset read from the site's own dataset API files (`/api/v1/…`) through
  * `fetch`, typically the Worker's `ASSETS.fetch`, and kept for the isolate's
  * life. The manifest's list may be named `collections` (the kit's) or
- * `schemas`; `skip` leaves collections out (data-only rows, say).
+ * `schemas`, and a collection's file may be its rows or `{ items: [...] }`;
+ * `skip` leaves collections out (data-only rows, say).
  */
 export function datasetFromApi(input: {
   readonly fetch: (url: string) => Promise<Response>
@@ -599,7 +600,11 @@ export function datasetFromApi(input: {
     return Promise.all(
       entries.map(async c => {
         const data = await get(new URL(c.data, input.index).href)
-        const items = Array.isArray(data) ? (data as McpEntity[]) : []
+        const items = Array.isArray(data)
+          ? (data as McpEntity[])
+          : Array.isArray((data as { items?: unknown } | null)?.items)
+            ? (data as { items: McpEntity[] }).items
+            : []
         return { id: c.id, name: c.name, description: c.description, items }
       })
     )

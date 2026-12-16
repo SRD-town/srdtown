@@ -244,10 +244,15 @@ describe('datasetFromApi', () => {
       'https://lantern.example/api/v1/index.json': {
         schemas: [
           { id: 'lanterns', name: 'Lanterns', data: '/api/v1/lanterns.json' },
-          { id: 'wicks', name: 'Wicks', data: '/api/v1/wicks.json' }
+          { id: 'wicks', name: 'Wicks', data: '/api/v1/wicks.json' },
+          { id: 'moths', name: 'Moths', data: 'moths.json' }
         ]
       },
-      'https://lantern.example/api/v1/lanterns.json': [{ slug: 'glimmer', name: 'Glimmer' }]
+      'https://lantern.example/api/v1/lanterns.json': [{ slug: 'glimmer', name: 'Glimmer' }],
+      'https://lantern.example/api/v1/moths.json': {
+        count: 1,
+        items: [{ slug: 'pale', name: 'Pale' }]
+      }
     }
     const load = datasetFromApi({
       index: 'https://lantern.example/api/v1/index.json',
@@ -265,11 +270,18 @@ describe('datasetFromApi', () => {
         name: 'Lanterns',
         description: undefined,
         items: [{ slug: 'glimmer', name: 'Glimmer' }]
+      },
+      {
+        id: 'moths',
+        name: 'Moths',
+        description: undefined,
+        items: [{ slug: 'pale', name: 'Pale' }]
       }
     ])
     expect(fetched).toEqual([
       'https://lantern.example/api/v1/index.json',
-      'https://lantern.example/api/v1/lanterns.json'
+      'https://lantern.example/api/v1/lanterns.json',
+      'https://lantern.example/api/v1/moths.json'
     ])
   })
 
