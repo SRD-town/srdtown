@@ -68,6 +68,12 @@
         "default": "./dist/astro/urlset/index.js"
       }
     },
+    "./astro/changelog": {
+      "import": {
+        "types": "./dist/astro/changelog/index.d.ts",
+        "default": "./dist/astro/changelog/index.js"
+      }
+    },
     "./astro/og": {
       "import": {
         "types": "./dist/astro/og/index.d.ts",
@@ -1282,6 +1288,18 @@
       "import": {
         "types": "./dist/worker/packs/index.d.ts",
         "default": "./dist/worker/packs/index.js"
+      }
+    },
+    "./worker/usage": {
+      "import": {
+        "types": "./dist/worker/usage/index.d.ts",
+        "default": "./dist/worker/usage/index.js"
+      }
+    },
+    "./worker/usage/browser": {
+      "import": {
+        "types": "./dist/worker/usage/browser/index.d.ts",
+        "default": "./dist/worker/usage/browser/index.js"
       }
     },
     "./worker/photos": {

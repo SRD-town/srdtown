@@ -7,7 +7,8 @@ export default defineConfig({
     'src/urlset.ts',
     'src/headers.ts',
     'src/sw.ts',
-    'src/og.ts'
+    'src/og.ts',
+    'src/changelog.ts'
   ],
   sourceBase: './src',
   format: ['esm'],
