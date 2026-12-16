@@ -1,5 +1,26 @@
 # srdtown
 
+## 2.16.0
+
+### Minor Changes
+
+- [#265](https://github.com/kith-town/kith-town/pull/265) [`335d97c`](https://github.com/kith-town/kith-town/commit/335d97c232b2f3edd1421946507cec0200dfd12c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Two new entries. `@kithtown/worker/usage` (and `/usage/browser`) counts which parts of a site get used, with no cookie, address, account, query or hash: page views and named events as Workers Analytics Engine points, ids taken out of each route, nothing sent when the browser asks not to be tracked. `@kithtown/astro/changelog` reads a site's changelog from `main`'s history at build time (`readChangelog`, `changelogFromLog`, by the day each change reached main) and writes its Atom feed (`changelogFeed`).
+
+- [#259](https://github.com/kith-town/kith-town/pull/259) [`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A web SRD is a rules source. `GameConfig.rules` takes `{ web }` (an SRD of open web pages, checked as a URL) beside a private rules repo, with `isWebRules` to tell them apart. The new `@kithtown/rules/web` (`kithtown/rules/web`) imports one: `importWebSrd` fetches each page once into a cache and turns its text into Markdown (art left out, links between pages pointed at the site's own routes), and `writeWebExtract` writes the page-marked extract `kithtown-rules find` searches. Its HTML and Markdown libraries are optional peers, loaded only by that subpath.
+
+### Patch Changes
+
+- Updated dependencies [[`32b8c1f`](https://github.com/kith-town/kith-town/commit/32b8c1fb5903e0ad29ae02b5b975fd25ae2d01f2), [`b9f3106`](https://github.com/kith-town/kith-town/commit/b9f310676c0aebca171b3c8930f184aff8232e0f), [`977ee09`](https://github.com/kith-town/kith-town/commit/977ee09d55f7507baa2b310aad199237a66ff200), [`977ee09`](https://github.com/kith-town/kith-town/commit/977ee09d55f7507baa2b310aad199237a66ff200), [`335d97c`](https://github.com/kith-town/kith-town/commit/335d97c232b2f3edd1421946507cec0200dfd12c), [`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
+  - @kithtown/ui@2.16.0
+  - @kithtown/worker@2.16.0
+  - @kithtown/astro@2.16.0
+  - @kithtown/core@2.16.0
+  - @kithtown/rules@2.16.0
+  - @kithtown/api@2.16.0
+  - @kithtown/bot@2.16.0
+  - @kithtown/client@2.16.0
+  - @kithtown/gates@2.16.0
+
 ## 2.15.0
 
 ### Patch Changes

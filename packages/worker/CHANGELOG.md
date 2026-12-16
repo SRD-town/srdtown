@@ -1,5 +1,19 @@
 # @srdtown/worker
 
+## 2.16.0
+
+### Minor Changes
+
+- [#257](https://github.com/kith-town/kith-town/pull/257) [`b9f3106`](https://github.com/kith-town/kith-town/commit/b9f310676c0aebca171b3c8930f184aff8232e0f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign-in can hand a signed-in visitor on to a sibling site, the base of "Sign in with Kith" (`AuthConfig.handOff`). A site's `/auth/hand-off/?from=<site>&to=<path>` (a link, or with `sign-in=1` a "Sign in with" button) asks the sibling for a pass. The two sites run OAuth's code flow with PKCE between their Workers, with no secret shared. A pass lasts a minute and is spent once, only with the verifier the asking site keeps in its cookie. A code that comes back to a browser that did not ask for it is spent at once. The giving site can send a signed-out visitor to its own sign-in page (`handOff.signInPage`), told which sibling sent them. Each site keeps its own accounts and sessions, and takes hand-offs only from the one sibling it `trusts` (the central site). The receiving site ties each of its accounts to the giving site's account (`central_id`), and on the first hand-off it ties the account that the same Discord id already signs in to. A Discord id match wins: a tie moves to the account that signs in here with that Discord id, and the account left untied is reported for a hand merge. A Discord id the giver gains later is never written onto an account made without one, so its name to the rooms never changes. Such a site should sign in only through the central site, or a later Discord sign-in there makes a second account. A blank name or avatar never wipes a saved one. An account with no Discord and no test email is `account:<accountId>` to the rooms. Needs `HAND_OFF_SQL` on the giving site and `HAND_OFF_TIE_SQL` (or `handOffTieSql(accounts)`) on the receiving one.
+
+- [#265](https://github.com/kith-town/kith-town/pull/265) [`335d97c`](https://github.com/kith-town/kith-town/commit/335d97c232b2f3edd1421946507cec0200dfd12c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Two new entries. `@kithtown/worker/usage` (and `/usage/browser`) counts which parts of a site get used, with no cookie, address, account, query or hash: page views and named events as Workers Analytics Engine points, ids taken out of each route, nothing sent when the browser asks not to be tracked. `@kithtown/astro/changelog` reads a site's changelog from `main`'s history at build time (`readChangelog`, `changelogFromLog`, by the day each change reached main) and writes its Atom feed (`changelogFeed`).
+
+### Patch Changes
+
+- Updated dependencies [[`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
+  - @kithtown/core@2.16.0
+  - @kithtown/client@2.16.0
+
 ## 2.15.0
 
 ### Patch Changes
