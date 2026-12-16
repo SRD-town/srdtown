@@ -278,7 +278,12 @@ export async function serveDir(dir: string, base = ''): Promise<DirServer> {
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.closeAllConnections()
-        server.close(error => (error ? reject(error) : resolve()))
+        // Already stopped (Bun's server can stop with its last connection): closed is closed.
+        server.close(error =>
+          error && (error as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING'
+            ? reject(error)
+            : resolve()
+        )
       })
   }
 }

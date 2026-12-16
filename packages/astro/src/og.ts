@@ -207,6 +207,12 @@ export interface PageShotOptions<P> {
   redraw?(preview: P): string
   /** How long a page may take to load, and a preview to be ready, in ms. Default 30 000. */
   readonly timeout?: number
+  /**
+   * How many more times a preview that never got ready is drawn, each on a
+   * newly loaded page: a page loaded while the build machine is busy can fail
+   * to start (a script that never loads). Default 1.
+   */
+  readonly retries?: number
   readonly width?: number
   readonly height?: number
   /** How many are drawn at once in a build. Default 8. */
@@ -220,6 +226,9 @@ export interface PageShotOptions<P> {
 const settled = (ms: number): string =>
   `Promise.race([document.fonts.ready.then(() => Promise.all([...document.images].filter(i => i.loading !== 'lazy').map(i => i.decode().catch(() => undefined)))), new Promise(r => setTimeout(r, ${ms}))]).then(() => true)`
 
+/** A page that answered an error: drawing it again cannot help. */
+class Missing extends Error {}
+
 /**
  * Previews photographed from the site's own pages at build: the build serves
  * its output on a local port, a browser opens the page that draws each
@@ -230,6 +239,7 @@ export function pageShots<P>(options: PageShotOptions<P>): Previews<P> {
   const width = options.width ?? PREVIEW_WIDTH
   const height = options.height ?? PREVIEW_HEIGHT
   const timeout = options.timeout ?? 30_000
+  const retries = Math.max(0, Math.floor(options.retries ?? 1))
   if (options.redraw && !options.ready)
     throw new Error('pageShots: redraw needs ready, a selector only the redrawn preview matches')
   let browser: Promise<ShotBrowser> | undefined
@@ -246,18 +256,15 @@ export function pageShots<P>(options: PageShotOptions<P>): Previews<P> {
     return browser
   }
 
-  const render = async (preview: P, site: PreviewSite): Promise<Uint8Array> => {
+  /** Draws once: on an idle page (redrawn when it holds the same path), or on a new one when `fresh`. */
+  const draw = async (preview: P, url: URL, fresh: boolean): Promise<Uint8Array> => {
     const started = generation
-    // The path is the site's: under Astro's base when there is one.
-    const url = new URL(options.path(preview).replace(/^\//, ''), site.url)
-    // A hash change is no navigation: the page would still show the last preview.
-    if (url.hash !== '') throw new Error(`pageShots: ${url.href} has a #fragment; use a query`)
     const holds = `${url.origin}${url.pathname}`
-    const reused = options.redraw ? idle.findIndex(open => open.holds === holds) : -1
+    const reused = options.redraw && !fresh ? idle.findIndex(open => open.holds === holds) : -1
     const held = reused === -1 ? undefined : idle.splice(reused, 1)[0]
     const page =
       held?.page ??
-      idle.pop()?.page ??
+      (fresh ? undefined : idle.pop()?.page) ??
       (await (await open()).newPage({ viewport: { width, height } }))
     try {
       if (held && options.redraw) await page.evaluate(options.redraw(preview))
@@ -265,7 +272,7 @@ export function pageShots<P>(options: PageShotOptions<P>): Previews<P> {
         const response = await page.goto(url.href, { timeout })
         // A missing or failing page would be photographed as a picture of its error.
         if (response && !response.ok())
-          throw new Error(
+          throw new Missing(
             `pageShots: ${url.href} answered ${response.status()} (the page must be prerendered: the build serves only its static output)`
           )
       }
@@ -280,6 +287,21 @@ export function pageShots<P>(options: PageShotOptions<P>): Previews<P> {
       // A page that failed may be in any state: it is never used again.
       await page.close().catch(() => undefined)
       throw error
+    }
+  }
+
+  const render = async (preview: P, site: PreviewSite): Promise<Uint8Array> => {
+    // The path is the site's: under Astro's base when there is one.
+    const url = new URL(options.path(preview).replace(/^\//, ''), site.url)
+    // A hash change is no navigation: the page would still show the last preview.
+    if (url.hash !== '') throw new Error(`pageShots: ${url.href} has a #fragment; use a query`)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await draw(preview, url, attempt > 0)
+      } catch (error) {
+        // A missing page stays missing, and a closed run draws nothing more.
+        if (error instanceof Missing || attempt >= retries || !browser) throw error
+      }
     }
   }
 
