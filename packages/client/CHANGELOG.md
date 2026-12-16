@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.14.0
+
+### Minor Changes
+
+- [#255](https://github.com/kith-town/kith-town/pull/255) [`f40d574`](https://github.com/kith-town/kith-town/commit/f40d574a2841f80a30ef1b31aacfb86cf5bd2c75) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-campaign-card`: one campaign as a card that links to it, drawn from Kith.town's public directory entry (no people's names), with React, Vue and Astro wrappers. It never fetches. `variant="member"` adds a `member` slot. The client learns `GET /directory/campaigns/{slug}`.
+
 ## 2.13.0
 
 No changes in this release.

@@ -1,5 +1,11 @@
 # @srdtown/core
 
+## 2.14.0
+
+### Minor Changes
+
+- [#235](https://github.com/kith-town/kith-town/pull/235) [`6c1fbf1`](https://github.com/kith-town/kith-town/commit/6c1fbf19c5880ba3a982e2a4401c4584c2e6997c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Game packs: `@kithtown/core` has the pack envelope (`PackMeta` with a `LicenceTick`), why a pack cannot be listed for everyone yet (`packListingRefusals`, `isPackListed`), the licence tick's words and report reasons. `@kithtown/worker/packs` is a site's pack shelf in D1 (`packShelf`, `packShelfSql`): the listing, one report per reader, a site admin's hide, dismiss and queue, and an account's export and removal. A site with older tables names its own and keeps its data.
+
 ## 2.13.0
 
 ### Minor Changes

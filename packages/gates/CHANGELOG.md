@@ -1,5 +1,16 @@
 # @srdtown/gates
 
+## 2.14.0
+
+### Minor Changes
+
+- [#241](https://github.com/kith-town/kith-town/pull/241) [`7e22d93`](https://github.com/kith-town/kith-town/commit/7e22d9338ebff6cee1baee6ed4146bce7a184796) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Built-in `docDrift` gate: cited repo paths, bun commands, check ids, fix hints and relative markdown links are real, and agent docs keep to their size budgets. The markdown helpers are exported for a site's own doc checks.
+
+### Patch Changes
+
+- Updated dependencies [[`6c1fbf1`](https://github.com/kith-town/kith-town/commit/6c1fbf19c5880ba3a982e2a4401c4584c2e6997c)]:
+  - @kithtown/worker@2.14.0
+
 ## 2.13.0
 
 ### Minor Changes
