@@ -17,6 +17,23 @@ export type CampaignCardProps = {
   readonly seatsLabel?: string
   readonly fullLabel?: string
   readonly byLabel?: string
+  readonly open?: boolean
+  readonly sessionLabel?: string
+  readonly nothingLabel?: string
+  readonly setUpLabel?: string
+  readonly answerLabel?: string
+  readonly inLabel?: string
+  readonly maybeLabel?: string
+  readonly outLabel?: string
+  readonly channelLabel?: string
+  readonly channelOpenLabel?: string
+  readonly noChannelLabel?: string
+  readonly comingLabel?: string
+  readonly recapLabel?: string
+  readonly kithLabel?: string
+  readonly scheduleLabel?: string
+  readonly expandLabel?: string
+  readonly collapseLabel?: string
 }
 
 export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardProps>(
@@ -34,6 +51,23 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'seatLabel',
     'seatsLabel',
     'fullLabel',
-    'byLabel'
+    'byLabel',
+    'open',
+    'sessionLabel',
+    'nothingLabel',
+    'setUpLabel',
+    'answerLabel',
+    'inLabel',
+    'maybeLabel',
+    'outLabel',
+    'channelLabel',
+    'channelOpenLabel',
+    'noChannelLabel',
+    'comingLabel',
+    'recapLabel',
+    'kithLabel',
+    'scheduleLabel',
+    'expandLabel',
+    'collapseLabel'
   ]
 )
