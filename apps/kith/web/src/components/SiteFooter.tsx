@@ -18,6 +18,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
           Suggest or report
         </Link>
       ) : null}
+      <Link to="/changelog">What's new</Link>
       {/* The Worker serves the privacy page, so it is a plain link. */}
       <a href="/privacy">Privacy</a>
     </Footer>
