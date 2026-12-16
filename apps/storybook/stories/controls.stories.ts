@@ -1,6 +1,7 @@
 import '@kithtown/ui/button'
 import '@kithtown/ui/field'
 import '@kithtown/ui/segmented'
+import '@kithtown/ui/select'
 import '@kithtown/ui/switch'
 import '@kithtown/ui/tooltip'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
@@ -28,6 +29,19 @@ export const Field: StoryObj = {
   },
   render: ({ label, hint, error, required, multiline }) =>
     html`<st-field label=${label} hint=${hint} error=${error} ?required=${required} ?multiline=${multiline} placeholder="Wren Ashby"></st-field>`
+}
+
+export const Select: StoryObj = {
+  args: { label: 'Role', hint: 'GM or player.', error: '', required: false },
+  render: ({ label, hint, error, required }) =>
+    html`<st-select
+      label=${label}
+      hint=${hint}
+      error=${error}
+      ?required=${required}
+      placeholder="Choose"
+      .options=${[{ value: 'gm', label: 'GM' }, { value: 'player', label: 'Player' }]}
+    ></st-select>`
 }
 
 export const Switch: StoryObj = {

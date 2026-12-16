@@ -1,20 +1,21 @@
 /*
  * @kithtown/ui native fields: the kit's look for a site's own label and
- * control inside <st-field native>. A page stylesheet, not the element's, so
+ * control inside <st-field native>, and for a site's own <select> inside
+ * <st-select native>. A page stylesheet, not the element's, so
  * a server-rendered page is styled before any script runs and nothing moves
  * when the element upgrades. Every selector is wrapped in :where(), so a
  * site's own rules win without a fight. Reads the same --st-* role tokens as
  * the elements. The host is `display: contents`: the site lays out its own
  * label and control, as it did before the element was there.
  */
-:where(st-field[native]) {
+:where(st-field[native], st-select[native]) {
   display: contents;
 }
 :where(st-field[native]) > :where(label) {
   font: 600 var(--st-text-sm, 0.875rem) / 1.3 var(--st-font-body, system-ui, sans-serif);
   color: var(--st-ink, #1b1f1a);
 }
-:where(st-field[native])
+:where(st-field[native], st-select[native])
   :where(
     input:not(
       [type="checkbox"],
@@ -45,10 +46,10 @@
   min-block-size: 6rem;
   resize: vertical;
 }
-:where(st-field[native]) :where(input, textarea, select):where(:focus-visible) {
+:where(st-field[native], st-select[native]) :where(input, textarea, select):where(:focus-visible) {
   outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
   outline-offset: 0;
 }
-:where(st-field[native]) :where([aria-invalid="true"]) {
+:where(st-field[native], st-select[native]) :where([aria-invalid="true"]) {
   border-color: var(--st-danger, #b3261e);
 }

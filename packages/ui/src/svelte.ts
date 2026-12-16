@@ -13,6 +13,7 @@ import type { BoxTone } from './box'
 import type { PageWidth } from './page'
 import type { ButtonVariant } from './button'
 import type { FieldType } from './field'
+import type { SelectOption } from './select'
 import type { StTabsChangeEvent } from './tabs'
 import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
@@ -83,6 +84,18 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean
       readonly multiline?: boolean
       readonly autocomplete?: string
+      readonly native?: boolean
+    }
+    'st-select': Base & {
+      readonly label?: string
+      readonly name?: string
+      readonly value?: string
+      readonly options?: readonly SelectOption[]
+      readonly placeholder?: string
+      readonly hint?: string
+      readonly error?: string
+      readonly required?: boolean
+      readonly disabled?: boolean
       readonly native?: boolean
     }
     'st-checkbox': Base & {
