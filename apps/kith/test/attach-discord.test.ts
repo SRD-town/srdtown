@@ -204,9 +204,9 @@ describe('attaching Discord to an account born by email', () => {
       env.DB.prepare(
         "INSERT INTO campaign_members (campaign_id, user_id, role, character_name) VALUES (?, ?, 'gm', 'Wren')"
       ).bind(table, bea.person),
-      // Long ago, as Discord: a seat gone ghost.
+      // Long ago, as Discord: a seat gone ghost, with an old character.
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost) VALUES (?, '1001', 'player', 1)"
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name) VALUES (?, '1001', 'player', 1, 'Old')"
       ).bind(table)
     ])
     const response = await callback(bea.cookie)

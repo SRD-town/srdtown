@@ -84,7 +84,9 @@ export async function movePerson(
       JSON.stringify(from)
     )
   )
-  // Merged: the stand-in's calendar links keep answering, for the one person.
+  // Merged: the stand-in's calendar links keep answering, for the one person,
+  // until a rotate on Account. (A new password that later takes the Discord
+  // off again leaves them; rotating is how to stop an old link.)
   if (merge)
     statements.push(
       env.DB.prepare(
@@ -122,12 +124,18 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
     'character_description',
     'character_set_at'
   ]
+  // The character goes as a set, from the seat that stays live, or from the
+  // only one of the two that has one.
+  const takeTheirs = `((ghost = 1 AND ${fromSeat('ghost')} = 0)
+    OR (character_name IS NULL AND character_sheet_url IS NULL AND character_description IS NULL))`
+  const fromSession = (column: string) =>
+    `(SELECT ${column} FROM attendance f WHERE f.session_id = attendance.session_id AND f.user_id = ?2)`
   return [
     env.DB.prepare(
       `UPDATE campaign_members SET
          role = CASE WHEN ${fromSeat('role')} = 'gm' THEN 'gm' ELSE role END,
          ghost = min(ghost, ${fromSeat('ghost')}),
-         ${character.map(column => `${column} = coalesce(${column}, ${fromSeat(column)})`).join(',\n         ')}
+         ${character.map(column => `${column} = CASE WHEN ${takeTheirs} THEN ${fromSeat(column)} ELSE ${column} END`).join(',\n         ')}
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?2)`
     ).bind(to, from),
     env.DB.prepare(
@@ -135,10 +143,17 @@ function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
        AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'in'
          AND f.target_type = signups.target_type AND f.target_id = signups.target_id)`
     ).bind(to, from),
+    // An "in" from either stands; else an answer only one of them gave, and
+    // whatever was recorded on the other's row.
     env.DB.prepare(
-      `UPDATE attendance SET intent = 'in' WHERE user_id = ?1 AND coalesce(intent, '') <> 'in'
-       AND EXISTS (SELECT 1 FROM attendance f WHERE f.user_id = ?2 AND f.intent = 'in'
-         AND f.session_id = attendance.session_id)`
+      `UPDATE attendance SET
+         intent = CASE WHEN ${fromSession('intent')} = 'in' THEN 'in'
+                       ELSE coalesce(intent, ${fromSession('intent')}) END,
+         attended = coalesce(attended, ${fromSession('attended')}),
+         attended_source = coalesce(attended_source, ${fromSession('attended_source')}),
+         note = coalesce(note, ${fromSession('note')}),
+         tables_played = coalesce(tables_played, ${fromSession('tables_played')})
+       WHERE user_id = ?1 AND session_id IN (SELECT session_id FROM attendance WHERE user_id = ?2)`
     ).bind(to, from)
   ]
 }
