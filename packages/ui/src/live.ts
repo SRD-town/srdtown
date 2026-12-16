@@ -33,7 +33,9 @@
 //   tab: `data-live-tab="Feed"` names it, `data-live-name="feed"` is its value
 //   (the label when unset). On a phone such a region shows only its open pane;
 //   on a wide screen they all show. `tab-order` lists tab values when the tabs
-//   should not run in reading order. Name each pane uniquely, and never
+//   should not run in reading order. A site with a tab row of its own puts it
+//   in the `tabs` slot instead (shown where the kit's would be, on a narrow
+//   screen) and sets `open` from it. Name each pane uniquely, and never
 //   `main`, `side` or `bottom`. A pane is shut with `data-live-shut` (a
 //   document rule hides it), so it works inside the Astro component's
 //   wrappers, and nothing is shut before the script runs.
@@ -360,7 +362,8 @@ export class StLive extends StElement {
         side: hasSlotted(this, 'side'),
         bottom: hasSlotted(this, 'bottom'),
         foot: hasSlotted(this, 'foot'),
-        focus: hasSlotted(this, 'focus')
+        focus: hasSlotted(this, 'focus'),
+        tabs: hasSlotted(this, 'tabs')
       }
       const panes = panesOf(this)
       // A child that stopped being a pane (or left) must not stay shut.
@@ -608,43 +611,13 @@ export class StLive extends StElement {
     })
   }
 
-  protected override render(): TemplateResult {
-    const hasSide = this.#has('side')
-    const hasBottom = this.#has('bottom')
-    const tabs = this.#tabs()
-    const waiting = new Set((this.waiting ?? '').split(/\s+/).filter(Boolean))
-    const table = this.mode === 'table'
-    const current = this.#current(tabs)
-    const open = current.region
-    // A region is named by its open tab, or by its first.
-    const labelledBy = (region: LiveRegion): string | typeof nothing => {
-      const at =
-        current.region === region
-          ? tabs.indexOf(current)
-          : tabs.findIndex(tab => tab.region === region)
-      return at === -1 ? nothing : `tab-${at}`
-    }
-    const tabRow = tabs.length >= 2 && !table
-    return html`<div class="shell"><div class="frame ${tabRow ? '' : 'no-tabs'}" part="frame">
-      <div part="bar" ?hidden=${!this.#has('bar')}><slot name="bar"></slot></div>
-      <div part="strip" ?hidden=${!this.#has('strip')}><slot name="strip"></slot></div>
-      <div part="pinned" ?hidden=${!this.#has('pinned')}><slot name="pinned"></slot></div>
-      <div class="body open-${open} ${hasSide ? '' : 'no-side'} ${hasBottom ? '' : 'no-bottom'}" part="body">
-        ${REGIONS.map(
-          r => html`<section
-            part=${r}
-            id=${`region-${r}`}
-            role="tabpanel"
-            aria-labelledby=${labelledBy(r)}
-            ?hidden=${r !== 'main' && !(r === 'side' ? hasSide : hasBottom)}
-          >
-            ${r === 'main' ? html`<slot></slot>` : html`<slot name=${r}></slot>`}
-          </section>`
-        )}
-        ${table ? html`<div part="focus"><slot name="focus"></slot></div>` : nothing}
-      </div>
-      <div part="foot" ?hidden=${!this.#has('foot')}><slot name="foot"></slot></div>
-      <div part="tabs" role="tablist" aria-label=${this.tabsLabel} ?hidden=${!tabRow}>
+  #tabRow(
+    tabs: readonly Tab[],
+    current: Tab,
+    waiting: ReadonlySet<string>,
+    shown: boolean
+  ): TemplateResult {
+    return html`<div part="tabs" role="tablist" aria-label=${this.tabsLabel} ?hidden=${!shown}>
         ${tabs.map((tab, i) => {
           const on = tab === current
           return html`<button
@@ -662,7 +635,49 @@ export class StLive extends StElement {
             ${tab.label}${waiting.has(tab.value) || waiting.has(tab.region) ? html`<span part="dot" role="img" aria-label=${this.waitingLabel}></span>` : nothing}
           </button>`
         })}
+      </div>`
+  }
+
+  protected override render(): TemplateResult {
+    const hasSide = this.#has('side')
+    const hasBottom = this.#has('bottom')
+    const tabs = this.#tabs()
+    const waiting = new Set((this.waiting ?? '').split(/\s+/).filter(Boolean))
+    const table = this.mode === 'table'
+    const current = this.#current(tabs)
+    const open = current.region
+    // A region is named by its open tab, or by its first.
+    const labelledBy = (region: LiveRegion): string | typeof nothing => {
+      const at =
+        current.region === region
+          ? tabs.indexOf(current)
+          : tabs.findIndex(tab => tab.region === region)
+      return at === -1 ? nothing : `tab-${at}`
+    }
+    // The site's own tab row, when it brings one: it drives `open` itself.
+    // Seen on the client, or named in `slots` on the server; never assumed.
+    const own = this.filled?.tabs ?? (this.slots ?? '').split(/\s+/).includes('tabs')
+    const tabRow = (own || tabs.length >= 2) && !table
+    return html`<div class="shell"><div class="frame ${tabRow ? '' : 'no-tabs'}" part="frame">
+      <div part="bar" ?hidden=${!this.#has('bar')}><slot name="bar"></slot></div>
+      <div part="strip" ?hidden=${!this.#has('strip')}><slot name="strip"></slot></div>
+      <div part="pinned" ?hidden=${!this.#has('pinned')}><slot name="pinned"></slot></div>
+      <div class="body open-${open} ${hasSide ? '' : 'no-side'} ${hasBottom ? '' : 'no-bottom'}" part="body">
+        ${REGIONS.map(
+          r => html`<section
+            part=${r}
+            id=${`region-${r}`}
+            role=${own ? nothing : 'tabpanel'}
+            aria-labelledby=${own ? nothing : labelledBy(r)}
+            ?hidden=${r !== 'main' && !(r === 'side' ? hasSide : hasBottom)}
+          >
+            ${r === 'main' ? html`<slot></slot>` : html`<slot name=${r}></slot>`}
+          </section>`
+        )}
+        ${table ? html`<div part="focus"><slot name="focus"></slot></div>` : nothing}
       </div>
+      <div part="foot" ?hidden=${!this.#has('foot')}><slot name="foot"></slot></div>
+      ${own ? html`<div part="tabs" ?hidden=${!tabRow}><slot name="tabs"></slot></div>` : this.#tabRow(tabs, current, waiting, tabRow)}
     </div></div>`
   }
 }
