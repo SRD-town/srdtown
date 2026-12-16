@@ -97,6 +97,8 @@ export async function rotateFeedToken(env: Env, userId: string): Promise<string 
       .set({ feedToken: token, updatedAt: sql`(unixepoch())` })
       .where(eq(schema.users.discordId, userId))
       .returning({ discordId: schema.users.discordId }),
+    // New links stop the old ones, those kept from a merge too.
+    d.delete(schema.feedAliases).where(eq(schema.feedAliases.userId, userId)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: userId,

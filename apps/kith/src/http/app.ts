@@ -24,6 +24,17 @@ import {
 } from '../console/cookies.ts'
 import { authorizeUrl, exchangeCode, identify } from '../console/oauth.ts'
 import {
+  ATTACH_COOKIE,
+  MERGE_COOKIE,
+  attachCookie,
+  attachDiscord,
+  join,
+  mergeCookie,
+  readMergeCookie,
+  signedInJustNow,
+  standInAccountOf
+} from '../console/attach.ts'
+import {
   endSession,
   kitSessionCookie,
   openKithSession,
@@ -363,6 +374,34 @@ export function createApp() {
     // `to` from the shared sign-in page's Continue with Discord.
     const next = safeNext(c.req.query('next') ?? c.req.query('to'))
     c.header('set-cookie', next ? nextCookie(next) : clear(NEXT_COOKIE), { append: true })
+    // The attach detour's sign-in page offers no Discord (SignIn.tsx); should
+    // one come anyway, it would sign them in as a Discord apart from the
+    // account they meant to attach it to.
+    if (!c.req.query('attach') && next?.startsWith('/console/login'))
+      return c.html(
+        errorPage(
+          'Sign in with your email or Google first',
+          'Then attach Discord from your Account page.'
+        ),
+        409
+      )
+    // Account's "Attach Discord": the sign-in that follows attaches, not switches.
+    // Only for somebody who signed in just now; anybody else signs in first
+    // and comes back here, or (attached already) goes back to Account.
+    if (c.req.query('attach')) {
+      const now = new Date()
+      const cookies = c.req.header('cookie')
+      const account = await standInAccountOf(c.env, cookies, now)
+      if (!account && (await sessionFrom(c.env, cookies, now)))
+        return c.redirect(next ?? '/account', 302)
+      if (!account || !(await signedInJustNow(c.env, cookies, account, now))) {
+        const back = `/console/login?${new URLSearchParams({ attach: '1', to: next ?? '/account' })}`
+        return c.redirect(`/sign-in/?${new URLSearchParams({ to: back })}`, 302)
+      }
+    }
+    c.header('set-cookie', c.req.query('attach') ? attachCookie() : clear(ATTACH_COOKIE), {
+      append: true
+    })
     await track(c.env, 'signin.start', {
       persist: false,
       detail: next?.includes('signup=')
@@ -474,6 +513,58 @@ export function createApp() {
     try {
       const pair = await exchangeCode(c.env, origin, code)
       const user = await identify(pair.accessToken)
+      const cookies = c.req.header('cookie')
+      if (readCookie(cookies, ATTACH_COOKIE)) {
+        const account = await standInAccountOf(c.env, cookies, new Date())
+        const attaching =
+          account && (await signedInJustNow(c.env, cookies, account, new Date()))
+            ? account
+            : undefined
+        // Signed out on the way (or attached already, or not signed in just
+        // now): never quietly sign them in as a Discord person apart from the
+        // account they meant.
+        if (!attaching) {
+          c.header('set-cookie', clear(STATE_COOKIE))
+          c.header('set-cookie', clear(ATTACH_COOKIE), { append: true })
+          c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+          return c.html(
+            errorPage(
+              'Sign in again to attach Discord',
+              'Your Kith.town sign-in ended on the way. Sign in, then attach Discord from Account.'
+            ),
+            409
+          )
+        }
+        // Before rememberUser: a profile saved first would look like somebody
+        // Kith already knew, and every attach would become a merge offer.
+        const attached = await attachDiscord(c.env, attaching, user.id)
+        c.header('set-cookie', clear(STATE_COOKIE))
+        c.header('set-cookie', clear(ATTACH_COOKIE), { append: true })
+        c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
+        if (attached === 'taken')
+          return c.html(
+            errorPage(
+              'That Discord is on another account',
+              'Another Kith account attached it first. Sign in with that Discord to use it.'
+            ),
+            409
+          )
+        await rememberUser(c.env, user)
+        await track(c.env, 'signin.done', { userId: user.id, detail: `attach:${attached}` })
+        if (attached === 'merge') {
+          c.header('set-cookie', await mergeCookie(c.env, attaching, user.id, new Date()), {
+            append: true
+          })
+          return c.redirect('/account?merge=discord', 302)
+        }
+        try {
+          await confirmClaimsFor(c.env, user)
+        } catch (error) {
+          console.warn('attach: could not confirm interest claims', user.id, error)
+        }
+        await afterSignIn(c, user.id)
+        return c.redirect('/account?attached=discord', 302)
+      }
       // Who they are, and nothing to act as them later: Kith keeps no Discord token.
       await rememberUser(c.env, user)
       // Names they left while signed out (an Interested by typed username)
@@ -606,6 +697,58 @@ export function createApp() {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
     if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
     return c.json({ sites: await siteAccounts(c.env, session.userId) })
+  })
+
+  /**
+   * The merge offered after "Attach Discord" found Kith already knew that
+   * Discord as somebody: who, for Account to ask; then the yes. Only for the
+   * account the offer was made to, signed in, within its ten minutes.
+   */
+  app.get('/console/me/merge', async c => {
+    const now = new Date()
+    const cookies = c.req.header('cookie')
+    const offer = await readMergeCookie(c.env, cookies, now)
+    const account = await standInAccountOf(c.env, cookies, now)
+    if (!offer || offer.accountId !== account) return c.json({ offer: null })
+    const who = await getUser(c.env, offer.discordId)
+    if (!who) return c.json({ offer: null })
+    return c.json({
+      offer: { name: who.globalName ?? who.username ?? 'your Discord', username: who.username }
+    })
+  })
+
+  app.post('/console/me/merge', async c => {
+    if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
+    const now = new Date()
+    const cookies = c.req.header('cookie')
+    const offer = await readMergeCookie(c.env, cookies, now)
+    const account = await standInAccountOf(c.env, cookies, now)
+    if (!offer || offer.accountId !== account)
+      return c.json({ error: 'That offer ran out. Attach Discord again.' }, 409)
+    const answer = (await c.req.json<{ merge?: unknown }>().catch(() => ({}))) as {
+      merge?: unknown
+    }
+    c.header('set-cookie', clear(MERGE_COOKIE))
+    if (answer.merge !== true) return c.json({ merged: false })
+    if (!(await getUser(c.env, offer.discordId)))
+      return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
+    if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
+      return c.json({ error: 'Another account attached that Discord first.' }, 409)
+    await track(c.env, 'signin.done', { userId: offer.discordId, detail: 'attach:merged' })
+    const merged = await getUser(c.env, offer.discordId)
+    if (merged?.username)
+      try {
+        await confirmClaimsFor(c.env, {
+          id: offer.discordId,
+          username: merged.username,
+          global_name: merged.globalName,
+          avatar: merged.avatar
+        })
+      } catch (error) {
+        console.warn('merge: could not confirm interest claims', offer.discordId, error)
+      }
+    await afterSignIn(c, offer.discordId)
+    return c.json({ merged: true })
   })
 
   app.post('/console/me/feeds/rotate', async c => {

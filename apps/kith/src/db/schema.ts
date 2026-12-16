@@ -1562,3 +1562,21 @@ export const campaignInvites = sqliteTable(
   // One live code per table, so two asks at once mint one.
   t => [uniqueIndex('campaign_invites_live').on(t.campaignId).where(sql`revoked_at is null`)]
 )
+
+/**
+ * Feed tokens kept after a merge (`src/people-move.ts`): somebody who signed
+ * up by email and later merged into who Kith knew their Discord as keeps the
+ * calendar links they had, answering for the one person now. A rotate on
+ * Account stops these with the rest.
+ */
+export const feedAliases = sqliteTable(
+  'feed_aliases',
+  {
+    token: text('token').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.discordId, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull().default(now)
+  },
+  t => [index('feed_aliases_by_user').on(t.userId)]
+)

@@ -23,16 +23,30 @@ export interface Feed {
   events: IcsEvent[]
 }
 
+/**
+ * Whose feed a token opens: their own token, or one they had before a merge
+ * (`feed_aliases`), so a calendar subscribed then still updates.
+ */
+async function holderOf(env: Env, feedToken: string): Promise<{ discordId: string } | undefined> {
+  const own = await db(env)
+    .select({ discordId: schema.users.discordId })
+    .from(schema.users)
+    .where(eq(schema.users.feedToken, feedToken))
+    .get()
+  if (own) return own
+  return db(env)
+    .select({ discordId: schema.feedAliases.userId })
+    .from(schema.feedAliases)
+    .where(eq(schema.feedAliases.token, feedToken))
+    .get()
+}
+
 export async function feedFor(
   env: Env,
   feedToken: string,
   campaignId?: string
 ): Promise<Feed | undefined> {
-  const holder = await db(env)
-    .select({ discordId: schema.users.discordId })
-    .from(schema.users)
-    .where(eq(schema.users.feedToken, feedToken))
-    .get()
+  const holder = await holderOf(env, feedToken)
   if (!holder) return undefined
 
   // A test table reaches nobody's calendar but its GMs': players on its roster
@@ -143,11 +157,7 @@ export async function retiredGameFeedFor(
   feedToken: string,
   gameId: string
 ): Promise<Feed | undefined> {
-  const holder = await db(env)
-    .select({ discordId: schema.users.discordId })
-    .from(schema.users)
-    .where(eq(schema.users.feedToken, feedToken))
-    .get()
+  const holder = await holderOf(env, feedToken)
   if (!holder) return undefined
   const game = await db(env)
     .select({ name: schema.games.name })

@@ -257,23 +257,29 @@ async function forgetSignIn(
   discordId: string
 ): Promise<{ accounts: number; sessions: number }> {
   const d = db(env)
-  const account = await d
+  // Every account that signs in as them: their own, and one born by email
+  // that attached this Discord.
+  const accounts = await d
     .select({ accountId: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)
     .where(signInAccountOf(discordId))
-    .get()
-  if (!account) return { accounts: 0, sessions: 0 }
-  // Any Sign in with Kith pass still waiting for a site goes too (none is counted: it lives a minute).
-  await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, account.accountId))
-  const sessions = await d
-    .delete(schema.signInSessions)
-    .where(eq(schema.signInSessions.accountId, account.accountId))
-    .returning({ id: schema.signInSessions.id })
-  const accounts = await d
-    .delete(schema.signInAccounts)
-    .where(eq(schema.signInAccounts.accountId, account.accountId))
-    .returning({ accountId: schema.signInAccounts.accountId })
-  return { accounts: accounts.length, sessions: sessions.length }
+    .all()
+  const removed = { accounts: 0, sessions: 0 }
+  for (const { accountId } of accounts) {
+    // Any Sign in with Kith pass still waiting for a site goes too (none is counted: it lives a minute).
+    await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, accountId))
+    const sessions = await d
+      .delete(schema.signInSessions)
+      .where(eq(schema.signInSessions.accountId, accountId))
+      .returning({ id: schema.signInSessions.id })
+    const gone = await d
+      .delete(schema.signInAccounts)
+      .where(eq(schema.signInAccounts.accountId, accountId))
+      .returning({ accountId: schema.signInAccounts.accountId })
+    removed.accounts += gone.length
+    removed.sessions += sessions.length
+  }
+  return removed
 }
 
 export function describeReceipt(receipt: DeletionReceipt): string {

@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { eq, or, type SQL, sql } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
@@ -54,18 +54,27 @@ async function standing(
   return row ? { id, discordId: row.person, expiresAt: row.expires_at } : undefined
 }
 
-/** The sign-in account of a person: by its Discord id, or a stand-in's by its own id. */
+/**
+ * The sign-in accounts of a person: a stand-in's own, or every one that signs
+ * in as that Discord id (its own, and one born by email that attached it).
+ */
 export const signInAccountOf = (person: string): SQL =>
   isStandIn(person)
     ? eq(schema.signInAccounts.accountId, person.slice(STAND_IN.length))
-    : eq(schema.signInAccounts.discordId, person)
+    : (or(
+        eq(schema.signInAccounts.discordId, person),
+        eq(schema.signInAccounts.linkedDiscordId, person)
+      ) as SQL)
 
-/** The person a sign-in account is, as SQL: its Discord id, or its stand-in. */
-export const personOfSignIn: SQL = sql`coalesce(${schema.signInAccounts.discordId}, ${STAND_IN} || ${schema.signInAccounts.accountId})`
+/**
+ * The person a sign-in account is, as SQL: its Discord id, the Discord it
+ * attached (Account, Attach Discord), or its stand-in.
+ */
+export const personOfSignIn: SQL = sql`coalesce(${schema.signInAccounts.discordId}, ${schema.signInAccounts.linkedDiscordId}, ${STAND_IN} || ${schema.signInAccounts.accountId})`
 
-/** SQL for the person an account row is: its Discord id, or its stand-in. */
+/** SQL for the person an account row is: as {@link personOfSignIn}. */
 const personOf = (accounts: string): string =>
-  `coalesce(${accounts}.discord_id, '${STAND_IN}' || ${accounts}.account_id)`
+  `coalesce(${accounts}.discord_id, ${accounts}.linked_discord_id, '${STAND_IN}' || ${accounts}.account_id)`
 
 /**
  * The users row for a person born by email or Google, made on their first
@@ -84,6 +93,7 @@ async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void>
      from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
      where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null
+       and ${accounts}.linked_discord_id is null
        and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)
      on conflict do nothing`,
     mintFeedToken(),
@@ -289,6 +299,11 @@ export async function stillHeld(
 /** The person's sign-in account and every session it has. */
 async function forgetSignIn(env: Env, userId: string): Promise<void> {
   const sql = sqlOf(env)
-  const accountId = await accountIdOf(sql, userId, undefined, SIGN_IN_TABLES)
-  if (accountId) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
+  // Every account that signs in as them: theirs, and any that attached their Discord.
+  const accounts = await db(env)
+    .select({ accountId: schema.signInAccounts.accountId })
+    .from(schema.signInAccounts)
+    .where(signInAccountOf(userId))
+    .all()
+  for (const { accountId } of accounts) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
 }
