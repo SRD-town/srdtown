@@ -87,6 +87,44 @@ describe('an Astro build with kithtown()', () => {
     expect(listed).not.toContain('/old-spells/')
   }, 60_000)
 
+  test("a renderer that reads the site's pages gets the build served, then closed", async () => {
+    let origin = ''
+    let closed = 0
+    const out = await buildSite({
+      previews: {
+        list: () => [['/og/site.png', '/spells/lantern-light/']],
+        pages: true,
+        render: async (page: string, site) => {
+          origin = site.url
+          const html = await (await fetch(new URL(page.slice(1), site.url))).text()
+          return new TextEncoder().encode(
+            html.includes('<title>') ? 'drawn from the page' : 'no page'
+          )
+        },
+        close: () => void closed++
+      }
+    })
+    expect(await read(out, 'og/site.png')).toBe('drawn from the page')
+    expect(origin).toStartWith('http://127.0.0.1:')
+    expect(closed).toBe(1)
+    // The server is gone once the previews are drawn.
+    await expect(fetch(origin)).rejects.toThrow()
+  }, 60_000)
+
+  test('a renderer that reads no pages is told the site and nothing is served', async () => {
+    let origin = ''
+    await buildSite({
+      previews: {
+        list: () => [['/og/site.png', 'site']],
+        render: (_preview: string, site) => {
+          origin = site.url
+          return new Uint8Array([1])
+        }
+      }
+    })
+    expect(origin).toBe('https://lantern.example/')
+  }, 60_000)
+
   test('refuses a dead link', async () => {
     const error = await buildSite({ files: () => files().slice(0, 1) }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(BuildRefusal)

@@ -123,7 +123,8 @@ describe('writing files into a build', () => {
             return new Uint8Array([n])
           }
         },
-        list
+        list,
+        { url: 'https://lantern.example/' }
       )
       expect(drawn).toBe(10)
       expect(most).toBe(3)
@@ -410,7 +411,8 @@ describe('review fixes', () => {
       const drawn = await writePreviews(
         dir,
         { list: () => list, concurrency: Number.NaN, render: () => new Uint8Array([1]) },
-        list
+        list,
+        { url: 'https://lantern.example/' }
       )
       expect(drawn).toBe(1)
       expect([...(await readFile(join(dir, 'og/a.png')))]).toEqual([1])
@@ -753,7 +755,8 @@ describe('ninth review', () => {
             return new Uint8Array([n])
           }
         },
-        list
+        list,
+        { url: 'https://lantern.example/' }
       ).catch((e: unknown) => e)
       expect((error as Error).message).toBe('bad font')
       await Bun.sleep(20)

@@ -39,6 +39,7 @@ import {
   fileIn,
   filePathProblems,
   reusable,
+  serveDir,
   type Previews,
   type SiteFile,
   writeFiles,
@@ -63,7 +64,7 @@ import {
 } from './refusals'
 import { type SitemapOptions, sitemapFilter } from './sitemap'
 
-export type { FileBody, FileSource, Previews, SiteFile } from './files'
+export type { DirServer, FileBody, FileSource, Previews, PreviewSite, SiteFile } from './files'
 export type { BaselineChanges } from './headers'
 export {
   BASELINE_HEADERS,
@@ -73,7 +74,7 @@ export {
   siteWideHeaders,
   withBaseline
 } from './headers'
-export { contentType, pathProblem } from './files'
+export { contentType, pathProblem, serveDir } from './files'
 export type { Redirect } from './redirects'
 export { redirectProblems } from './redirects'
 export type {
@@ -486,6 +487,11 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         refuseWith(clashes, logger)
       },
 
+      'astro:server:done': async () => {
+        // A renderer's browser, started by a dev preview, closes with the server.
+        await options.previews?.close?.()
+      },
+
       'astro:server:setup': ({ server, logger }) => {
         let previews: Map<string, P> | undefined
         // The last good set of files. Requests read it while a new one is made, so
@@ -550,7 +556,12 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
           }
           if (preview === undefined) return next()
           try {
-            const image = await options.previews.render(preview)
+            // The dev server's own address, never the request's Host header.
+            const local = server.resolvedUrls?.local[0]
+            const origin = local
+              ? new URL(local).origin
+              : `http://localhost:${server.config.server.port}`
+            const image = await options.previews.render(preview, { url: `${origin}${base}/` })
             res.setHeader('content-type', contentType(path))
             return res.end(image)
           } catch (error) {
@@ -652,7 +663,23 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         }
         if (options.previews) {
           const started = performance.now()
-          const drawn = await writePreviews(out, options.previews, previewList)
+          // A renderer that reads the site's pages gets the build served on a local port.
+          const served = options.previews.pages ? await serveDir(out, base) : undefined
+          let drawn: number
+          try {
+            drawn = await writePreviews(
+              out,
+              options.previews,
+              previewList,
+              served ?? { url: `${new URL(site).origin}${base}/` }
+            )
+          } finally {
+            // Both are closed whatever happens, and a failed close never hides a failed preview.
+            const closing = await Promise.allSettled([served?.close(), options.previews.close?.()])
+            for (const result of closing)
+              if (result.status === 'rejected')
+                logger.warn(`previews: closing failed: ${String(result.reason)}`)
+          }
           logger.info(
             `${drawn} preview images in ${Math.round((performance.now() - started) / 1000)}s`
           )
