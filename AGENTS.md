@@ -38,6 +38,7 @@ bun run changeset  # every change to a published package needs one
 - Strict TypeScript with `isolatedDeclarations` and `exactOptionalPropertyTypes`: explicit return types on exports.
 - ESM only: `dist/<entry>.js` plus `.d.ts`, built by bunup.
 - Tests: `bun:test` in each package's `__tests__/`.
+- A new game site starts from `packages/create-kithtown` (`bun create kithtown <domain>`); its `template/` is what every new site gets, so a family-wide rule (top sections, footer, gates) changes there too. In it, a leading `_` becomes `.` and `.tmpl` is dropped.
 - A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table.
 
 ## Before you push

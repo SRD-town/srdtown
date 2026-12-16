@@ -1,0 +1,123 @@
+---
+// Every page: the kit's page shell (<st-page>), so a short page fills the screen
+// with the footer at its foot, in the flow, and a long one pushes it below.
+// Never fix the footer or give a page a height of its own.
+import 'kithtown/ui/themes/sage.css'
+import '../styles/global.css'
+import Footer from 'kithtown/ui/astro/footer'
+import Page from 'kithtown/ui/astro/page'
+
+interface Props {
+  title: string
+  description: string
+  /** A page that is no destination of its own (not found): kept out of search engines. */
+  noindex?: boolean
+}
+const { title, description, noindex = false } = Astro.props
+const { pathname } = Astro.url
+const canonical = new URL(pathname, Astro.site).href
+const pageTitle = pathname === '/' ? '{{name}}' : `${title} · {{name}}`
+
+/* Every Kith.town game site's top sections, in this order: Reference, Build, Campaigns. */
+const top = pathname.split('/').filter(Boolean)[0]
+const sections = [
+  { href: '/rules/', label: 'Reference', here: top === 'rules' },
+  { href: '/build/', label: 'Build', here: top === 'build' },
+  { href: '/campaigns/', label: 'Campaigns', here: top === 'campaigns' }
+]
+const footerLinks = [
+  { href: '/rules/', label: 'Rules' },
+  { href: '/license/', label: 'License' }
+]
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:site_name" content="{{name}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Page>
+      <header slot="header" class="site-header">
+        <a class="lockup" href="/">{{name}}</a>
+        <nav aria-label="Sections">
+          {sections.map(({ href, label, here }) => (
+            <a href={href} aria-current={here ? (pathname === href ? 'page' : 'true') : undefined}>{label}</a>
+          ))}
+        </nav>
+      </header>
+      <div id="main" tabindex="-1">
+        <slot />
+      </div>
+      {/* The Kith.town and JRVS.works stamps are built in. A site that rolls dice adds
+          Rolls by RANDSUM (`@randsum/ui/astro/rolls-by`) with slot="stamps". */}
+      <Footer slot="footer" class="site-footer" label="Site">
+        {footerLinks.map(({ href, label }) => (
+          <a href={href} aria-current={pathname === href ? 'page' : undefined}>{label}</a>
+        ))}
+        <p slot="note" class="legal">Rules text: say whose it is and the licence it is used under.</p>
+      </Footer>
+    </Page>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    padding: 0.75rem max(1rem, calc((100% - 72rem) / 2));
+    border-bottom: 1px solid var(--st-line);
+    background: var(--st-raised);
+  }
+  .lockup {
+    font-family: var(--st-font-display);
+    font-weight: 700;
+    font-size: 1.75rem;
+    color: var(--st-ink);
+    text-decoration: none;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--st-ink);
+    font-weight: 500;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+  }
+  nav a:hover,
+  nav a[aria-current] {
+    border-bottom-color: var(--st-brand);
+  }
+  #main:focus {
+    outline: none;
+  }
+  :global(st-footer.site-footer) {
+    border-top: 1px solid var(--st-line);
+    background: var(--st-raised);
+  }
+  .legal {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--st-ink-subtle);
+  }
+</style>
