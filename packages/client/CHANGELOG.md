@@ -1,5 +1,11 @@
 # @srdtown/kith
 
+## 2.24.0
+
+### Minor Changes
+
+- [#323](https://github.com/kith-town/kith-town/pull/323) [`4ed2380`](https://github.com/kith-town/kith-town/commit/4ed23801ff7d0b3fa35a0ead3fbdbb6bea5b1d10) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's /v1 contract gains email reminders (`GET`/`PUT /me/email-reminders`, off by default) and an `answer` Inbox item: a running table's session today, from its day-of reminder on, that you haven't said you can't make.
+
 ## 2.23.0
 
 No changes in this release.

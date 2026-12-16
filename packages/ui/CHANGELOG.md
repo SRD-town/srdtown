@@ -1,5 +1,16 @@
 # @srdtown/ui
 
+## 2.24.0
+
+### Minor Changes
+
+- [#311](https://github.com/kith-town/kith-town/pull/311) [`3adfd14`](https://github.com/kith-town/kith-town/commit/3adfd14546b9ae21bd87443a33ac956da4d311fb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town brand lands in the kit: `<st-kithtown-stamp>` is now the Kith.town sign (KITH, the round table as its dot, TOWN, punched through an enamel plate), its `mark-only` form is the redrawn round table, the Kith section of `<st-campaign-card>` uses the table's small cut, and the Lantern roles move to the new "Lantern, hotter" palette (ember `#ff6a2b`, brass `#f3c35c`, coal `#160f0b`).
+
+### Patch Changes
+
+- Updated dependencies [[`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca)]:
+  - @kithtown/core@2.24.0
+
 ## 2.23.0
 
 ### Minor Changes
