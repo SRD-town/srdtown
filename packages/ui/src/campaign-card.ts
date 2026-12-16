@@ -909,7 +909,8 @@ export interface MemberTable {
  * A site's Kith table as the member card's `campaign`: next session, tally,
  * the reader's answer (when they may give one), channel, the sessions after
  * it and the newest recap. The public fields it has no word for are left
- * empty; the member card does not draw them.
+ * empty; the member card does not draw them. Call it where the card renders:
+ * this module defines the element, so a Worker hands the table through instead.
  */
 export function memberCampaign(table: MemberTable): CampaignCardData {
   const next = table.next
