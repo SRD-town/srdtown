@@ -43,6 +43,12 @@
         "default": "./dist/feedback/index.js"
       }
     },
+    "./packs": {
+      "import": {
+        "types": "./dist/packs/index.d.ts",
+        "default": "./dist/packs/index.js"
+      }
+    },
     "./photos": {
       "import": {
         "types": "./dist/photos/index.d.ts",
@@ -121,6 +127,7 @@
   },
   "dependencies": {
     "@kithtown/client": "workspace:^",
+    "@kithtown/core": "workspace:^",
     "arctic": "3.7.0"
   }
 }
