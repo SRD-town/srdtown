@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 
 const ROOT = join(import.meta.dir, '..')
 const PLUGIN = join(ROOT, 'plugins/kithtown')
@@ -50,7 +51,13 @@ const hook = (
 ): { status: number | null; stdout: string; stderr: string } => {
   const run = spawnSync('bash', [join(HOOKS, `${name}.sh`)], {
     input: JSON.stringify(input),
-    env: { ...process.env, CLAUDE_PROJECT_DIR: project, KITHTOWN_HOOKS_OFF: '', ...env },
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: project,
+      KITHTOWN_HOOKS_OFF: '',
+      CLAUDE_CODE_REMOTE: '',
+      ...env
+    },
     encoding: 'utf8'
   })
   return { status: run.status, stdout: run.stdout, stderr: run.stderr }
@@ -87,7 +94,7 @@ describe('manifests', () => {
   test('every hook command names a script that exists', () => {
     const text = readFileSync(join(HOOKS, 'hooks.json'), 'utf8')
     const scripts = [...text.matchAll(/hooks\/([\w-]+\.sh)/g)].map(m => m[1])
-    expect(scripts.length).toBe(3)
+    expect(scripts.length).toBe(4)
     for (const script of scripts) expect(readdirSync(HOOKS)).toContain(script as string)
   })
 })
@@ -333,12 +340,277 @@ describe('session-start', () => {
     expect(hook('session-start', project).stdout).not.toContain('installing')
   })
 
+  test('runs for each checkout in a folder of checkouts', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'kithtown-multi-'))
+    temps.push(folder)
+    const one = repo({ 'package.json': '{"name":"x","packageManager":"bun@0.0.1"}' })
+    spawnSync('mv', [one, join(folder, 'one')])
+    const two = repo({
+      'package.json': '{"name":"y","packageManager":"bun@0.0.1"}',
+      '.claude/settings.json': '{"env":{"KITHTOWN_HOOKS_OFF":"session-start"}}'
+    })
+    spawnSync('mv', [two, join(folder, 'two')])
+    const run = hook('session-start', folder, {}, { KITHTOWN_FAN_OUT: '1' })
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('[kithtown] one: Bun')
+    // Only in a cloud session or on opt-in: a laptop's ~/code is left alone.
+    expect(hook('session-start', folder).stdout).toBe('')
+    expect(run.stdout).not.toContain('two:')
+    const late = hook(
+      'session-start',
+      folder,
+      {},
+      { KITHTOWN_FAN_OUT: '1', KITHTOWN_FAN_OUT_BUDGET: '10' }
+    )
+    expect(late.stdout).toContain('one: skipped, out of session-start time')
+  })
+
+  test('leaves a checkout with its own hook alone, with a note, in a folder of checkouts', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'kithtown-multi-'))
+    temps.push(folder)
+    const own = repo({
+      'package.json': '{"name":"x"}',
+      '.claude/hooks/session-start.sh': 'echo ran\n'
+    })
+    spawnSync('mv', [own, join(folder, 'own')])
+    const run = hook('session-start', folder, {}, { CLAUDE_CODE_REMOTE: 'true' })
+    expect(run.stdout).toContain('own: has its own .claude/hooks/session-start.sh')
+    expect(run.stdout).not.toContain('ran')
+  })
+
+  test('a folder inside a checkout is that checkout, not a folder of checkouts', () => {
+    const project = repo({ 'package.json': '{"name":"x","packageManager":"bun@0.0.1"}' })
+    mkdirSync(join(project, 'docs'))
+    expect(hook('session-status', join(project, 'docs')).stdout).toContain('[status] branch:')
+  })
+
   test('stands aside for the repo’s own hook', () => {
     const project = repo({
       'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
       '.claude/hooks/session-start.sh': 'exit 0\n'
     })
     expect(hook('session-start', project).stdout).toBe('')
+  })
+
+  describe('pinned binaries', () => {
+    const OS = process.platform === 'darwin' ? 'darwin' : 'linux'
+    const ARCH = process.arch === 'arm64' ? 'aarch64' : 'x64'
+
+    /** A fake Bun 0.0.1 release zip served from a folder, and its sha256. */
+    const release = (): { url: string; sha: string } => {
+      const dir = mkdtempSync(join(tmpdir(), 'kithtown-release-'))
+      temps.push(dir)
+      mkdirSync(join(dir, `bun-${OS}-${ARCH}`))
+      writeFileSync(join(dir, `bun-${OS}-${ARCH}/bun`), '#!/bin/sh\necho 0.0.1\n')
+      mkdirSync(join(dir, 'bun-v0.0.1'))
+      spawnSync(
+        'zip',
+        ['-qr', join(dir, `bun-v0.0.1/bun-${OS}-${ARCH}.zip`), `bun-${OS}-${ARCH}`],
+        {
+          cwd: dir
+        }
+      )
+      const sha = createHash('sha256')
+        .update(readFileSync(join(dir, `bun-v0.0.1/bun-${OS}-${ARCH}.zip`)))
+        .digest('hex')
+      return { url: `file://${dir}`, sha }
+    }
+
+    const run = (sha: string, url: string) => {
+      const home = mkdtempSync(join(tmpdir(), 'kithtown-home-'))
+      temps.push(home)
+      const envFile = join(home, 'env')
+      writeFileSync(envFile, '')
+      const project = repo({
+        'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
+        '.claude/pins': `# pins\nbun-0.0.1-${OS}-${ARCH} ${sha}\n`
+      })
+      const result = hook(
+        'session-start',
+        project,
+        {},
+        {
+          HOME: home,
+          CLAUDE_ENV_FILE: envFile,
+          KITHTOWN_BUN_RELEASES: url
+        }
+      )
+      return { ...result, env: readFileSync(envFile, 'utf8'), home }
+    }
+
+    test('installs the pinned Bun when its sha256 is the recorded one', () => {
+      const { url, sha } = release()
+      const result = run(sha, url)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('Bun 0.0.1 is now first on PATH')
+      expect(result.env).toContain(`${result.home}/.local/share/kithtown-bun/0.0.1`)
+    })
+
+    test('refuses a download whose sha256 is not the recorded one', () => {
+      const { url } = release()
+      const result = run('0'.repeat(64), url)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('refusing to install it')
+      expect(result.env).toBe('')
+    })
+
+    test('in a folder of checkouts, sets PATH only when they agree on a Bun', () => {
+      const { url, sha } = release()
+      const home = mkdtempSync(join(tmpdir(), 'kithtown-home-'))
+      temps.push(home)
+      const folder = mkdtempSync(join(tmpdir(), 'kithtown-multi-'))
+      temps.push(folder)
+      const pinned = repo({
+        'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
+        '.claude/pins': `bun-0.0.1-${OS}-${ARCH} ${sha}\n`
+      })
+      spawnSync('mv', [pinned, join(folder, 'a')])
+      const env = { HOME: home, KITHTOWN_BUN_RELEASES: url, KITHTOWN_FAN_OUT: '1' }
+      const envFile = join(home, 'env')
+
+      writeFileSync(envFile, '')
+      hook('session-start', folder, {}, { ...env, CLAUDE_ENV_FILE: envFile })
+      expect(readFileSync(envFile, 'utf8')).toContain('kithtown-bun/0.0.1-')
+
+      const system = spawnSync('bun', ['--version'], { encoding: 'utf8' }).stdout.trim()
+      const other = repo({ 'package.json': `{"name":"y","packageManager":"bun@${system}"}` })
+      spawnSync('mv', [other, join(folder, 'b')])
+      writeFileSync(envFile, '')
+      const run = hook('session-start', folder, {}, { ...env, CLAUDE_ENV_FILE: envFile })
+      expect(readFileSync(envFile, 'utf8')).toBe('')
+      expect(run.stdout).toContain('pin different Buns')
+      expect(run.stdout).toContain('a: export PATH=')
+    })
+
+    test('fetches nothing for a version with no recorded hash', () => {
+      const project = repo({
+        'package.json': '{"name":"x","packageManager":"bun@0.0.1"}',
+        '.claude/pins': 'bun-9.9.9-linux-x64 abc\n'
+      })
+      const result = hook(
+        'session-start',
+        project,
+        {},
+        { KITHTOWN_BUN_RELEASES: 'file:///nonexistent' }
+      )
+      expect(result.stdout).toContain('pins 0.0.1.')
+      expect(result.stdout).not.toContain('Installing')
+    })
+  })
+})
+
+describe('session-status', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd,
+      encoding: 'utf8'
+    })
+
+  /** A clone of a throwaway origin, on `feature`, one commit ahead of main. */
+  const clone = (files: Record<string, string> = {}): string => {
+    const origin = repo({ 'a.txt': 'a\n' })
+    git(origin, 'checkout', '-q', '-b', 'main')
+    git(origin, 'add', '.')
+    git(origin, 'commit', '-qm', 'a')
+    git(origin, 'checkout', '-q', '-b', 'feature')
+    const dir = mkdtempSync(join(tmpdir(), 'kithtown-clone-'))
+    temps.push(dir)
+    // Single-branch, as cloud sessions clone: its refspec covers no main.
+    git(tmpdir(), 'clone', '-q', '--single-branch', '--branch', 'feature', origin, dir)
+    git(dir, 'remote', 'set-url', 'origin', origin)
+    for (const [path, body] of Object.entries(files)) {
+      mkdirSync(join(dir, path, '..'), { recursive: true })
+      writeFileSync(join(dir, path), body)
+    }
+    writeFileSync(join(dir, 'b.txt'), 'b\n')
+    git(dir, 'add', '.')
+    git(dir, 'commit', '-qm', 'b')
+    return dir
+  }
+
+  /** A PATH whose `gh` prints `out` and exits `code`. */
+  const ghStub = (out: string, code = 0): string => {
+    const bin = mkdtempSync(join(tmpdir(), 'kithtown-gh-'))
+    temps.push(bin)
+    writeFileSync(join(bin, 'out'), out ? `${out}\n` : '')
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\ncat '${join(bin, 'out')}'\nexit ${code}\n`)
+    spawnSync('chmod', ['+x', join(bin, 'gh')])
+    return `${bin}:${process.env.PATH}`
+  }
+
+  test('prints the branch, ahead/behind main and the open PR', () => {
+    const run = hook(
+      'session-status',
+      clone(),
+      {},
+      { PATH: ghStub('#7 feat: x → main https://x\nmain') }
+    )
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('[status] branch: feature')
+    expect(run.stdout).toContain('vs origin/main (the PR')
+    expect(run.stdout).toContain('1 ahead, 0 behind')
+    expect(run.stdout).toContain('open PR: #7 feat: x')
+    expect(run.stdout).not.toContain('nightly')
+  })
+
+  test('reports the nightly when the repo has one', () => {
+    const project = clone({ '.github/workflows/e2e-nightly.yml': 'name: n\n' })
+    const run = hook(
+      'session-status',
+      project,
+      {},
+      { PATH: ghStub('success 2026-12-16 https://run') }
+    )
+    expect(run.stdout).toContain('nightly (e2e-nightly.yml): success 2026-12-16')
+  })
+
+  test('a failing gh reads as unavailable, and KITHTOWN_BASE wins', () => {
+    const run = hook(
+      'session-status',
+      clone(),
+      {},
+      { PATH: ghStub('', 1), KITHTOWN_BASE: 'origin/main' }
+    )
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('vs origin/main (from $KITHTOWN_BASE')
+    expect(run.stdout).toContain('open PR: unavailable')
+  })
+
+  test('reports each checkout in a folder of checkouts', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'kithtown-multi-'))
+    temps.push(folder)
+    const one = clone({ 'package.json': '{"name":"one"}' })
+    spawnSync('mv', [one, join(folder, 'one')])
+    mkdirSync(join(folder, 'notes'))
+    const run = hook('session-status', folder, {}, { PATH: ghStub('', 1), KITHTOWN_FAN_OUT: '1' })
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('[status] one: branch: feature')
+    expect(run.stdout).not.toContain('notes')
+  })
+
+  test('takes each checkout’s base from its own settings, not the parent’s', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'kithtown-multi-'))
+    temps.push(folder)
+    const one = clone({ 'package.json': '{"name":"one"}' })
+    spawnSync('mv', [one, join(folder, 'one')])
+    const run = hook(
+      'session-status',
+      folder,
+      {},
+      {
+        PATH: ghStub('', 1),
+        KITHTOWN_FAN_OUT: '1',
+        KITHTOWN_BASE: 'develop'
+      }
+    )
+    expect(run.stdout).toContain('one: vs origin/main')
+  })
+
+  test('says so with no origin, and stands aside when turned off', () => {
+    expect(hook('session-status', repo()).stdout).toContain('no origin remote')
+    expect(
+      hook('session-status', clone(), {}, { KITHTOWN_HOOKS_OFF: 'session-status' }).stdout
+    ).toBe('')
   })
 })
 
