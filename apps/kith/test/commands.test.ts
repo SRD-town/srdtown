@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { commands } from '../src/discord/commands.ts'
 
 /**
- * The command surface, as Discord registers it globally (phase 14): four
+ * The command surface, as Discord registers it globally (phase 14): five
  * commands, each about the person asking, so each is offered in any server
  * the bot is in and in a DM with it, and never installed to a person's account.
  */
 describe('the global command set', () => {
-  it('is four commands', () => {
-    expect(commands.map(c => c.name)).toEqual(['upcoming', 'reschedule', 'whos-in', 'console'])
+  it('is five commands', () => {
+    expect(commands.map(c => c.name)).toEqual([
+      'upcoming',
+      'reschedule',
+      'whos-in',
+      'campaign',
+      'console'
+    ])
   })
 
   it('offers each in a server and in a DM with the bot, installed to servers only', () => {

@@ -34,7 +34,11 @@ export const ButtonStyle = {
   LINK: 5
 } as const
 
-export const MessageFlags = { EPHEMERAL: 1 << 6, IS_COMPONENTS_V2: 1 << 15 } as const
+export const MessageFlags = {
+  SUPPRESS_EMBEDS: 1 << 2,
+  EPHEMERAL: 1 << 6,
+  IS_COMPONENTS_V2: 1 << 15
+} as const
 
 export interface InteractionUser {
   id: string
@@ -51,6 +55,8 @@ export interface Interaction {
   application_id: string
   guild_id?: string
   channel_id?: string
+  /** The channel it came from; in a thread, `parent_id` is the channel the thread hangs off. */
+  channel?: { id: string; parent_id?: string | null }
   member?: { user: InteractionUser; roles: string[]; nick?: string | null }
   user?: InteractionUser
   message?: { id: string; channel_id: string }
