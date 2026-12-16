@@ -37,7 +37,15 @@ export const AGENT_USE: LlmsSection = {
   ].join(' ')
 }
 
-const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim()
+// Lines joined with one space, each trimmed and blank ones dropped: the same as
+// replacing /\s*\n\s*/ with a space, without a regex that backtracks (CodeQL
+// js/polynomial-redos).
+const oneLine = (text: string): string =>
+  text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '')
+    .join(' ')
 
 /** A link's text with its brackets escaped, and its URL with what would end it encoded. */
 function link(item: LlmsLink): string {
