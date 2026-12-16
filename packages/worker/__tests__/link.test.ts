@@ -16,6 +16,8 @@ beforeEach(() => {
   tokenCalls = []
   discordUser = { id: '80351110224678912', username: 'wren', global_name: 'Wren', avatar: null }
   googleClaims = {
+    iss: 'https://accounts.google.com',
+    aud: 'g-client',
     sub: '1098765432109876543',
     email: 'Wren@Example.com',
     email_verified: true,
@@ -158,6 +160,13 @@ describe('Google sign-in', () => {
     expect(cookie(res, 'tt_session')).toBe('')
   })
 
+  test('refuses a token Google issued for another client', async () => {
+    const c = config()
+    googleClaims.aud = 'someone-else'
+    const res = await google(c)
+    expect(cookie(res, 'tt_session')).toBe('')
+  })
+
   test('a site without `google` does not answer the routes', async () => {
     const auth = createAuth(config({ google: undefined }))
     expect(await auth.handle(get(AUTH_PATHS.googleSignIn ?? ''))).toBeNull()
@@ -217,6 +226,38 @@ describe('attaching a sign-in to the account', () => {
     expect(cookie(res, 'tt_linked')).toBe('tt_linked=attached')
     const viaGoogle = await who(c, cookie(await google(c), 'tt_session'))
     expect(viaGoogle?.person).toBe('80351110224678912')
+  })
+
+  test('attaches nothing when the site cannot move what it keyed on the old name', async () => {
+    const c = config({
+      onPersonChange: async () => {
+        throw new Error('D1 down')
+      }
+    })
+    const session = await emailAccount(c)
+    const res = await discord(c, '?link=1', session)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
+    expect((await who(c, session))?.methods?.discord).toBe(false)
+  })
+
+  test('a cancelled attach says so, and leaves the player signed in', async () => {
+    const c = config()
+    const session = await emailAccount(c)
+    const begin = await answer(get(`${AUTH_PATHS.signIn}?link=1`, session), c)
+    const jar = [cookie(begin, 'tt_oauth'), session].join('; ')
+    const res = await answer(get(`${AUTH_PATHS.callback}?error=access_denied`, jar), c)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=failed')
+    expect(await who(c, session)).not.toBeNull()
+  })
+
+  test('on a claimWaiting site, Discord made ahead for the player is taken over by signing in, not attached', async () => {
+    const c = config({ claimWaiting: true })
+    await c.sql.run(
+      "insert into accounts (account_id, discord_id, created_at, updated_at) values ('ahead', 'pending:wren', 0, 0)"
+    )
+    const session = await emailAccount(c)
+    const res = await discord(c, '?link=1', session)
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=waiting')
   })
 
   test('signed out, it attaches nothing and says so', async () => {

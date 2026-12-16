@@ -129,6 +129,13 @@ export const AUTH_PATHS: AuthPaths = {
   googleCallback: '/auth/google/callback/'
 }
 
+/** Who issues Google's ID tokens. */
+const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com']
+
+/** Whether an ID token's `aud` (a string or a list) names this client. */
+const audienceIs = (aud: unknown, clientId: string): boolean =>
+  aud === clientId || (Array.isArray(aud) && aud.includes(clientId))
+
 /** The Google routes, which answer only where `AuthConfig.google` is set. */
 const GOOGLE_ROUTES = [
   'googleSignIn',
@@ -410,6 +417,10 @@ export function createAuth(config: AuthConfig): Auth {
   const sessionCookie = `${config.cookiePrefix}_session`
   const oauthCookie = `${config.cookiePrefix}_oauth`
   const googleCookie = `${config.cookiePrefix}_google`
+  /** The Google state cookie's path: its callback's folder, wherever the site puts it. */
+  const googlePath = withSlash(
+    (paths.googleCallback ?? AUTH_PATHS.googleCallback ?? '/').replace(/[^/]+\/?$/, '')
+  )
   const linkedCookie = `${config.cookiePrefix}_${LINKED_COOKIE}`
   const oauthPath = withSlash(paths.callback.replace(/[^/]+\/?$/, ''))
   const now = () => (config.now ?? Date.now)()
@@ -569,25 +580,31 @@ export function createAuth(config: AuthConfig): Auth {
   async function attachTo(
     request: Request,
     column: LinkColumn,
-    id: string
+    id: string,
+    username?: string
   ): Promise<Attached | 'signed-out'> {
     const raw = readCookie(request, sessionCookie)
     const found = raw ? await readSession(config.sql, raw, now(), false, tables) : null
     if (found === null) return 'signed-out'
+    const { accountId } = found.account
     const before = await personOf(found.account)
-    const outcome = await attachSignIn(
-      config.sql,
-      column,
-      found.account.accountId,
-      id,
-      now(),
-      tables
-    )
-    if (outcome === 'attached' && column === 'discord_id' && before !== id)
-      await config
-        .onPersonChange?.(found.account.accountId, before, id)
-        .catch(err => reportError(err, { step: 'person-change' }))
-    return outcome
+    const hook = config.onPersonChange
+    // Attaching Discord changes who the account is to the rooms: the site moves
+    // what it keyed on the old name first, and nothing is attached if it cannot.
+    const moves = column === 'discord_id' && before !== id && hook !== undefined
+    const run = async (from: string, to: string): Promise<void> => {
+      try {
+        await hook?.(accountId, from, to)
+      } catch (err) {
+        reportError(err, { step: 'person-change' })
+        throw err
+      }
+    }
+    return attachSignIn(config.sql, column, accountId, id, now(), tables, {
+      waitingUnder: column === 'discord_id' && config.claimWaiting ? username : undefined,
+      move: moves ? () => run(before, id) : undefined,
+      undo: moves ? () => run(id, before) : undefined
+    })
   }
 
   /**
@@ -652,7 +669,7 @@ export function createAuth(config: AuthConfig): Auth {
     const discord = discordClient(url)
     // Cancelled on Discord's page, or a stale or forged round trip.
     if (!code || saved === null || saved.state !== url.searchParams.get('state') || !discord)
-      return redirect(to, [clear, ...failed(url, true)])
+      return redirect(to, [clear, ...(saved?.link ? [linked(url, 'failed')] : failed(url, true))])
     try {
       const tokens = await discord.validateAuthorizationCode(code, saved.verifier)
       const res = await fetch('https://discord.com/api/v10/users/@me', {
@@ -661,7 +678,10 @@ export function createAuth(config: AuthConfig): Auth {
       if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
       const user = (await res.json()) as DiscordUser
       if (saved.link)
-        return redirect(to, [clear, linked(url, await attachTo(request, 'discord_id', user.id))])
+        return redirect(to, [
+          clear,
+          linked(url, await attachTo(request, 'discord_id', user.id, user.username))
+        ])
       const token = await signInAs(
         request,
         user,
@@ -1172,13 +1192,15 @@ export function createAuth(config: AuthConfig): Auth {
         googleCookie,
         base64urlJson({ state, verifier, to, ...(link ? { link } : {}) }),
         OAUTH_TTL_S,
-        { path: oauthPath }
+        { path: googlePath }
       )
     ])
   }
 
   /** Google's ID token claims read. */
   interface GoogleClaims {
+    iss?: unknown
+    aud?: unknown
     sub?: unknown
     email?: unknown
     email_verified?: unknown
@@ -1195,7 +1217,7 @@ export function createAuth(config: AuthConfig): Auth {
   async function googleCallback(request: Request, url: URL): Promise<Response> {
     const raw = readCookie(request, googleCookie)
     const value = raw ? (fromBase64urlJson(raw) as Partial<OAuthCookie> | null) : null
-    const clear = setCookie(url, googleCookie, '', 0, { path: oauthPath })
+    const clear = setCookie(url, googleCookie, '', 0, { path: googlePath })
     const to = sitePath(typeof value?.to === 'string' ? value.to : null, frontDoor)
     const link = value?.link === true
     const fail = (): Response =>
@@ -1213,6 +1235,12 @@ export function createAuth(config: AuthConfig): Auth {
     try {
       const tokens = await google.validateAuthorizationCode(code, value.verifier)
       const claims = decodeIdToken(tokens.idToken()) as GoogleClaims
+      // Unsigned is allowed over TLS from the token endpoint; a wrong issuer or audience never is.
+      if (
+        !GOOGLE_ISSUERS.includes(String(claims.iss)) ||
+        !audienceIs(claims.aud, config.google?.clientId ?? '')
+      )
+        throw new Error('Google gave a token for someone else')
       if (typeof claims.sub !== 'string' || claims.sub === '')
         throw new Error('Google gave no subject')
       const googleId = claims.sub
