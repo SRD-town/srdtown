@@ -1101,7 +1101,26 @@
         "default": "./dist/vue/pack-editor.js"
       }
     },
-    "./astro/pack-editor": "./astro/PackEditor.astro"
+    "./astro/pack-editor": "./astro/PackEditor.astro",
+    "./live": {
+      "import": {
+        "types": "./dist/live.d.ts",
+        "default": "./dist/live.js"
+      }
+    },
+    "./react/live": {
+      "import": {
+        "types": "./dist/react/live.d.ts",
+        "default": "./dist/react/live.js"
+      }
+    },
+    "./vue/live": {
+      "import": {
+        "types": "./dist/vue/live.d.ts",
+        "default": "./dist/vue/live.js"
+      }
+    },
+    "./astro/live": "./astro/Live.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

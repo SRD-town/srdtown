@@ -176,3 +176,13 @@ describe('sheet pieces on the server', () => {
     expect(row).toMatch(/part="end"[^>]*hidden/)
   })
 })
+
+describe('the live dashboard on the server', () => {
+  test('the slots attribute hides the regions and parts it was given nothing for', async () => {
+    const live = await renderElement('st-live', { slots: 'default bar side' }, '<p>Main</p>')
+    expect(live).toMatch(/part="bottom"[^>]*hidden/)
+    expect(live).not.toMatch(/part="side"[^>]*hidden/)
+    expect(live).toMatch(/part="strip"[^>]*hidden/)
+    expect(live).not.toMatch(/part="bar"[^>]*hidden/)
+  })
+})

@@ -1,0 +1,54 @@
+---
+// <st-live> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+
+interface Props {
+  readonly open?: 'main' | 'side' | 'bottom' | undefined
+  readonly mode?: 'play' | 'table' | undefined
+  readonly mainLabel?: string | undefined
+  readonly sideLabel?: string | undefined
+  readonly bottomLabel?: string | undefined
+  readonly tabsLabel?: string | undefined
+  readonly waiting?: string | undefined
+  readonly waitingLabel?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+// Each slot as HTML, kept only when it renders something, so the server-rendered
+// element hides exactly the parts it was given nothing for.
+const filled: Record<string, string> = {}
+for (const name of ['default', 'bar', 'strip', 'pinned', 'side', 'bottom', 'foot', 'focus']) {
+  const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
+  if (rendered !== '') filled[name] = rendered
+}
+const inner = Object.entries(filled)
+  .map(([name, rendered]) =>
+    name === 'default'
+      ? rendered
+      : name === 'bottom'
+        ? `<div slot="bottom" data-st-live-cells>${rendered}</div>`
+        : `<div slot="${name}" style="display: contents">${rendered}</div>`
+  )
+  .join('')
+const slots = Object.keys(filled).join(' ')
+const html = await renderElement('st-live', { ...properties, slots, class: className }, inner)
+---
+
+<Fragment set:html={html} />
+
+<style is:global>
+  /* Each bottom cell scrolls inside itself (the wrapper is st-live's, above). */
+  st-live > [data-st-live-cells] > * {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+</style>
+
+<script>
+import '../dist/live.js'
+</script>

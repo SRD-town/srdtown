@@ -15,6 +15,7 @@ import type { ButtonVariant } from './button'
 import type { FieldType } from './field'
 import type { SelectOption } from './select'
 import type { StTabsChangeEvent } from './tabs'
+import type { LiveMode, LiveRegion, StLiveOpenEvent } from './live'
 import type { SegmentedOption } from './segmented'
 import type { StCloseEvent } from './dialog'
 import type { StToggleEvent } from './popover'
@@ -292,6 +293,17 @@ declare module 'svelte/elements' {
       readonly 'copied-text'?: string
       readonly 'copy-failed'?: string
       readonly 'onst-change'?: (event: StShareChangeEvent) => void
+    }
+    'st-live': Base & {
+      readonly open?: LiveRegion
+      readonly mode?: LiveMode
+      readonly 'main-label'?: string
+      readonly 'side-label'?: string
+      readonly 'bottom-label'?: string
+      readonly 'tabs-label'?: string
+      readonly waiting?: string
+      readonly 'waiting-label'?: string
+      readonly 'onst-live-open'?: (event: StLiveOpenEvent) => void
     }
     'st-inbox-item': Base & {
       readonly heading?: string
