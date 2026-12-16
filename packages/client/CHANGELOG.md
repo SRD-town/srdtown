@@ -1,5 +1,13 @@
 # @srdtown/kith
 
+## 2.21.0
+
+### Minor Changes
+
+- [#296](https://github.com/kith-town/kith-town/pull/296) [`7d15584`](https://github.com/kith-town/kith-town/commit/7d1558426528d21c8e0faf42b96fb38263eafb15) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith has two roles, GM and player. A circle is run by its GM (its owner) and a table by its GMs. New `GET /circles/{id}/people` answers the circle's GM and everybody at its tables (`CirclePeople`). `GET /circles/{id}/organisers` is deprecated: it still answers its old shape, with no organisers and its people as candidates; its `PUT` and `DELETE` are deprecated and always answer 409.
+
+- [#270](https://github.com/kith-town/kith-town/pull/270) [`7666098`](https://github.com/kith-town/kith-town/commit/766609802e4f443bcf0dd96fd2966ff6e32d243f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's `/v1` contract gains `PUT /campaigns/{id}/seat`: a linked game site's own invite, followed there, takes a player's seat at its Kith table, through the site's gateway only, and the client's `seat(campaignId)` calls it.
+
 ## 2.20.0
 
 ### Minor Changes
