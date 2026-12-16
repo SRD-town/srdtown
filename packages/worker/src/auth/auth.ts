@@ -623,9 +623,7 @@ export function createAuth(config: AuthConfig): Auth {
   const oauthPath = directoryOf(paths.callback)
   const googleCookie = `${config.cookiePrefix}_google`
   /** The Google state cookie's path: its callback's folder, wherever the site puts it. */
-  const googlePath = withSlash(
-    (paths.googleCallback ?? AUTH_PATHS.googleCallback ?? '/').replace(/[^/]+\/?$/, '')
-  )
+  const googlePath = directoryOf(paths.googleCallback ?? AUTH_PATHS.googleCallback ?? '/')
   const linkedCookie = `${config.cookiePrefix}_${LINKED_COOKIE}`
   const freshCookie = `${config.cookiePrefix}_fresh`
 
