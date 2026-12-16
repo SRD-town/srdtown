@@ -162,6 +162,9 @@
       "bin": {
         "kithtown-gates": "./dist/bin.js",
       },
+      "dependencies": {
+        "@kithtown/worker": "workspace:^",
+      },
     },
     "packages/kithtown": {
       "name": "kithtown",
