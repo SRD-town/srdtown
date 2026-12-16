@@ -76,8 +76,10 @@ rules that are easy to violate by accident.
   scheduling channel is a test server's, so a test there may fall back to it.
 - **No needless scrolling** (Jrvs): a page scrolls only when its content demands it. On a short page
   the footer sits at the foot of the screen (`#root` is a screen-tall column), in the flow, never fixed.
-- Every component id goes through `src/discord/custom-id.ts`. Unknown ids must degrade to
-  the retired-post response, never to "interaction failed".
+- Every component id goes through `src/discord/custom-id.ts` (the kit's `customIds`), and a new
+  action joins its `ACTIONS`. Unknown ids must degrade to the retired-post response, never to
+  "interaction failed". The request check and command registration are the kit's too
+  (`@kithtown/bot/verify`, `@kithtown/bot/deploy-commands`).
 
 ## Shape
 
