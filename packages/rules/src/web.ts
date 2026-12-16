@@ -8,7 +8,7 @@
  * Needs the optional peers `turndown`, `turndown-plugin-gfm` and `node-html-parser`: only this
  * subpath imports them.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { HTMLElement, parse } from 'node-html-parser'
 import TurndownService from 'turndown'
@@ -173,6 +173,24 @@ export function headTables(body: HTMLElement): void {
   }
 }
 
+/** A cached page, or undefined when there is none yet (read once: no check-then-read race). */
+function readCached(file: string): string | undefined {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (caught) {
+    if ((caught as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw caught
+  }
+}
+
+/**
+ * Escapes every `|` in a table cell's Markdown, which would end the cell. A backslash before one
+ * is the text's own: Turndown has escaped it (`\\`), and code keeps it as it is.
+ */
+export function escapePipes(text: string): string {
+  return text.split('|').join('\\|')
+}
+
 /**
  * Every page of a web SRD as Markdown. Art (`img`, `figure`) is left out: an SRD licence
  * covers its text. A link to another SRD page points at the site's own `route`, any other link
@@ -195,7 +213,8 @@ export async function importWebSrd(options: WebSrdOptions): Promise<WebSrdPage[]
   const fetchPage = options.fetch ?? fetch
   const html = async ({ slug, url }: WebPage): Promise<string> => {
     const file = join(options.cache, `${slug}.html`)
-    if (existsSync(file)) return readFileSync(file, 'utf8')
+    const kept = readCached(file)
+    if (kept !== undefined) return kept
     if (options.cached)
       throw new Error(`${slug}: not in ${options.cache} (fetch it without --cached)`)
     const response = await fetchPage(url)
@@ -231,10 +250,7 @@ export async function importWebSrd(options: WebSrdOptions): Promise<WebSrdPage[]
     replacement: (content, node) => {
       const parent = node.parentNode
       const first = parent ? Array.prototype.indexOf.call(parent.childNodes, node) === 0 : true
-      const text = content
-        .trim()
-        .replace(/\s*\n+\s*/g, ' ')
-        .replace(/\|/g, '\\|')
+      const text = escapePipes(content.trim().replace(/\s*\n+\s*/g, ' '))
       return `${first ? '| ' : ' '}${text} |`
     }
   })

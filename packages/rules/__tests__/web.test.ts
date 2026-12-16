@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findHits, formatHit, readPages } from '../src/index'
-import { importWebSrd, webExtract, writeWebExtract } from '../src/web'
+import { escapePipes, importWebSrd, webExtract, writeWebExtract } from '../src/web'
 
 const ORIGIN = 'https://srd.example.test'
 
@@ -106,6 +106,11 @@ describe('importWebSrd', () => {
 })
 
 describe('tables', () => {
+  test('escapes every pipe in a cell', () => {
+    expect(escapePipes('a|b')).toBe('a\\|b')
+    expect(escapePipes('a\\\\|b')).toBe('a\\\\\\|b')
+  })
+
   test('pads row spans and makes a first row of plain cells the heading row', async () => {
     const cache = mkdtempSync(join(tmpdir(), 'web-srd-'))
     const html = page(
