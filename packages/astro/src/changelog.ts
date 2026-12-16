@@ -105,7 +105,8 @@ export interface ChangelogFeedOptions {
   author: string
 }
 
-const LINK = /\[([^\]]+)\]\((https:[^)\s]+)\)/g
+// Bounded, so a crafted item cannot make the scan slow (CodeQL js/polynomial-redos).
+const LINK = /\[([^\][]{1,200})\]\((https:[^)\s]{1,500})\)/g
 
 /** Text made safe inside XML and HTML. */
 export function escapeMarkup(text: string): string {
