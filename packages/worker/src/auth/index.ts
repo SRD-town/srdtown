@@ -6,7 +6,8 @@ export type {
   DiscordUser,
   Identity,
   PasswordConfig,
-  SessionAnswer
+  SessionAnswer,
+  WaitUntil
 } from './auth'
 export { activityOrigin, AUTH_PATHS, createAuth, discordAvatar } from './auth'
 export { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'

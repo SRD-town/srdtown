@@ -42,6 +42,7 @@ import { base64urlJson, fromBase64urlJson, passwordHash, sha256Hex } from './cry
 import type { Limit, LinkKind, Mailer } from './password'
 import {
   checkPassword,
+  dropLinks,
   hashPassword,
   LIMITS,
   linkMail,
@@ -250,9 +251,18 @@ export interface AuthConfig {
   now?: (() => number) | undefined
 }
 
+/** The slice of a Worker's `ExecutionContext` the sign-in uses. */
+export interface WaitUntil {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 export interface Auth {
   /** The answer for a sign-in request, or `null` for a path that is not one. */
-  handle(request: Request): Promise<Response | null>
+  /**
+   * `ctx`, where given, lets forgot-password send its email after answering, so
+   * the answer takes as long whether an account uses the address or not.
+   */
+  handle(request: Request, ctx?: WaitUntil): Promise<Response | null>
   /** Who the request's session cookie signs in, or `null`. Mints nothing. */
   identityOf(request: Request): Promise<Identity | null>
 }
@@ -808,7 +818,9 @@ export function createAuth(config: AuthConfig): Auth {
   /**
    * `POST sign-up {email, password, name?, to?}`: a new account that signs in by
    * email, signed in at once, and a confirm link sent. An address already
-   * taken is a 409, so the page can offer to sign in or reset instead.
+   * taken is a 409, so the page can offer to sign in or reset instead: this
+   * route alone says an address has an account, a trade made for a clear
+   * sign-up, and it is held to a few tries an hour per caller.
    */
   async function signUp(request: Request, url: URL): Promise<Response> {
     const body = await bodyOf(request)
@@ -820,10 +832,11 @@ export function createAuth(config: AuthConfig): Auth {
     if (over !== null) return over
     if ((await passwordAccount(config.sql, tables.accounts, email)) !== null)
       return json({ errorMessage: 'An account already uses this email' }, 409)
+    // Never part of the address: the name is shown to everyone at the table.
     const name =
       typeof body.name === 'string' && body.name.trim() !== ''
         ? body.name.trim().slice(0, 64)
-        : (email.split('@')[0] ?? email)
+        : 'Player'
     const accountId = crypto.randomUUID()
     const at = now()
     try {
@@ -851,11 +864,15 @@ export function createAuth(config: AuthConfig): Auth {
     const body = await bodyOf(request)
     const email = normalEmail(body.email)
     const password = typeof body.password === 'string' ? body.password : ''
-    // A whole table can share one address, so it gets more tries than one account does.
+    // A whole table can share one network address, so it gets more tries than one account does.
     const over =
       (await limited('sign-in', { ...LIMITS.signIn, max: LIMITS.signIn.max * 3 }, [
         callerOf(request)
-      ])) ?? (email === null ? null : await limited('sign-in', LIMITS.signIn, [email]))
+      ])) ??
+      (email === null
+        ? null
+        : ((await limited('sign-in', LIMITS.signIn, [`${callerOf(request)} ${email}`])) ??
+          (await limited('sign-in-address', LIMITS.signInAddress, [email]))))
     if (over !== null) return over
     const found = email === null ? null : await passwordAccount(config.sql, tables.accounts, email)
     const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
@@ -868,15 +885,21 @@ export function createAuth(config: AuthConfig): Auth {
    * `POST password/forgot {email}`: a reset link to the address when an account
    * uses it. Answers 204 either way, so it says nothing of which accounts exist.
    */
-  async function forgotPassword(request: Request, url: URL): Promise<Response> {
+  async function forgotPassword(request: Request, url: URL, ctx?: WaitUntil): Promise<Response> {
     if (!config.password?.mail)
       return json({ errorMessage: 'Password reset isn’t set up on this site yet' }, 503)
     const email = normalEmail((await bodyOf(request)).email)
     if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
-    const over = await limited('forgot', LIMITS.forgot, [callerOf(request), email])
+    const over =
+      (await limited('forgot', LIMITS.forgot, [`${callerOf(request)} ${email}`])) ??
+      (await limited('forgot-address', LIMITS.forgotAddress, [email]))
     if (over !== null) return over
-    const found = await passwordAccount(config.sql, tables.accounts, email)
-    if (found !== null) await sendLink(url, 'reset', found.accountId, email)
+    const send = async (): Promise<void> => {
+      const found = await passwordAccount(config.sql, tables.accounts, email)
+      if (found !== null) await sendLink(url, 'reset', found.accountId, email)
+    }
+    if (ctx) ctx.waitUntil(send().catch(err => reportError(err, { step: 'password-forgot' })))
+    else await send()
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
   }
 
@@ -903,6 +926,7 @@ export function createAuth(config: AuthConfig): Auth {
       at
     )
     await markVerified(config.sql, tables.accounts, accountId, at)
+    await dropLinks(config.sql, accountId, 'reset')
     await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
     return signedInAs(request, url, await openFresh(request, accountId, at), body.to)
   }
@@ -956,6 +980,7 @@ export function createAuth(config: AuthConfig): Auth {
       await hashPassword(body.password as string),
       at
     )
+    await dropLinks(config.sql, accountId, 'reset')
     await config.sql.run(
       `delete from ${tables.sessions} where account_id = ? and id != ?`,
       accountId,
@@ -965,7 +990,7 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   return {
-    async handle(request) {
+    async handle(request, ctx) {
       const url = new URL(request.url)
       const get = request.method === 'GET'
       const post = request.method === 'POST'
@@ -1007,7 +1032,7 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? guarded(() => passwordSignIn(request, url)) : postOnly()
         case 'forgotPassword':
           if (!config.password) return null
-          return post ? guarded(() => forgotPassword(request, url)) : postOnly()
+          return post ? guarded(() => forgotPassword(request, url, ctx)) : postOnly()
         case 'resetPassword':
           if (!config.password) return null
           return post ? guarded(() => resetPassword(request, url)) : postOnly()

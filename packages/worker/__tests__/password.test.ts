@@ -134,7 +134,7 @@ describe('creating an account', () => {
     const me = await who(c, sessionOf(res))
     expect(me?.email).toBe('wren@example.com')
     expect(me?.emailVerified).toBe(false)
-    expect(me?.name).toBe('wren')
+    expect(me?.name).toBe('Player')
     expect(me?.person).toBe(`account:${me?.account}`)
     expect(sent).toHaveLength(1)
     expect(sent[0]?.to).toBe('wren@example.com')
@@ -204,16 +204,34 @@ describe('signing in', () => {
     expect(sessionOf(wrong)).toBe('')
   })
 
-  test('stops an address after too many tries, then lets it in once the window passes', async () => {
+  test('stops a caller after too many tries at an address, until the window passes', async () => {
     const c = config()
     await signUp(c)
     for (let i = 0; i < LIMITS.signIn.max; i++)
-      await signIn(c, 'wren@example.com', 'wrong horse', `198.51.100.${i}`)
-    const blocked = await signIn(c, 'wren@example.com', 'correct horse', '198.51.100.99')
+      await signIn(c, 'wren@example.com', 'wrong horse', '198.51.100.7')
+    const blocked = await signIn(c, 'wren@example.com', 'correct horse', '198.51.100.7')
     expect(blocked.status).toBe(429)
     expect(blocked.headers.get('retry-after')).toBe('900')
+    // The account's owner, elsewhere, is not locked out by someone else's guesses.
+    expect((await signIn(c, 'wren@example.com', 'correct horse', '192.0.2.1')).status).toBe(200)
     clock += LIMITS.signIn.windowMs + 1
-    expect((await signIn(c, 'wren@example.com', 'correct horse')).status).toBe(200)
+    expect((await signIn(c, 'wren@example.com', 'correct horse', '198.51.100.7')).status).toBe(200)
+  })
+
+  test('stops guesses at one address spread over many callers', async () => {
+    const c = config()
+    await signUp(c)
+    for (let i = 0; i < LIMITS.signInAddress.max; i++)
+      await signIn(c, 'wren@example.com', 'wrong horse', `10.0.${i >> 8}.${i & 255}`)
+    expect((await signIn(c, 'wren@example.com', 'correct horse', '192.0.2.1')).status).toBe(429)
+  })
+
+  test('keeps no address in the clear in its counts', async () => {
+    const c = config()
+    await signIn(c, 'wren@example.com', 'wrong horse')
+    const keys = await c.sql.all<{ key: string }>('select key from sign_in_attempts')
+    expect(keys.length).toBeGreaterThan(0)
+    for (const { key } of keys) expect(key).toMatch(/^[0-9a-f]{64}$/)
   })
 })
 
@@ -226,6 +244,21 @@ describe('forgetting a password', () => {
     )
     expect(res.status).toBe(204)
     expect(sent).toHaveLength(0)
+  })
+
+  test('sends after answering, where the Worker hands in its context', async () => {
+    const c = config()
+    await signUp(c)
+    const waiting: Promise<unknown>[] = []
+    const ctx = { waitUntil: (p: Promise<unknown>) => void waiting.push(p) }
+    const res = await createAuth(c).handle(
+      call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' } }),
+      ctx
+    )
+    expect(res?.status).toBe(204)
+    expect(waiting).toHaveLength(1)
+    await Promise.all(waiting)
+    expect(sent.at(-1)?.subject).toBe('Reset your Test Town password')
   })
 
   test('answers 503 where no mail is set up', async () => {
@@ -293,6 +326,26 @@ describe('changing a password', () => {
     expect(await who(c, here)).not.toBeNull()
     expect(await who(c, elsewhere)).toBeNull()
     expect((await signIn(c, 'wren@example.com', 'battery staple')).status).toBe(200)
+  })
+
+  test('spends a reset link sent before it', async () => {
+    const c = config()
+    const cookie = sessionOf(await signUp(c))
+    await answer(call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' } }), c)
+    await answer(
+      call(AUTH_PATHS.changePassword ?? '', {
+        body: { current: 'correct horse', password: 'battery staple' },
+        cookie
+      }),
+      c
+    )
+    const res = await answer(
+      call(AUTH_PATHS.resetPassword ?? '', {
+        body: { token: tokenIn(sent.at(-1)), password: 'mallory was here' }
+      }),
+      c
+    )
+    expect(res.status).toBe(410)
   })
 
   test('signed out, it is a 401', async () => {

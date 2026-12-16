@@ -129,19 +129,23 @@ export async function useLink(
   now: number
 ): Promise<string | null> {
   if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null
-  const id = await sha256Hex(token)
+  // Claimed in one statement, so two requests with the same link cannot both pass.
   const row = await sql.first<{ account_id: string }>(
-    'select account_id from sign_in_tokens where id = ? and kind = ? and expires_at > ?',
-    id,
+    `delete from sign_in_tokens where id = ? and kind = ? and expires_at > ?
+     returning account_id`,
+    await sha256Hex(token),
     kind,
     now
   )
-  if (row === null) return null
-  await sql.run('delete from sign_in_tokens where id = ?', id)
-  return row.account_id
+  return row?.account_id ?? null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Every link of this kind the account has, gone: a password set some other way spends them. */
+export async function dropLinks(sql: Sql, accountId: string, kind: LinkKind): Promise<void> {
+  await sql.run('delete from sign_in_tokens where account_id = ? and kind = ?', accountId, kind)
+}
 
 /** One rate limit: at most `max` in each window of `windowMs`. */
 export interface Limit {
@@ -150,7 +154,8 @@ export interface Limit {
 }
 
 /**
- * Counts one attempt under `key`; `true` when it is over the limit. A fixed
+ * Counts one attempt under `key` (kept as its SHA-256, so the table holds no
+ * address in the clear); `true` when it is over the limit. A fixed
  * window: the count starts again once the window has passed.
  */
 export async function overLimit(
@@ -159,32 +164,41 @@ export async function overLimit(
   limit: Limit,
   now: number
 ): Promise<boolean> {
+  const id = await sha256Hex(key)
   const stale = now - limit.windowMs
-  // Now and then, the counts no window still needs go, so the table stays small.
-  if (Math.random() < 0.01)
-    await sql.run('delete from sign_in_attempts where window_start <= ?', now - DAY_MS)
+  // Counts no window still needs go (an indexed delete), so the table keeps a day at most.
+  await sql.run('delete from sign_in_attempts where window_start <= ?', now - DAY_MS)
   await sql.run(
     `insert into sign_in_attempts (key, window_start, count) values (?, ?, 1)
      on conflict (key) do update set
        count = case when window_start <= ? then 1 else count + 1 end,
        window_start = case when window_start <= ? then excluded.window_start else window_start end`,
-    key,
+    id,
     now,
     stale,
     stale
   )
   const row = await sql.first<{ count: number }>(
     'select count from sign_in_attempts where key = ?',
-    key
+    id
   )
   return (row?.count ?? 0) > limit.max
 }
 
-/** The limits each route counts against, per caller's address and per email. */
-export const LIMITS: Record<'signIn' | 'signUp' | 'forgot' | 'link', Limit> = {
+/**
+ * The limits each route counts against. Sign-in and forgot count per caller
+ * and address together, so someone else cannot lock an address out, and per
+ * address alone at a higher ceiling, against a guesser spread over many callers.
+ */
+export const LIMITS: Record<
+  'signIn' | 'signInAddress' | 'signUp' | 'forgot' | 'forgotAddress' | 'link',
+  Limit
+> = {
   signIn: { max: 10, windowMs: 15 * 60 * 1000 },
+  signInAddress: { max: 100, windowMs: 15 * 60 * 1000 },
   signUp: { max: 5, windowMs: 60 * 60 * 1000 },
   forgot: { max: 3, windowMs: 60 * 60 * 1000 },
+  forgotAddress: { max: 10, windowMs: 60 * 60 * 1000 },
   link: { max: 20, windowMs: 15 * 60 * 1000 }
 }
 
