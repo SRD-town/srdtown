@@ -312,6 +312,9 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
       .get()
     return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
+  await track(env, 'signup.made', { userId, target: campaignTarget(campaignId), detail: 'roster' })
+  // The game's Discord role, as a signup gets it, so its channel is theirs to see.
+  await rearm(d, [roleJob(userId, campaignId)])
   return { ok: true, campaignId, outcome: 'seated' }
 }
 

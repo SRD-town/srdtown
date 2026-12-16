@@ -70,7 +70,21 @@ export async function giveGameRole(
       )
     )
     .get()
-  if (!signup) return 'not-signed-up'
+  // Or a player on a running table's roster (an invite to a running table seats them there).
+  const seated =
+    signup ??
+    (await d
+      .select({ role: schema.campaignMembers.role })
+      .from(schema.campaignMembers)
+      .where(
+        and(
+          eq(schema.campaignMembers.campaignId, campaignId),
+          eq(schema.campaignMembers.userId, userId),
+          eq(schema.campaignMembers.role, 'player')
+        )
+      )
+      .get())
+  if (!seated) return 'not-signed-up'
 
   const guildId = await requireGuildId(env, circleOf(campaign))
   const roleId = campaign.roleId

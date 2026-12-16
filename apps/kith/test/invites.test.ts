@@ -10,6 +10,7 @@ import { forgetOrganisers } from '../src/hub/organiser-seen.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { gatewayAllows } from '../src/gateway/index.ts'
 import { otherDoorAllows } from '../src/api/doors.ts'
+import { ROLE_JOB } from '../src/hub/game-role.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 
@@ -296,6 +297,17 @@ describe("a table's invite link", () => {
     await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'").run()
     expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
     expect(await seat('new-1')).toBeUndefined()
+  })
+
+  it('arms the game’s Discord role for a player an invite seats on a running table', async () => {
+    const { code } = await linkFor('gm-1')
+    await call('POST', `/invites/${code}`, await as('new-1'), {})
+    const jobs = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.kind, ROLE_JOB))
+      .all()
+    expect(jobs.map(j => j.payload)).toContainEqual({ userId: 'new-1', campaignId: 'hollowmere' })
   })
 
   it('seats nobody on a running table while they still wait at the server’s door', async () => {
