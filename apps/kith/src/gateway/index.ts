@@ -3,6 +3,9 @@ import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
+import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
+import { siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
+import type { Site } from '../sites.ts'
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -66,9 +69,9 @@ const refuse = (code: Code, message: string) =>
   Response.json({ error: { code, message } }, { status: STATUS[code] })
 
 /** The site a binding names, if it is one Kith knows. */
-export function siteOf(props: unknown): string | undefined {
+export function siteOf(props: unknown): Site | undefined {
   const site = (props as { site?: unknown } | undefined)?.site
-  return typeof site === 'string' && GATEWAY_SITES.has(site) ? site : undefined
+  return typeof site === 'string' && GATEWAY_SITES.has(site) ? (site as Site) : undefined
 }
 
 /**
@@ -103,17 +106,46 @@ export async function gatewayFetch(
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
   const path = url.pathname.slice('/v1'.length)
-  const refused = gatewayRefusal(request.method, path)
-  if (refused) return refuse('forbidden', refused)
-
   const viewer = request.headers.get(VIEWER_HEADER) ?? undefined
   if (viewer !== undefined && !SNOWFLAKE.test(viewer))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
+  if (path === SITE_CAMPAIGNS) {
+    if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    return siteCampaignFetch(request, env, ctx, site, viewer)
+  }
+
+  const refused = gatewayRefusal(request.method, path)
+  if (refused) return refuse('forbidden', refused)
 
   const app = new Hono<{ Bindings: Env }>()
   app.route('/v1', v1Routes({ via: `gateway:${site}`, viewer: async () => viewer }))
   app.all('*', () => refuse('not_found', 'No such route.'))
   return app.fetch(request, env, ctx)
+}
+
+/** The one write a site makes as a GM: its new campaign's Kith side (`src/site-campaigns.ts`). */
+export const SITE_CAMPAIGNS = '/site-campaigns'
+
+/**
+ * `POST /v1/site-campaigns` `{ siteCampaignId, name }`, as the GM who made it
+ * on the site: the table that stands for it on Kith (`201` made, `200` made
+ * before). Then, after the answer, Kith shows it to a GM who has signed in
+ * and asks the site to link it.
+ */
+async function siteCampaignFetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  site: Site,
+  viewer: string | undefined
+): Promise<Response> {
+  if (viewer === undefined) return refuse('invalid', `Name the GM in ${VIEWER_HEADER}.`)
+  const body: unknown = await request.json().catch(() => undefined)
+  const input = siteCampaignInput(body)
+  if (typeof input === 'string') return refuse('invalid', input)
+  const answer = await siteCampaign(env, site, viewer, input)
+  ctx.waitUntil(bringOnto(env, viewer, new Date(), Date.now() + SIGN_IN_BUDGET_MS))
+  return Response.json({ campaignId: answer.campaignId }, { status: answer.created ? 201 : 200 })
 }
 
 export class KithGateway extends WorkerEntrypoint<Env> {
