@@ -1057,6 +1057,7 @@
     "./ui/button.css": "./files/ui/css/button.css",
     "./ui/field.css": "./files/ui/css/field.css",
     "./ui/choice.css": "./files/ui/css/choice.css",
+    "./ui/sign-in.css": "./files/ui/css/sign-in.css",
     "./ui/campaign": {
       "import": {
         "types": "./dist/ui/campaign/index.d.ts",
@@ -1152,6 +1153,25 @@
       }
     },
     "./ui/astro/visibility": "./files/ui/astro/Visibility.astro",
+    "./ui/sign-in": {
+      "import": {
+        "types": "./dist/ui/sign-in/index.d.ts",
+        "default": "./dist/ui/sign-in/index.js"
+      }
+    },
+    "./ui/react/sign-in": {
+      "import": {
+        "types": "./dist/ui/react/sign-in/index.d.ts",
+        "default": "./dist/ui/react/sign-in/index.js"
+      }
+    },
+    "./ui/vue/sign-in": {
+      "import": {
+        "types": "./dist/ui/vue/sign-in/index.d.ts",
+        "default": "./dist/ui/vue/sign-in/index.js"
+      }
+    },
+    "./ui/astro/sign-in": "./files/ui/astro/SignIn.astro",
     "./ui/sheet": {
       "import": {
         "types": "./dist/ui/sheet/index.d.ts",

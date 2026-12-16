@@ -1,0 +1,31 @@
+---
+// <st-sign-in> for Astro. It draws its form in the page (so password managers
+// see it), which the server cannot render: the page gets the element, and the
+// browser draws the form. Props are its properties.
+import { renderElement } from '../dist/ssr.js'
+
+interface Props {
+  readonly view?: 'sign-in' | 'sign-up' | 'forgot' | 'reset' | 'verify' | undefined
+  readonly methods?: string | undefined
+  readonly site?: string | undefined
+  readonly sites?: Readonly<Record<string, string>> | undefined
+  readonly to?: string | undefined
+  readonly token?: string | undefined
+  readonly signInHref?: string | undefined
+  readonly signUpHref?: string | undefined
+  readonly forgotHref?: string | undefined
+  readonly cookiePrefix?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+const html = await renderElement('st-sign-in', { ...properties, class: className }, '')
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../dist/sign-in.js'
+</script>

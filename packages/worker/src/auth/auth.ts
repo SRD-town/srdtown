@@ -273,8 +273,15 @@ export interface PasswordConfig {
   site: string
   /** Sends the reset and confirm emails. Unset, forgot-password answers 503 and no confirm email goes. */
   mail?: Mailer | undefined
-  /** The site's own pages the emails link to, each reading `?token=`. Default `/reset-password/` and `/verify-email/`. */
-  pages?: { reset?: string | undefined; verify?: string | undefined } | undefined
+  /**
+   * The site's own pages: the emails link to `reset` and `verify`, each
+   * reading `?token=` (default `/reset-password/` and `/verify-email/`).
+   * `signIn`, where set, is where a Discord or Google sign-in a new password
+   * took off comes back to (with `?to=`), so the page can say so.
+   */
+  pages?:
+    | { reset?: string | undefined; verify?: string | undefined; signIn?: string | undefined }
+    | undefined
 }
 
 /**
@@ -1027,7 +1034,8 @@ export function createAuth(config: AuthConfig): Auth {
       // Discord's refusal is named (`invalid_client` is a wrong secret), not just its stack.
       const reason =
         err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
-      if (err instanceof TakenOff) return redirect(to, [clear, linked(url, 'taken-off')])
+      if (err instanceof TakenOff)
+        return redirect(takenOffPage(to), [clear, linked(url, 'taken-off')])
       reportError(err, { step: 'discord-sign-in', message: `Discord sign-in failed${reason}` })
       return redirect(to, [clear, ...(saved.link ? [linked(url, 'failed')] : failed(url, true))])
     }
@@ -1533,6 +1541,13 @@ export function createAuth(config: AuthConfig): Auth {
       )
       .catch(missingTable)
     return row?.account_id ?? null
+  }
+
+  /** Where a sign-in a new password took off goes: the site's sign-in page, keeping `to`. */
+  function takenOffPage(to: string): string {
+    const page = config.password?.pages?.signIn
+    if (page === undefined) return to
+    return `${sitePath(page, frontDoor)}?${new URLSearchParams({ to })}`
   }
 
   /** Throws {@link TakenOff} when a new password took this sign-in off its account lately. */
@@ -2109,7 +2124,8 @@ export function createAuth(config: AuthConfig): Auth {
     } catch (err) {
       const reason =
         err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
-      if (err instanceof TakenOff) return redirect(to, [clear, linked(url, 'taken-off')])
+      if (err instanceof TakenOff)
+        return redirect(takenOffPage(to), [clear, linked(url, 'taken-off')])
       reportError(err, { step: 'google-sign-in', message: `Google sign-in failed${reason}` })
       return fail()
     }

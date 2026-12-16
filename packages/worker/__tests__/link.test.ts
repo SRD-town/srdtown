@@ -384,6 +384,25 @@ describe('attaching a sign-in to the account', () => {
     expect((await who(c, jar(await google(c))))?.account).toBe(account)
   })
 
+  test('a taken-off sign-in comes back to the sign-in page, where the site names one', async () => {
+    const c = config({ password: { site: 'Test Town', pages: { signIn: '/sign-in/' } } })
+    const session = await emailAccount(c)
+    await google(c, '?link=1&to=/account/', session)
+    const account = (await who(c, session))?.account ?? 'none'
+    const token = await openLink(c.sql, account, 'reset', Date.now())
+    await answer(
+      new Request(`${ORIGIN}${AUTH_PATHS.resetPassword}`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password: 'a whole new one' })
+      }),
+      c
+    )
+    const res = await google(c)
+    expect(res.headers.get('location')).toBe('/sign-in/?to=%2Fapp%2Fx')
+    expect(cookie(res, 'tt_linked')).toBe('tt_linked=taken-off')
+  })
+
   test('a sign-in detached while someone signs in with it opens no session', async () => {
     for (const [column, signIn] of [
       ['google_id', google],
