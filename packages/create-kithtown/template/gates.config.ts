@@ -35,6 +35,13 @@ export default defineGates({
       profiles: ALL
     },
     {
+      id: 'no-rules-text',
+      guards: 'no rules text is tracked: only SRD content the licence allows belongs here',
+      fix: 'rules text belongs in the private rules repo: git rm --cached it',
+      cmd: ['bunx', 'kithtown', 'gates', 'hygiene', '--only=no-rules-text'],
+      profiles: ALL
+    },
+    {
       id: 'test',
       guards:
         'the site keeps the family layout: Reference, Build, Campaigns, the page shell and footer',

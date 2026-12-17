@@ -189,10 +189,11 @@ describe('scaffold', () => {
     expect(dependabot).toContain('exclude: ["kithtown", "@kithtown/*", "@randsum/*"]')
   })
 
-  test('the gates cover build, Biome, typecheck and tests, and pre-push runs them', () => {
+  test('the gates cover build, Biome, typecheck, the rules-text guard and tests, and pre-push runs them', () => {
     const { read } = site()
     const gates = read('gates.config.ts')
-    for (const id of ['build', 'biome', 'typecheck', 'test']) expect(gates).toContain(`id: '${id}'`)
+    for (const id of ['build', 'biome', 'typecheck', 'no-rules-text', 'test'])
+      expect(gates).toContain(`id: '${id}'`)
     expect(read('lefthook.yml')).toContain('bun run check --fast')
     const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
     expect(pkg.scripts['check']).toContain('kithtown gates')

@@ -372,6 +372,13 @@
       "when": 1797448818245,
       "tag": "0052_email_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1797502520894,
+      "tag": "0053_drop_retired_session_cookies",
+      "breakpoints": true
     }
   ]
 }
