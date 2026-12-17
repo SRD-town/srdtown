@@ -34,8 +34,12 @@ export class StSheet extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
     css`
+      /* Never wider than the site's frame (--st-frame), the header's width,
+         even in a column that is. */
       :host {
         display: block;
+        max-inline-size: var(--_frame);
+        margin-inline: auto;
         color: var(--_ink);
         font: var(--_text-md) / 1.45 var(--_font-body);
       }
