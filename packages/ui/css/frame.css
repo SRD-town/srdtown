@@ -22,6 +22,7 @@
   box-sizing: border-box;
   padding-inline: max(
     var(--st-gutter, var(--st-space-4, 1rem)),
-    (100% - var(--st-frame, 72rem)) / 2
+    (100% - var(--st-frame, 72rem)) /
+    2
   );
 }
