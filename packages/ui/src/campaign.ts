@@ -2,6 +2,9 @@
 // for every role: its head with the tabs to the right of the title, the main
 // column and a side rail.
 // What differs by role is what the site puts in each slot, never the layout.
+// The first tab (Overview) is the campaign's home, and its main column opens
+// on the Kith.town section (`<st-campaign-card variant="member">`), or, for a
+// campaign not on Kith.town yet, an `<st-managed-by>` line, for every role.
 // The rail sits beside the main column on a wide screen and under it on a
 // narrow one (it wraps by the space it is given; no container query, so the
 // host is no containing block for what is inside it).

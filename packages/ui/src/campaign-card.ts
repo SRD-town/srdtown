@@ -12,16 +12,16 @@
 // shape (`/api/v1/directory/campaigns`), which names no people, so the card
 // names none either.
 //
-// `variant` is `public` (the default, this card) or `member`: the Kith section
-// a game site puts at the top of a campaign's sidebar for the people on its
-// table. It is not a link but a collapsible panel in Kith's own Lantern
-// colours, whatever the site's theme: the next session and who's coming (with
-// the reader's In / Maybe / Out, fired as `st-answer` for the site to save
-// and hand back), the Discord channel, the sessions after it, the last recap
-// and a button to the campaign on Kith.town. Its data is the same `campaign`,
-// with the optional member fields filled in; a site's own extras go in its
-// `member` slot, above that button. The words are the site's (`open-label`,
-// `next-label`, …).
+// `variant` is `public` (the default, this card) or `member`: the Kith.town
+// section that leads a campaign's home (its Overview tab, the first thing in
+// its main column) on every game site, for the people on its table. It is not a
+// link but a collapsible panel in Kith.town's own Lantern colours, whatever the
+// site's theme: the next session and who's coming (with the reader's In / Maybe
+// / Out, fired as `st-answer` for the site to save and hand back), the Discord
+// channel, the sessions after it, the last recap and a button to the campaign
+// on Kith.town. Its data is the same `campaign`, with the optional member
+// fields filled in; a site's own extras go in its `member` slot, above that
+// button. The words are the site's (`open-label`, `next-label`, …).
 import { css, html, isServer, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
