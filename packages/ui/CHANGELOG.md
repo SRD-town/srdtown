@@ -1,5 +1,13 @@
 # @srdtown/ui
 
+## 2.26.1
+
+### Patch Changes
+
+- [#337](https://github.com/kith-town/kith-town/pull/337) [`6e324bd`](https://github.com/kith-town/kith-town/commit/6e324bddf73f349d9910e70a8090964a116ef356) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-sheet` and `st-campaign` never run wider than the site's frame (`--st-frame`, the header's width): their host caps at it and centres, even in a column that is wider. A site whose sheet bleeds on purpose sets `max-inline-size: none` on the element.
+- Updated dependencies []:
+  - @kithtown/core@2.26.1
+
 ## 2.26.0
 
 ### Minor Changes
