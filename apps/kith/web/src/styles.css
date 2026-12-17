@@ -41,11 +41,15 @@
   --radius-lg: 10px;
   --radius-sm: 6px;
   --gutter: 18px;
+  /* The frame: the content width the header, the page and the footer share, so their edges line up. */
+  --frame: 1084px;
 
   /*
    * The kit's roles (@kithtown/ui reads only these), filled from the tokens
    * above so its buttons, segments and footer wear Lantern.
    */
+  --st-frame: var(--frame);
+  --st-gutter: var(--gutter);
   --st-ground: var(--page);
   --st-raised: var(--panel);
   --st-sunken: var(--deep);
@@ -235,7 +239,8 @@ img {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  padding: 0 var(--gutter);
+  /* Full bleed, its content in the frame: the footer's and the page's edges. */
+  padding: 0 max(var(--gutter), (100% - var(--frame)) / 2);
   min-height: 52px;
   background: var(--panel);
   border-bottom: 1px solid var(--deep);
@@ -348,7 +353,7 @@ img {
 
 /* Layout */
 .page {
-  max-width: 1120px;
+  max-width: calc(var(--frame) + 2 * var(--gutter));
   margin: 0 auto;
   padding: 28px var(--gutter) 48px;
   display: flex;
@@ -1884,7 +1889,6 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) {
 st-footer.site-footer {
   --st-sunken: var(--panel);
   --st-line: var(--deep);
-  --st-footer-width: 1084px;
   --st-tap: 52px;
 }
 st-footer.site-footer::part(footer) {
@@ -1938,7 +1942,7 @@ body:has(.show) st-footer.site-footer {
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 28px;
   align-items: start;
-  max-width: 1120px;
+  max-width: calc(var(--frame) + 2 * var(--gutter));
   margin: 0 auto;
   padding: 28px var(--gutter) 48px;
 }

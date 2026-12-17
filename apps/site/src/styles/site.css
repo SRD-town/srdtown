@@ -80,8 +80,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1.5rem;
-    /* The same column as st-page's main. */
-    inline-size: min(100% - 2rem, 72rem);
+    /* The kit's frame, the same edges as st-page's main and st-footer. */
+    inline-size: min(100% - 2 * var(--st-gutter, 1rem), var(--st-frame, 72rem));
     margin-inline: auto;
     padding-block: 1rem;
   }

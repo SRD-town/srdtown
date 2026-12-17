@@ -1064,6 +1064,7 @@
     "./ui/field.css": "./files/ui/css/field.css",
     "./ui/choice.css": "./files/ui/css/choice.css",
     "./ui/sign-in.css": "./files/ui/css/sign-in.css",
+    "./ui/frame.css": "./files/ui/css/frame.css",
     "./ui/campaign": {
       "import": {
         "types": "./dist/ui/campaign/index.d.ts",

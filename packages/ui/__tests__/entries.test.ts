@@ -103,7 +103,9 @@ describe('role tokens', () => {
       '--st-space-3',
       '--st-space-4',
       '--st-space-5',
-      '--st-space-6'
+      '--st-space-6',
+      '--st-frame',
+      '--st-gutter'
     ])
     for (const role of roles)
       if (!optional.has(role))

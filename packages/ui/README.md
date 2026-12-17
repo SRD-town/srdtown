@@ -105,6 +105,7 @@ a neutral fallback, so an unthemed page still reads.
 | `--st-font-body`, `--st-font-display`, `--st-font-mono` | type |
 | `--st-radius`, `--st-radius-lg`, `--st-shadow`, `--st-texture` | shape, depth, ground pattern |
 | `--st-text-*`, `--st-space-1`…`6`, `--st-tap`, `--st-motion` | scale (optional) |
+| `--st-frame`, `--st-gutter` | the content width the header, main column and footer share, and the least space beside it (72rem, 1rem). `st-page` and `st-footer` read them; `@kithtown/ui/frame.css` gives a site's own header the same edges (`.st-frame` on its inner row, or `.st-frame-inset` on a full-bleed bar) |
 
 `@kithtown/ui/themes/sage.css` is dev.kith.town's theme (Sage, light and dark), and
 an example of a full set.

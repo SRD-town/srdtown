@@ -44,6 +44,8 @@ export const tokens: CSSResult = css`
     --_texture: var(--st-texture, none);
     --_motion: var(--st-motion, 160ms);
     --_tap: var(--st-tap, 44px);
+    --_frame: var(--st-frame, 72rem);
+    --_gutter: var(--st-gutter, var(--_space-4));
     box-sizing: border-box;
   }
   :host([hidden]) {

@@ -1,0 +1,27 @@
+/*
+ * @kithtown/ui frame: the one content width a site's header, main column and
+ * footer share, so their edges line up on every page. st-footer and st-page
+ * read the same two tokens; a site sets them once on :root:
+ *
+ *   --st-frame   the content's widest (72rem unless set)
+ *   --st-gutter  the least space either side of it (--st-space-4, 1rem, unless set)
+ *
+ * Put `.st-frame` on a header's inner row (or any centred block) to give it
+ * that width. A full-bleed bar whose children sit right inside it takes
+ * `.st-frame-inset` instead: padding that brings its content into the frame
+ * while its background still runs edge to edge (it reads its container's
+ * width, so use it on a bar as wide as its container). Both are wrapped in :where(),
+ * so a site's own rules win without a fight.
+ */
+:where(.st-frame) {
+  box-sizing: border-box;
+  inline-size: min(100% - 2 * var(--st-gutter, var(--st-space-4, 1rem)), var(--st-frame, 72rem));
+  margin-inline: auto;
+}
+:where(.st-frame-inset) {
+  box-sizing: border-box;
+  padding-inline: max(
+    var(--st-gutter, var(--st-space-4, 1rem)),
+    (100% - var(--st-frame, 72rem)) / 2
+  );
+}
