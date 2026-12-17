@@ -10,7 +10,7 @@
 //     <st-stat-row slot="stats">trackers … <span slot="end">Undo Roll</span></st-stat-row>
 //     <div slot="bar">the stats in one line, Undo, Roll</div>
 //     <st-sheet-columns>…the page…</st-sheet-columns>
-//     <section slot="rail">At the table</section>
+//     <section slot="rail">At the table: the Party, on a campaign's sheet</section>
 //   </st-sheet>
 //
 // - `head`, `pages` and `actions` share one band (part `top`): the pages sit to
@@ -22,9 +22,12 @@
 //   trackers you mark. Once they scroll out of view the host gets `compact` and
 //   the `bar` slot sticks to the top of the screen (part `bar`).
 // - The default slot is the page; `rail` sits beside it on a wide screen and
-//   under it on a narrow one. A site fills `rail` only when the sheet is in a
-//   campaign. Set `--st-sheet-rail` to change its width (17rem) and
-//   `--st-sheet-bar-top` to stick the bar below a site's own sticky header.
+//   under it on a narrow one. A player's own sheet and the same character's
+//   sheet in a campaign are one layout: the campaign's adds the Party (who else
+//   is at the table) at the head of `rail`, and nothing else moves. A site puts
+//   no Party on the player's own sheet. Set `--st-sheet-rail` to change its
+//   width (17rem) and `--st-sheet-bar-top` to stick the bar below a site's own
+//   sticky header.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasSlotted, slotFilled, watchChildren } from './internal/element'
