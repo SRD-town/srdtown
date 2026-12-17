@@ -1,5 +1,11 @@
 # @srdtown/bot
 
+## 2.26.2
+
+### Patch Changes
+
+- [#340](https://github.com/kith-town/kith-town/pull/340) [`134a662`](https://github.com/kith-town/kith-town/commit/134a6620701b5774292d9d5a5727665be2e8189a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `botFooter` and `ROLLS_BY_RANDSUM` spell the dice credit "Rolls by RANDSUM", matching the sites' footer stamp: a card now ends "salvageunion.io || Rolls by RANDSUM".
+
 ## 2.26.1
 
 No changes in this release.
