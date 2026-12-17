@@ -107,7 +107,10 @@ export type Site = keyof typeof SITES
  * `withoutDiscord` in `kithtown/worker`). Kith's own calls send such a person
  * to every site; one that has not joined refuses them, as before.
  */
-export const TAKES_WITHOUT_DISCORD: ReadonlySet<Site> = new Set<Site>([])
+export const TAKES_WITHOUT_DISCORD: ReadonlySet<Site> = new Set<Site>([
+  'salvageunion',
+  'duality-town'
+])
 
 export const SITE_IDS = Object.keys(SITES) as [Site, ...Site[]]
 

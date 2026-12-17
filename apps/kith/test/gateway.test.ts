@@ -156,16 +156,13 @@ describe('who may come through', () => {
 })
 
 describe('reads, as the person the site names', () => {
-  beforeEach(() => {
-    ;(TAKES_WITHOUT_DISCORD as Set<Site>).add('salvageunion')
-  })
-  afterEach(() => {
-    ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
-  })
-
   it('takes a name without Discord only from a site that names people as Kith does', async () => {
     ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
-    expect((await call('/me', { viewer: MAIL })).status).toBe(400)
+    try {
+      expect((await call('/me', { viewer: MAIL })).status).toBe(400)
+    } finally {
+      ;(TAKES_WITHOUT_DISCORD as Set<Site>).add('salvageunion')
+    }
   })
 
   it('answers who they are', async () => {
