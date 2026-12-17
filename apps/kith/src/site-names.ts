@@ -37,9 +37,9 @@ export async function kithPersonOf(env: Env, name: string): Promise<string | nul
  * How Kith names a person to a site (`discordId`), and their other names
  * there (`aliases`), for the site to find their account by any of them and to
  * make one ahead under the first: the name their own Sign in with Kith lands
- * as there. That is their Discord id when a Kith sign-in account was born
- * with it (or none was: Discord sign-in from before the kit), and otherwise
- * the stand-in of the account born by email or Google that attached it.
+ * as there. That is the stand-in of the account born by email or Google that
+ * attached their Discord, where one did (Discord sign-in lands there first,
+ * even beside an account born with it), and otherwise their Discord id.
  */
 export async function siteNamesOf(
   env: Env,
@@ -63,7 +63,6 @@ export async function siteNamesOf(
     .all()
   const standIns = rows.filter(row => row.born === null).map(row => `${STAND_IN}${row.accountId}`)
   const first = standIns[0]
-  if (first === undefined || rows.some(row => row.born === person))
-    return { discordId: person, aliases: standIns.slice(0, ALIASES_MAX) }
+  if (first === undefined) return { discordId: person, aliases: [] }
   return { discordId: first, aliases: [person, ...standIns.slice(1)].slice(0, ALIASES_MAX) }
 }
