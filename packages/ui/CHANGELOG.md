@@ -1,5 +1,18 @@
 # @srdtown/ui
 
+## 2.26.0
+
+### Minor Changes
+
+- [#330](https://github.com/kith-town/kith-town/pull/330) [`1baf502`](https://github.com/kith-town/kith-town/commit/1baf5025f5b0063bb5e82c62fb9d72d21a71bcbb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - One frame for a site's header, main column and footer: `st-page` and `st-footer` now read `--st-frame` (content width, 72rem) and `--st-gutter` (least space beside it, 1rem), and the new `@kithtown/ui/frame.css` (`kithtown/ui/frame.css`) gives a site's own header the same edges with `.st-frame` or, on a full-bleed bar, `.st-frame-inset`. `--st-footer-width` still works and wins over `--st-frame` for the footer alone.
+
+- [#336](https://github.com/kith-town/kith-town/pull/336) [`5386fea`](https://github.com/kith-town/kith-town/commit/5386fea1605d2e729d70aede9004e217c8ee79d1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign in on each game site's own page: `handOff.relay` on a site that takes hand-offs answers its own `/auth/relay/` routes by relaying email sign-in, sign-up, forgot and reset to the central site's new `Auth.relay` over a service binding, and signs the visitor in with a pass bound to its own challenge. `handOff.ownSignIn` makes a "Sign in" button sign in at once when the visitor is signed in on the central site, and otherwise land on the site's own sign-in page. `sign-in=discord|google` goes straight through the central site's provider and back. `<st-sign-in>` gains `account` (whose account it is), joins provider links that already carry a query with `&`, shows a relayed sign-up's 202 message, and sends an emailed confirm link's token with a sign-in. `<st-account-menu>` gains `sign-up-href` for a "Create account" link beside "Sign in".
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.26.0
+
 ## 2.25.0
 
 ### Patch Changes
