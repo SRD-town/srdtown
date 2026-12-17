@@ -893,6 +893,7 @@
     "./field.css": "./css/field.css",
     "./choice.css": "./css/choice.css",
     "./sign-in.css": "./css/sign-in.css",
+    "./frame.css": "./css/frame.css",
     "./package.json": "./package.json",
     "./campaign": {
       "import": {

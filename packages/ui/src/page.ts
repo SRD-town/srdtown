@@ -1,12 +1,14 @@
 // <st-page>: the page shell. A header slot, the main column and a footer slot,
 // on the ground colour and the theme's texture. The column is `width` wide and
-// centred; the header and footer span the page.
+// centred; the header and footer span the page. At `page` width the column is
+// the site's frame (--st-frame inside --st-gutter), the same as st-footer's, so
+// a header laid out on frame.css lines up with both.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
 import { tokens } from './internal/styles'
 
-/** The main column's width: `prose` (42rem), `page` (72rem, the default) or `full`. */
+/** The main column's width: `prose` (42rem), `page` (the site's frame, `--st-frame`, 72rem unless set; the default) or `full`. */
 export type PageWidth = 'prose' | 'page' | 'full'
 
 export class StPage extends StElement {
@@ -23,7 +25,7 @@ export class StPage extends StElement {
       }
       main {
         flex: 1;
-        inline-size: min(100% - 2 * var(--_space-4), var(--_width, 72rem));
+        inline-size: min(100% - 2 * var(--_gutter), var(--_width, var(--_frame)));
         margin-inline: auto;
         padding-block: var(--_space-5) var(--_space-6);
       }
@@ -32,7 +34,7 @@ export class StPage extends StElement {
       }
       :host([width='full']) main {
         inline-size: 100%;
-        padding-inline: var(--_space-4);
+        padding-inline: var(--_gutter);
       }
     `
   ]

@@ -38,7 +38,8 @@ export class StFooter extends StElement {
         flex-wrap: wrap;
         align-items: center;
         column-gap: var(--_space-4);
-        inline-size: min(100% - 2 * var(--_space-4), var(--st-footer-width, 72rem));
+        /* The site's frame (--st-frame, --st-gutter), the one its header and main keep too. */
+        inline-size: min(100% - 2 * var(--_gutter), var(--st-footer-width, var(--_frame)));
         margin-inline: auto;
         padding-block: var(--_space-4);
       }
