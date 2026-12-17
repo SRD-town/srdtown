@@ -165,7 +165,7 @@ export async function alsoMakeOn(
     // The site's work and keeping its page here, as one: finished after the answer if slow.
     const work = (async (): Promise<AlsoMade> => {
       const answer = await bound.provision({
-        ...(await siteNamesOf(env, actor)),
+        ...(await siteNamesOf(env, actor, TAKES_WITHOUT_DISCORD.has(site))),
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(actor, user?.avatar ?? null),
@@ -251,9 +251,7 @@ export function seatOnSites(
         .from(schema.users)
         .where(eq(schema.users.discordId, userId))
         .get()
-      const names = await siteNamesOf(env, userId)
-      const input = {
-        ...names,
+      const profile = {
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(userId, user?.avatar ?? null),
@@ -264,6 +262,10 @@ export function seatOnSites(
         bound.map(async site => {
           try {
             const binding = SITES[site].binding(env)!
+            // Named as each site takes them; the avatar stays under the Discord id
+            // among their aliases (`provisionInput`).
+            const names = await siteNamesOf(env, userId, TAKES_WITHOUT_DISCORD.has(site))
+            const input = { ...names, ...profile }
             // Only into a campaign whose GM there still runs this table here.
             const there = await withTimeout(
               binding.seated({ ...names, kithCampaignId: campaignId })
@@ -320,7 +322,10 @@ export async function siteVouches(
   if (bound === undefined || !KITH_ID.test(campaignId)) return false
   try {
     const answer = await withTimeout(
-      bound.seated({ ...(await siteNamesOf(env, discordId)), kithCampaignId: campaignId })
+      bound.seated({
+        ...(await siteNamesOf(env, discordId, TAKES_WITHOUT_DISCORD.has(site))),
+        kithCampaignId: campaignId
+      })
     )
     if (answer?.seated !== true || typeof answer.gm !== 'string') return false
     const gm = await kithPersonOf(env, answer.gm)
@@ -363,16 +368,18 @@ const ACCOUNT_TIMEOUT_MS = 3_000
 
 /** Every game site's answer for the person `discordId` (a Discord id or `account:<id>`), in `SITES` order. Never throws. */
 export async function siteAccounts(env: Env, discordId: string): Promise<SiteAccount[]> {
-  const names = await siteNamesOf(env, discordId).catch((error: unknown) => {
-    console.error('site names not read', error)
-    return { discordId, aliases: [] }
-  })
   return Promise.all(
     SITE_IDS.map(async (site): Promise<SiteAccount> => {
       const { name, binding } = SITES[site]
       const unreachable = { site, name, unreachable: true } as const
       const bound = binding(env)
       if (bound === undefined) return unreachable
+      const names = await siteNamesOf(env, discordId, TAKES_WITHOUT_DISCORD.has(site)).catch(
+        (error: unknown) => {
+          console.error('site names not read', error)
+          return { discordId, aliases: [] }
+        }
+      )
       try {
         const answer = await withTimeout(bound.account(names), ACCOUNT_TIMEOUT_MS)
         if (typeof answer?.held !== 'boolean' || !isHttps(answer.url)) return unreachable

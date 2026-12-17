@@ -40,10 +40,14 @@ export async function kithPersonOf(env: Env, name: string): Promise<string | nul
  * as there. That is the stand-in of the account born by email or Google that
  * attached their Discord, where one did (Discord sign-in lands there first,
  * even beside an account born with it), and otherwise their Discord id.
+ * `standInFirst` only for a site that names people as Kith does
+ * (`TAKES_WITHOUT_DISCORD`); any other gets the Discord id first, as it always
+ * has, and refuses a stand-in.
  */
 export async function siteNamesOf(
   env: Env,
-  person: string
+  person: string,
+  standInFirst: boolean
 ): Promise<{ discordId: string; aliases: string[] }> {
   if (isStandIn(person)) return { discordId: person, aliases: [] }
   const rows = await db(env)
@@ -63,6 +67,7 @@ export async function siteNamesOf(
     .all()
   const standIns = rows.filter(row => row.born === null).map(row => `${STAND_IN}${row.accountId}`)
   const first = standIns[0]
+  if (!standInFirst) return { discordId: person, aliases: standIns.slice(0, ALIASES_MAX) }
   if (first === undefined) return { discordId: person, aliases: [] }
   return { discordId: first, aliases: [person, ...standIns.slice(1)].slice(0, ALIASES_MAX) }
 }
