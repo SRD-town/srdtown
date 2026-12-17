@@ -2355,15 +2355,16 @@ st-campaign.kith-campaign::part(head) {
   max-width: 520px;
   color: var(--muted);
 }
-/* Three lanes, faded at both edges; each is its cards twice, moved half its width and started over. */
+/* Lanes packed edge to edge down the whole stage (as many as it takes, Front.tsx), centred so the spare is cut evenly top and bottom; faded at both sides; each is its cards twice, moved half its width and started over. */
 .front-drift {
   position: absolute;
   inset: 0;
   z-index: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-around;
-  padding: 18px 0;
+  justify-content: center;
+  gap: 22px;
+  overflow: hidden;
   mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
 }
 .front-lane {
@@ -2372,11 +2373,18 @@ st-campaign.kith-campaign::part(head) {
   width: max-content;
   animation: front-drift var(--drift-time, 100s) linear infinite;
 }
-.front-lane:nth-child(odd) {
+.front-lane {
+  flex: none;
   opacity: 0.62;
 }
-.front-lane:nth-child(2) {
+.front-lane:nth-child(3n + 2) {
   opacity: 0.38;
+}
+/* Pointing at the cards (anywhere on the stage but the words) holds them still. */
+@media (hover: hover) {
+  .front-stage:hover:not(:has(.front-words:hover)) .front-lane {
+    animation-play-state: paused;
+  }
 }
 /* Each card plus its gap, so half the lane is exactly one copy. */
 .front-lane > .front-card {
@@ -2396,7 +2404,7 @@ st-campaign.kith-campaign::part(head) {
   .front-lane {
     animation: none;
   }
-  .front-lane:nth-child(2) {
+  .front-lane:nth-child(even) {
     transform: translateX(-160px);
   }
 }
