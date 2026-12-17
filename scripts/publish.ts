@@ -63,6 +63,17 @@ async function onNpm(name: string, version: string): Promise<boolean> {
   return response.ok
 }
 
+/** npm takes minutes to serve a version it just accepted: poll until it does. */
+async function waitForNpm(name: string, version: string): Promise<boolean> {
+  for (let attempt = 1; attempt <= 40; attempt++) {
+    // A network blip counts as not there yet, so one bad fetch does not end the release.
+    if (await onNpm(name, version).catch(() => false)) return true
+    console.log(`waiting for ${name}@${version} on npm (${attempt}/40)`)
+    await Bun.sleep(15_000)
+  }
+  return false
+}
+
 async function assertNoWorkspaceProtocol(tgz: string, name: string): Promise<void> {
   const manifest = JSON.parse(await $`tar -xzOf ${tgz} package/package.json`.text()) as Record<
     string,
@@ -92,7 +103,7 @@ try {
     if (
       STARTERS.has(pkg.name) &&
       !dryRun &&
-      (failed.length > 0 || !(await onNpm('kithtown', pkg.version)))
+      (failed.length > 0 || !(await waitForNpm('kithtown', pkg.version)))
     ) {
       console.error(
         `hold ${pkg.name}@${pkg.version}: kithtown@${pkg.version} is not on npm, so its sites could not install`
