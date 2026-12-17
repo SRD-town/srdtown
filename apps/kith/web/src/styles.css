@@ -2396,12 +2396,6 @@ st-campaign.kith-campaign::part(head) {
 .front-lane:nth-child(3n + 2) {
   opacity: 0.38;
 }
-/* Pointing at the cards (anywhere on the stage but the words) holds them still. */
-@media (hover: hover) {
-  .front-stage:hover:not(:has(.front-words:hover)) .front-lane {
-    animation-play-state: paused;
-  }
-}
 /* Each card plus its gap, so half the lane is exactly one copy. */
 .front-lane > .front-card {
   flex: none;
