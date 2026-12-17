@@ -244,8 +244,6 @@ const whatsNew = createRoute({
   path: '/changelog',
   component: WhatsNew
 })
-/** About: who makes Kith.town, Jrvs's shared bio. Open to everyone. */
-const aboutPage = createRoute({ getParentRoute: () => shell, path: '/about', component: About })
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
   getParentRoute: () => shell,
@@ -285,6 +283,12 @@ const slideshow = createRoute({
   path: '/slideshow',
   component: Landing
 })
+
+/**
+ * About: who makes Kith.town, Jrvs's shared bio. Open to everyone, so it is
+ * outside the shell (which sends a signed-out visitor to the front page).
+ */
+const aboutPage = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: About })
 
 /** A circle's public page: anybody may read it, signed in or not, so it is outside the shell. */
 const circlePublic = createRoute({
@@ -365,7 +369,6 @@ const routeTree = rootRoute.addChildren([
     ]),
     coc,
     whatsNew,
-    aboutPage,
     rules,
     profile,
     table,
@@ -375,6 +378,7 @@ const routeTree = rootRoute.addChildren([
   slideshow,
   gameHome,
   circlePublic,
+  aboutPage,
   join,
   invite,
   signedIn,

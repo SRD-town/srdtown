@@ -362,6 +362,18 @@ img {
   justify-content: space-between;
   align-items: flex-end;
 }
+.about > .lede,
+.about > section {
+  max-width: 68ch;
+}
+.about > .lede {
+  font-size: 18px;
+}
+.about > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .page-head h1 {
   font-size: 28px;
   font-weight: 800;
