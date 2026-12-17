@@ -82,10 +82,18 @@ describe('siteAccounts', () => {
     })
     await siteAccounts(sites, ME)
     await siteAccounts(sites, 'account:by-mail')
+    // Their Sign in with Kith lands on a site as account:by-mail: that name first.
     expect(asked).toEqual([
-      { discordId: ME, aliases: ['account:by-mail'] },
+      { discordId: 'account:by-mail', aliases: [ME] },
       { discordId: 'account:by-mail', aliases: [] }
     ])
+    // Beside an account born with that Discord too: Discord sign-in still lands on the one
+    // that attached it, so that name stays first.
+    await db(env)
+      .insert(schema.signInAccounts)
+      .values({ accountId: 'by-discord', discordId: ME, createdAt: 1, updatedAt: 1 })
+    await siteAccounts(sites, ME)
+    expect(asked.at(-1)).toEqual({ discordId: 'account:by-mail', aliases: [ME] })
     await db(env).delete(schema.signInAccounts)
   })
 

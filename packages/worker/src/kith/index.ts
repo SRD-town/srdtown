@@ -122,10 +122,15 @@ export interface ProvisionWords {
   withoutDiscord?: boolean
 }
 
-/** A Discord avatar, as sign-in keeps one: theirs, or Discord's default. */
-const avatarOf = (discordId: string, url: unknown): string | null =>
+/**
+ * A Discord avatar, as sign-in keeps one: theirs, under any of their names that
+ * is a Discord id (one attached to an account born without it), or Discord's default.
+ */
+const avatarOf = (names: readonly string[], url: unknown): string | null =>
   typeof url === 'string' &&
-  (url.startsWith(`https://cdn.discordapp.com/avatars/${discordId}/`) ||
+  (names.some(
+    name => DISCORD_ID.test(name) && url.startsWith(`https://cdn.discordapp.com/avatars/${name}/`)
+  ) ||
     url.startsWith('https://cdn.discordapp.com/embed/avatars/'))
     ? url
     : null
@@ -154,14 +159,15 @@ export function provisionInput(raw: unknown, words: ProvisionWords = {}): Provis
   const { campaignName, username, name } = input
   if (typeof campaignName !== 'string' || campaignName.trim() === '')
     throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
+  const aliases = words.withoutDiscord ? kithNames(input).slice(1) : []
   return {
     discordId,
-    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
+    aliases,
     kithCampaignId,
     campaignName,
     ...(typeof username === 'string' && DISCORD_USERNAME.test(username) ? { username } : {}),
     name: typeof name === 'string' ? name : '',
-    avatarUrl: avatarOf(discordId, input.avatarUrl)
+    avatarUrl: avatarOf([discordId, ...aliases], input.avatarUrl)
   }
 }
 
@@ -190,9 +196,10 @@ export function adoptInput(
   const gameId = input[words.idKey ?? 'gameId']
   if (typeof gameId !== 'string' || gameId === '')
     throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
+  const aliases = words.withoutDiscord ? kithNames(input).slice(1) : []
   return {
     discordId,
-    aliases: words.withoutDiscord ? kithNames(input).slice(1) : [],
+    aliases,
     gameId,
     kithCampaignId
   }
