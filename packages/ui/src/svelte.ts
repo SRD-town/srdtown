@@ -302,6 +302,7 @@ declare module 'svelte/elements' {
       readonly view?: SignInView
       readonly methods?: string
       readonly site?: string
+      readonly account?: string
       readonly sites?: Readonly<Record<string, string>>
       readonly to?: string
       readonly token?: string
@@ -441,6 +442,8 @@ declare module 'svelte/elements' {
       readonly avatar?: string
       readonly 'sign-in-href'?: string
       readonly 'sign-in-label'?: string
+      readonly 'sign-up-href'?: string
+      readonly 'sign-up-label'?: string
       readonly 'sign-out-href'?: string
       readonly 'sign-out-label'?: string
       readonly unavailable?: boolean

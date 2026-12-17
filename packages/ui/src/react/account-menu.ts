@@ -8,6 +8,8 @@ export interface AccountMenuProps {
   readonly avatar?: string
   readonly signInHref?: string
   readonly signInLabel?: string
+  readonly signUpHref?: string
+  readonly signUpLabel?: string
   readonly signOutHref?: string
   readonly signOutLabel?: string
   readonly unavailable?: boolean

@@ -23,6 +23,12 @@
 // address's `?site=` picks one: the heading then names that site, so its
 // players never need to know whose sign-in it is. An unknown `?site=` is
 // ignored, never shown.
+//
+// A game site that signs in through a central site on its own page (the
+// kit's `handOff.relay`) sets `account` to the central site's name, so the
+// page says whose account it is, and points `paths` at its relay. There a
+// sign-up answers 202 with a message (confirm the address, then sign in), and
+// signing in with an emailed confirm link's `?token=` held confirms the address.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
@@ -78,6 +84,12 @@ export function sitePathOf(raw: string | null | undefined): string | null {
   return `${url.pathname}${url.search}${url.hash}`
 }
 
+/** The path with `to` added to its query, joined by `?` or `&` as it needs. */
+function withTo(path: string, to: string | null): string {
+  if (to === null) return path
+  return `${path}${path.includes('?') ? '&' : '?'}to=${encodeURIComponent(to)}`
+}
+
 type Status = { readonly tone: 'error' | 'ok'; readonly text: string } | null
 
 export class StSignIn extends StElement {
@@ -94,6 +106,7 @@ export class StSignIn extends StElement {
     view: { type: String, reflect: true },
     methods: { type: String },
     site: { type: String },
+    account: { type: String },
     sites: { type: Object },
     to: { type: String },
     token: { type: String },
@@ -114,6 +127,8 @@ export class StSignIn extends StElement {
   declare methods: string
   /** This site's name, for the heading: `Kith.town`. */
   declare site: string | undefined
+  /** Whose account this is, where it is not this site's own: `Kith.town`. */
+  declare account: string | undefined
   /** On a central site, each sibling's name by its `?site=` key. */
   declare sites: Readonly<Record<string, string>> | undefined
   /** Where to go after signing in. Defaults to the address's `?to=`, else `/`. */
@@ -214,6 +229,11 @@ export class StSignIn extends StElement {
     } catch {
       return null
     }
+  }
+
+  /** The emailed confirm link a relaying site's sign-in sends (`account` set), or `null`. */
+  #relayConfirm(): string | null {
+    return this.account ? this.#emailToken() : null
   }
 
   static readonly #noToken: Status = {
@@ -347,7 +367,16 @@ export class StSignIn extends StElement {
                 this.#path('resetPassword'),
                 { token: this.#emailToken(), password: data.password, to }
               ]
-            : [this.#path('passwordSignIn'), { email: data.email, password: data.password, to }]
+            : [
+                this.#path('passwordSignIn'),
+                {
+                  email: data.email,
+                  password: data.password,
+                  to,
+                  // On a relaying site, an emailed confirm link held: signing in confirms the address.
+                  ...(this.#relayConfirm() === null ? {} : { confirm: this.#relayConfirm() })
+                }
+              ]
       const res = await this.#post(path, body)
       if (res === null) return
       if (!res.ok) {
@@ -356,7 +385,20 @@ export class StSignIn extends StElement {
         this.status = { tone: 'error', text: await this.#problem(res) }
         return
       }
-      if (this.view === 'reset') this.#keep(null)
+      // Made, but signed in only once the address is confirmed (a relayed sign-up).
+      if (res.status === 202) {
+        const said = (await res.json().catch(() => null)) as { message?: unknown } | null
+        this.status = {
+          tone: 'ok',
+          text:
+            typeof said?.message === 'string'
+              ? said.message
+              : 'Check your email to confirm your address, then sign in.'
+        }
+        return
+      }
+      if (this.view === 'reset' || (this.view === 'sign-in' && this.#relayConfirm() !== null))
+        this.#keep(null)
       const answer = (await res.json().catch(() => null)) as { to?: unknown } | null
       this.#go(typeof answer?.to === 'string' ? answer.to : (to ?? null))
     } finally {
@@ -419,13 +461,12 @@ export class StSignIn extends StElement {
   #providers(): TemplateResult | typeof nothing {
     if (this.view !== 'sign-in' && this.view !== 'sign-up') return nothing
     const to = this.destination
-    const tail = to === null ? '' : `?to=${encodeURIComponent(to)}`
     const offered = (['discord', 'google'] as const).filter(m => this.#offers(m))
     if (offered.length === 0) return nothing
     return html`<div part="providers">
       ${offered.map(
         m =>
-          html`<a part="provider" data-provider=${m} href=${`${this.#path(m)}${tail}`}
+          html`<a part="provider" data-provider=${m} href=${withTo(this.#path(m), to)}
             >Continue with ${m === 'discord' ? 'Discord' : 'Google'}</a
           >`
       )}
@@ -535,6 +576,13 @@ export class StSignIn extends StElement {
       ${
         this.for !== null && this.site
           ? html`<p part="for">One account for ${this.for} and its sibling sites, kept by ${this.site}.</p>`
+          : this.account
+            ? html`<p part="for">This is your ${this.account} account: one sign-in for every ${this.account} site.</p>`
+            : nothing
+      }
+      ${
+        this.view === 'sign-in' && this.#relayConfirm() !== null && this.status === null
+          ? html`<p part="notice">Sign in to confirm your email address.</p>`
           : nothing
       }
       ${this.#providers()} ${this.#form()}

@@ -8,6 +8,7 @@ export type SignInProps = {
   readonly view?: SignInView
   readonly methods?: string
   readonly site?: string
+  readonly account?: string
   readonly sites?: Readonly<Record<string, string>>
   readonly to?: string
   readonly token?: string
@@ -22,6 +23,7 @@ export const SignIn: VueWrapper<SignInProps> = wrapVue<SignInProps>('StSignIn', 
   'view',
   'methods',
   'site',
+  'account',
   'sites',
   'to',
   'token',

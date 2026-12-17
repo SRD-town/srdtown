@@ -149,6 +149,36 @@ describe('who may come through', () => {
     }
   })
 
+  it('relays a site’s own sign-in page to Kith.town’s accounts, as the site its binding names', async () => {
+    const relay = async (route: string, body: unknown) => {
+      const ctx = createExecutionContext()
+      const res = await gatewayFetch(
+        new Request(`https://kith/auth/relay/${route}/`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'relay-caller': '203.0.113.7' },
+          body: JSON.stringify(body)
+        }),
+        gwEnv(),
+        ctx,
+        { site: 'salvageunion' }
+      )
+      await waitOnExecutionContext(ctx)
+      return res
+    }
+    const wren = { email: 'wren@example.com', password: 'correct horse battery', name: 'Wren' }
+    expect((await relay('sign-up', wren)).status).toBe(202)
+    // Signs in nowhere until the address is confirmed.
+    const early = await relay('sign-in', { ...wren, challenge: 'a'.repeat(64) })
+    expect(early.status).toBe(403)
+    const wrong = await relay('sign-in', {
+      ...wren,
+      password: 'nope nope',
+      challenge: 'a'.repeat(64)
+    })
+    expect(wrong.status).toBe(401)
+    expect((await relay('no-such-route', wren)).status).toBe(404)
+  })
+
   it("is the Worker's KithGateway entrypoint", () => {
     expect(typeof KithGateway).toBe('function')
     expect(typeof KithGateway.prototype.fetch).toBe('function')

@@ -1,5 +1,6 @@
 // <st-account-menu>: the header's account control. Signed out (no `name`) it
-// is a sign-in link to `sign-in-href`; signed in it is a button with the
+// is a sign-in link to `sign-in-href` (and, with `sign-up-href`, a "Create
+// account" link beside it, so every site offers both the same way); signed in it is a button with the
 // player's avatar and name that discloses a panel of the site's links (the
 // default slot) and a sign-out button. `unavailable` says sign-in is down
 // instead of offering a link that fails. Identity is per site: the site
@@ -44,6 +45,11 @@ export class StAccountMenu extends StElement {
         min-block-size: 2.5rem;
         padding-inline: var(--_space-2) var(--_space-3);
         font-size: var(--_text-sm);
+      }
+      .signed-out {
+        display: inline-flex;
+        gap: var(--_space-2);
+        align-items: center;
       }
       .avatar {
         inline-size: 1.75rem;
@@ -131,6 +137,8 @@ export class StAccountMenu extends StElement {
     avatar: { type: String },
     signInHref: { type: String, attribute: 'sign-in-href' },
     signInLabel: { type: String, attribute: 'sign-in-label' },
+    signUpHref: { type: String, attribute: 'sign-up-href' },
+    signUpLabel: { type: String, attribute: 'sign-up-label' },
     signOutHref: { type: String, attribute: 'sign-out-href' },
     signOutLabel: { type: String, attribute: 'sign-out-label' },
     unavailable: { type: Boolean, reflect: true },
@@ -148,6 +156,10 @@ export class StAccountMenu extends StElement {
   declare signInHref: string
   /** Defaults to "Sign in". */
   declare signInLabel: string
+  /** Where creating an account starts. Unset: no such link. */
+  declare signUpHref: string | undefined
+  /** Defaults to "Create account". */
+  declare signUpLabel: string
   /** Where sign-out POSTs. Defaults to `/auth/sign-out`. */
   declare signOutHref: string
   /** Defaults to "Sign out". */
@@ -183,6 +195,7 @@ export class StAccountMenu extends StElement {
     super()
     this.signInHref = '/auth/sign-in'
     this.signInLabel = 'Sign in'
+    this.signUpLabel = 'Create account'
     this.signOutHref = '/auth/sign-out'
     this.signOutLabel = 'Sign out'
     this.unavailable = false
@@ -471,8 +484,14 @@ export class StAccountMenu extends StElement {
       if (this.unavailable) {
         return html`<span class="unavailable" part="unavailable">${this.unavailableLabel}</span>`
       }
-      return html`<a class="control" part="control" href=${this.signInHref}
+      const signIn = html`<a class="control" part="control" href=${this.signInHref}
         ><slot name="sign-in">${this.signInLabel}</slot></a
+      >`
+      if (!this.signUpHref) return signIn
+      return html`<span class="signed-out"
+        >${signIn}<a class="control" part="control sign-up" href=${this.signUpHref}
+          >${this.signUpLabel}</a
+        ></span
       >`
     }
     const face = this.avatar

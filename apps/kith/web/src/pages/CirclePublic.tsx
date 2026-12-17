@@ -40,8 +40,7 @@ export function CirclePublic() {
                 None of its tables show to you yet.{' '}
                 {me && !me.signedIn ? (
                   <>
-                    Most show only to the people on them, so{' '}
-                    <a href={signInHref()}>sign in with Discord</a>.
+                    Most show only to the people on them, so <a href={signInHref()}>sign in</a>.
                   </>
                 ) : null}
               </p>

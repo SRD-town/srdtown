@@ -17,7 +17,7 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
     return (
       <p className="notice interest-by-name">
         Thanks, @{claim.data.username}. You're down as Interested, and whoever runs this game has
-        been told. Sign in with Discord any time to make it official.
+        been told. Sign in any time to make it official.
       </p>
     )
   }

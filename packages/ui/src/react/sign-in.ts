@@ -10,6 +10,8 @@ export interface SignInProps {
   readonly view?: SignInView
   readonly methods?: string
   readonly site?: string
+  /** Whose account this is, where it is not this site's own: `Kith.town`. */
+  readonly account?: string
   readonly sites?: Readonly<Record<string, string>>
   readonly to?: string
   readonly token?: string

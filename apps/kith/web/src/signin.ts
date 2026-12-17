@@ -8,6 +8,11 @@ export function signInHref(next: string = currentPath()): string {
   return `/sign-in/?to=${encodeURIComponent(next)}`
 }
 
+/** Where "Create account" goes: the shared page, on its create-an-account view, with `to` as sign-in has. */
+export function signUpHref(next: string = currentPath()): string {
+  return `/sign-up/?to=${encodeURIComponent(next)}`
+}
+
 function currentPath(): string {
   return typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search
 }

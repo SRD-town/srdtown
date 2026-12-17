@@ -88,7 +88,13 @@ export function kithAuth(env: Env): Auth {
     tables: SIGN_IN_TABLES,
     // `kith_session`, Kith's own cookie (`SESSION_COOKIE`).
     cookiePrefix: 'kith',
-    handOff: { self: 'kith', sites: HAND_OFF_SITES, signInPage: SIGN_IN_PAGE },
+    handOff: {
+      self: 'kith',
+      sites: HAND_OFF_SITES,
+      signInPage: SIGN_IN_PAGE,
+      // A site's "Continue with Discord": Kith's own Discord sign-in, then back.
+      providers: { discord: '/console/login' }
+    },
     // A sign-in by email or Google with nowhere to go lands on its account's page.
     frontDoor: SIGNED_IN_PAGE,
     // One born by Discord deletes and downloads from its Account page. One born

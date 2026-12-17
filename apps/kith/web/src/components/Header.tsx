@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useInbox, useMe } from '../api.ts'
 import { initials } from '../format.ts'
-import { signInHref } from '../signin.ts'
+import { signInHref, signUpHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { InboxCount } from './Dashboard.tsx'
 
@@ -58,9 +58,14 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
           {me.user.avatarUrl ? <img src={me.user.avatarUrl} alt="" /> : initials(me.user.name)}
         </Link>
       ) : me ? (
-        <Button variant="primary" size="sm" href={signInHref()}>
-          Sign in
-        </Button>
+        <span className="header-sign-in">
+          <Button variant="primary" size="sm" href={signInHref()}>
+            Sign in
+          </Button>
+          <Button size="sm" href={signUpHref()}>
+            Create account
+          </Button>
+        </span>
       ) : null}
     </header>
   )
