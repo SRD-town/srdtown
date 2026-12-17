@@ -4,7 +4,8 @@
     "pages": [
       { "path": "/", "label": "Front page" },
       { "path": "/tables/", "label": "Tables" },
-      { "path": "/games/", "label": "Games" }
+      { "path": "/games/", "label": "Games" },
+      { "path": "/about", "label": "About" }
     ]
   }
 ]

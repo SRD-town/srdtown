@@ -7,7 +7,7 @@ import { scanPages } from 'jrvs-works-ci/playwright/axe'
  * `jrvs-works-ci/playwright/axe`, at a desktop and as a Pixel 7) and No
  * needless scrolling (`@kithtown/gates/playwright`), on every project.
  */
-const PAGES = ['/', '/tables/', '/games/']
+const PAGES = ['/', '/tables/', '/games/', '/about']
 
 test('no accessibility violations', async ({ browser, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the scan emulates both devices itself')
