@@ -2206,6 +2206,19 @@ describe('account, app and footer', () => {
   test('st-account-menu offers sign-in when signed out, and a menu when signed in', async () => {
     const out = await mount('<st-account-menu sign-in-href="/auth/discord"></st-account-menu>')
     expect(shadow(out).querySelector('a')?.getAttribute('href')).toBe('/auth/discord')
+    expect(shadow(out).querySelectorAll('a')).toHaveLength(1)
+    const both = await mount(
+      '<st-account-menu sign-in-href="/sign-in/" sign-up-href="/sign-up/"></st-account-menu>'
+    )
+    expect(
+      [...shadow(both).querySelectorAll('a')].map(a => [
+        a.textContent?.trim(),
+        a.getAttribute('href')
+      ])
+    ).toEqual([
+      ['Sign in', '/sign-in/'],
+      ['Create account', '/sign-up/']
+    ])
     const down = await mount('<st-account-menu unavailable></st-account-menu>')
     expect(text(down)).toBe('Sign-in unavailable')
     const signedIn = await mount<LitElement & { open: boolean }>(

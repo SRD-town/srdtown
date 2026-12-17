@@ -234,6 +234,13 @@ img {
 }
 
 /* Header */
+/* Signed out: Sign in and Create account side by side, as on every site. */
+.header-sign-in {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .site-header {
   display: flex;
   flex-wrap: wrap;

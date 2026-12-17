@@ -87,8 +87,8 @@ export function SignedIn() {
         </p>
       ) : null}
       <p>
-        This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in with
-        Kith there.
+        This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in
+        there.
       </p>
       {who.email ? (
         <p>

@@ -150,6 +150,12 @@ export interface AuthPaths {
   googleCallback?: string | undefined
   /** Taking an attached sign-in off (with `password` or `google`); unnamed, `AUTH_PATHS.detach`. */
   detach?: string | undefined
+  /**
+   * The folder of a site's own sign-in routes relayed to the central site
+   * (`HandOffConfig.relay`): `sign-in/`, `sign-up/`, `forgot/` and `reset/`
+   * under it. Unnamed, `AUTH_PATHS.relay`.
+   */
+  relay?: string | undefined
 }
 
 /** Where the sign-in lives unless a site says otherwise: under `/auth/`, each ending in a slash. */
@@ -171,7 +177,8 @@ export const AUTH_PATHS: AuthPaths = {
   handOff: '/auth/hand-off/',
   googleSignIn: '/auth/google/sign-in/',
   googleCallback: '/auth/google/callback/',
-  detach: '/auth/detach/'
+  detach: '/auth/detach/',
+  relay: '/auth/relay/'
 }
 
 /** Who issues Google's ID tokens. */
@@ -321,7 +328,51 @@ export interface HandOffConfig {
    * resume once signed in). Unset, such a visitor goes back signed out.
    */
   signInPage?: string | undefined
+  /**
+   * On a site that takes hand-offs: its own sign-in page, a path here. A
+   * "Sign in" button (`sign-in=1`) then signs a visitor in at once when they
+   * are signed in on the trusted site, and otherwise brings them back here to
+   * sign in on this page, in this site's look, never the trusted site's.
+   */
+  ownSignIn?: string | undefined
+  /**
+   * On a site that takes hand-offs: how its Worker reaches the trusted site's
+   * {@link Auth.relay}, over a service binding (`env.KITH.fetch`). With it the
+   * site answers its own sign-in routes (`paths.relay`) for an account kept
+   * there: email and password checked server to server, and the visitor signed
+   * in here by a pass, as a hand-off does. The binding itself (`relay:
+   * env.KITH`): the kit makes each request, with the visitor's address in
+   * {@link RELAY_CALLER_HEADER} for the trusted site's rate limits.
+   */
+  relay?: { fetch(request: Request): Promise<Response> } | undefined
+  /**
+   * On the central site: where a visitor signed out here signs in when a
+   * sibling's "Continue with Discord" or "Continue with Google" sent them
+   * (`sign-in=discord|google`), as a path that reads `to`; they come straight
+   * back to the hand-off, never seeing a page of this site. Unset, this
+   * site's own Discord and Google sign-in routes.
+   */
+  providers?: Readonly<Partial<Record<'discord' | 'google', string>>> | undefined
+  /**
+   * On the central site: the sibling's pages its relayed emails link to, given
+   * `?token=`: `signIn` confirms an address (by signing in there with it),
+   * `reset` sets a new password. Default `/sign-in/` and `/reset-password/`.
+   */
+  relayPages?: Readonly<{ signIn: string; reset: string }> | undefined
 }
+
+/** The sign-in routes a site relays to the central site (`HandOffConfig.relay`). */
+export type RelayRoute = 'sign-in' | 'sign-up' | 'forgot' | 'reset'
+
+/** The relayed routes, by the last folder of their path. */
+export const RELAY_ROUTES: readonly RelayRoute[] = ['sign-in', 'sign-up', 'forgot', 'reset']
+
+/**
+ * The header a relaying site names its visitor's address in, for the central
+ * site's rate limits. Trusted only because a service binding is the one way to
+ * {@link Auth.relay}: never answer it from the internet.
+ */
+export const RELAY_CALLER_HEADER = 'relay-caller'
 
 /** What a site's `POST hand-off` answers for a pass redeemed: who the visitor is there. */
 export interface HandOffProfile {
@@ -436,6 +487,16 @@ export interface Auth {
   handle(request: Request, ctx?: WaitUntil): Promise<Response | null>
   /** Who the request's session cookie signs in, or `null`. Mints nothing. */
   identityOf(request: Request): Promise<Identity | null>
+  /**
+   * On the central site, a sibling's relayed sign-in (`HandOffConfig.relay`):
+   * `POST <any folder>/<route>/` with the sibling's JSON body plus `challenge`,
+   * and its visitor's address in {@link RELAY_CALLER_HEADER}. `site` is the
+   * sibling's name, as the binding that reached this says, never as the request
+   * does. A sign-in or a reset answers `{code}`, a pass for that sibling bound
+   * to the challenge; a sign-up 202 (confirm the address, then sign in);
+   * forgot 204. Only ever behind a service binding.
+   */
+  relay(request: Request, ask: { site: string; ctx?: WaitUntil | undefined }): Promise<Response>
 }
 
 const OAUTH_TTL_S = 10 * 60
@@ -547,7 +608,20 @@ interface HandOffCookie {
   to: string
   /** A "Sign in with" button, not a link: coming back signed out is then a failure. */
   signIn?: boolean
+  /** What the button asked the sibling for (`sign-in=`): `here`, `discord` or `google`; unset, `1`. */
+  ask?: SignInAsk
 }
+
+/** The relayed route a path ends in (`…/sign-in/`), or `null`. */
+function relayRouteOf(pathname: string): RelayRoute | null {
+  const last = pathname.replace(/\/+$/, '').split('/').pop() ?? ''
+  return (RELAY_ROUTES as readonly string[]).includes(last) ? (last as RelayRoute) : null
+}
+
+/** What a hand-off's `sign-in=` asks of the site giving it. */
+type SignInAsk = '1' | 'here' | 'discord' | 'google'
+const signInAsk = (raw: string | null): SignInAsk | null =>
+  raw === '1' || raw === 'here' || raw === 'discord' || raw === 'google' ? raw : null
 
 /**
  * The sibling's hand-off address, when `name` is one this site lists and the
@@ -1310,17 +1384,43 @@ export function createAuth(config: AuthConfig): Auth {
       ...(await freshSet(url, accountId))
     ])
 
+  /**
+   * A sibling's sign-in relayed here (`relay`): the sibling's name, the
+   * challenge its pass is bound to, and the sibling's pages its emails link to
+   * (`url.origin` is then the sibling's).
+   */
+  interface Relayed {
+    site: string
+    challenge: string
+    pages: { signIn: string; reset: string }
+  }
+
+  /** A pass for the relaying sibling, bound to its challenge: what a relayed sign-in answers. */
+  async function passFor(accountId: string, relayed: Relayed): Promise<Response> {
+    const code = await issuePass(
+      config.sql,
+      { accountId, audience: relayed.site, challenge: relayed.challenge },
+      now(),
+      tables
+    )
+    return json({ code })
+  }
+
   /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
   async function sendLink(
     url: URL,
     kind: LinkKind,
     accountId: string,
-    email: string
+    email: string,
+    relayed?: Relayed
   ): Promise<boolean> {
     const password = config.password
     if (!password?.mail) return false
-    const page =
-      kind === 'reset'
+    const page = relayed
+      ? kind === 'reset'
+        ? relayed.pages.reset
+        : relayed.pages.signIn
+      : kind === 'reset'
         ? (password.pages?.reset ?? '/reset-password/')
         : (password.pages?.verify ?? '/verify-email/')
     try {
@@ -1341,7 +1441,7 @@ export function createAuth(config: AuthConfig): Auth {
    * route alone says an address has an account, a trade made for a clear
    * sign-up, and it is held to a few tries an hour per caller.
    */
-  async function signUp(request: Request, url: URL): Promise<Response> {
+  async function signUp(request: Request, url: URL, relayed?: Relayed): Promise<Response> {
     const body = await bodyOf(request)
     const email = normalEmail(body.email)
     if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
@@ -1377,7 +1477,13 @@ export function createAuth(config: AuthConfig): Auth {
     }
     // Counted with resends, so signing up again and again cannot flood the address.
     if (!(await overLimit(config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
-      await sendLink(url, 'verify', accountId, email)
+      await sendLink(url, 'verify', accountId, email, relayed)
+    // Relayed, it signs in nowhere until its address is confirmed (`passable`).
+    if (relayed)
+      return json(
+        { message: 'Check your email: open the link there to confirm your address and sign in.' },
+        202
+      )
     return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
   }
 
@@ -1385,7 +1491,7 @@ export function createAuth(config: AuthConfig): Auth {
    * `POST password/sign-in {email, password, to?}`. A wrong address and a wrong
    * password answer alike, in the same time, so neither says which accounts exist.
    */
-  async function passwordSignIn(request: Request, url: URL): Promise<Response> {
+  async function passwordSignIn(request: Request, url: URL, relayed?: Relayed): Promise<Response> {
     const body = await bodyOf(request)
     const email = normalEmail(body.email)
     const password = typeof body.password === 'string' ? body.password : ''
@@ -1400,6 +1506,7 @@ export function createAuth(config: AuthConfig): Auth {
     const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
     if (!ok || found === null)
       return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+    if (relayed) return relayedSignIn(found, body.confirm, relayed)
     // A new password set while this was being checked leaves no session.
     const token = await openWhileHeld(request, found.accountId, now(), async () => {
       return (await storedHash(config.sql, tables.accounts, found.accountId)) === found.hash
@@ -1413,10 +1520,61 @@ export function createAuth(config: AuthConfig): Auth {
   }
 
   /**
+   * A relayed sign-in whose password matched: a pass for the sibling, once the
+   * address is confirmed. An emailed confirm link's token (`confirm`) for this
+   * account confirms it now: whoever holds the link and the password owns it.
+   */
+  async function relayedSignIn(
+    found: { accountId: string; hash: string | null },
+    confirm: unknown,
+    relayed: Relayed
+  ): Promise<Response> {
+    const account = await accountById(config.sql, found.accountId, tables)
+    if (account === null)
+      return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+    if (!passable(account)) {
+      const at = now()
+      if (
+        !account.passwordEmail ||
+        typeof account.emailVerifiedAt === 'number' ||
+        (await useLink(config.sql, confirm, 'verify', at, found.accountId)) === null
+      )
+        return json(
+          {
+            errorMessage:
+              'Confirm your email first: open the link we sent you. Lost it? Reset your password, which confirms it too.'
+          },
+          403
+        )
+      await markVerified(config.sql, tables.accounts, found.accountId, at)
+    } else if (typeof confirm === 'string') {
+      // Confirmed already (by a reset, say): the link is spent all the same.
+      await useLink(config.sql, confirm, 'verify', now(), found.accountId)
+    }
+    const code = await issuePass(
+      config.sql,
+      { accountId: found.accountId, audience: relayed.site, challenge: relayed.challenge },
+      now(),
+      tables
+    )
+    // A new password set while this was being checked: this pass is spent.
+    if ((await storedHash(config.sql, tables.accounts, found.accountId)) !== found.hash) {
+      await config.sql.run(`delete from ${tables.passes} where id = ?`, await sha256Hex(code))
+      return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+    }
+    return json({ code })
+  }
+
+  /**
    * `POST password/forgot {email}`: a reset link to the address when an account
    * uses it. Answers 204 either way, so it says nothing of which accounts exist.
    */
-  async function forgotPassword(request: Request, url: URL, ctx?: WaitUntil): Promise<Response> {
+  async function forgotPassword(
+    request: Request,
+    url: URL,
+    ctx?: WaitUntil,
+    relayed?: Relayed
+  ): Promise<Response> {
     if (!config.password?.mail)
       return json({ errorMessage: 'Password reset isn’t set up on this site yet' }, 503)
     if (!ctx) {
@@ -1438,7 +1596,7 @@ export function createAuth(config: AuthConfig): Auth {
         // Past the address's own limit the mail stops, but the answer is the same.
         if (await overLimit(config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
         const found = await passwordAccount(config.sql, tables.accounts, email)
-        if (found !== null) await sendLink(url, 'reset', found.accountId, email)
+        if (found !== null) await sendLink(url, 'reset', found.accountId, email, relayed)
       })().catch(err => reportError(err, { step: 'password-forgot' }))
     )
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
@@ -1449,7 +1607,7 @@ export function createAuth(config: AuthConfig): Auth {
    * session of the account closed and any attached Google or Discord taken off
    * (whoever else was in stays out), and this browser signed in. Opening the emailed link also confirms the address.
    */
-  async function resetPassword(request: Request, url: URL): Promise<Response> {
+  async function resetPassword(request: Request, url: URL, relayed?: Relayed): Promise<Response> {
     const body = await bodyOf(request)
     const problem = passwordProblem(body.password)
     if (problem !== null) return json({ errorMessage: problem }, 400)
@@ -1463,9 +1621,12 @@ export function createAuth(config: AuthConfig): Auth {
       return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
     await shutOut(accountId)
     await setPassword(config.sql, tables.accounts, accountId, hash, at)
-    // A sign-in that checked the old password meanwhile is out too.
+    // A sign-in that checked the old password meanwhile is out too, and any
+    // pass one gave a sibling meanwhile is spent.
     await config.sql.run(`delete from ${tables.sessions} where account_id = ?`, accountId)
+    await dropPasses(accountId)
     await markVerified(config.sql, tables.accounts, accountId, at)
+    if (relayed) return passFor(accountId, relayed)
     return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
   }
 
@@ -1664,9 +1825,20 @@ export function createAuth(config: AuthConfig): Auth {
     sibling.searchParams.set('state', state)
     sibling.searchParams.set('challenge', await sha256Hex(verifier))
     // A "Sign in with" button, not a link: a sibling may ask the visitor to sign in.
-    const signIn = url.searchParams.get('sign-in') === '1'
-    if (signIn) sibling.searchParams.set('sign-in', '1')
-    const saved: HandOffCookie = { state, verifier, from, to, ...(signIn ? { signIn } : {}) }
+    // With its own sign-in page, this site signs them in itself when they are not there.
+    const asked = signInAsk(url.searchParams.get('sign-in'))
+    const ask: SignInAsk | null =
+      asked === '1' && config.handOff.ownSignIn !== undefined ? 'here' : asked
+    const signIn = ask !== null
+    if (ask !== null) sibling.searchParams.set('sign-in', ask)
+    const saved: HandOffCookie = {
+      state,
+      verifier,
+      from,
+      to,
+      ...(signIn ? { signIn } : {}),
+      ...(ask !== null && ask !== '1' ? { ask } : {})
+    }
     return redirect(sibling.href, [
       setCookie(url, handOffCookie(state), base64urlJson(saved), HAND_OFF_TTL_S, {
         path: handOffPath
@@ -1709,7 +1881,8 @@ export function createAuth(config: AuthConfig): Auth {
     back.searchParams.set('from', config.handOff?.self ?? '')
     back.searchParams.set('state', state)
     // Echoed, so the sibling can say a button's sign-in failed even without its cookie.
-    if (query.get('sign-in') === '1') back.searchParams.set('sign-in', '1')
+    const ask = signInAsk(query.get('sign-in'))
+    if (ask !== null) back.searchParams.set('sign-in', ask)
     const found = await signedInHere(request)
     if (found !== null && passable(found.account)) {
       const code = await issuePass(
@@ -1727,11 +1900,31 @@ export function createAuth(config: AuthConfig): Auth {
       back.searchParams.set('code', code)
     } else {
       const page = config.handOff?.signInPage
-      if (found === null && page !== undefined && query.get('sign-in') === '1') {
+      if (found === null && page !== undefined && ask === '1') {
         const resume = `${url.pathname}${url.search}`
         return redirect(
           `${sitePath(page, frontDoor)}?${new URLSearchParams({ site: audience, to: resume })}`
         )
+      }
+      // The sibling's "Continue with Discord" or "with Google": straight to it
+      // and back here, once (`tried`), so a sign-in that fails cannot loop.
+      if (found === null && (ask === 'discord' || ask === 'google') && !query.has('tried')) {
+        const provider =
+          config.handOff?.providers?.[ask] ??
+          (ask === 'discord'
+            ? discordClient(url)
+              ? paths.signIn
+              : undefined
+            : config.google
+              ? paths.googleSignIn
+              : undefined)
+        if (provider !== undefined) {
+          const resume = new URL(url.href)
+          resume.searchParams.set('tried', '1')
+          return redirect(
+            `${sitePath(provider, frontDoor)}?${new URLSearchParams({ to: `${resume.pathname}${resume.search}` })}`
+          )
+        }
       }
       back.searchParams.set('none', '1')
     }
@@ -1751,9 +1944,154 @@ export function createAuth(config: AuthConfig): Auth {
           verifier: value.verifier,
           from: value.from,
           to: String(value.to ?? ''),
-          ...(value.signIn === true ? { signIn: true } : {})
+          ...(value.signIn === true ? { signIn: true } : {}),
+          ...(signInAsk(typeof value.ask === 'string' ? value.ask : null) !== null
+            ? { ask: value.ask as SignInAsk }
+            : {})
         }
       : null
+  }
+
+  /** Who a pass from the sibling names: redeemed from this Worker, with the verifier its challenge holds. Throws on any failure. */
+  async function profileFor(
+    sibling: URL,
+    from: string,
+    code: string,
+    verifier: string
+  ): Promise<HandOffProfile> {
+    const res = await fetch(sibling.href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ code, verifier, for: config.handOff?.self ?? '' }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(SIBLING_TIMEOUT_MS)
+    })
+    if (!res.ok) throw new Error(`${from}'s hand-off answered ${res.status}`)
+    const body = (await res.json()) as Partial<HandOffProfile> | null
+    if (typeof body?.account !== 'string' || !ACCOUNT.test(body.account))
+      throw new Error(`${from}'s hand-off named no account`)
+    const discordId = typeof body.discordId === 'string' ? body.discordId : null
+    if (discordId !== null && !SNOWFLAKE.test(discordId))
+      throw new Error(`${from}'s hand-off named a Discord id that is not one`)
+    const attached = typeof body.attachedDiscord === 'string' ? body.attachedDiscord : null
+    return {
+      account: body.account,
+      discordId,
+      attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
+      name: typeof body.name === 'string' && body.name.length <= NAME_MAX ? body.name : null,
+      avatarUrl: httpsUrl(body.avatarUrl)
+    }
+  }
+
+  /**
+   * `POST <paths.relay><route>/` on a site that takes hand-offs: its own sign-in
+   * page's email routes, relayed to the trusted site (`HandOffConfig.relay`).
+   * A pass comes back for a sign-in or a reset, redeemed here as a hand-off's
+   * is, and the visitor is signed in here; anything else is passed on as it came.
+   */
+  async function relayHere(request: Request, url: URL, route: RelayRoute): Promise<Response> {
+    const handOff = config.handOff
+    const from = handOff?.trusts
+    const sibling = siblingAt(handOff, from ?? null, url)
+    if (handOff?.relay === undefined || from === undefined || sibling === null)
+      return new Response('Not Found', { status: 404 })
+    const body = await bodyOf(request)
+    const verifier = generateCodeVerifier()
+    const forwarded: Record<string, unknown> = { challenge: await sha256Hex(verifier) }
+    for (const key of ['email', 'password', 'name', 'token', 'confirm'])
+      if (typeof body[key] === 'string') forwarded[key] = body[key]
+    let res: Response
+    try {
+      res = await handOff.relay.fetch(
+        new Request(`https://${from}.relay${AUTH_PATHS.relay ?? '/auth/relay/'}${route}/`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            [RELAY_CALLER_HEADER]: request.headers.get('cf-connecting-ip') ?? 'unknown'
+          },
+          body: JSON.stringify(forwarded)
+        })
+      )
+    } catch (err) {
+      reportError(err, { step: 'relay', message: `Sign-in relay to ${from} failed` })
+      return json({ errorMessage: 'Sign-in isn’t working right now. Try again soon.' }, 502)
+    }
+    if (!(route === 'sign-in' || route === 'reset') || !res.ok) {
+      const headers: Record<string, string> = { 'cache-control': 'no-store' }
+      for (const name of ['content-type', 'retry-after']) {
+        const value = res.headers.get(name)
+        if (value !== null) headers[name] = value
+      }
+      return new Response(res.status === 204 ? null : await res.text(), {
+        status: res.status,
+        headers
+      })
+    }
+    try {
+      const answer = (await res.json()) as { code?: unknown } | null
+      const code = answer?.code
+      if (typeof code !== 'string' || !TOKEN.test(code))
+        throw new Error(`${from}'s relay gave no pass`)
+      const profile = await profileFor(sibling, from, code, verifier)
+      const at = now()
+      const accountId = await tiedAccount(`${from}:${profile.account}`, profile, at)
+      // An account made ahead here waits for its owner's Discord username.
+      if (accountId === 'discord' && discordClient(url) === null)
+        return json({ errorMessage: 'This account signs in here with Discord.' }, 409)
+      if (accountId === 'discord')
+        return json({
+          to: `${paths.signIn}?${new URLSearchParams({ to: sitePath(typeof body.to === 'string' ? body.to : null, frontDoor) })}`
+        })
+      return signedInAs(request, url, accountId, await openFresh(request, accountId, at), body.to)
+    } catch (err) {
+      reportError(err, { step: 'relay', message: 'Relayed sign-in could not be finished' })
+      return json({ errorMessage: 'Sign-in isn’t working right now. Try again soon.' }, 502)
+    }
+  }
+
+  /** {@link Auth.relay}: a sibling's sign-in, relayed here by its Worker. */
+  async function relayFor(
+    request: Request,
+    ask: { site: string; ctx?: WaitUntil | undefined }
+  ): Promise<Response> {
+    const url = new URL(request.url)
+    const route = relayRouteOf(url.pathname)
+    const home = siblingAt(config.handOff, ask.site, url)
+    if (request.method !== 'POST')
+      return new Response('Method Not Allowed', { status: 405, headers: { allow: 'POST' } })
+    if (route === null || home === null || !config.password || config.handOff?.trusts !== undefined)
+      return json({ errorMessage: 'Not a sign-in this site relays' }, 404)
+    const body = await bodyOf(request)
+    const challenge = typeof body.challenge === 'string' ? body.challenge : ''
+    if ((route === 'sign-in' || route === 'reset') && !TOKEN.test(challenge))
+      return json({ errorMessage: 'challenge' }, 400)
+    const relayed: Relayed = {
+      site: ask.site,
+      challenge,
+      pages: {
+        signIn: config.handOff?.relayPages?.signIn ?? '/sign-in/',
+        reset: config.handOff?.relayPages?.reset ?? '/reset-password/'
+      }
+    }
+    // As the visitor's own request, from the sibling's address: its emails
+    // link to the sibling's pages, its limits count the visitor's address.
+    const there = new URL(sitePath(url.pathname, '/'), home.origin)
+    const caller = request.headers.get(RELAY_CALLER_HEADER) ?? 'unknown'
+    const own = new Request(there, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': caller.slice(0, 64) },
+      body: JSON.stringify(body)
+    })
+    switch (route) {
+      case 'sign-in':
+        return passwordSignIn(own, there, relayed)
+      case 'sign-up':
+        return signUp(own, there, relayed)
+      case 'forgot':
+        return forgotPassword(own, there, ask.ctx, relayed)
+      case 'reset':
+        return resetPassword(own, there, relayed)
+    }
   }
 
   /**
@@ -1775,9 +2113,20 @@ export function createAuth(config: AuthConfig): Auth {
     // (`failedMark`); a plain link only lands, whatever went wrong. The sibling
     // echoes the button's ask, so a lost cookie still knows it.
     // A stranger's link can show the message too, but never sign anyone in or out.
-    const button = saved?.signIn === true || url.searchParams.get('sign-in') === '1'
-    const backSignedOut = (): Response =>
-      redirect(to, [clear, ...(button ? failed(url, true) : [])])
+    const echoed = signInAsk(url.searchParams.get('sign-in'))
+    const button = saved?.signIn === true || echoed !== null
+    const ask = saved?.ask ?? echoed
+    const own = config.handOff?.ownSignIn
+    const backSignedOut = (): Response => {
+      // Signed out there too: sign in here, on this site's own page. Only a
+      // provider's round trip that came back without a sign-in is a failure.
+      if (own !== undefined && ask !== null && ask !== '1')
+        return redirect(`${sitePath(own, frontDoor)}?${new URLSearchParams({ to })}`, [
+          clear,
+          ...(ask === 'here' ? [] : failed(url, true))
+        ])
+      return redirect(to, [clear, ...(button ? failed(url, true) : [])])
+    }
     if (saved !== null && !TOKEN.test(code) && url.searchParams.get('none') === '1')
       return backSignedOut()
     if (
@@ -1798,28 +2147,7 @@ export function createAuth(config: AuthConfig): Auth {
     // Saved as `<sibling>:<its account id>`, so two siblings' ids never meet.
     const central = `${saved.from}:`
     try {
-      const res = await fetch(sibling.href, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ code, verifier: saved.verifier, for: config.handOff.self }),
-        redirect: 'manual',
-        signal: AbortSignal.timeout(SIBLING_TIMEOUT_MS)
-      })
-      if (!res.ok) throw new Error(`${saved.from}'s hand-off answered ${res.status}`)
-      const body = (await res.json()) as Partial<HandOffProfile> | null
-      if (typeof body?.account !== 'string' || !ACCOUNT.test(body.account))
-        throw new Error(`${saved.from}'s hand-off named no account`)
-      const discordId = typeof body.discordId === 'string' ? body.discordId : null
-      if (discordId !== null && !SNOWFLAKE.test(discordId))
-        throw new Error(`${saved.from}'s hand-off named a Discord id that is not one`)
-      const attached = typeof body.attachedDiscord === 'string' ? body.attachedDiscord : null
-      profile = {
-        account: body.account,
-        discordId,
-        attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
-        name: typeof body.name === 'string' && body.name.length <= NAME_MAX ? body.name : null,
-        avatarUrl: httpsUrl(body.avatarUrl)
-      }
+      profile = await profileFor(sibling, saved.from, code, saved.verifier)
     } catch (err) {
       reportError(err, { step: 'hand-off', message: 'Hand-off from a sibling site failed' })
       return backSignedOut()
@@ -2206,6 +2534,13 @@ export function createAuth(config: AuthConfig): Auth {
         fromSite(request, url) ? run() : Promise.resolve(new Response('Forbidden', { status: 403 }))
       // HEAD and OPTIONS stay the site's to answer, on every path.
       if (request.method === 'HEAD' || request.method === 'OPTIONS') return null
+      const relayDir = paths.relay ?? AUTH_PATHS.relay ?? '/auth/relay/'
+      if (config.handOff?.relay !== undefined && withSlash(url.pathname).startsWith(relayDir)) {
+        const relayRoute = relayRouteOf(url.pathname)
+        if (relayRoute === null || withSlash(url.pathname) !== `${relayDir}${relayRoute}/`)
+          return null
+        return post ? ownPage(() => relayHere(request, url, relayRoute)) : postOnly()
+      }
       switch (route.get(withSlash(url.pathname))) {
         case 'signIn':
           return get ? signIn(url) : null
@@ -2271,6 +2606,7 @@ export function createAuth(config: AuthConfig): Auth {
           return null
       }
     },
+    relay: relayFor,
     async identityOf(request) {
       const raw = readCookie(request, sessionCookie)
       if (!raw) return null

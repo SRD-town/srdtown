@@ -319,4 +319,43 @@ describe('st-sign-in', () => {
     expect(part(el, 'message')?.textContent?.trim()).toBe('')
     expect(part(el, 'switch')).toBeNull()
   })
+
+  test('on a game site that relays to Kith.town: says whose account it is, and joins provider links with &', async () => {
+    const el = await mount(
+      `<st-sign-in methods="email google discord" site="SalvageUnion.io" account="Kith.town"></st-sign-in>`,
+      '/sign-in/?to=/build/'
+    )
+    el.paths = { discord: '/auth/hand-off/?from=kith&sign-in=discord' }
+    await el.updateComplete
+    expect(part(el, 'for')?.textContent).toContain('Kith.town account')
+    const discord = el.querySelector<HTMLAnchorElement>('[data-provider="discord"]')
+    expect(discord?.getAttribute('href')).toBe(
+      '/auth/hand-off/?from=kith&sign-in=discord&to=%2Fbuild%2F'
+    )
+  })
+
+  test('a relayed sign-up that waits for its address says so, and goes nowhere', async () => {
+    answer = () =>
+      Response.json({ message: 'Check your email: open the link there.' }, { status: 202 })
+    const el = await mount('<st-sign-in view="sign-up"></st-sign-in>')
+    await submit(el, {
+      name: 'Wren',
+      email: 'wren@example.com',
+      password: 'correct horse',
+      confirm: 'correct horse'
+    })
+    expect(part(el, 'message')?.textContent).toContain('Check your email')
+    expect(went).toEqual([])
+  })
+
+  test('signing in with an emailed confirm link held sends it, to confirm the address', async () => {
+    const el = await mount(
+      '<st-sign-in account="Kith.town"></st-sign-in>',
+      '/sign-in/?token=confirm-me'
+    )
+    expect(part(el, 'notice')?.textContent).toContain('confirm your email')
+    await submit(el, { email: 'wren@example.com', password: 'correct horse' })
+    expect(calls[0]?.body.confirm).toBe('confirm-me')
+    expect(went).toEqual(['/app/'])
+  })
 })

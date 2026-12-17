@@ -8,6 +8,11 @@ import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-camp
 import { type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
 import { isStandIn } from '../people.ts'
 import { kithPersonOf } from '../site-names.ts'
+import { kithAuth } from '../console/hand-off.ts'
+import { AUTH_PATHS } from '@kithtown/worker/auth'
+
+/** Where a site's Worker relays its own sign-in page's email routes. */
+const RELAY_PATH = AUTH_PATHS.relay ?? '/auth/relay/'
 
 /**
  * KithGateway: Kith's second door, for its sister sites (phase 12). A site's
@@ -112,6 +117,10 @@ export async function gatewayFetch(
   if (!site) return refuse('forbidden', 'This binding names no site Kith.town knows.')
 
   const url = new URL(request.url)
+  // The site's own sign-in page, relayed: email and password checked here, a
+  // pass for that site back (`@kithtown/worker/auth` `relay`). The site is the
+  // one its binding names, never one the request says.
+  if (url.pathname.startsWith(RELAY_PATH)) return kithAuth(env).relay(request, { site, ctx })
   if (!url.pathname.startsWith('/v1/')) return refuse('not_found', 'No such route.')
   const path = url.pathname.slice('/v1'.length)
   const named = request.headers.get(VIEWER_HEADER) ?? undefined
