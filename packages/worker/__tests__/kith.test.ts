@@ -189,6 +189,14 @@ describe('provisionInput', () => {
     )
     expect(made.discordId).toBe('account:5f0c-a1')
     expect(made.avatarUrl).toBeNull()
+    // Their avatar under a Discord they attached since, named among their aliases.
+    const attached = `https://cdn.discordapp.com/avatars/${VIEWER}/a.png`
+    expect(
+      provisionInput(
+        { ...good, discordId: 'account:5f0c-a1', aliases: [VIEWER], avatarUrl: attached },
+        { withoutDiscord: true }
+      ).avatarUrl
+    ).toBe(attached)
     expect(isKithPerson('account:5f0c-a1')).toBe(true)
     expect(isKithPerson(VIEWER)).toBe(true)
     expect(isKithPerson('test:abc')).toBe(false)

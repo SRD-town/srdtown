@@ -33,6 +33,7 @@ import {
   SITES,
   type Site,
   SiteTimeout,
+  TAKES_WITHOUT_DISCORD,
   withTimeout
 } from './sites.ts'
 
@@ -194,7 +195,12 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     // Never past the budget: the time left, or the sites' own timeout if sooner.
     answer = await withTimeout(
       bound.adopt(
-        adoptInput(site, await siteNamesOf(env, row.gmUserId), row.siteCampaignId, row.campaignId)
+        adoptInput(
+          site,
+          await siteNamesOf(env, row.gmUserId, TAKES_WITHOUT_DISCORD.has(site)),
+          row.siteCampaignId,
+          row.campaignId
+        )
       ),
       Math.max(1000, Math.min(SITE_ASK_MS, until - Date.now()))
     )
