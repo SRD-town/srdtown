@@ -2,15 +2,15 @@ import { describe, expect, test } from 'bun:test'
 import { ROLLS_BY_RANDSUM, botFooter, familyCredit, sourceField } from '../src/index'
 
 describe('botFooter', () => {
-  test('names the site that summoned the bot, then Rolls by Randsum', () => {
+  test('names the site that summoned the bot, then Rolls by RANDSUM', () => {
     expect(botFooter('salvageunion.io')).toBe(
-      '[salvageunion.io](https://salvageunion.io) \\|\\| Rolls by [Randsum](https://randsum.dev)'
+      '[salvageunion.io](https://salvageunion.io) \\|\\| Rolls by [RANDSUM](https://randsum.dev)'
     )
   })
 
   test('takes the site URL too, showing only its domain', () => {
     expect(botFooter('https://duality.town/')).toBe(
-      '[duality.town](https://duality.town) \\|\\| Rolls by [Randsum](https://randsum.dev)'
+      '[duality.town](https://duality.town) \\|\\| Rolls by [RANDSUM](https://randsum.dev)'
     )
   })
 
@@ -18,7 +18,7 @@ describe('botFooter', () => {
     const plain = botFooter('salvageunion.io')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/\\(.)/g, '$1')
-    expect(plain).toBe('salvageunion.io || Rolls by Randsum')
+    expect(plain).toBe('salvageunion.io || Rolls by RANDSUM')
   })
 })
 
@@ -29,7 +29,7 @@ describe('sourceField', () => {
 })
 
 describe('familyCredit (deprecated)', () => {
-  test('still credits Randsum on a card that rolls', () => {
+  test('still credits RANDSUM on a card that rolls', () => {
     expect(familyCredit()).toContain(ROLLS_BY_RANDSUM)
   })
 })
@@ -64,7 +64,7 @@ describe('@kithtown/bot/credit', () => {
 
   test('serves the footer', async () => {
     const credit = await import('../src/credit')
-    expect(credit.botFooter('salvageunion.io')).toContain('Rolls by [Randsum]')
+    expect(credit.botFooter('salvageunion.io')).toContain('Rolls by [RANDSUM]')
     expect(credit.sourceField('Core p.1')).toBe('**Source** Core p.1')
   })
 })
