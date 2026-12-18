@@ -13,7 +13,7 @@
  * name and nothing stored, is `@kithtown/core`'s `sharePath`.
  */
 
-import type { Identity } from '../auth/auth'
+import type { Identity } from '../auth/auth-config'
 import type { Sql } from '../d1/sql'
 import { errorJson, json, sameOrigin } from '../http'
 

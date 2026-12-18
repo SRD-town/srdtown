@@ -1,0 +1,477 @@
+// Email-and-password sign-in, its rate limits, and the sign-ins a new password takes off.
+import { json, readCookie, sitePath } from '../http'
+import { reportError } from '../errors/server'
+import { sha256Hex } from './crypto'
+import type { Limit, LinkKind } from './password'
+import {
+  checkPassword,
+  hashPassword,
+  LIMITS,
+  linkMail,
+  markVerified,
+  normalEmail,
+  openLink,
+  overLimit,
+  passwordAccount,
+  passwordProblem,
+  savePasswordAccount,
+  setPassword,
+  storedHash,
+  useLink
+} from './password'
+import { accountById, issuePass, openSession, readSession, SESSION_MS } from './store'
+import { freshSet, missingColumn, openFresh, openWhileHeld, sessionSet, takenOffKey } from './core'
+import { dropPasses, passable } from './hand-off'
+import type { WaitUntil } from './auth-config'
+import { NoLongerHeld, TAKEN_OFF_MS } from './auth-shared'
+import type { AuthCtx } from './context'
+
+/**
+ * The caller, for the rate limits: its address as Cloudflare saw it, or for
+ * IPv6 its /64, as one home or phone holds a whole /64 to hop around in.
+ */
+export const callerOf = (_c: AuthCtx, request: Request): string => {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown'
+  if (!ip.includes(':')) return ip
+  // An IPv4 address carried in IPv6 (`::ffff:1.2.3.4`) is that IPv4 caller.
+  const v4 = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip)
+  if (v4) return v4[1] ?? ip
+  const [head = '', tail = ''] = ip.split('::')
+  const left = head === '' ? [] : head.split(':')
+  const right = tail === '' ? [] : tail.split(':')
+  const groups = ip.includes('::')
+    ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+    : left
+  return `${groups
+    .slice(0, 4)
+    .map(g => g.toLowerCase().replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`
+}
+
+/** Counts this attempt under each key; the 429 to answer when any is over its limit. */
+export async function limited(
+  c: AuthCtx,
+  route: string,
+  limit: Limit,
+  keys: readonly string[]
+): Promise<Response | null> {
+  const at = c.now()
+  for (const key of keys)
+    if (await overLimit(c.config.sql, `${route}:${key}`, limit, at))
+      return new Response(
+        JSON.stringify({ errorMessage: 'Too many tries. Wait a while and try again.' }),
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/json',
+            'cache-control': 'no-store',
+            'retry-after': String(Math.ceil(limit.windowMs / 1000))
+          }
+        }
+      )
+  return null
+}
+
+export const bodyOf = async (_c: AuthCtx, request: Request): Promise<Record<string, unknown>> => {
+  const body = (await request.json().catch(() => null)) as unknown
+  return body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+}
+
+/** A signed-in answer: the new session in its cookie, and where to go next. */
+export const signedInAs = async (
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  accountId: string,
+  token: string,
+  to: unknown
+): Promise<Response> =>
+  json({ to: sitePath(typeof to === 'string' ? to : null, c.frontDoor) }, 200, [
+    sessionSet(c, request, url, token, SESSION_MS / 1000),
+    ...(await freshSet(c, url, accountId))
+  ])
+
+/**
+ * A sibling's sign-in relayed here (`relay`): the sibling's name, the
+ * challenge its pass is bound to, and the sibling's pages its emails link to
+ * (`url.origin` is then the sibling's).
+ */
+export interface Relayed {
+  site: string
+  challenge: string
+  pages: { signIn: string; reset: string }
+}
+
+/** A pass for the relaying sibling, bound to its challenge: what a relayed sign-in answers. */
+export async function passFor(c: AuthCtx, accountId: string, relayed: Relayed): Promise<Response> {
+  const code = await issuePass(
+    c.config.sql,
+    { accountId, audience: relayed.site, challenge: relayed.challenge },
+    c.now(),
+    c.tables
+  )
+  return json({ code })
+}
+
+/** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
+export async function sendLink(
+  c: AuthCtx,
+  url: URL,
+  kind: LinkKind,
+  accountId: string,
+  email: string,
+  relayed?: Relayed
+): Promise<boolean> {
+  const password = c.config.password
+  if (!password?.mail) return false
+  const page = relayed
+    ? kind === 'reset'
+      ? relayed.pages.reset
+      : relayed.pages.signIn
+    : kind === 'reset'
+      ? (password.pages?.reset ?? '/reset-password/')
+      : (password.pages?.verify ?? '/verify-email/')
+  try {
+    const token = await openLink(c.config.sql, accountId, kind, c.now())
+    const link = `${url.origin}${sitePath(page, '/')}?token=${token}`
+    await password.mail(linkMail(kind, email, password.site, link))
+    return true
+  } catch (err) {
+    reportError(err, { step: `password-${kind}-mail` })
+    return false
+  }
+}
+
+/**
+ * `POST sign-up {email, password, name?, to?}`: a new account that signs in by
+ * email, signed in at once, and a confirm link sent. An address already
+ * taken is a 409, so the page can offer to sign in or reset instead: this
+ * route alone says an address has an account, a trade made for a clear
+ * sign-up, and it is held to a few tries an hour per caller.
+ */
+export async function signUp(
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  relayed?: Relayed
+): Promise<Response> {
+  const body = await bodyOf(c, request)
+  const email = normalEmail(body.email)
+  if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
+  const problem = passwordProblem(body.password)
+  if (problem !== null) return json({ errorMessage: problem }, 400)
+  // Signing up would close this browser's session for a new, empty account.
+  const current = readCookie(request, c.sessionCookie)
+  if (current && (await readSession(c.config.sql, current, c.now(), false, c.tables)) !== null)
+    return json({ errorMessage: 'You’re already signed in. Sign out first.' }, 409)
+  const over = await limited(c, 'sign-up', LIMITS.signUp, [callerOf(c, request)])
+  if (over !== null) return over
+  if ((await passwordAccount(c.config.sql, c.tables.accounts, email)) !== null)
+    return json({ errorMessage: 'An account already uses this email' }, 409)
+  // Never part of the address: the name is shown to everyone at the table.
+  const name =
+    typeof body.name === 'string' && body.name.trim() !== ''
+      ? body.name.trim().slice(0, 64)
+      : 'Player'
+  const accountId = crypto.randomUUID()
+  const at = c.now()
+  try {
+    await savePasswordAccount(
+      c.config.sql,
+      c.tables.accounts,
+      { accountId, email, hash: await hashPassword(body.password as string), name },
+      at
+    )
+  } catch (error) {
+    // Two sign-ups for one address at once: the other made it.
+    if ((await passwordAccount(c.config.sql, c.tables.accounts, email)) !== null)
+      return json({ errorMessage: 'An account already uses this email' }, 409)
+    throw error
+  }
+  // Counted with resends, so signing up again and again cannot flood the address.
+  if (!(await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
+    await sendLink(c, url, 'verify', accountId, email, relayed)
+  // Relayed, it signs in nowhere until its address is confirmed (`passable`).
+  if (relayed)
+    return json(
+      { message: 'Check your email: open the link there to confirm your address and sign in.' },
+      202
+    )
+  return signedInAs(c, request, url, accountId, await openFresh(c, request, accountId, at), body.to)
+}
+
+/**
+ * `POST password/sign-in {email, password, to?}`. A wrong address and a wrong
+ * password answer alike, in the same time, so neither says which accounts exist.
+ */
+export async function passwordSignIn(
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  relayed?: Relayed
+): Promise<Response> {
+  const body = await bodyOf(c, request)
+  const email = normalEmail(body.email)
+  const password = typeof body.password === 'string' ? body.password : ''
+  // A whole table can share one network address, so it gets more tries than one account does.
+  const over =
+    (await limited(c, 'sign-in-caller', LIMITS.signInCaller, [callerOf(c, request)])) ??
+    (email === null
+      ? null
+      : await limited(c, 'sign-in', LIMITS.signIn, [`${callerOf(c, request)} ${email}`]))
+  if (over !== null) return over
+  const found =
+    email === null ? null : await passwordAccount(c.config.sql, c.tables.accounts, email)
+  const ok = await checkPassword(password.slice(0, 1024), found?.hash ?? null)
+  if (!ok || found === null)
+    return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+  if (relayed) return relayedSignIn(c, found, body.confirm, relayed)
+  // A new password set while this was being checked leaves no session.
+  const token = await openWhileHeld(c, request, found.accountId, c.now(), async () => {
+    return (await storedHash(c.config.sql, c.tables.accounts, found.accountId)) === found.hash
+  }).catch(err => {
+    if (err instanceof NoLongerHeld) return null
+    throw err
+  })
+  if (token === null)
+    return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+  return signedInAs(c, request, url, found.accountId, token, body.to)
+}
+
+/**
+ * A relayed sign-in whose password matched: a pass for the sibling, once the
+ * address is confirmed. An emailed confirm link's token (`confirm`) for this
+ * account confirms it now: whoever holds the link and the password owns it.
+ */
+export async function relayedSignIn(
+  c: AuthCtx,
+  found: { accountId: string; hash: string | null },
+  confirm: unknown,
+  relayed: Relayed
+): Promise<Response> {
+  const account = await accountById(c.config.sql, found.accountId, c.tables)
+  if (account === null)
+    return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+  if (!passable(c, account)) {
+    const at = c.now()
+    if (
+      !account.passwordEmail ||
+      typeof account.emailVerifiedAt === 'number' ||
+      (await useLink(c.config.sql, confirm, 'verify', at, found.accountId)) === null
+    )
+      return json(
+        {
+          errorMessage:
+            'Confirm your email first: open the link we sent you. Lost it? Reset your password, which confirms it too.'
+        },
+        403
+      )
+    await markVerified(c.config.sql, c.tables.accounts, found.accountId, at)
+  } else if (typeof confirm === 'string') {
+    // Confirmed already (by a reset, say): the link is spent all the same.
+    await useLink(c.config.sql, confirm, 'verify', c.now(), found.accountId)
+  }
+  const code = await issuePass(
+    c.config.sql,
+    { accountId: found.accountId, audience: relayed.site, challenge: relayed.challenge },
+    c.now(),
+    c.tables
+  )
+  // A new password set while this was being checked: this pass is spent.
+  if ((await storedHash(c.config.sql, c.tables.accounts, found.accountId)) !== found.hash) {
+    await c.config.sql.run(`delete from ${c.tables.passes} where id = ?`, await sha256Hex(code))
+    return json({ errorMessage: 'That email and password don’t match an account' }, 401)
+  }
+  return json({ code })
+}
+
+/**
+ * `POST password/forgot {email}`: a reset link to the address when an account
+ * uses it. Answers 204 either way, so it says nothing of which accounts exist.
+ */
+export async function forgotPassword(
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  ctx?: WaitUntil,
+  relayed?: Relayed
+): Promise<Response> {
+  if (!c.config.password?.mail)
+    return json({ errorMessage: 'Password reset isn’t set up on this site yet' }, 503)
+  if (!ctx) {
+    // Mailing before answering would time out which addresses have accounts.
+    reportError(new Error('Forgot-password needs handle(request, ctx)'), {
+      step: 'password-forgot'
+    })
+    return json({ errorMessage: 'Password reset isn’t working right now' }, 500)
+  }
+  const email = normalEmail((await bodyOf(c, request)).email)
+  if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
+  const over =
+    (await limited(c, 'forgot-caller', LIMITS.forgotCaller, [callerOf(c, request)])) ??
+    (await limited(c, 'forgot', LIMITS.forgot, [`${callerOf(c, request)} ${email}`]))
+  if (over !== null) return over
+  const at = c.now()
+  ctx.waitUntil(
+    (async () => {
+      // Past the address's own limit the mail stops, but the answer is the same.
+      if (await overLimit(c.config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
+      const found = await passwordAccount(c.config.sql, c.tables.accounts, email)
+      if (found !== null) await sendLink(c, url, 'reset', found.accountId, email, relayed)
+    })().catch(err => reportError(err, { step: 'password-forgot' }))
+  )
+  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+}
+
+/**
+ * `POST password/reset {token, password, to?}`: the new password set, every
+ * session of the account closed and any attached Google or Discord taken off
+ * (whoever else was in stays out), and this browser signed in. Opening the emailed link also confirms the address.
+ */
+export async function resetPassword(
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  relayed?: Relayed
+): Promise<Response> {
+  const body = await bodyOf(c, request)
+  const problem = passwordProblem(body.password)
+  if (problem !== null) return json({ errorMessage: problem }, 400)
+  const over = await limited(c, 'reset', LIMITS.link, [callerOf(c, request)])
+  if (over !== null) return over
+  const at = c.now()
+  // Hashed before the link is spent, so a failure here leaves the link working.
+  const hash = await hashPassword(body.password as string)
+  const accountId = await useLink(c.config.sql, body.token, 'reset', at)
+  if (accountId === null)
+    return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
+  await shutOut(c, accountId)
+  await setPassword(c.config.sql, c.tables.accounts, accountId, hash, at)
+  // A sign-in that checked the old password meanwhile is out too, and any
+  // pass one gave a sibling meanwhile is spent.
+  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+  await dropPasses(c, accountId)
+  await markVerified(c.config.sql, c.tables.accounts, accountId, at)
+  if (relayed) return passFor(c, accountId, relayed)
+  return signedInAs(c, request, url, accountId, await openFresh(c, request, accountId, at), body.to)
+}
+
+/**
+ * Everyone who was in, out, before a new password. Sessions close first, so
+ * a later failure leaves no one in; then attached Google and Discord come off
+ * (whoever attached them may be who is shut out; a sign-in through one that
+ * lands in between is closed by its own re-check), and for {@link TAKEN_OFF_MS}
+ * signing in with one makes no new account but asks to attach it again.
+ * Then reset links, recent sign-ins and hand-off passes are spent, and the
+ * sessions closed once more. A tie to a sibling stays: only a Discord the
+ * account was born with ever makes one (`tiedAccount`).
+ */
+export async function shutOut(c: AuthCtx, accountId: string): Promise<void> {
+  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+  const at = c.now()
+  for (const column of ['google_id', 'linked_discord_id'] as const) {
+    if (column === 'google_id' && !c.config.google) continue
+    const row = await c.config.sql
+      .first<Record<string, string | null>>(
+        `select ${column} as id from ${c.tables.accounts} where account_id = ?`,
+        accountId
+      )
+      .catch(missingColumn)
+    // Only what was attached: an account born with Google keeps it.
+    const born = column === 'google_id' ? ' and password_email is not null' : ''
+    if (!row?.id) continue
+    // The record first: should the clearing fail, nothing was taken off unrecorded.
+    const key = await takenOffKey(c, column, row.id)
+    await c.config.sql.run('delete from sign_in_tokens where id = ?', key)
+    await c.config.sql.run(
+      "insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, 'taken-off', ?)",
+      key,
+      accountId,
+      at + TAKEN_OFF_MS
+    )
+    const done = await c.config.sql.first<{ account_id: string }>(
+      `update ${c.tables.accounts} set ${column} = null where account_id = ?${born} returning account_id`,
+      accountId
+    )
+    if (done === null) await c.config.sql.run('delete from sign_in_tokens where id = ?', key)
+  }
+  await c.config.sql.run(
+    "delete from sign_in_tokens where account_id = ? and kind in ('reset', 'fresh')",
+    accountId
+  )
+  await dropPasses(c, accountId)
+  // Again: a sign-in through one of those that landed meanwhile is out too.
+  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+}
+
+/**
+ * `POST email/verify {token}`, signed in to the account the link names: the
+ * address confirmed. Signed in, because anyone can sign up with an address:
+ * the owner opening the link must not vouch for a stranger's account. Signed
+ * out is a 401 (sign in, then open it again); a link for another account, or
+ * spent or expired, is a 410.
+ */
+export async function verifyEmail(c: AuthCtx, request: Request): Promise<Response> {
+  const raw = readCookie(request, c.sessionCookie)
+  const found = raw ? await readSession(c.config.sql, raw, c.now(), false, c.tables) : null
+  if (found === null)
+    return json({ errorMessage: 'Sign in to the account to confirm its email' }, 401)
+  const over = await limited(c, 'verify', LIMITS.link, [callerOf(c, request)])
+  if (over !== null) return over
+  const at = c.now()
+  const { accountId } = found.account
+  const token = (await bodyOf(c, request)).token
+  if ((await useLink(c.config.sql, token, 'verify', at, accountId)) === null)
+    return json({ errorMessage: 'This link has expired or was already used' }, 410)
+  await markVerified(c.config.sql, c.tables.accounts, accountId, at)
+  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+}
+
+/**
+ * `POST password/change {current, password}`, signed in: the current password
+ * checked, the new one set, attached Google and Discord taken off, and every
+ * session closed (this browser gets a new one).
+ * `POST {resend: true}` instead sends the confirm link again.
+ */
+export async function changePassword(c: AuthCtx, request: Request, url: URL): Promise<Response> {
+  const raw = readCookie(request, c.sessionCookie)
+  const found = raw ? await readSession(c.config.sql, raw, c.now(), false, c.tables) : null
+  if (raw === null || found === null) return json({ errorMessage: 'Not signed in' }, 401)
+  const accountId = found.account.accountId
+  const body = await bodyOf(c, request)
+  const over = await limited(c, 'change', LIMITS.signIn, [callerOf(c, request), accountId])
+  if (over !== null) return over
+  if (body.resend === true) {
+    const email = found.account.passwordEmail
+    if (!email) return json({ errorMessage: 'This account has no email to confirm' }, 409)
+    if (found.account.emailVerifiedAt != null)
+      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+    // As many confirm mails to one address as forgot sends it resets, no more.
+    if (await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, c.now()))
+      return json({ errorMessage: 'Too many tries. Wait a while and try again.' }, 429)
+    return (await sendLink(c, url, 'verify', accountId, email))
+      ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+      : json({ errorMessage: 'Email isn’t set up on this site yet' }, 503)
+  }
+  const stored = await storedHash(c.config.sql, c.tables.accounts, accountId)
+  if (stored === null) return json({ errorMessage: 'This account has no password' }, 409)
+  const current = typeof body.current === 'string' ? body.current.slice(0, 1024) : ''
+  if (!(await checkPassword(current, stored)))
+    return json({ errorMessage: 'Your current password is wrong' }, 403)
+  const problem = passwordProblem(body.password)
+  if (problem !== null) return json({ errorMessage: problem }, 400)
+  const at = c.now()
+  const hash = await hashPassword(body.password as string)
+  // Every session closes, this one too (a copy of its cookie may be why the
+  // password changes); this browser gets a new one.
+  await shutOut(c, accountId)
+  await setPassword(c.config.sql, c.tables.accounts, accountId, hash, at)
+  // A sign-in that checked the old password meanwhile is out too.
+  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+  const token = await openSession(c.config.sql, accountId, at, c.tables)
+  const headers = new Headers({ 'cache-control': 'no-store' })
+  headers.append('set-cookie', sessionSet(c, request, url, token, SESSION_MS / 1000))
+  // The current password was just given: as recent a sign-in as any.
+  for (const cookie of await freshSet(c, url, accountId)) headers.append('set-cookie', cookie)
+  return new Response(null, { status: 204, headers })
+}

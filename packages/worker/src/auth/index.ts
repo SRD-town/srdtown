@@ -3,7 +3,6 @@ export type {
   Auth,
   AuthConfig,
   AuthPaths,
-  DiscordUser,
   HandOffConfig,
   HandOffProfile,
   Identity,
@@ -11,16 +10,12 @@ export type {
   RelayRoute,
   SessionAnswer,
   WaitUntil
-} from './auth'
-export {
-  activityOrigin,
-  AUTH_PATHS,
-  createAuth,
-  discordAvatar,
-  isDiscordId,
-  RELAY_CALLER_HEADER,
-  RELAY_ROUTES
-} from './auth'
+} from './auth-config'
+export { AUTH_PATHS, isDiscordId, RELAY_CALLER_HEADER, RELAY_ROUTES } from './auth-config'
+export type { DiscordUser } from './auth-shared'
+export { discordAvatar } from './auth-shared'
+export { activityOrigin } from '../activity/mappings'
+export { createAuth } from './auth'
 export { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
 export type { Account, CentralNaming, Pass, Session, SignIn, SignInTables } from './store'
 export {
