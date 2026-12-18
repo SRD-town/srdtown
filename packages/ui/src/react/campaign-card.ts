@@ -9,6 +9,19 @@ import type {
 } from '../campaign-card'
 import '../campaign-card'
 
+export { memberCampaign } from '../campaign-card'
+export type {
+  CampaignCardAnswer,
+  CampaignCardAnswerDetail,
+  CampaignCardChannel,
+  CampaignCardData,
+  CampaignCardRecap,
+  CampaignCardSeat,
+  CampaignCardTally,
+  CampaignCardVariant,
+  MemberTable
+} from '../campaign-card'
+
 export interface CampaignCardProps {
   readonly campaign?: CampaignCardData | undefined
   readonly variant?: CampaignCardVariant | undefined

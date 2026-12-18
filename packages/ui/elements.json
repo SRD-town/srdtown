@@ -87,7 +87,10 @@
     "name": "BackupTools",
     "tag": "st-backup-tools",
     "types": {
-      "backup-tools": ["BackupImporter", "StImportErrorEvent"]
+      "backup-tools": [
+        "BackupImporter",
+        "StImportErrorEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -131,10 +134,15 @@
     "name": "Box",
     "tag": "st-box",
     "types": {
-      "box": ["Space", "BoxTone"]
+      "box": [
+        "Space",
+        "BoxTone"
+      ]
     },
     "reexports": {
-      "box": ["BoxTone"]
+      "box": [
+        "BoxTone"
+      ]
     },
     "props": [
       {
@@ -165,7 +173,9 @@
     "name": "Button",
     "tag": "st-button",
     "types": {
-      "button": ["ButtonVariant"]
+      "button": [
+        "ButtonVariant"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -243,6 +253,12 @@
         "CampaignCardTally",
         "CampaignCardVariant",
         "MemberTable"
+      ]
+    },
+    "reexportTypes": true,
+    "reexportValues": {
+      "campaign-card": [
+        "memberCampaign"
       ]
     },
     "props": [
@@ -522,7 +538,9 @@
     "tag": "st-clock",
     "astro": "custom",
     "types": {
-      "clock": ["StCountChangeEvent"]
+      "clock": [
+        "StCountChangeEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -561,7 +579,9 @@
     "name": "Cluster",
     "tag": "st-cluster",
     "types": {
-      "cluster": ["Space"]
+      "cluster": [
+        "Space"
+      ]
     },
     "props": [
       {
@@ -641,7 +661,9 @@
     "tag": "st-dialog",
     "astro": "custom",
     "types": {
-      "dialog": ["StCloseEvent"]
+      "dialog": [
+        "StCloseEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -698,10 +720,16 @@
     "name": "DiscordReply",
     "tag": "st-discord-reply",
     "types": {
-      "discord-reply": ["DiscordReplySample"]
+      "discord-reply": [
+        "DiscordReplySample"
+      ]
     },
     "reexports": {
-      "discord-reply": ["DiscordReplySample", "DiscordReplyBlock", "DiscordReplyButton"]
+      "discord-reply": [
+        "DiscordReplySample",
+        "DiscordReplyBlock",
+        "DiscordReplyButton"
+      ]
     },
     "props": [
       {
@@ -785,7 +813,9 @@
     "name": "Field",
     "tag": "st-field",
     "types": {
-      "field": ["FieldType"]
+      "field": [
+        "FieldType"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -857,7 +887,9 @@
     "tag": "st-footer",
     "astro": "custom",
     "types": {
-      "jrvs-works-stamp": ["StampVariant"]
+      "jrvs-works-stamp": [
+        "StampVariant"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -882,7 +914,9 @@
     "name": "Grid",
     "tag": "st-grid",
     "types": {
-      "grid": ["Space"]
+      "grid": [
+        "Space"
+      ]
     },
     "props": [
       {
@@ -921,7 +955,9 @@
     "name": "InstallPrompt",
     "tag": "st-install-prompt",
     "types": {
-      "install-prompt": ["StInstallEvent"]
+      "install-prompt": [
+        "StInstallEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -944,7 +980,9 @@
     "name": "JrvsWorksStamp",
     "tag": "st-jrvs-works-stamp",
     "types": {
-      "jrvs-works-stamp": ["StampVariant"]
+      "jrvs-works-stamp": [
+        "StampVariant"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -990,7 +1028,9 @@
     "tag": "st-licence-tick",
     "astro": "custom",
     "types": {
-      "licence-tick": ["StTickEvent"]
+      "licence-tick": [
+        "StTickEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1021,10 +1061,19 @@
     "tag": "st-live",
     "astro": "custom",
     "types": {
-      "live": ["LiveMode", "LiveTab", "StLiveOpenEvent"]
+      "live": [
+        "LiveMode",
+        "LiveTab",
+        "StLiveOpenEvent"
+      ]
     },
     "reexports": {
-      "live": ["LiveMode", "LiveRegion", "LiveTab", "StLiveOpenEvent"]
+      "live": [
+        "LiveMode",
+        "LiveRegion",
+        "LiveTab",
+        "StLiveOpenEvent"
+      ]
     },
     "props": [
       {
@@ -1160,7 +1209,9 @@
     "name": "Note",
     "tag": "st-note",
     "types": {
-      "note": ["NoteTone"]
+      "note": [
+        "NoteTone"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1196,7 +1247,9 @@
     "tag": "st-pack-editor",
     "astro": "custom",
     "types": {
-      "pack-editor": ["PackEditorStatus"]
+      "pack-editor": [
+        "PackEditorStatus"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1217,7 +1270,9 @@
     "tag": "st-page",
     "astro": "custom",
     "types": {
-      "page": ["PageWidth"]
+      "page": [
+        "PageWidth"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1234,7 +1289,9 @@
     "tag": "st-popover",
     "astro": "custom",
     "types": {
-      "popover": ["StToggleEvent"]
+      "popover": [
+        "StToggleEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1376,10 +1433,18 @@
     "tag": "st-report-queue",
     "astro": "custom",
     "types": {
-      "report-queue": ["ReportQueueData", "StModerateEvent"]
+      "report-queue": [
+        "ReportQueueData",
+        "StModerateEvent"
+      ]
     },
     "reexports": {
-      "report-queue": ["ModerateAction", "ReportQueueData", "ReportQueueItem", "StModerateEvent"]
+      "report-queue": [
+        "ModerateAction",
+        "ReportQueueData",
+        "ReportQueueItem",
+        "StModerateEvent"
+      ]
     },
     "props": [
       {
@@ -1408,7 +1473,13 @@
     "name": "Search",
     "tag": "st-search",
     "types": {
-      "search": ["SearchResult", "StOptionEvent", "StSearchEvent", "StSelectEvent", "StSubmitEvent"]
+      "search": [
+        "SearchResult",
+        "StOptionEvent",
+        "StSearchEvent",
+        "StSelectEvent",
+        "StSubmitEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1518,7 +1589,9 @@
     "name": "Segmented",
     "tag": "st-segmented",
     "types": {
-      "segmented": ["SegmentedOption"]
+      "segmented": [
+        "SegmentedOption"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1572,7 +1645,9 @@
     "name": "Select",
     "tag": "st-select",
     "types": {
-      "select": ["SelectOption"]
+      "select": [
+        "SelectOption"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1631,7 +1706,11 @@
     "tag": "st-share",
     "astro": "custom",
     "types": {
-      "share": ["ShareChoice", "ShareVisibility", "StShareChangeEvent"]
+      "share": [
+        "ShareChoice",
+        "ShareVisibility",
+        "StShareChangeEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1731,10 +1810,17 @@
     "tag": "st-sign-in",
     "astro": "custom",
     "types": {
-      "sign-in": ["SignInPaths", "SignInView"]
+      "sign-in": [
+        "SignInPaths",
+        "SignInView"
+      ]
     },
     "reexports": {
-      "sign-in": ["SignInMethod", "SignInPaths", "SignInView"]
+      "sign-in": [
+        "SignInMethod",
+        "SignInPaths",
+        "SignInView"
+      ]
     },
     "props": [
       {
@@ -1805,7 +1891,9 @@
     "name": "Stack",
     "tag": "st-stack",
     "types": {
-      "stack": ["Space"]
+      "stack": [
+        "Space"
+      ]
     },
     "props": [
       {
@@ -1824,7 +1912,9 @@
     "name": "StatBlock",
     "tag": "st-stat-block",
     "types": {
-      "stat-block": ["Stat"]
+      "stat-block": [
+        "Stat"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1866,7 +1956,9 @@
     "tag": "st-state",
     "astro": "custom",
     "types": {
-      "state": ["StateKind"]
+      "state": [
+        "StateKind"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1895,7 +1987,9 @@
     "name": "Status",
     "tag": "st-status",
     "types": {
-      "status": ["StatusTone"]
+      "status": [
+        "StatusTone"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -1983,7 +2077,9 @@
     "name": "Tabs",
     "tag": "st-tabs",
     "types": {
-      "tabs": ["StTabsChangeEvent"]
+      "tabs": [
+        "StTabsChangeEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -2009,7 +2105,10 @@
     "name": "ThemeToggle",
     "tag": "st-theme-toggle",
     "types": {
-      "theme-toggle": ["ThemeChoice", "StThemeEvent"]
+      "theme-toggle": [
+        "ThemeChoice",
+        "StThemeEvent"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -2067,10 +2166,19 @@
     "name": "Toaster",
     "tag": "st-toaster",
     "types": {
-      "toaster": ["ToasterIcons", "ToasterPosition"]
+      "toaster": [
+        "ToasterIcons",
+        "ToasterPosition"
+      ]
     },
     "reexports": {
-      "toaster": ["ToastAction", "ToastOptions", "ToastRecord", "ToasterIcons", "ToasterPosition"]
+      "toaster": [
+        "ToastAction",
+        "ToastOptions",
+        "ToastRecord",
+        "ToasterIcons",
+        "ToasterPosition"
+      ]
     },
     "props": [
       {
@@ -2119,7 +2227,10 @@
     "tag": "st-track",
     "astro": "custom",
     "types": {
-      "track": ["StCountChangeEvent", "TrackShape"]
+      "track": [
+        "StCountChangeEvent",
+        "TrackShape"
+      ]
     },
     "reexportTypes": true,
     "props": [
@@ -2163,7 +2274,9 @@
     "tag": "st-visibility",
     "astro": "custom",
     "types": {
-      "visibility": ["VisibilityAudience"]
+      "visibility": [
+        "VisibilityAudience"
+      ]
     },
     "reexportTypes": true,
     "props": [

@@ -50,6 +50,8 @@ export interface ElementSpec {
   readonly reexports?: Readonly<Record<string, readonly string[]>>
   /** Pass on every type in `types`. */
   readonly reexportTypes?: boolean
+  /** Values the React wrapper passes on (a helper made for it), by module. */
+  readonly reexportValues?: Readonly<Record<string, readonly string[]>>
   readonly props: readonly Prop[]
   readonly events: readonly ElementEvent[]
 }
@@ -105,10 +107,15 @@ export function reactWrapper(el: ElementSpec): string {
     ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, `../${module}`)),
     `import '../${el.module}'`,
     '',
+    ...Object.entries(el.reexportValues ?? {}).map(
+      ([module, names]) => `export { ${names.join(', ')} } from '../${module}'`
+    ),
     ...Object.entries(reexports).map(
       ([module, names]) => `export type { ${names.join(', ')} } from '../${module}'`
     ),
-    ...(Object.keys(reexports).length > 0 ? [''] : []),
+    ...(Object.keys(reexports).length + Object.keys(el.reexportValues ?? {}).length > 0
+      ? ['']
+      : []),
     body.length > 0
       ? `export interface ${el.name}Props {\n${body.join('\n')}\n}`
       : `export type ${el.name}Props = Record<never, never>`,
