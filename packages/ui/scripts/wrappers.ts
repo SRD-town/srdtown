@@ -65,6 +65,10 @@ const GENERATED =
 
 const key = (name: string): string => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : `'${name}'`)
 
+/** The type with `| undefined`, a function type in parentheses so it is the prop that may be undefined. */
+const orUndefined = (type: string): string =>
+  `${type.includes('=>') ? `(${type})` : type} | undefined`
+
 const docLines = (doc: string | undefined, indent: string): string[] =>
   doc === undefined ? [] : [`${indent}/** ${doc} */`]
 
@@ -85,7 +89,7 @@ function propsBlock(el: ElementSpec, props: readonly Prop[], withEvents: boolean
   const lines: string[] = []
   for (const prop of props) {
     lines.push(...docLines(prop.doc, '  '))
-    lines.push(`  readonly ${key(prop.name)}?: ${prop.type} | undefined`)
+    lines.push(`  readonly ${key(prop.name)}?: ${orUndefined(prop.type)}`)
   }
   if (withEvents)
     for (const event of el.events) {
@@ -207,7 +211,7 @@ export function svelteTypes(elements: readonly ElementSpec[]): string {
     const lines: string[] = []
     for (const prop of el.props) {
       lines.push(...docLines(prop.doc, '      '))
-      lines.push(`      readonly ${key(prop.attribute ?? prop.name)}?: ${prop.type}`)
+      lines.push(`      readonly ${key(prop.attribute ?? prop.name)}?: ${orUndefined(prop.type)}`)
     }
     for (const event of el.events) {
       lines.push(...docLines(event.doc, '      '))

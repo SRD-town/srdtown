@@ -20,7 +20,7 @@ export interface ShareProps {
   readonly copyText?: string | undefined
   readonly copiedText?: string | undefined
   readonly copyFailed?: string | undefined
-  readonly writeText?: (text: string) => Promise<void> | undefined
+  readonly writeText?: ((text: string) => Promise<void>) | undefined
   readonly onStChange?: ((event: StShareChangeEvent) => void) | undefined
 }
 
