@@ -8,9 +8,12 @@
  *   - {@link kithSiteAnswer}: a `KithSite` call answered as Kith reads it, from
  *     Kith's binding only (`props.caller` `kith`), a refusal in words and
  *     anything else logged here and kept back;
- *   - {@link provisionInput} and {@link adoptInput}: what Kith sends to
- *     `provision` and `adopt`, checked, since an RPC caller's types are not
- *     enforced on the wire;
+ *   - {@link KithSite}: the entrypoint's one contract, which Kith's binding
+ *     calls and each site's class implements;
+ *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
+ *     sends, checked, since an RPC caller's types are not enforced on the wire;
+ *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
+ *     accounts, as sign-in reads them;
  *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
  *     {@link answerKithSession}, {@link syncKithSeat} and {@link pressKithStop}:
  *     Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
@@ -21,6 +24,9 @@
 
 import type { AgendaEntry, KithBinding, KithClient, ManagedTable } from '@kithtown/client'
 import { KithError, kithCampaignId, kithGateway, managedTable } from '@kithtown/client'
+import type { SignInTables } from '../auth/store'
+import { SIGN_IN_TABLES, signInTables } from '../auth/store'
+import type { Sql } from '../d1/sql'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {
@@ -203,6 +209,103 @@ export function adoptInput(
     gameId,
     kithCampaignId
   }
+}
+
+/**
+ * A player who took a seat at a Kith table, for `KithSite.seat`: the site seats
+ * them on its own game linked to that table, as its own invite would.
+ */
+export interface SeatInput {
+  /** The player, as Kith names them ({@link KITH_PERSON}). */
+  discordId: string
+  /** Their older names ({@link kithNames}): none from a Kith that sends none. */
+  aliases?: string[]
+  username?: string
+  name: string
+  avatarUrl: string | null
+  kithCampaignId: string
+  /** The site game's GM, as `seated` named them and Kith checked they run the Kith table. */
+  gm: string
+}
+
+/** Somebody Kith names, for `KithSite.account`. */
+export interface KithPersonInput {
+  discordId: string
+  aliases?: string[]
+}
+
+/** Somebody Kith names and a Kith table, for `KithSite.seated`. */
+export interface SeatedInput extends KithPersonInput {
+  kithCampaignId: string
+}
+
+/** What `KithSite.seated` answers: whether they play there, and who runs the game there. */
+export interface Seated {
+  seated: boolean
+  gm: string | null
+}
+
+/** What `KithSite.account` answers: whether they have an account there, and the page that manages it. */
+export interface SiteAccount {
+  held: boolean
+  url: string
+}
+
+/** What Kith sends `KithSite.adopt`: the game as the site names it (`gameId` or `campaignId`). */
+export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
+    | { gameId: string }
+    | { campaignId: string }
+  )
+
+/**
+ * A game site's `KithSite` entrypoint: the one contract Kith's service binding
+ * calls and every site's entrypoint class implements, so a mismatch on either
+ * side is a type error. `Made` is what a site answers for a game it made or
+ * found; Kith reads its `url`.
+ */
+export interface KithSite<Made extends { url: string } = { url: string }> {
+  provision(input: ProvisionInput): Promise<KithSiteAnswer<Made>>
+  adopt(input: AdoptCall): Promise<KithSiteAnswer<Made>>
+  seat(input: SeatInput): Promise<KithSiteAnswer<Made>>
+  seated(input: SeatedInput): Promise<Seated>
+  account(input: KithPersonInput): Promise<SiteAccount>
+}
+
+/**
+ * `seat` and `seated`'s person and table, checked: Kith's names for them
+ * ({@link kithNames}) and the Kith table, or null when either is ill-formed.
+ */
+export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: string } | null {
+  const names = kithNames(raw)
+  const { kithCampaignId } = (raw ?? {}) as { kithCampaignId?: unknown }
+  if (names.length === 0 || typeof kithCampaignId !== 'string') return null
+  return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { names, kithCampaignId } : null
+}
+
+/**
+ * Kith's names for somebody, less any `account:<id>` that is this site's own
+ * account `<id>` (one with neither Discord nor a tie to Kith): an `account:`
+ * name from Kith is Kith's account id, never one of the site's. What a site
+ * passes to `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
+ */
+export async function kithNamesHere(
+  sql: Sql,
+  names: readonly string[],
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<string[]> {
+  const { accounts } = signInTables(tables)
+  const kept: string[] = []
+  for (const name of names) {
+    if (name.startsWith('account:')) {
+      const own = await sql.first<{ own: number }>(
+        `select 1 as own from ${accounts} where account_id = ? and discord_id is null and central_id is null`,
+        name.slice('account:'.length)
+      )
+      if (own !== null) continue
+    }
+    kept.push(name)
+  }
+  return kept
 }
 
 /** How long a call to Kith may take before Kith counts as away. */
