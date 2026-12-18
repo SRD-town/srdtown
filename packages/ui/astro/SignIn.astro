@@ -3,7 +3,7 @@
 // upgraded in the browser by the element itself. Props are its properties.
 // Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
-import type { SignInPaths, SignInView } from '../dist/sign-in.js'
+import type { SignInView } from '../dist/sign-in.js'
 
 interface Props {
   readonly view?: SignInView | undefined
@@ -18,7 +18,6 @@ interface Props {
   readonly signUpHref?: string | undefined
   readonly forgotHref?: string | undefined
   readonly cookiePrefix?: string | undefined
-  readonly paths?: Partial<SignInPaths> | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined

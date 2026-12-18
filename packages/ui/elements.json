@@ -1792,7 +1792,8 @@
       },
       {
         "name": "paths",
-        "type": "Partial<SignInPaths>"
+        "type": "Partial<SignInPaths>",
+        "astro": false
       }
     ],
     "events": [
@@ -2088,7 +2089,8 @@
       },
       {
         "name": "icons",
-        "type": "ToasterIcons"
+        "type": "ToasterIcons",
+        "astro": false
       },
       {
         "name": "label",
