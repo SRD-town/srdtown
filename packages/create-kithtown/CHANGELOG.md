@@ -4,14 +4,6 @@
 
 No changes in this release.
 
-## 2.26.1
-
-No changes in this release.
-
-## 2.26.0
-
-No changes in this release.
-
 ## 2.25.0
 
 ### Patch Changes
@@ -23,54 +15,6 @@ No changes in this release.
 ### Minor Changes
 
 - [#324](https://github.com/kith-town/kith-town/pull/324) [`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `privacyBasics({ site, contact, signIn })` gives the privacy sections every family site says the same way (who runs it, email, what it never does, your rights, children, changes), and `kithAccountSettings(site)` the words a site's settings show for what lives on Kith.town (`KITH_ACCOUNT_URL`). A new site from `bun create kithtown` gets a `/privacy/` page built on them.
-
-## 2.23.0
-
-No changes in this release.
-
-## 2.22.0
-
-No changes in this release.
-
-## 2.21.2
-
-No changes in this release.
-
-## 2.21.1
-
-No changes in this release.
-
-## 2.21.0
-
-No changes in this release.
-
-## 2.20.0
-
-No changes in this release.
-
-## 2.19.0
-
-No changes in this release.
-
-## 2.18.0
-
-No changes in this release.
-
-## 2.17.0
-
-No changes in this release.
-
-## 2.16.0
-
-No changes in this release.
-
-## 2.15.0
-
-No changes in this release.
-
-## 2.14.0
-
-No changes in this release.
 
 ## 2.13.0
 

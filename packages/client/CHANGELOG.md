@@ -1,14 +1,6 @@
-# @srdtown/kith
+# @kithtown/client
 
 ## 2.26.2
-
-No changes in this release.
-
-## 2.26.1
-
-No changes in this release.
-
-## 2.26.0
 
 No changes in this release.
 
@@ -23,22 +15,6 @@ No changes in this release.
 ### Minor Changes
 
 - [#323](https://github.com/kith-town/kith-town/pull/323) [`4ed2380`](https://github.com/kith-town/kith-town/commit/4ed23801ff7d0b3fa35a0ead3fbdbb6bea5b1d10) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's /v1 contract gains email reminders (`GET`/`PUT /me/email-reminders`, off by default) and an `answer` Inbox item: a running table's session today, from its day-of reminder on, that you haven't said you can't make.
-
-## 2.23.0
-
-No changes in this release.
-
-## 2.22.0
-
-No changes in this release.
-
-## 2.21.2
-
-No changes in this release.
-
-## 2.21.1
-
-No changes in this release.
 
 ## 2.21.0
 
@@ -78,39 +54,11 @@ No changes in this release.
 
 - [#271](https://github.com/kith-town/kith-town/pull/271) [`ba11119`](https://github.com/kith-town/kith-town/commit/ba11119a36cb80e9213886fe5074fb7bc035dfb7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `memberCampaign(table)` (from `@kithtown/ui/campaign-card` and its React wrapper) turns the `ManagedTable` a game site reads from Kith into the member card's `campaign`, in the browser where the card renders (its module defines the element, so a Worker hands the table through rather than importing it), so SalvageUnion.io and Duality Town fill the Kith section the same way. The member card takes a `tally` when it has no names, and a channel with no name (it says `channel-name-label`). `ManagedTable` gains `upcoming`, the sessions after the next one (up to `MANAGED_UPCOMING`, 3).
 
-## 2.16.0
-
-No changes in this release.
-
-## 2.15.0
-
-No changes in this release.
-
 ## 2.14.0
 
 ### Minor Changes
 
 - [#255](https://github.com/kith-town/kith-town/pull/255) [`f40d574`](https://github.com/kith-town/kith-town/commit/f40d574a2841f80a30ef1b31aacfb86cf5bd2c75) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-campaign-card`: one campaign as a card that links to it, drawn from Kith.town's public directory entry (no people's names), with React, Vue and Astro wrappers. It never fetches. `variant="member"` adds a `member` slot. The client learns `GET /directory/campaigns/{slug}`.
-
-## 2.13.0
-
-No changes in this release.
-
-## 2.12.0
-
-No changes in this release.
-
-## 2.11.0
-
-No changes in this release.
-
-## 2.10.0
-
-No changes in this release.
-
-## 2.9.1
-
-No changes in this release.
 
 ## 2.9.0
 
@@ -118,31 +66,11 @@ No changes in this release.
 
 - [#205](https://github.com/kith-town/kith-town/pull/205) [`afac9c7`](https://github.com/kith-town/kith-town/commit/afac9c7e9bb413dd217a2ca2d2bc8b1e6b92e4f5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith's /v1 contract: making a table (`POST /circles/{id}/campaigns`) takes `alsoOn` (`salvageunion` or `duality-town`) to make it on that game site too, and answers `also` with the page made there or why it wasn't.
 
-## 2.8.0
-
-No changes in this release.
-
-## 2.7.0
-
-No changes in this release.
-
-## 2.6.0
-
-No changes in this release.
-
-## 2.5.0
-
-No changes in this release.
-
 ## 2.4.0
 
 ### Minor Changes
 
 - [#192](https://github.com/kith-town/kith-town/pull/192) [`6120a9a`](https://github.com/kith-town/kith-town/commit/6120a9a3ca2672e44a7e2aac20f236061a5aae57) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `KithClient.character(slug, { name, sheetUrl?, description? })` puts the person's own character on a campaign whose roster they play on (`PUT /homes/{slug}/character`), so a linked game site can show a seated player's character on Kith.
-
-## 2.3.0
-
-No changes in this release.
 
 ## 2.2.0
 
@@ -169,10 +97,6 @@ No changes in this release.
 ### Major Changes
 
 - [#160](https://github.com/kith-town/kith-town/pull/160) [`a0d4ca3`](https://github.com/kith-town/kith-town/commit/a0d4ca36e4ec03d77d85a72307671386071927bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SRD.town is now Kith.town. Every package moves to a new name: `srdtown` is now `kithtown`, `@srdtown/*` is `@kithtown/*`, and `@srdtown/kith` (Kith's /v1 client) is `@kithtown/client`. The CLIs `srdtown-gates` and `srdtown-rules` are `kithtown-gates` and `kithtown-rules` (`kithtown gates|rules`). `<st-srdtown-stamp>` is `<st-kithtown-stamp>`, now Kith's round table and "Kith.town", linking to dev.kith.town, and the footer's `srdtown-stamp` part is `kithtown-stamp`. `/api/info.json` sends `kithtown: { compat }`; `parseApiInfo` still reads a 1.x site's `srdTown`. The old packages are deprecated with a pointer here. To move a site: swap the dependency and imports (`srdtown/ui/button` becomes `kithtown/ui/button`), the bin names, and any `st-srdtown-stamp` tag.
-
-## 1.4.0
-
-No changes in this release.
 
 ## 1.3.0
 
@@ -226,10 +150,6 @@ No changes in this release.
 
 - [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
 
-## 1.2.0
-
-No changes in this release.
-
 ## 1.1.0
 
 ### Minor Changes
@@ -246,27 +166,11 @@ No changes in this release.
 
 - [#111](https://github.com/jrvs-works/srdtown/pull/111) [`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SrdTown 1.0. The Stage 1 exit check passed: SalvageUnion.io and Duality Town run on the kit with builds identical to before it. From 1.0 on, the packages follow semver, so a breaking change needs a major version and sites can take minor and patch updates automatically. No code changes in this release.
 
-## 0.31.2
-
-No changes in this release.
-
-## 0.31.1
-
-No changes in this release.
-
-## 0.31.0
-
-No changes in this release.
-
 ## 0.30.0
 
 ### Minor Changes
 
 - [#115](https://github.com/jrvs-works/srdtown/pull/115) [`7b486c6`](https://github.com/jrvs-works/srdtown/commit/7b486c67d052d4bbef8f486ec10c308bc4623bf6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith runs campaigns only: the game-day routes (`/game-days`, `/game-days/{id}`, `/game-days/{id}/interest`, `/game-days/{id}/seat`) and the `GameDay` and `BoardHome` types are gone, a listing's and a home base's `kind` is only `campaign`, and sessions and agenda rows no longer carry `gameDayId`.
-
-## 0.29.1
-
-No changes in this release.
 
 ## 0.29.0
 

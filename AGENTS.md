@@ -4,7 +4,9 @@ For every coding agent. Instructions only: history is in git.
 
 ## What this is
 
-A Bun workspace that publishes the Kith.town kit as `@kithtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `kithtown` (`packages/kithtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter kithtown exports`.
+Names: **The Kith Framework** is this kit (the `@kithtown/*` packages, `kithtown`, dev.kith.town); **Kith.town** is the site, the campaign hub at kith.town (`apps/kith`). Never call the framework Kith.town in anything a person reads.
+
+A Bun workspace that publishes the Kith Framework (the kit) as `@kithtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `kithtown` (`packages/kithtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter kithtown exports`.
 
 It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published and keeps vitest; Biome covers it like the rest. Packages never import an app.
 
@@ -13,7 +15,7 @@ It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its sh
 - Never add game text, art, rules or any content from a private rules repo (`su-rules`, `dh-rules`). This repo is public; tests use invented games only.
 - Never run `npm publish` or `bun publish`. Publishing goes only through `scripts/publish.ts` in the Release workflow.
 - Never import another package's `src/` or `dist/`; import its published entry (`@kithtown/core`). Biome enforces this.
-- RANDSUM stands alone: Kith.town uses `@randsum/*`, never the other way round, and no published RANDSUM package names a Kith.town package. Dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`; sites reach Discord through `@kithtown/bot`, never `@randsum/discord` directly.
+- RANDSUM stands alone: the Kith Framework uses `@randsum/*`, never the other way round, and no published RANDSUM package names a Kith Framework package. Dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`; sites reach Discord through `@kithtown/bot`, never `@randsum/discord` directly.
 - The kit never needs Kith the product: a game site built on `kithtown` works with no Kith account, and nothing in `packages/` calls kith.town unless the site opts in.
 
 ## The agent plugin
@@ -52,4 +54,4 @@ Run `bun run check` (Kith included), then `/code-review` in Claude Code until it
 
 ## Merging
 
-Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). `main` needs the shared checks from [jrvs-works/ci](https://github.com/jrvs-works/ci): Test, Audit and Review.
+Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [jrvs-works/ci](https://github.com/jrvs-works/ci): Test, Audit and Review.

@@ -1,4 +1,4 @@
-# @srdtown/api
+# @kithtown/api
 
 ## 2.26.2
 
@@ -6,20 +6,6 @@
 
 - Updated dependencies []:
   - @kithtown/core@2.26.2
-
-## 2.26.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.26.1
-
-## 2.26.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.26.0
 
 ## 2.25.0
 
@@ -35,41 +21,6 @@
 - Updated dependencies [[`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca)]:
   - @kithtown/core@2.24.0
 
-## 2.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.23.0
-
-## 2.22.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.22.0
-
-## 2.21.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.21.2
-
-## 2.21.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.21.1
-
-## 2.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.21.0
-
 ## 2.20.0
 
 ### Minor Changes
@@ -81,40 +32,12 @@
 - Updated dependencies [[`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9)]:
   - @kithtown/core@2.20.0
 
-## 2.19.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.19.0
-
-## 2.18.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.18.0
-
-## 2.17.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.17.0
-
 ## 2.16.0
 
 ### Patch Changes
 
 - Updated dependencies [[`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
   - @kithtown/core@2.16.0
-
-## 2.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.15.0
 
 ## 2.14.0
 
@@ -134,27 +57,6 @@
 - Updated dependencies [[`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251)]:
   - @kithtown/core@2.13.0
 
-## 2.12.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.12.0
-
-## 2.11.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.11.0
-
-## 2.10.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.10.0
-
 ## 2.9.1
 
 ### Patch Changes
@@ -162,68 +64,12 @@
 - Updated dependencies [[`c053c16`](https://github.com/kith-town/kith-town/commit/c053c16694b5d002cfa8b5659e28353ae07fe1ec)]:
   - @kithtown/core@2.9.1
 
-## 2.9.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.9.0
-
 ## 2.8.0
 
 ### Patch Changes
 
 - Updated dependencies [[`89ff35a`](https://github.com/kith-town/kith-town/commit/89ff35ad1e50aae0dd68b084fa687550f517f8e7)]:
   - @kithtown/core@2.8.0
-
-## 2.7.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.7.0
-
-## 2.6.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.6.0
-
-## 2.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.5.0
-
-## 2.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.4.0
-
-## 2.3.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.3.0
-
-## 2.2.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.2.0
-
-## 2.1.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.1.0
 
 ## 2.0.0
 
@@ -236,13 +82,6 @@
 - Updated dependencies [[`a0d4ca3`](https://github.com/kith-town/kith-town/commit/a0d4ca36e4ec03d77d85a72307671386071927bb)]:
   - @kithtown/core@2.0.0
 
-## 1.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@1.4.0
-
 ## 1.3.0
 
 ### Patch Changes
@@ -250,13 +89,6 @@
 - [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
 - Updated dependencies [[`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed)]:
   - @srdtown/core@1.3.0
-
-## 1.2.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@1.2.0
 
 ## 1.1.0
 
@@ -277,118 +109,6 @@
 - Updated dependencies [[`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b)]:
   - @srdtown/core@1.0.0
 
-## 0.31.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.31.2
-
-## 0.31.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.31.1
-
-## 0.31.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.31.0
-
-## 0.30.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.30.0
-
-## 0.29.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.29.1
-
-## 0.29.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.29.0
-
-## 0.28.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.28.0
-
-## 0.27.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.27.0
-
-## 0.26.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.26.0
-
-## 0.25.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.25.0
-
-## 0.24.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.24.0
-
-## 0.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.23.0
-
-## 0.22.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.22.0
-
-## 0.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.21.0
-
-## 0.20.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.20.0
-
-## 0.19.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.19.0
-
 ## 0.18.0
 
 ### Minor Changes
@@ -407,131 +127,12 @@
 - Updated dependencies [[`b07e0b8`](https://github.com/jrvs-works/srdtown/commit/b07e0b8fc43ce298967072a2bc01caacaa17f1bf)]:
   - @srdtown/core@0.17.0
 
-## 0.16.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.16.0
-
-## 0.15.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.15.1
-
-## 0.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.15.0
-
-## 0.14.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.14.0
-
-## 0.13.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.13.0
-
-## 0.12.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.12.0
-
-## 0.11.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.11.0
-
-## 0.10.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.10.0
-
-## 0.9.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.9.0
-
-## 0.8.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.8.0
-
-## 0.7.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.7.1
-
-## 0.7.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.7.0
-
-## 0.6.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.6.1
-
-## 0.6.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.6.0
-
-## 0.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.5.0
-
-## 0.4.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.4.1
-
 ## 0.4.0
 
 ### Patch Changes
 
 - Updated dependencies [[`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47)]:
   - @srdtown/core@0.4.0
-
-## 0.3.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.3.0
 
 ## 0.2.0
 

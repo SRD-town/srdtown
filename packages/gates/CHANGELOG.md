@@ -1,4 +1,4 @@
-# @srdtown/gates
+# @kithtown/gates
 
 ## 2.26.2
 
@@ -6,13 +6,6 @@
 
 - Updated dependencies []:
   - @kithtown/worker@2.26.2
-
-## 2.26.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.26.1
 
 ## 2.26.0
 
@@ -28,47 +21,12 @@
 - Updated dependencies [[`2bbab9b`](https://github.com/kith-town/kith-town/commit/2bbab9b8fe99240eb1d5f017d29d8b0d900c0b60)]:
   - @kithtown/worker@2.25.0
 
-## 2.24.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.24.0
-
-## 2.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.23.0
-
 ## 2.22.0
 
 ### Patch Changes
 
 - Updated dependencies [[`a5f07aa`](https://github.com/kith-town/kith-town/commit/a5f07aae7f79b11aa56d4ce71562c56e78acdcf4), [`5451b53`](https://github.com/kith-town/kith-town/commit/5451b532aef5a2cc2c9aa9ecf8b586a112829a80)]:
   - @kithtown/worker@2.22.0
-
-## 2.21.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.21.2
-
-## 2.21.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.21.1
-
-## 2.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.21.0
 
 ## 2.20.0
 
@@ -84,13 +42,6 @@
 - Updated dependencies [[`9bda02b`](https://github.com/kith-town/kith-town/commit/9bda02b08a149152fd7a2a59a627e5664f139a2f), [`747b5de`](https://github.com/kith-town/kith-town/commit/747b5def0b0dbb73b1472ad1fcb72bf8d91590da)]:
   - @kithtown/worker@2.19.0
 
-## 2.18.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.18.0
-
 ## 2.17.0
 
 ### Patch Changes
@@ -104,13 +55,6 @@
 
 - Updated dependencies [[`b9f3106`](https://github.com/kith-town/kith-town/commit/b9f310676c0aebca171b3c8930f184aff8232e0f), [`335d97c`](https://github.com/kith-town/kith-town/commit/335d97c232b2f3edd1421946507cec0200dfd12c)]:
   - @kithtown/worker@2.16.0
-
-## 2.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/worker@2.15.0
 
 ## 2.14.0
 
@@ -142,77 +86,17 @@
 - Updated dependencies [[`5e8af16`](https://github.com/kith-town/kith-town/commit/5e8af16bb1566bdc97b8531f6447eb263b67069b), [`03e5a7e`](https://github.com/kith-town/kith-town/commit/03e5a7e15e4ee9cb8ed3fa285a1dd41274427ce0), [`c933eec`](https://github.com/kith-town/kith-town/commit/c933eecac0587229c30977096db1849c1ec8dce3)]:
   - @kithtown/worker@2.13.0
 
-## 2.12.0
-
-No changes in this release.
-
-## 2.11.0
-
-No changes in this release.
-
-## 2.10.0
-
-No changes in this release.
-
-## 2.9.1
-
-No changes in this release.
-
-## 2.9.0
-
-No changes in this release.
-
-## 2.8.0
-
-No changes in this release.
-
-## 2.7.0
-
-No changes in this release.
-
-## 2.6.0
-
-No changes in this release.
-
-## 2.5.0
-
-No changes in this release.
-
-## 2.4.0
-
-No changes in this release.
-
-## 2.3.0
-
-No changes in this release.
-
-## 2.2.0
-
-No changes in this release.
-
-## 2.1.0
-
-No changes in this release.
-
 ## 2.0.0
 
 ### Major Changes
 
 - [#160](https://github.com/kith-town/kith-town/pull/160) [`a0d4ca3`](https://github.com/kith-town/kith-town/commit/a0d4ca36e4ec03d77d85a72307671386071927bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SRD.town is now Kith.town. Every package moves to a new name: `srdtown` is now `kithtown`, `@srdtown/*` is `@kithtown/*`, and `@srdtown/kith` (Kith's /v1 client) is `@kithtown/client`. The CLIs `srdtown-gates` and `srdtown-rules` are `kithtown-gates` and `kithtown-rules` (`kithtown gates|rules`). `<st-srdtown-stamp>` is `<st-kithtown-stamp>`, now Kith's round table and "Kith.town", linking to dev.kith.town, and the footer's `srdtown-stamp` part is `kithtown-stamp`. `/api/info.json` sends `kithtown: { compat }`; `parseApiInfo` still reads a 1.x site's `srdTown`. The old packages are deprecated with a pointer here. To move a site: swap the dependency and imports (`srdtown/ui/button` becomes `kithtown/ui/button`), the bin names, and any `st-srdtown-stamp` tag.
 
-## 1.4.0
-
-No changes in this release.
-
 ## 1.3.0
 
 ### Patch Changes
 
 - [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
-
-## 1.2.0
-
-No changes in this release.
 
 ## 1.1.0
 
@@ -225,86 +109,6 @@ No changes in this release.
 ### Major Changes
 
 - [#111](https://github.com/jrvs-works/srdtown/pull/111) [`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SrdTown 1.0. The Stage 1 exit check passed: SalvageUnion.io and Duality Town run on the kit with builds identical to before it. From 1.0 on, the packages follow semver, so a breaking change needs a major version and sites can take minor and patch updates automatically. No code changes in this release.
-
-## 0.31.2
-
-No changes in this release.
-
-## 0.31.1
-
-No changes in this release.
-
-## 0.31.0
-
-No changes in this release.
-
-## 0.30.0
-
-No changes in this release.
-
-## 0.29.1
-
-No changes in this release.
-
-## 0.29.0
-
-No changes in this release.
-
-## 0.28.0
-
-No changes in this release.
-
-## 0.27.0
-
-No changes in this release.
-
-## 0.26.0
-
-No changes in this release.
-
-## 0.25.0
-
-No changes in this release.
-
-## 0.24.0
-
-No changes in this release.
-
-## 0.23.0
-
-No changes in this release.
-
-## 0.22.0
-
-No changes in this release.
-
-## 0.21.0
-
-No changes in this release.
-
-## 0.20.0
-
-No changes in this release.
-
-## 0.19.0
-
-No changes in this release.
-
-## 0.18.0
-
-No changes in this release.
-
-## 0.17.0
-
-No changes in this release.
-
-## 0.16.0
-
-No changes in this release.
-
-## 0.15.1
-
-No changes in this release.
 
 ## 0.15.0
 
@@ -320,63 +124,11 @@ No changes in this release.
   
   A gates config's `prepare` step runs once before any check, whatever is selected; in GitHub Actions a passing check's output now prints in a collapsed group too.
 
-## 0.13.0
-
-No changes in this release.
-
-## 0.12.0
-
-No changes in this release.
-
-## 0.11.0
-
-No changes in this release.
-
-## 0.10.0
-
-No changes in this release.
-
-## 0.9.0
-
-No changes in this release.
-
-## 0.8.0
-
-No changes in this release.
-
-## 0.7.1
-
-No changes in this release.
-
-## 0.7.0
-
-No changes in this release.
-
-## 0.6.1
-
-No changes in this release.
-
-## 0.6.0
-
-No changes in this release.
-
-## 0.5.0
-
-No changes in this release.
-
-## 0.4.1
-
-No changes in this release.
-
 ## 0.4.0
 
 ### Patch Changes
 
 - [#22](https://github.com/jrvs-works/srdtown/pull/22) [`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `srdtown-gates` and `srdtown-rules` stop quietly when their output is piped into a reader that closes early (`| head`), instead of crashing with EPIPE; the exit code is still the run's own.
-
-## 0.3.0
-
-No changes in this release.
 
 ## 0.2.0
 

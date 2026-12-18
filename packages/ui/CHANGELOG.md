@@ -1,4 +1,4 @@
-# @srdtown/ui
+# @kithtown/ui
 
 ## 2.26.2
 
@@ -75,20 +75,6 @@
 - [#302](https://github.com/kith-town/kith-town/pull/302) [`5f63ac0`](https://github.com/kith-town/kith-town/commit/5f63ac036105e2c0906e3d2014330e7fa9c325d4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-live` prints as a page: every region in turn at its whole height, every pane (a shut pane is shut on a screen only), and no tab row.
 - Updated dependencies []:
   - @kithtown/core@2.21.2
-
-## 2.21.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.21.1
-
-## 2.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.21.0
 
 ## 2.20.0
 
@@ -200,20 +186,6 @@
 - Updated dependencies []:
   - @kithtown/core@2.12.0
 
-## 2.11.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.11.0
-
-## 2.10.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.10.0
-
 ## 2.9.1
 
 ### Patch Changes
@@ -221,61 +193,12 @@
 - Updated dependencies [[`c053c16`](https://github.com/kith-town/kith-town/commit/c053c16694b5d002cfa8b5659e28353ae07fe1ec)]:
   - @kithtown/core@2.9.1
 
-## 2.9.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.9.0
-
 ## 2.8.0
 
 ### Patch Changes
 
 - Updated dependencies [[`89ff35a`](https://github.com/kith-town/kith-town/commit/89ff35ad1e50aae0dd68b084fa687550f517f8e7)]:
   - @kithtown/core@2.8.0
-
-## 2.7.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.7.0
-
-## 2.6.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.6.0
-
-## 2.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.5.0
-
-## 2.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.4.0
-
-## 2.3.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.3.0
-
-## 2.2.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/core@2.2.0
 
 ## 2.1.0
 
@@ -295,13 +218,6 @@
 
 - Updated dependencies [[`a0d4ca3`](https://github.com/kith-town/kith-town/commit/a0d4ca36e4ec03d77d85a72307671386071927bb)]:
   - @kithtown/core@2.0.0
-
-## 1.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@1.4.0
 
 ## 1.3.0
 
@@ -398,13 +314,6 @@
 - [#106](https://github.com/jrvs-works/srdtown/pull/106) [`3bacdce`](https://github.com/jrvs-works/srdtown/commit/3bacdcec89556d6aa1139800c4be928dd248f903) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-popover` finds the site's own button inside a native `st-button` even when the page never loads `st-button`'s code (it reads the `native` attribute).
 - Updated dependencies []:
   - @srdtown/core@0.29.1
-
-## 0.29.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.29.0
 
 ## 0.28.0
 
@@ -506,61 +415,12 @@
 - Updated dependencies []:
   - @srdtown/core@0.21.0
 
-## 0.20.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.20.0
-
-## 0.19.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.19.0
-
-## 0.18.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.18.0
-
 ## 0.17.0
 
 ### Patch Changes
 
 - Updated dependencies [[`b07e0b8`](https://github.com/jrvs-works/srdtown/commit/b07e0b8fc43ce298967072a2bc01caacaa17f1bf)]:
   - @srdtown/core@0.17.0
-
-## 0.16.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.16.0
-
-## 0.15.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.15.1
-
-## 0.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.15.0
-
-## 0.14.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.14.0
 
 ## 0.13.0
 
@@ -638,20 +498,6 @@
 - Updated dependencies []:
   - @srdtown/core@0.7.1
 
-## 0.7.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.7.0
-
-## 0.6.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.6.1
-
 ## 0.6.0
 
 ### Minor Changes
@@ -662,20 +508,6 @@
 
 - Updated dependencies []:
   - @srdtown/core@0.6.0
-
-## 0.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.5.0
-
-## 0.4.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/core@0.4.1
 
 ## 0.4.0
 
