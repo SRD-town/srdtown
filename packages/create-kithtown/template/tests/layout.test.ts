@@ -1,4 +1,4 @@
-/** The rules every Kith.town game site keeps, read from the layout's source. */
+/** The rules every Kith Framework game site keeps, read from the layout's source. */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 

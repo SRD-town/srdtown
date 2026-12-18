@@ -1,5 +1,5 @@
 ---
-// dev.kith.town is one page: what the Kith.town framework is, a live specimen that
+// dev.kith.town is one page: what the Kith Framework is, a live specimen that
 // wears every family site's theme, the sites built on it, where each package
 // runs, every package (its README opens in place), and the UI kit as an
 // embedded Storybook.
@@ -53,7 +53,7 @@ const themes = [
   ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
 ]
 
-// The invented game the specimen shows: Kith.town ships no game text.
+// The invented game the specimen shows: the framework ships no game text.
 const keeper = [
   { label: 'Grit', value: 3 },
   { label: 'Wick', value: 2 },
@@ -130,10 +130,10 @@ const map = layers.map(layer => ({
   </section>
 
   <section id="family" aria-labelledby="family-h">
-    <h2 id="family-h">Built on Kith.town</h2>
+    <h2 id="family-h">Built on the Kith Framework</h2>
     <p>
       {family.length} sites run on the framework today. Each brings its own game, data and theme, and
-      takes the parts of Kith.town it needs: the rules sites run on nearly all of it.
+      takes the parts of the framework it needs: the rules sites run on nearly all of it.
     </p>
     <ul class="family">
       {family.map(site => (

@@ -1,6 +1,6 @@
 /**
  * Browser error reporting for the dashboard and public pages, on the
- * Kith.town kit (`@kithtown/worker/errors/browser`).
+ * Kith Framework (`@kithtown/worker/errors/browser`).
  *
  * Cloudflare has no browser error tracking, so the page posts its errors to
  * its own Worker at `ERROR_REPORT_PATH` (`handleErrorReport` in

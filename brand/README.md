@@ -6,6 +6,10 @@ Designed on the "Kith brand directions" canvas, Dec 2026.
 
 ## The name
 
+- Two names, two things (Jrvs, 18 Dec 2026): **Kith.town** is the site, the campaign hub at kith.town;
+  **The Kith Framework** is the framework, the `@kithtown/*` packages shown at dev.kith.town. This
+  brand (the mark, the sign) is the site's. Never call the framework Kith.town in anything a person reads.
+
 - The brand is **Kith.town**, always spelled that way: capital K, the dot, lowercase "town".
   Never "Kith" on its own in anything a person reads (pages, emails, the bot, labels, "Powered by").
   Code identifiers can stay `kith`.

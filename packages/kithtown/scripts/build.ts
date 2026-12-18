@@ -1,4 +1,4 @@
-// Builds `kithtown`, the whole Kith.town framework in one install, out of the
+// Builds `kithtown`, the whole Kith Framework in one install, out of the
 // @kithtown/* packages beside it. Each block's export becomes a subpath here
 // (`@kithtown/ui/button` is `kithtown/ui/button`; `@kithtown/core` is `kithtown`,
 // and its subpaths `kithtown/core/<name>`)

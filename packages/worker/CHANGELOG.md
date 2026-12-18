@@ -1,4 +1,4 @@
-# @srdtown/worker
+# @kithtown/worker
 
 ## 2.26.2
 
@@ -7,14 +7,6 @@
 - Updated dependencies []:
   - @kithtown/client@2.26.2
   - @kithtown/core@2.26.2
-
-## 2.26.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/client@2.26.1
-  - @kithtown/core@2.26.1
 
 ## 2.26.0
 
@@ -49,14 +41,6 @@
   - @kithtown/client@2.24.0
   - @kithtown/core@2.24.0
 
-## 2.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/client@2.23.0
-  - @kithtown/core@2.23.0
-
 ## 2.22.0
 
 ### Minor Changes
@@ -70,22 +54,6 @@
 - Updated dependencies []:
   - @kithtown/client@2.22.0
   - @kithtown/core@2.22.0
-
-## 2.21.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/client@2.21.2
-  - @kithtown/core@2.21.2
-
-## 2.21.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/client@2.21.1
-  - @kithtown/core@2.21.1
 
 ## 2.21.0
 
@@ -149,14 +117,6 @@
   - @kithtown/core@2.16.0
   - @kithtown/client@2.16.0
 
-## 2.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/client@2.15.0
-  - @kithtown/core@2.15.0
-
 ## 2.14.0
 
 ### Minor Changes
@@ -184,57 +144,17 @@
 - Updated dependencies []:
   - @kithtown/client@2.13.0
 
-## 2.12.0
-
-No changes in this release.
-
-## 2.11.0
-
-No changes in this release.
-
-## 2.10.0
-
-No changes in this release.
-
-## 2.9.1
-
-No changes in this release.
-
-## 2.9.0
-
-No changes in this release.
-
-## 2.8.0
-
-No changes in this release.
-
 ## 2.7.0
 
 ### Minor Changes
 
 - [#200](https://github.com/kith-town/kith-town/pull/200) [`947dc32`](https://github.com/kith-town/kith-town/commit/947dc32f0b160a2c09c929d35a6286b0faa83564) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `@kithtown/worker/feedback`: a site's feedback desk (SalvageUnion.io's, made general). `feedbackDesk({ repo, userAgent, sources })` accepts a player's suggestion or report into D1 (`FEEDBACK_SQL`), sweeps waiting notes into labelled GitHub issues with no name on them, and drops an account's notes when it goes.
 
-## 2.6.0
-
-No changes in this release.
-
 ## 2.5.0
 
 ### Minor Changes
 
 - [#196](https://github.com/kith-town/kith-town/pull/196) [`6e1abe9`](https://github.com/kith-town/kith-town/commit/6e1abe9eb8ede24f9dcf375a45f9e21192e5af8d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign-in can keep its accounts and sessions in tables of the site's naming (`AuthConfig.tables`, a last `tables` argument on each store call, `seedAccountsIn` for tests, and `SharesTable.accounts`), for a database that already has a `sessions` or `accounts` of its own. `SIGN_IN_SQL` and `TEST_SIGN_IN_SQL` still name the default tables: a site that renames them writes its own migration.
-
-## 2.4.0
-
-No changes in this release.
-
-## 2.3.0
-
-No changes in this release.
-
-## 2.2.0
-
-No changes in this release.
 
 ## 2.1.0
 
@@ -262,10 +182,6 @@ No changes in this release.
 
 - [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
 
-## 1.2.0
-
-No changes in this release.
-
 ## 1.1.0
 
 ### Patch Changes
@@ -278,125 +194,17 @@ No changes in this release.
 
 - [#111](https://github.com/jrvs-works/srdtown/pull/111) [`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SrdTown 1.0. The Stage 1 exit check passed: SalvageUnion.io and Duality Town run on the kit with builds identical to before it. From 1.0 on, the packages follow semver, so a breaking change needs a major version and sites can take minor and patch updates automatically. No code changes in this release.
 
-## 0.31.2
-
-No changes in this release.
-
-## 0.31.1
-
-No changes in this release.
-
-## 0.31.0
-
-No changes in this release.
-
-## 0.30.0
-
-No changes in this release.
-
-## 0.29.1
-
-No changes in this release.
-
-## 0.29.0
-
-No changes in this release.
-
-## 0.28.0
-
-No changes in this release.
-
-## 0.27.0
-
-No changes in this release.
-
-## 0.26.0
-
-No changes in this release.
-
-## 0.25.0
-
-No changes in this release.
-
-## 0.24.0
-
-No changes in this release.
-
-## 0.23.0
-
-No changes in this release.
-
-## 0.22.0
-
-No changes in this release.
-
-## 0.21.0
-
-No changes in this release.
-
-## 0.20.0
-
-No changes in this release.
-
-## 0.19.0
-
-No changes in this release.
-
-## 0.18.0
-
-No changes in this release.
-
-## 0.17.0
-
-No changes in this release.
-
-## 0.16.0
-
-No changes in this release.
-
 ## 0.15.1
 
 ### Patch Changes
 
 - [#61](https://github.com/jrvs-works/srdtown/pull/61) [`25cef94`](https://github.com/jrvs-works/srdtown/commit/25cef9474bef09a6204cdb69b8dd994bd440f56e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `cspProblems` reads a `_headers` file's policies as a browser applies them. A policy that leaves a directive out restricts nothing there, so a path's extra `frame-ancestors`-only policy no longer counts as an unguarded `connect-src` or a blocked Web Analytics beacon, as long as the site-wide `/*` policy restricts `connect-src` (or the path's own does). A path that detaches the site-wide policy (`! Content-Security-Policy`) must guard reports itself. Comma-joined policies are read apart, and keywords such as `'self'` match in any case.
 
-## 0.15.0
-
-No changes in this release.
-
-## 0.14.0
-
-No changes in this release.
-
-## 0.13.0
-
-No changes in this release.
-
-## 0.12.0
-
-No changes in this release.
-
-## 0.11.0
-
-No changes in this release.
-
 ## 0.10.0
 
 ### Patch Changes
 
 - [#48](https://github.com/jrvs-works/srdtown/pull/48) [`fe74c65`](https://github.com/jrvs-works/srdtown/commit/fe74c657bffc8ec859f0345c37f195f6e8fed24c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `handleErrorReport` logs a browser error's headline as its message, so Workers Logs no longer shows its first stack frame in its place.
-
-## 0.9.0
-
-No changes in this release.
-
-## 0.8.0
-
-No changes in this release.
-
-## 0.7.1
-
-No changes in this release.
 
 ## 0.7.0
 
@@ -423,26 +231,6 @@ No changes in this release.
 ### Patch Changes
 
 - [#34](https://github.com/jrvs-works/srdtown/pull/34) [`d32cb4f`](https://github.com/jrvs-works/srdtown/commit/d32cb4f0b87d25c849ef5502542e88fe9310f6e1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `bareUrls` (and so `handleErrorReport` and the browser reporter) reads each character a bounded number of times. A report full of `scheme://` runs with no query no longer costs time that grows with the square of its length.
-
-## 0.6.0
-
-No changes in this release.
-
-## 0.5.0
-
-No changes in this release.
-
-## 0.4.1
-
-No changes in this release.
-
-## 0.4.0
-
-No changes in this release.
-
-## 0.3.0
-
-No changes in this release.
 
 ## 0.2.0
 

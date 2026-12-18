@@ -70,8 +70,8 @@ export function draw(tagline: string): PreviewNode {
       img(dataUri('image/svg+xml', MARK), 150),
       h(
         'div',
-        { fontFamily: 'Schibsted Grotesk', fontWeight: 800, fontSize: 112, letterSpacing: -2 },
-        'Kith.town'
+        { fontFamily: 'Schibsted Grotesk', fontWeight: 800, fontSize: 96, letterSpacing: -2 },
+        'Kith Framework'
       ),
       h(
         'div',

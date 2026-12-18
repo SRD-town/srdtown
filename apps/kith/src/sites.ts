@@ -21,76 +21,17 @@ import { canAct } from './hub/visibility.ts'
 import { circleOf } from './circles/index.ts'
 import { kithPersonOf, siteNamesOf } from './site-names.ts'
 
-/** What a site's `KithSite.provision` is given. */
-export interface ProvisionInput {
-  /** The person, as Kith names them: a Discord id, or `account:<id>` without Discord. */
-  discordId: string
-  /** Their other names there (`site-names.ts`, `siteNamesOf`). */
-  aliases: string[]
-  username?: string
-  name: string
-  avatarUrl: string | null
-  kithCampaignId: string
-  campaignName: string
-}
-
-/** What it answers: its page for the table, or why not, in words for the GM. */
-export type ProvisionAnswer = { ok: true; url: string } | { ok: false; refusal: string }
-
 /**
- * What a site's `KithSite.adopt` is given (`src/backport.ts`): the GM, the
- * campaign as the site names it (a Game on salvageunion.io, a campaign on
- * Duality Town) and the Kith table made for it.
+ * A site's `KithSite` entrypoint, as Kith's service binding reaches it: the
+ * kit's one contract (`kithtown/worker/kith`), which each site's class
+ * implements, so a change on either side that the other misses is a type error.
  */
-export type AdoptInput =
-  | { discordId: string; aliases: string[]; gameId: string; kithCampaignId: string }
-  | { discordId: string; aliases: string[]; campaignId: string; kithCampaignId: string }
-
-/**
- * What a site's `KithSite.seat` is given: a player who took a seat at the
- * Kith table `kithCampaignId`. The site seats them, as a player, on its own
- * campaign linked to that table (finding or making their account there by
- * Discord id), or answers why not: most often that nothing there is linked.
- * Seating somebody already seated changes nothing. Kith asks `seated` first
- * and passes the `gm` it answered once Kith has checked they run the table
- * here: the site seats only in that GM's campaign, so a link whose GM no
- * longer runs the table here takes nobody in.
- */
-export interface SeatInput {
-  discordId: string
-  aliases: string[]
-  username?: string
-  name: string
-  avatarUrl: string | null
-  kithCampaignId: string
-  /** The site campaign's GM, as `seated` named them and Kith checked. */
-  gm: string
-}
-
-/** A site's `KithSite` entrypoint, as Kith's service binding reaches it. */
-export interface KithSiteBinding {
-  provision(input: ProvisionInput): Promise<ProvisionAnswer>
-  adopt(input: AdoptInput): Promise<ProvisionAnswer>
-  seat(input: SeatInput): Promise<ProvisionAnswer>
-  /**
-   * Whether `discordId` is seated, there, on a campaign linked to the Kith
-   * table `kithCampaignId`, and who runs that campaign there (its GM's Discord
-   * id): how Kith checks a site's word before its gateway seats somebody here
-   * (`PUT /campaigns/{id}/seat`).
-   */
-  seated(input: {
-    discordId: string
-    aliases: string[]
-    kithCampaignId: string
-  }): Promise<{ seated: boolean; gm: string | null }>
-  /**
-   * Whether this person has an account there, and the page where its owner
-   * manages it. Reads only. `discordId` names the person as Kith does: a
-   * Discord id, or `account:<id>` for one without Discord, whose account there
-   * is tied to Kith's (Sign in with Kith) and named the same.
-   */
-  account(input: { discordId: string; aliases: string[] }): Promise<{ held: boolean; url: string }>
-}
+export type {
+  AdoptCall as AdoptInput,
+  KithSite as KithSiteBinding,
+  ProvisionInput,
+  SeatInput
+} from '@kithtown/worker/kith'
 
 export const SITES = {
   salvageunion: { name: 'SalvageUnion.io', binding: (env: Env) => env.SALVAGEUNION },

@@ -123,8 +123,8 @@ bun run test         # builds the site, then vitest
 ## How work lands
 
 A phase is cut as a stack of small PRs, reviewed and merged bottom-first:
-the kithtown plugin's `stack` skill is the workflow, `docs/PHASE-1-STACK.md` is phase 1's
-slicing, and `bun run stack -- status p1` is where the chain's state lives.
+the kithtown plugin's `stack` skill is the workflow, `docs/PHASE-<n>-STACK.md` is a phase's
+slicing while it is under way (deleted once it lands), and `bun run stack -- status p1` is where the chain's state lives.
 
 ## Shipping
 
@@ -134,5 +134,5 @@ slicing, and `bun run stack -- status p1` is where the chain's state lives.
 - Always a PR: everything, including `.github/`
 - Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review
-- Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `design/` (design assets) and `drizzle/` (drizzle-kit writes it)
+- Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `drizzle/` (drizzle-kit writes it)
 - Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the kith-town-ci 1Password Environment); fix or revert before landing anything else

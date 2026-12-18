@@ -1,5 +1,5 @@
 /**
- * Writes a new Kith.town game site from `template/`. Every file is copied as it is, with
+ * Writes a new Kith Framework game site from `template/`. Every file is copied as it is, with
  * two renames and the site's values filled in:
  *
  * - `_gitignore`, `_bun-version`, `_github/` and `_claude/` gain their dot back,

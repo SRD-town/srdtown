@@ -1,4 +1,4 @@
-# @srdtown/astro
+# @kithtown/astro
 
 ## 2.26.2
 
@@ -7,22 +7,6 @@
 - Updated dependencies []:
   - @kithtown/api@2.26.2
   - @kithtown/core@2.26.2
-
-## 2.26.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.26.1
-  - @kithtown/core@2.26.1
-
-## 2.26.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.26.0
-  - @kithtown/core@2.26.0
 
 ## 2.25.0
 
@@ -40,30 +24,6 @@
   - @kithtown/core@2.24.0
   - @kithtown/api@2.24.0
 
-## 2.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.23.0
-  - @kithtown/core@2.23.0
-
-## 2.22.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.22.0
-  - @kithtown/core@2.22.0
-
-## 2.21.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.21.2
-  - @kithtown/core@2.21.2
-
 ## 2.21.1
 
 ### Patch Changes
@@ -72,14 +32,6 @@
 - Updated dependencies []:
   - @kithtown/api@2.21.1
   - @kithtown/core@2.21.1
-
-## 2.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.21.0
-  - @kithtown/core@2.21.0
 
 ## 2.20.0
 
@@ -93,30 +45,6 @@
   - @kithtown/core@2.20.0
   - @kithtown/api@2.20.0
 
-## 2.19.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.19.0
-  - @kithtown/core@2.19.0
-
-## 2.18.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.18.0
-  - @kithtown/core@2.18.0
-
-## 2.17.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.17.0
-  - @kithtown/core@2.17.0
-
 ## 2.16.0
 
 ### Minor Changes
@@ -128,14 +56,6 @@
 - Updated dependencies [[`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288)]:
   - @kithtown/core@2.16.0
   - @kithtown/api@2.16.0
-
-## 2.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.15.0
-  - @kithtown/core@2.15.0
 
 ## 2.14.0
 
@@ -160,14 +80,6 @@
 - Updated dependencies [[`27fb248`](https://github.com/kith-town/kith-town/commit/27fb248b04ec1fc00ce5c7aa5ecfe0e1138b5372), [`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251)]:
   - @kithtown/api@2.13.0
   - @kithtown/core@2.13.0
-
-## 2.12.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.12.0
-  - @kithtown/core@2.12.0
 
 ## 2.11.0
 
@@ -203,14 +115,6 @@
   - @kithtown/core@2.9.1
   - @kithtown/api@2.9.1
 
-## 2.9.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.9.0
-  - @kithtown/core@2.9.0
-
 ## 2.8.0
 
 ### Patch Changes
@@ -243,38 +147,6 @@
   - @kithtown/api@2.6.0
   - @kithtown/core@2.6.0
 
-## 2.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.5.0
-  - @kithtown/core@2.5.0
-
-## 2.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.4.0
-  - @kithtown/core@2.4.0
-
-## 2.3.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.3.0
-  - @kithtown/core@2.3.0
-
-## 2.2.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @kithtown/api@2.2.0
-  - @kithtown/core@2.2.0
-
 ## 2.1.0
 
 ### Minor Changes
@@ -299,14 +171,6 @@
   - @kithtown/api@2.0.0
   - @kithtown/core@2.0.0
 
-## 1.4.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@1.4.0
-  - @srdtown/core@1.4.0
-
 ## 1.3.0
 
 ### Patch Changes
@@ -315,14 +179,6 @@
 - Updated dependencies [[`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed)]:
   - @srdtown/api@1.3.0
   - @srdtown/core@1.3.0
-
-## 1.2.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@1.2.0
-  - @srdtown/core@1.2.0
 
 ## 1.1.0
 
@@ -346,118 +202,6 @@
 - Updated dependencies [[`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b)]:
   - @srdtown/api@1.0.0
   - @srdtown/core@1.0.0
-
-## 0.31.2
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.31.2
-  - @srdtown/core@0.31.2
-
-## 0.31.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.31.1
-  - @srdtown/core@0.31.1
-
-## 0.31.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.31.0
-  - @srdtown/core@0.31.0
-
-## 0.30.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.30.0
-  - @srdtown/core@0.30.0
-
-## 0.29.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.29.1
-  - @srdtown/core@0.29.1
-
-## 0.29.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.29.0
-  - @srdtown/core@0.29.0
-
-## 0.28.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.28.0
-  - @srdtown/core@0.28.0
-
-## 0.27.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.27.0
-  - @srdtown/core@0.27.0
-
-## 0.26.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.26.0
-  - @srdtown/core@0.26.0
-
-## 0.25.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.25.0
-  - @srdtown/core@0.25.0
-
-## 0.24.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.24.0
-  - @srdtown/core@0.24.0
-
-## 0.23.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.23.0
-  - @srdtown/core@0.23.0
-
-## 0.22.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.22.0
-  - @srdtown/core@0.22.0
-
-## 0.21.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.21.0
-  - @srdtown/core@0.21.0
 
 ## 0.20.0
 
@@ -498,134 +242,6 @@
 - Updated dependencies [[`b07e0b8`](https://github.com/jrvs-works/srdtown/commit/b07e0b8fc43ce298967072a2bc01caacaa17f1bf)]:
   - @srdtown/core@0.17.0
   - @srdtown/api@0.17.0
-
-## 0.16.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.16.0
-  - @srdtown/core@0.16.0
-
-## 0.15.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.15.1
-  - @srdtown/core@0.15.1
-
-## 0.15.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.15.0
-  - @srdtown/core@0.15.0
-
-## 0.14.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.14.0
-  - @srdtown/core@0.14.0
-
-## 0.13.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.13.0
-  - @srdtown/core@0.13.0
-
-## 0.12.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.12.0
-  - @srdtown/core@0.12.0
-
-## 0.11.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.11.0
-  - @srdtown/core@0.11.0
-
-## 0.10.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.10.0
-  - @srdtown/core@0.10.0
-
-## 0.9.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.9.0
-  - @srdtown/core@0.9.0
-
-## 0.8.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.8.0
-  - @srdtown/core@0.8.0
-
-## 0.7.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.7.1
-  - @srdtown/core@0.7.1
-
-## 0.7.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.7.0
-  - @srdtown/core@0.7.0
-
-## 0.6.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.6.1
-  - @srdtown/core@0.6.1
-
-## 0.6.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.6.0
-  - @srdtown/core@0.6.0
-
-## 0.5.0
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.5.0
-  - @srdtown/core@0.5.0
-
-## 0.4.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @srdtown/api@0.4.1
-  - @srdtown/core@0.4.1
 
 ## 0.4.0
 

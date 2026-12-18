@@ -1,14 +1,6 @@
-# @srdtown/core
+# @kithtown/core
 
 ## 2.26.2
-
-No changes in this release.
-
-## 2.26.1
-
-No changes in this release.
-
-## 2.26.0
 
 No changes in this release.
 
@@ -24,53 +16,17 @@ No changes in this release.
 
 - [#324](https://github.com/kith-town/kith-town/pull/324) [`8d79ec1`](https://github.com/kith-town/kith-town/commit/8d79ec1ee212a57a5fd623ec68fa5f14f10efeca) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `privacyBasics({ site, contact, signIn })` gives the privacy sections every family site says the same way (who runs it, email, what it never does, your rights, children, changes), and `kithAccountSettings(site)` the words a site's settings show for what lives on Kith.town (`KITH_ACCOUNT_URL`). A new site from `bun create kithtown` gets a `/privacy/` page built on them.
 
-## 2.23.0
-
-No changes in this release.
-
-## 2.22.0
-
-No changes in this release.
-
-## 2.21.2
-
-No changes in this release.
-
-## 2.21.1
-
-No changes in this release.
-
-## 2.21.0
-
-No changes in this release.
-
 ## 2.20.0
 
 ### Minor Changes
 
 - [#284](https://github.com/kith-town/kith-town/pull/284) [`aa225ab`](https://github.com/kith-town/kith-town/commit/aa225abf28dbe3cb4798589e9f8f0ca3ed1621f9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `loadAbout()` reads Jrvs's "About the dev" bio from jrvs-works/about at build, parsed into a heading and paragraphs of text and link runs for a site to render in its own look; offline it falls back to the kit's copy. `parseAbout` holds a file to the shape.
 
-## 2.19.0
-
-No changes in this release.
-
-## 2.18.0
-
-No changes in this release.
-
-## 2.17.0
-
-No changes in this release.
-
 ## 2.16.0
 
 ### Minor Changes
 
 - [#259](https://github.com/kith-town/kith-town/pull/259) [`2da6fd8`](https://github.com/kith-town/kith-town/commit/2da6fd8662cdfb1245fd3486678087b02034d288) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A web SRD is a rules source. `GameConfig.rules` takes `{ web }` (an SRD of open web pages, checked as a URL) beside a private rules repo, with `isWebRules` to tell them apart. The new `@kithtown/rules/web` (`kithtown/rules/web`) imports one: `importWebSrd` fetches each page once into a cache and turns its text into Markdown (art left out, links between pages pointed at the site's own routes), and `writeWebExtract` writes the page-marked extract `kithtown-rules find` searches. Its HTML and Markdown libraries are optional peers, loaded only by that subpath.
-
-## 2.15.0
-
-No changes in this release.
 
 ## 2.14.0
 
@@ -84,27 +40,11 @@ No changes in this release.
 
 - [#222](https://github.com/kith-town/kith-town/pull/222) [`fe99ce9`](https://github.com/kith-town/kith-town/commit/fe99ce924c380ec00c547954e5b8ec22561f7251) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Link codes: one way to carry a value whole in a link. `encodeLinkCode` / `decodeLinkCode` (plain base64url JSON, synchronous, as Vellum's `?c=` always was) and `packLinkCode` / `unpackLinkCode` (deflated, as scoundrel.town's share fragments were; `unpackLinkCode` reads both forms). `streamCharacter` and `vellumUrl` build the link that opens a sheet's Daggerheart character in Vellum.
 
-## 2.12.0
-
-No changes in this release.
-
-## 2.11.0
-
-No changes in this release.
-
-## 2.10.0
-
-No changes in this release.
-
 ## 2.9.1
 
 ### Patch Changes
 
 - [#208](https://github.com/kith-town/kith-town/pull/208) [`c053c16`](https://github.com/kith-town/kith-town/commit/c053c16694b5d002cfa8b5659e28353ae07fe1ec) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `suggestSearchQuery` joins a split, slipped name beside a known word when the slipped word has no fix of its own ("rail gunn" for Railgun beside a Rail Rifle). A slip that can be fixed alone is still fixed alone.
-
-## 2.9.0
-
-No changes in this release.
 
 ## 2.8.0
 
@@ -112,53 +52,17 @@ No changes in this release.
 
 - [#203](https://github.com/kith-town/kith-town/pull/203) [`89ff35a`](https://github.com/kith-town/kith-town/commit/89ff35ad1e50aae0dd68b084fa687550f517f8e7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Search ranking: `tokenizeSearchQuery`, `matchSearchTokens`, `scoreSearchMatch` and `suggestSearchQuery`, so every matcher on a site (a browser index, a server walk) ranks a hit the same way. A game passes its aliases and kind boosts as `SearchRanking`.
 
-## 2.7.0
-
-No changes in this release.
-
-## 2.6.0
-
-No changes in this release.
-
-## 2.5.0
-
-No changes in this release.
-
-## 2.4.0
-
-No changes in this release.
-
-## 2.3.0
-
-No changes in this release.
-
-## 2.2.0
-
-No changes in this release.
-
-## 2.1.0
-
-No changes in this release.
-
 ## 2.0.0
 
 ### Major Changes
 
 - [#160](https://github.com/kith-town/kith-town/pull/160) [`a0d4ca3`](https://github.com/kith-town/kith-town/commit/a0d4ca36e4ec03d77d85a72307671386071927bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SRD.town is now Kith.town. Every package moves to a new name: `srdtown` is now `kithtown`, `@srdtown/*` is `@kithtown/*`, and `@srdtown/kith` (Kith's /v1 client) is `@kithtown/client`. The CLIs `srdtown-gates` and `srdtown-rules` are `kithtown-gates` and `kithtown-rules` (`kithtown gates|rules`). `<st-srdtown-stamp>` is `<st-kithtown-stamp>`, now Kith's round table and "Kith.town", linking to dev.kith.town, and the footer's `srdtown-stamp` part is `kithtown-stamp`. `/api/info.json` sends `kithtown: { compat }`; `parseApiInfo` still reads a 1.x site's `srdTown`. The old packages are deprecated with a pointer here. To move a site: swap the dependency and imports (`srdtown/ui/button` becomes `kithtown/ui/button`), the bin names, and any `st-srdtown-stamp` tag.
 
-## 1.4.0
-
-No changes in this release.
-
 ## 1.3.0
 
 ### Patch Changes
 
 - [#132](https://github.com/SRD-town/srdtown/pull/132) [`47ccab2`](https://github.com/SRD-town/srdtown/commit/47ccab2543429e9ccf67118c15f8593c0202eaed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Point the repository links at the new GitHub home, SRD-town/srdtown.
-
-## 1.2.0
-
-No changes in this release.
 
 ## 1.1.0
 
@@ -172,153 +76,17 @@ No changes in this release.
 
 - [#111](https://github.com/jrvs-works/srdtown/pull/111) [`0a96b77`](https://github.com/jrvs-works/srdtown/commit/0a96b77fdfa185fc998b4e854b66130f9eb2190b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - SrdTown 1.0. The Stage 1 exit check passed: SalvageUnion.io and Duality Town run on the kit with builds identical to before it. From 1.0 on, the packages follow semver, so a breaking change needs a major version and sites can take minor and patch updates automatically. No code changes in this release.
 
-## 0.31.2
-
-No changes in this release.
-
-## 0.31.1
-
-No changes in this release.
-
-## 0.31.0
-
-No changes in this release.
-
-## 0.30.0
-
-No changes in this release.
-
-## 0.29.1
-
-No changes in this release.
-
-## 0.29.0
-
-No changes in this release.
-
-## 0.28.0
-
-No changes in this release.
-
-## 0.27.0
-
-No changes in this release.
-
-## 0.26.0
-
-No changes in this release.
-
-## 0.25.0
-
-No changes in this release.
-
-## 0.24.0
-
-No changes in this release.
-
-## 0.23.0
-
-No changes in this release.
-
-## 0.22.0
-
-No changes in this release.
-
-## 0.21.0
-
-No changes in this release.
-
-## 0.20.0
-
-No changes in this release.
-
-## 0.19.0
-
-No changes in this release.
-
-## 0.18.0
-
-No changes in this release.
-
 ## 0.17.0
 
 ### Minor Changes
 
 - [#65](https://github.com/jrvs-works/srdtown/pull/65) [`b07e0b8`](https://github.com/jrvs-works/srdtown/commit/b07e0b8fc43ce298967072a2bc01caacaa17f1bf) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Derived share links: a Public flag's `Visibility` (`private`, `game`, `link`, from `visibilityOf`) and a link worked out from a thing's id and name (`sharePath('pilot', id, 'Rook Vance')` is `/p/pilot/rook-vance-0a1b2c3d4e5f`), read back with `parseShareSegment` and `segmentNames`. The model SalvageUnion.io's public sheets use, alongside the worker's token shares.
 
-## 0.16.0
-
-No changes in this release.
-
-## 0.15.1
-
-No changes in this release.
-
-## 0.15.0
-
-No changes in this release.
-
-## 0.14.0
-
-No changes in this release.
-
-## 0.13.0
-
-No changes in this release.
-
-## 0.12.0
-
-No changes in this release.
-
-## 0.11.0
-
-No changes in this release.
-
-## 0.10.0
-
-No changes in this release.
-
-## 0.9.0
-
-No changes in this release.
-
-## 0.8.0
-
-No changes in this release.
-
-## 0.7.1
-
-No changes in this release.
-
-## 0.7.0
-
-No changes in this release.
-
-## 0.6.1
-
-No changes in this release.
-
-## 0.6.0
-
-No changes in this release.
-
-## 0.5.0
-
-No changes in this release.
-
-## 0.4.1
-
-No changes in this release.
-
 ## 0.4.0
 
 ### Patch Changes
 
 - [#22](https://github.com/jrvs-works/srdtown/pull/22) [`964b92a`](https://github.com/jrvs-works/srdtown/commit/964b92a00a952ad73f6099a9ef420927740c6c47) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `wordDiff` reads a changed phrase as one removal and one addition: a space kept between two changes no longer splits them into separate runs.
-
-## 0.3.0
-
-No changes in this release.
 
 ## 0.2.0
 

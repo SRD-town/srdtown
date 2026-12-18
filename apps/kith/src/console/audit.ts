@@ -140,8 +140,7 @@ function ofCircle(circleId: string) {
 }
 
 /**
- * One line, in the register `design/readme.md` sets out for the log and for
- * nothing else: lower case, no full stop, 24h times, arrows for transitions.
+ * One line, in the log's own register and nothing else's: lower case, no full stop, 24h times, arrows for transitions.
  *
  *     18:51 alx → campaign age-of-umbra state running → hiatus
  *

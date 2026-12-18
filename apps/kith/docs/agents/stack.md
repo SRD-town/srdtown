@@ -7,7 +7,8 @@ page first and lets it win where they differ.
 
 - **Branch** `p<phase>/<n>-<slug>` (`p1/3-outbox`): `scripts/stack.ts` sorts on
   the ordinal. A phase's slicing is planned in `docs/PHASE-<n>-STACK.md`; when
-  reality diverges, edit that file in the PR that diverged.
+  reality diverges, edit that file in the PR that diverged. Once the phase has
+  landed, delete its plan: git keeps it.
 - One PR never spans two issues. Its body starts `Stacked on #<pr>` and says
   `Part of #<issue>`; only the last PR of an issue says `Closes #`.
 - A branch that forks off a lower one (rather than the one just below) is

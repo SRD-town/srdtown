@@ -5,7 +5,7 @@ const site = 'https://{{domain}}'
 
 export const llms: LlmsTxt = {
   title: '{{name}}',
-  summary: 'Rules, builders and campaigns for a tabletop game, built on Kith.town.',
+  summary: 'Rules, builders and campaigns for a tabletop game, built on the Kith Framework.',
   text: ['Say here whose game this is and the licence its rules text is used under.'],
   sections: [
     {

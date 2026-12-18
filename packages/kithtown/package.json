@@ -1,6 +1,6 @@
 {
   "name": "kithtown",
-  "description": "Kith.town, the framework for SRD sites in one install: every @kithtown package as a subpath",
+  "description": "The Kith Framework for SRD sites in one install: every @kithtown package as a subpath",
   "version": "2.26.2",
   "type": "module",
   "license": "MIT",

@@ -24,6 +24,11 @@ name: Release
 # `version` approves them itself, so no GitHub App or PAT secret is needed.
 # `publish` alone holds id-token: write, and runs only when select-mode finds a
 # version npm does not have yet.
+#
+# Releases are batched: the version PR is opened or refreshed once a day (the
+# schedule) or when someone runs this workflow by hand, never on every push,
+# so a day's changesets ship as one release and each site gets one bump. A
+# merged version PR still publishes as soon as CI passes on it (workflow_run).
 on:
   # zizmor: ignore[dangerous-triggers] — workflow_run is used deliberately and
   # safely here per the invariant documented above (default-branch checkout only,
@@ -32,6 +37,9 @@ on:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: "0 14 * * *"
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -44,11 +52,14 @@ jobs:
     # Only a CI run of this repository's own main: workflow_run's `branches`
     # matches a fork PR's head branch called `main` too (deploy and sync guard
     # the same way). A manual CI run on main counts.
+    # A scheduled or manual run only of the default branch (a dispatch can name any branch).
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event.workflow_run.conclusion == 'success' &&
       (github.event.workflow_run.event == 'push' ||
       github.event.workflow_run.event == 'workflow_dispatch') &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository)
     timeout-minutes: 10
     permissions:
       contents: read
@@ -71,7 +82,8 @@ jobs:
   version:
     name: Version
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'version'
+    # Batched: only the daily schedule or a manual run opens or refreshes the version PR.
+    if: needs.select-mode.outputs.mode == 'version' && github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -170,7 +182,8 @@ jobs:
   publish:
     name: Publish
     needs: select-mode
-    if: needs.select-mode.outputs.mode == 'publish'
+    # Only after CI passed on this commit (workflow_run): a scheduled or manual run never publishes.
+    if: needs.select-mode.outputs.mode == 'publish' && github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     environment: npm
     timeout-minutes: 20

@@ -43,4 +43,4 @@ Kith lets in only the sites it names, and through the gateway it shows what a pl
 const kith = kithClient({ baseUrl: 'https://api.kith.town/v1', headers: { authorization: `Bearer ${token}` } })
 ```
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).

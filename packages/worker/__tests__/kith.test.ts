@@ -10,10 +10,14 @@ import {
   pressKithStop,
   isKithPerson,
   kithNames,
+  kithNamesHere,
   provisionInput,
+  seatedOf,
   siteGateway,
   syncKithSeat
 } from '@kithtown/worker/kith'
+import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
+import { testDatabase } from '../src/d1/testing'
 
 const VIEWER = '123456789012345678'
 
@@ -437,5 +441,48 @@ describe('pressKithStop', () => {
     expect(await refused(pressKithStop(kith({}), VIEWER, null))).toSatisfy(refusal('notLinked'))
     expect(await refused(pressKithStop(undefined, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
     expect(await refused(pressKithStop(kith({}), VIEWER, 'c1'))).toSatisfy(refusal('kith'))
+  })
+})
+
+describe('seatedOf', () => {
+  it('reads Kith’s names for the person and the Kith table', () => {
+    expect(
+      seatedOf({ discordId: '123', aliases: ['account:k1', 'not a name'], kithCampaignId: 'c-1' })
+    ).toEqual({ names: ['123', 'account:k1'], kithCampaignId: 'c-1' })
+  })
+
+  it('is null for an ill-formed person or table', () => {
+    expect(seatedOf({ discordId: 'nobody', kithCampaignId: 'c-1' })).toBeNull()
+    expect(seatedOf({ discordId: '123', kithCampaignId: 'not a table' })).toBeNull()
+    expect(seatedOf({ discordId: '123' })).toBeNull()
+    expect(seatedOf(null)).toBeNull()
+  })
+})
+
+describe('kithNamesHere', () => {
+  const db = testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_TIE_SQL] })
+  db.sqlite.exec(`insert into accounts (account_id, discord_id, central_id, created_at, updated_at) values
+    ('own', null, null, 0, 0),
+    ('tied', null, 'kith:k9', 0, 0),
+    ('discord', '123', null, 0, 0)`)
+
+  it('drops an account: name that is this site’s own account, and keeps the rest in order', async () => {
+    expect(await kithNamesHere(db, ['123', 'account:own', 'account:tied', 'account:k1'])).toEqual([
+      '123',
+      'account:tied',
+      'account:k1'
+    ])
+  })
+
+  it('reads a site’s own accounts table', async () => {
+    const other = testDatabase({ sql: [] })
+    other.sqlite.exec(`create table people (account_id text primary key, discord_id text, central_id text);
+      insert into people values ('mine', null, null);`)
+    expect(
+      await kithNamesHere(other, ['account:mine', '9'], {
+        accounts: 'people',
+        sessions: 'sessions'
+      })
+    ).toEqual(['9'])
   })
 })

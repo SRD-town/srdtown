@@ -1,10 +1,10 @@
-# Kith.town
+# The Kith Framework
 
-The TypeScript framework for putting a tabletop game's rules on the web: cited pages, data checks, a Cloudflare Workers server, a Discord bot and themeable web components. One install, `bun add kithtown`, brings all of it; each piece is also its own `@kithtown/*` package. Showcase and docs: [dev.kith.town](https://dev.kith.town).
+The Kith Framework is the TypeScript framework for putting a tabletop game's rules on the web: cited pages, data checks, a Cloudflare Workers server, a Discord bot and themeable web components. One install, `bun add kithtown`, brings all of it; each piece is also its own `@kithtown/*` package. Showcase and docs: [dev.kith.town](https://dev.kith.town). [Kith.town](https://kith.town) is something else: the campaign hub built on it.
 
-Kith.town holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme; the framework brings the rest.
+The Kith Framework holds code only: never game text, art or rules. Each site brings its own game config, schemas, pages and theme; the framework brings the rest.
 
-## Built on Kith.town
+## Built on the Kith Framework
 
 | Site | What it is | Runs on |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Kith.town holds code only: never game text, art or rules. Each site brings its o
 | [Vellum](https://vellumhud.com) | A character HUD for the table | `@kithtown/ui` |
 -->
 
-`@kithtown/ui`'s footer carries the Kith.town and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, dev.kith.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
+`@kithtown/ui`'s footer carries the Kith Framework and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, dev.kith.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
 
 ## Packages
 
@@ -45,7 +45,7 @@ Every package shares one version, so a site never mixes them. A site that uses m
 
 ## dev.kith.town
 
-[`apps/site`](apps/site) is dev.kith.town, built on the framework itself: one Astro page whose every element is `@kithtown/ui` in the Sage theme, with the sites built on Kith.town, every package (its README opens in place) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to dev.kith.town (`.github/workflows/deploy-site.yml`).
+[`apps/site`](apps/site) is dev.kith.town, built on the framework itself: one Astro page whose every element is `@kithtown/ui` in the Sage theme, with the sites built on the Kith Framework, every package (its README opens in place) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to dev.kith.town (`.github/workflows/deploy-site.yml`).
 
 [`apps/kith`](apps/kith) is Kith, the campaign hub at kith.town: a Cloudflare Worker with its site (`web/`) and its CMS (`cms/`). It is private to this repo, never published. `bun run kith:dev` serves it; `bun run kith:check` checks it; a green CI on main deploys it when anything since its last deploy touches it (`.github/workflows/deploy-kith.yml`).
 
