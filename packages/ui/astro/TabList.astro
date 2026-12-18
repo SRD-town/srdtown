@@ -1,8 +1,7 @@
 ---
-// <st-tab-list> for Astro: where the tab row of the <st-tabs> around it draws.
-// Drawn from the panels' labels, it draws in the browser, once its tabs have
-// found their panels; with <st-tab>s inside it, it is server-rendered with
-// them. Props are its properties.
+// <st-tab-list> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
 
 interface Props {

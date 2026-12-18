@@ -28,7 +28,10 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
     select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
   })
   return (
-    <header className={over ? 'site-header over' : 'site-header'}>
+    <header
+      className={over ? 'site-header over' : 'site-header'}
+      data-st-mode={over ? 'dark' : undefined}
+    >
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
         <img src={`/brand/kith-wordmark-small-line-${art}.svg`} alt="" height="30" />
       </Link>

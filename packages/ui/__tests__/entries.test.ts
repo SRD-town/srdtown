@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ENTRIES } from '../scripts/entries'
 import pkg from '../package.json'
 
 // Every file directly in src/, src/react/ and src/vue/ is a public entry with
@@ -32,8 +33,7 @@ describe('entries', () => {
   })
 
   test('every src file is a build entry', () => {
-    const config = readFileSync(join(ROOT, 'bunup.config.ts'), 'utf8')
-    const built = [...config.matchAll(/'src\/([\w/-]+)\.ts'/g)].map(([, name]) => name).sort()
+    const built = ENTRIES.map(entry => entry.replace(/^src\//, '').replace(/\.ts$/, '')).sort()
     expect(built).toEqual(entries)
   })
 

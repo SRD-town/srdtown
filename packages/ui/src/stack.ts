@@ -3,6 +3,9 @@ import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, spaceRules } from './internal/element'
 import type { Space } from './internal/element'
+
+/** A step of the kit's spacing scale, 0 to 6. */
+export type { Space } from './internal/element'
 import { tokens } from './internal/styles'
 
 export class StStack extends StElement {

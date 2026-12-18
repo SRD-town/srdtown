@@ -1,17 +1,18 @@
 // <Confirm>: <st-confirm> for React. Props are the element's properties; see ../confirm.ts.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
 import '../confirm'
 
 export interface ConfirmProps {
-  readonly open?: boolean
-  readonly heading?: string
-  readonly message?: string
-  readonly confirmLabel?: string
-  readonly cancelLabel?: string
-  readonly danger?: boolean
-  readonly onStConfirm?: (event: CustomEvent<null>) => void
-  readonly onStCancel?: (event: CustomEvent<null>) => void
+  readonly open?: boolean | undefined
+  readonly heading?: string | undefined
+  readonly message?: string | undefined
+  readonly confirmLabel?: string | undefined
+  readonly cancelLabel?: string | undefined
+  readonly danger?: boolean | undefined
+  readonly onStConfirm?: ((event: CustomEvent<null>) => void) | undefined
+  readonly onStCancel?: ((event: CustomEvent<null>) => void) | undefined
 }
 
 export const Confirm: Wrapper<ConfirmProps> = wrap<ConfirmProps>('st-confirm', {

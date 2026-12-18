@@ -1,0 +1,2183 @@
+[
+  {
+    "module": "account-menu",
+    "name": "AccountMenu",
+    "tag": "st-account-menu",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "avatar",
+        "type": "string"
+      },
+      {
+        "name": "signInHref",
+        "type": "string",
+        "attribute": "sign-in-href"
+      },
+      {
+        "name": "signInLabel",
+        "type": "string",
+        "attribute": "sign-in-label"
+      },
+      {
+        "name": "signUpHref",
+        "type": "string",
+        "attribute": "sign-up-href"
+      },
+      {
+        "name": "signUpLabel",
+        "type": "string",
+        "attribute": "sign-up-label"
+      },
+      {
+        "name": "signOutHref",
+        "type": "string",
+        "attribute": "sign-out-href"
+      },
+      {
+        "name": "signOutLabel",
+        "type": "string",
+        "attribute": "sign-out-label"
+      },
+      {
+        "name": "unavailable",
+        "type": "boolean"
+      },
+      {
+        "name": "unavailableLabel",
+        "type": "string",
+        "attribute": "unavailable-label"
+      },
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "native",
+        "type": "boolean",
+        "doc": "A menu of the site's own trigger (slot `trigger`) and `role=\"menuitem\"` rows."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "doc": "The menu's name, in `native`."
+      }
+    ],
+    "events": [
+      {
+        "name": "onStToggle",
+        "event": "st-toggle",
+        "type": "CustomEvent<{ readonly open: boolean }>",
+        "doc": "The menu opened or closed (`native`)."
+      },
+      {
+        "name": "onStSignOut",
+        "event": "st-sign-out",
+        "type": "CustomEvent<Record<string, never>>",
+        "doc": "Before sign-out POSTs; cancel it to sign out yourself and stay on the page."
+      }
+    ]
+  },
+  {
+    "module": "backup-tools",
+    "name": "BackupTools",
+    "tag": "st-backup-tools",
+    "types": {
+      "backup-tools": ["BackupImporter", "StImportErrorEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "noun",
+        "type": "string"
+      },
+      {
+        "name": "count",
+        "type": "number"
+      },
+      {
+        "name": "large",
+        "type": "boolean"
+      },
+      {
+        "name": "failed",
+        "type": "string"
+      },
+      {
+        "name": "importer",
+        "type": "BackupImporter",
+        "astro": false
+      }
+    ],
+    "events": [
+      {
+        "name": "onStExport",
+        "event": "st-export",
+        "type": "CustomEvent<null>"
+      },
+      {
+        "name": "onStImportError",
+        "event": "st-import-error",
+        "type": "StImportErrorEvent"
+      }
+    ]
+  },
+  {
+    "module": "box",
+    "name": "Box",
+    "tag": "st-box",
+    "types": {
+      "box": ["Space", "BoxTone"]
+    },
+    "reexports": {
+      "box": ["BoxTone"]
+    },
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "tone",
+        "type": "BoxTone"
+      },
+      {
+        "name": "pad",
+        "type": "Space"
+      },
+      {
+        "name": "flush",
+        "type": "boolean"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "button",
+    "name": "Button",
+    "tag": "st-button",
+    "types": {
+      "button": ["ButtonVariant"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "variant",
+        "type": "ButtonVariant"
+      },
+      {
+        "name": "size",
+        "type": "'md' | 'sm'"
+      },
+      {
+        "name": "type",
+        "type": "'button' | 'submit' | 'reset'"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "rel",
+        "type": "string"
+      },
+      {
+        "name": "toggle",
+        "type": "boolean"
+      },
+      {
+        "name": "pressed",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "native",
+        "type": "boolean",
+        "doc": "The control is the native <button> or <a> passed as the child."
+      }
+    ],
+    "events": [
+      {
+        "name": "onClick",
+        "event": "click",
+        "type": "MouseEvent"
+      }
+    ]
+  },
+  {
+    "module": "campaign-card",
+    "name": "CampaignCard",
+    "tag": "st-campaign-card",
+    "astro": "custom",
+    "types": {
+      "campaign-card": [
+        "CampaignCardAnswer",
+        "CampaignCardAnswerDetail",
+        "CampaignCardChannel",
+        "CampaignCardData",
+        "CampaignCardRecap",
+        "CampaignCardSeat",
+        "CampaignCardTally",
+        "CampaignCardVariant",
+        "MemberTable"
+      ]
+    },
+    "reexportTypes": true,
+    "reexportValues": {
+      "campaign-card": ["memberCampaign"]
+    },
+    "props": [
+      {
+        "name": "campaign",
+        "type": "CampaignCardData"
+      },
+      {
+        "name": "variant",
+        "type": "CampaignCardVariant"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "openLabel",
+        "type": "string",
+        "attribute": "open-label"
+      },
+      {
+        "name": "runningLabel",
+        "type": "string",
+        "attribute": "running-label"
+      },
+      {
+        "name": "formingLabel",
+        "type": "string",
+        "attribute": "forming-label"
+      },
+      {
+        "name": "nextLabel",
+        "type": "string",
+        "attribute": "next-label"
+      },
+      {
+        "name": "seatLabel",
+        "type": "string",
+        "attribute": "seat-label"
+      },
+      {
+        "name": "seatsLabel",
+        "type": "string",
+        "attribute": "seats-label"
+      },
+      {
+        "name": "fullLabel",
+        "type": "string",
+        "attribute": "full-label"
+      },
+      {
+        "name": "byLabel",
+        "type": "string",
+        "attribute": "by-label"
+      },
+      {
+        "name": "closed",
+        "type": "boolean"
+      },
+      {
+        "name": "sessionLabel",
+        "type": "string",
+        "attribute": "session-label"
+      },
+      {
+        "name": "nothingLabel",
+        "type": "string",
+        "attribute": "nothing-label"
+      },
+      {
+        "name": "setUpLabel",
+        "type": "string",
+        "attribute": "set-up-label"
+      },
+      {
+        "name": "whoLabel",
+        "type": "string",
+        "attribute": "who-label"
+      },
+      {
+        "name": "answerLabel",
+        "type": "string",
+        "attribute": "answer-label"
+      },
+      {
+        "name": "inLabel",
+        "type": "string",
+        "attribute": "in-label"
+      },
+      {
+        "name": "maybeLabel",
+        "type": "string",
+        "attribute": "maybe-label"
+      },
+      {
+        "name": "outLabel",
+        "type": "string",
+        "attribute": "out-label"
+      },
+      {
+        "name": "channelLabel",
+        "type": "string",
+        "attribute": "channel-label"
+      },
+      {
+        "name": "channelOpenLabel",
+        "type": "string",
+        "attribute": "channel-open-label"
+      },
+      {
+        "name": "channelNameLabel",
+        "type": "string",
+        "attribute": "channel-name-label"
+      },
+      {
+        "name": "noChannelLabel",
+        "type": "string",
+        "attribute": "no-channel-label"
+      },
+      {
+        "name": "comingLabel",
+        "type": "string",
+        "attribute": "coming-label"
+      },
+      {
+        "name": "recapLabel",
+        "type": "string",
+        "attribute": "recap-label"
+      },
+      {
+        "name": "kithLabel",
+        "type": "string",
+        "attribute": "kith-label"
+      },
+      {
+        "name": "scheduleLabel",
+        "type": "string",
+        "attribute": "schedule-label"
+      },
+      {
+        "name": "expandLabel",
+        "type": "string",
+        "attribute": "expand-label"
+      },
+      {
+        "name": "collapseLabel",
+        "type": "string",
+        "attribute": "collapse-label"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStAnswer",
+        "event": "st-answer",
+        "type": "CustomEvent<CampaignCardAnswerDetail>",
+        "doc": "Member variant: the reader picked an answer; save it and hand back `campaign` with it."
+      },
+      {
+        "name": "onStToggle",
+        "event": "st-toggle",
+        "type": "CustomEvent<{ readonly open: boolean }>",
+        "doc": "Member variant: opened or closed."
+      }
+    ]
+  },
+  {
+    "module": "campaign-head",
+    "name": "CampaignHead",
+    "tag": "st-campaign-head",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "heading",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "campaign",
+    "name": "Campaign",
+    "tag": "st-campaign",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "railLabel",
+        "type": "string",
+        "attribute": "rail-label"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "checkbox",
+    "name": "Checkbox",
+    "tag": "st-checkbox",
+    "props": [
+      {
+        "name": "checked",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "required",
+        "type": "boolean"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      },
+      {
+        "name": "aria-label",
+        "type": "string",
+        "doc": "Its name when it has no words."
+      }
+    ],
+    "events": [
+      {
+        "name": "onInput",
+        "event": "input",
+        "type": "Event"
+      },
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "citation",
+    "name": "Citation",
+    "tag": "st-citation",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "book",
+        "type": "string"
+      },
+      {
+        "name": "page",
+        "type": "number"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "printings",
+        "type": "number"
+      },
+      {
+        "name": "separator",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "clock",
+    "name": "Clock",
+    "tag": "st-clock",
+    "astro": "custom",
+    "types": {
+      "clock": ["StCountChangeEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "value",
+        "type": "number"
+      },
+      {
+        "name": "segments",
+        "type": "number"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "valueText",
+        "type": "string",
+        "attribute": "value-text"
+      },
+      {
+        "name": "editable",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStChange",
+        "event": "st-change",
+        "type": "StCountChangeEvent"
+      }
+    ]
+  },
+  {
+    "module": "cluster",
+    "name": "Cluster",
+    "tag": "st-cluster",
+    "types": {
+      "cluster": ["Space"]
+    },
+    "props": [
+      {
+        "name": "gap",
+        "type": "Space"
+      },
+      {
+        "name": "justify",
+        "type": "'start' | 'center' | 'end' | 'between'"
+      },
+      {
+        "name": "align",
+        "type": "'center' | 'start' | 'baseline'"
+      },
+      {
+        "name": "nowrap",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "confirm",
+    "name": "Confirm",
+    "tag": "st-confirm",
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "confirmLabel",
+        "type": "string",
+        "attribute": "confirm-label"
+      },
+      {
+        "name": "cancelLabel",
+        "type": "string",
+        "attribute": "cancel-label"
+      },
+      {
+        "name": "danger",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStConfirm",
+        "event": "st-confirm",
+        "type": "CustomEvent<null>"
+      },
+      {
+        "name": "onStCancel",
+        "event": "st-cancel",
+        "type": "CustomEvent<null>"
+      }
+    ]
+  },
+  {
+    "module": "data-table",
+    "name": "DataTable",
+    "tag": "st-data-table",
+    "props": [],
+    "events": []
+  },
+  {
+    "module": "dialog",
+    "name": "Dialog",
+    "tag": "st-dialog",
+    "astro": "custom",
+    "types": {
+      "dialog": ["StCloseEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "size",
+        "type": "'default' | 'wide'"
+      },
+      {
+        "name": "closeLabel",
+        "type": "string",
+        "attribute": "close-label"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      },
+      {
+        "name": "alert",
+        "type": "boolean"
+      },
+      {
+        "name": "contained",
+        "type": "boolean"
+      },
+      {
+        "name": "initialFocus",
+        "type": "HTMLElement | null",
+        "astro": false
+      },
+      {
+        "name": "returnFocus",
+        "type": "HTMLElement | null",
+        "astro": false
+      }
+    ],
+    "events": [
+      {
+        "name": "onStClose",
+        "event": "st-close",
+        "type": "StCloseEvent"
+      }
+    ]
+  },
+  {
+    "module": "discord-reply",
+    "name": "DiscordReply",
+    "tag": "st-discord-reply",
+    "types": {
+      "discord-reply": ["DiscordReplySample"]
+    },
+    "reexports": {
+      "discord-reply": ["DiscordReplySample", "DiscordReplyBlock", "DiscordReplyButton"]
+    },
+    "props": [
+      {
+        "name": "reply",
+        "type": "DiscordReplySample"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "author",
+        "type": "string"
+      },
+      {
+        "name": "avatar",
+        "type": "string"
+      },
+      {
+        "name": "tag",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "entity-card",
+    "name": "EntityCard",
+    "tag": "st-entity-card",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "kicker",
+        "type": "string"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "linkLabel",
+        "type": "string",
+        "attribute": "link-label"
+      },
+      {
+        "name": "expandable",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStToggle",
+        "event": "st-toggle",
+        "type": "CustomEvent<{ readonly open: boolean }>"
+      }
+    ]
+  },
+  {
+    "module": "feed",
+    "name": "Feed",
+    "tag": "st-feed",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "field",
+    "name": "Field",
+    "tag": "st-field",
+    "types": {
+      "field": ["FieldType"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "type",
+        "type": "FieldType"
+      },
+      {
+        "name": "placeholder",
+        "type": "string"
+      },
+      {
+        "name": "hint",
+        "type": "string"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      },
+      {
+        "name": "required",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "multiline",
+        "type": "boolean"
+      },
+      {
+        "name": "autocomplete",
+        "type": "string"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onInput",
+        "event": "input",
+        "type": "Event"
+      },
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "footer",
+    "name": "Footer",
+    "tag": "st-footer",
+    "astro": "custom",
+    "types": {
+      "jrvs-works-stamp": ["StampVariant"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "stamp",
+        "type": "StampVariant"
+      },
+      {
+        "name": "stampTarget",
+        "type": "string",
+        "attribute": "stamp-target"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "grid",
+    "name": "Grid",
+    "tag": "st-grid",
+    "types": {
+      "grid": ["Space"]
+    },
+    "props": [
+      {
+        "name": "gap",
+        "type": "Space"
+      },
+      {
+        "name": "min",
+        "type": "'narrow' | 'wide'"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "inbox-item",
+    "name": "InboxItem",
+    "tag": "st-inbox-item",
+    "props": [
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "time",
+        "type": "string"
+      },
+      {
+        "name": "datetime",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "install-prompt",
+    "name": "InstallPrompt",
+    "tag": "st-install-prompt",
+    "types": {
+      "install-prompt": ["StInstallEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "native",
+        "type": "boolean",
+        "doc": "The site's own button, the element's child, is the control."
+      }
+    ],
+    "events": [
+      {
+        "name": "onStInstall",
+        "event": "st-install",
+        "type": "StInstallEvent"
+      }
+    ]
+  },
+  {
+    "module": "jrvs-works-stamp",
+    "name": "JrvsWorksStamp",
+    "tag": "st-jrvs-works-stamp",
+    "types": {
+      "jrvs-works-stamp": ["StampVariant"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "variant",
+        "type": "StampVariant"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "kithtown-stamp",
+    "name": "KithTownStamp",
+    "tag": "st-kithtown-stamp",
+    "props": [
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "markOnly",
+        "type": "boolean",
+        "attribute": "mark-only"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "licence-tick",
+    "name": "LicenceTick",
+    "tag": "st-licence-tick",
+    "astro": "custom",
+    "types": {
+      "licence-tick": ["StTickEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "licence",
+        "type": "string"
+      },
+      {
+        "name": "checked",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStTick",
+        "event": "st-tick",
+        "type": "StTickEvent"
+      }
+    ]
+  },
+  {
+    "module": "live",
+    "name": "Live",
+    "tag": "st-live",
+    "astro": "custom",
+    "types": {
+      "live": ["LiveMode", "LiveTab", "StLiveOpenEvent"]
+    },
+    "reexports": {
+      "live": ["LiveMode", "LiveRegion", "LiveTab", "StLiveOpenEvent"]
+    },
+    "props": [
+      {
+        "name": "open",
+        "type": "LiveTab"
+      },
+      {
+        "name": "mode",
+        "type": "LiveMode"
+      },
+      {
+        "name": "mainLabel",
+        "type": "string",
+        "attribute": "main-label"
+      },
+      {
+        "name": "sideLabel",
+        "type": "string",
+        "attribute": "side-label"
+      },
+      {
+        "name": "bottomLabel",
+        "type": "string",
+        "attribute": "bottom-label"
+      },
+      {
+        "name": "tabsLabel",
+        "type": "string",
+        "attribute": "tabs-label"
+      },
+      {
+        "name": "tabOrder",
+        "type": "string",
+        "attribute": "tab-order"
+      },
+      {
+        "name": "waiting",
+        "type": "string"
+      },
+      {
+        "name": "waitingLabel",
+        "type": "string",
+        "attribute": "waiting-label"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStLiveOpen",
+        "event": "st-live-open",
+        "type": "StLiveOpenEvent"
+      }
+    ]
+  },
+  {
+    "module": "managed-by",
+    "name": "ManagedBy",
+    "tag": "st-managed-by",
+    "props": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "managed-panel",
+    "name": "ManagedPanel",
+    "tag": "st-managed-panel",
+    "props": [
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      },
+      {
+        "name": "when",
+        "type": "string"
+      },
+      {
+        "name": "datetime",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "month",
+    "name": "Month",
+    "tag": "st-month",
+    "props": [
+      {
+        "name": "month",
+        "type": "string"
+      },
+      {
+        "name": "today",
+        "type": "string"
+      },
+      {
+        "name": "weekStart",
+        "type": "0 | 1",
+        "attribute": "week-start"
+      },
+      {
+        "name": "locale",
+        "type": "string"
+      },
+      {
+        "name": "heading",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "note",
+    "name": "Note",
+    "tag": "st-note",
+    "types": {
+      "note": ["NoteTone"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "tone",
+        "type": "NoteTone"
+      },
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "inline",
+        "type": "boolean"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "offline-banner",
+    "name": "OfflineBanner",
+    "tag": "st-offline-banner",
+    "props": [],
+    "events": []
+  },
+  {
+    "module": "pack-editor",
+    "name": "PackEditor",
+    "tag": "st-pack-editor",
+    "astro": "custom",
+    "types": {
+      "pack-editor": ["PackEditorStatus"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "status",
+        "type": "PackEditorStatus"
+      },
+      {
+        "name": "refusals",
+        "type": "readonly string[]"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "page",
+    "name": "Page",
+    "tag": "st-page",
+    "astro": "custom",
+    "types": {
+      "page": ["PageWidth"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "width",
+        "type": "PageWidth"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "popover",
+    "name": "Popover",
+    "tag": "st-popover",
+    "astro": "custom",
+    "types": {
+      "popover": ["StToggleEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "side",
+        "type": "'bottom' | 'top'"
+      },
+      {
+        "name": "align",
+        "type": "'start' | 'center' | 'end'"
+      },
+      {
+        "name": "offset",
+        "type": "number"
+      },
+      {
+        "name": "hover",
+        "type": "boolean"
+      },
+      {
+        "name": "arrow",
+        "type": "boolean"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStToggle",
+        "event": "st-toggle",
+        "type": "StToggleEvent"
+      }
+    ]
+  },
+  {
+    "module": "prose",
+    "name": "Prose",
+    "tag": "st-prose",
+    "props": [],
+    "events": []
+  },
+  {
+    "module": "radio-group",
+    "name": "RadioGroup",
+    "tag": "st-radio-group",
+    "props": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "required",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "inline",
+        "type": "boolean"
+      },
+      {
+        "name": "aria-label",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onInput",
+        "event": "input",
+        "type": "Event"
+      },
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "radio",
+    "name": "Radio",
+    "tag": "st-radio",
+    "props": [
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "checked",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      },
+      {
+        "name": "aria-label",
+        "type": "string",
+        "doc": "Its name when it has no words."
+      }
+    ],
+    "events": [
+      {
+        "name": "onInput",
+        "event": "input",
+        "type": "Event",
+        "doc": "A radio outside a group: it checked itself."
+      },
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "report-queue",
+    "name": "ReportQueue",
+    "tag": "st-report-queue",
+    "astro": "custom",
+    "types": {
+      "report-queue": ["ReportQueueData", "StModerateEvent"]
+    },
+    "reexports": {
+      "report-queue": ["ModerateAction", "ReportQueueData", "ReportQueueItem", "StModerateEvent"]
+    },
+    "props": [
+      {
+        "name": "queue",
+        "type": "ReportQueueData"
+      },
+      {
+        "name": "noun",
+        "type": "string"
+      },
+      {
+        "name": "busy",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStModerate",
+        "event": "st-moderate",
+        "type": "StModerateEvent"
+      }
+    ]
+  },
+  {
+    "module": "search",
+    "name": "Search",
+    "tag": "st-search",
+    "types": {
+      "search": ["SearchResult", "StOptionEvent", "StSearchEvent", "StSelectEvent", "StSubmitEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "placeholder",
+        "type": "string"
+      },
+      {
+        "name": "query",
+        "type": "string"
+      },
+      {
+        "name": "results",
+        "type": "readonly SearchResult[]"
+      },
+      {
+        "name": "filter",
+        "type": "boolean"
+      },
+      {
+        "name": "autoactive",
+        "type": "boolean"
+      },
+      {
+        "name": "own",
+        "type": "boolean",
+        "doc": "The children are the field and the list; the element drives them."
+      },
+      {
+        "name": "variant",
+        "type": "'inline' | 'hero'"
+      },
+      {
+        "name": "emptyLabel",
+        "type": "string",
+        "attribute": "empty-label"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStSearch",
+        "event": "st-search",
+        "type": "StSearchEvent"
+      },
+      {
+        "name": "onStSelect",
+        "event": "st-select",
+        "type": "StSelectEvent"
+      },
+      {
+        "name": "onStSubmit",
+        "event": "st-submit",
+        "type": "StSubmitEvent"
+      },
+      {
+        "name": "onStOption",
+        "event": "st-option",
+        "type": "StOptionEvent"
+      }
+    ]
+  },
+  {
+    "module": "seat",
+    "name": "Seat",
+    "tag": "st-seat",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "player",
+        "type": "string"
+      },
+      {
+        "name": "detail",
+        "type": "string"
+      },
+      {
+        "name": "you",
+        "type": "boolean"
+      },
+      {
+        "name": "away",
+        "type": "boolean"
+      },
+      {
+        "name": "youLabel",
+        "type": "string",
+        "attribute": "you-label"
+      },
+      {
+        "name": "awayLabel",
+        "type": "string",
+        "attribute": "away-label"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "segmented",
+    "name": "Segmented",
+    "tag": "st-segmented",
+    "types": {
+      "segmented": ["SegmentedOption"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "options",
+        "type": "readonly SegmentedOption[]"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "multiple",
+        "type": "boolean"
+      },
+      {
+        "name": "values",
+        "type": "readonly string[]"
+      },
+      {
+        "name": "fill",
+        "type": "boolean"
+      },
+      {
+        "name": "wrap",
+        "type": "boolean"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "select",
+    "name": "Select",
+    "tag": "st-select",
+    "types": {
+      "select": ["SelectOption"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "options",
+        "type": "readonly SelectOption[]"
+      },
+      {
+        "name": "placeholder",
+        "type": "string"
+      },
+      {
+        "name": "hint",
+        "type": "string"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      },
+      {
+        "name": "required",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "share",
+    "name": "Share",
+    "tag": "st-share",
+    "astro": "custom",
+    "types": {
+      "share": ["ShareChoice", "ShareVisibility", "StShareChangeEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "value",
+        "type": "ShareVisibility | ''"
+      },
+      {
+        "name": "choices",
+        "type": "readonly ShareChoice[]"
+      },
+      {
+        "name": "url",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "linkValue",
+        "type": "ShareVisibility",
+        "attribute": "link-value"
+      },
+      {
+        "name": "legend",
+        "type": "string"
+      },
+      {
+        "name": "urlLabel",
+        "type": "string",
+        "attribute": "url-label"
+      },
+      {
+        "name": "copyLabel",
+        "type": "string",
+        "attribute": "copy-label"
+      },
+      {
+        "name": "copyText",
+        "type": "string",
+        "attribute": "copy-text"
+      },
+      {
+        "name": "copiedText",
+        "type": "string",
+        "attribute": "copied-text"
+      },
+      {
+        "name": "copyFailed",
+        "type": "string",
+        "attribute": "copy-failed"
+      },
+      {
+        "name": "writeText",
+        "type": "(text: string) => Promise<void>",
+        "astro": false
+      }
+    ],
+    "events": [
+      {
+        "name": "onStChange",
+        "event": "st-change",
+        "type": "StShareChangeEvent"
+      }
+    ]
+  },
+  {
+    "module": "sheet-columns",
+    "name": "SheetColumns",
+    "tag": "st-sheet-columns",
+    "astro": "custom",
+    "props": [],
+    "events": []
+  },
+  {
+    "module": "sheet",
+    "name": "Sheet",
+    "tag": "st-sheet",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "railLabel",
+        "type": "string",
+        "attribute": "rail-label"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "sign-in",
+    "name": "SignIn",
+    "tag": "st-sign-in",
+    "astro": "custom",
+    "types": {
+      "sign-in": ["SignInPaths", "SignInView"]
+    },
+    "reexports": {
+      "sign-in": ["SignInMethod", "SignInPaths", "SignInView"]
+    },
+    "props": [
+      {
+        "name": "view",
+        "type": "SignInView"
+      },
+      {
+        "name": "methods",
+        "type": "string"
+      },
+      {
+        "name": "site",
+        "type": "string"
+      },
+      {
+        "name": "account",
+        "type": "string",
+        "doc": "Whose account this is, where it is not this site's own: `Kith.town`."
+      },
+      {
+        "name": "sites",
+        "type": "Readonly<Record<string, string>>"
+      },
+      {
+        "name": "to",
+        "type": "string"
+      },
+      {
+        "name": "token",
+        "type": "string"
+      },
+      {
+        "name": "signInHref",
+        "type": "string",
+        "attribute": "sign-in-href"
+      },
+      {
+        "name": "signUpHref",
+        "type": "string",
+        "attribute": "sign-up-href"
+      },
+      {
+        "name": "forgotHref",
+        "type": "string",
+        "attribute": "forgot-href"
+      },
+      {
+        "name": "cookiePrefix",
+        "type": "string",
+        "attribute": "cookie-prefix"
+      },
+      {
+        "name": "paths",
+        "type": "Partial<SignInPaths>",
+        "astro": false
+      }
+    ],
+    "events": [
+      {
+        "name": "onStSignedIn",
+        "event": "st-signed-in",
+        "type": "CustomEvent<{ readonly to: string }>",
+        "doc": "Before it goes to `to` after a sign-in; cancel it to go yourself."
+      }
+    ]
+  },
+  {
+    "module": "stack",
+    "name": "Stack",
+    "tag": "st-stack",
+    "types": {
+      "stack": ["Space"]
+    },
+    "props": [
+      {
+        "name": "gap",
+        "type": "Space"
+      },
+      {
+        "name": "align",
+        "type": "'start' | 'center' | 'end'"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "stat-block",
+    "name": "StatBlock",
+    "tag": "st-stat-block",
+    "types": {
+      "stat-block": ["Stat"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "stats",
+        "type": "readonly Stat[]"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "inline",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "stat-row",
+    "name": "StatRow",
+    "tag": "st-stat-row",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "tiles",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "state",
+    "name": "State",
+    "tag": "st-state",
+    "astro": "custom",
+    "types": {
+      "state": ["StateKind"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "kind",
+        "type": "StateKind"
+      },
+      {
+        "name": "heading",
+        "type": "string",
+        "doc": "An empty heading draws none: the site titles the state itself."
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "compact",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "status",
+    "name": "Status",
+    "tag": "st-status",
+    "types": {
+      "status": ["StatusTone"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "tone",
+        "type": "StatusTone"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "switch",
+    "name": "Switch",
+    "tag": "st-switch",
+    "props": [
+      {
+        "name": "checked",
+        "type": "boolean"
+      },
+      {
+        "name": "disabled",
+        "type": "boolean"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onChange",
+        "event": "change",
+        "type": "Event"
+      }
+    ]
+  },
+  {
+    "module": "tab-list",
+    "name": "TabList",
+    "tag": "st-tab-list",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "tab-panel",
+    "name": "TabPanel",
+    "tag": "st-tab-panel",
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "selected",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "tab",
+    "name": "Tab",
+    "tag": "st-tab",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "selected",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "tabs",
+    "name": "Tabs",
+    "tag": "st-tabs",
+    "types": {
+      "tabs": ["StTabsChangeEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "selected",
+        "type": "number"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStChange",
+        "event": "st-change",
+        "type": "StTabsChangeEvent"
+      }
+    ]
+  },
+  {
+    "module": "theme-toggle",
+    "name": "ThemeToggle",
+    "tag": "st-theme-toggle",
+    "types": {
+      "theme-toggle": ["ThemeChoice", "StThemeEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "storageKey",
+        "type": "string",
+        "attribute": "storage-key"
+      },
+      {
+        "name": "fallback",
+        "type": "ThemeChoice"
+      },
+      {
+        "name": "lightColor",
+        "type": "string",
+        "attribute": "light-color"
+      },
+      {
+        "name": "darkColor",
+        "type": "string",
+        "attribute": "dark-color"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStTheme",
+        "event": "st-theme",
+        "type": "StThemeEvent"
+      }
+    ]
+  },
+  {
+    "module": "tip-jar",
+    "name": "TipJar",
+    "tag": "st-tip-jar",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "target",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "toaster",
+    "name": "Toaster",
+    "tag": "st-toaster",
+    "types": {
+      "toaster": ["ToasterIcons", "ToasterPosition"]
+    },
+    "reexports": {
+      "toaster": ["ToastAction", "ToastOptions", "ToastRecord", "ToasterIcons", "ToasterPosition"]
+    },
+    "props": [
+      {
+        "name": "closeLabel",
+        "type": "string",
+        "attribute": "close-label"
+      },
+      {
+        "name": "position",
+        "type": "ToasterPosition"
+      },
+      {
+        "name": "icons",
+        "type": "ToasterIcons",
+        "astro": false
+      },
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "tooltip",
+    "name": "Tooltip",
+    "tag": "st-tooltip",
+    "props": [
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "placement",
+        "type": "'top' | 'bottom'"
+      },
+      {
+        "name": "delay",
+        "type": "number"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "track",
+    "name": "Track",
+    "tag": "st-track",
+    "astro": "custom",
+    "types": {
+      "track": ["StCountChangeEvent", "TrackShape"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "value",
+        "type": "number"
+      },
+      {
+        "name": "max",
+        "type": "number"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "valueText",
+        "type": "string",
+        "attribute": "value-text"
+      },
+      {
+        "name": "shape",
+        "type": "TrackShape"
+      },
+      {
+        "name": "editable",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStChange",
+        "event": "st-change",
+        "type": "StCountChangeEvent"
+      }
+    ]
+  },
+  {
+    "module": "visibility",
+    "name": "Visibility",
+    "tag": "st-visibility",
+    "astro": "custom",
+    "types": {
+      "visibility": ["VisibilityAudience"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "audience",
+        "type": "VisibilityAudience"
+      }
+    ],
+    "events": []
+  }
+]

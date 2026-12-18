@@ -1,38 +1,15 @@
 /*
- * Lantern Dev: dev.kith.town's theme. Kith's Lantern (the warm dark, the ember
- * and the brass of kith.town) after hours, for the people who build on it: the
- * same ember for actions and brass for marks, a draughting grid on the ground,
- * Schibsted Grotesk over Hanken Grotesk, IBM Plex Mono for code. Dark only, as
- * Kith is. It sets only --st-* roles; Base.astro loads the fonts.
+ * Lantern Dev: dev.kith.town's theme. The kit's Lantern (@kithtown/ui/themes/lantern.css,
+ * imported first in Base.astro: the warm dark, the ember and the brass of kith.town) after
+ * hours, for the people who build on it: a draughting grid on the ground and IBM Plex Mono
+ * for code. Dark only, as the page's data-st-mode="dark" says. Base.astro loads the fonts.
  */
 :root,
-[data-st-mode="light"],
-[data-st-mode="dark"] {
-  color-scheme: dark;
-  --st-ground: #1c1917;
-  --st-raised: #26211e;
-  --st-sunken: #141110;
-  --st-overlay: rgb(12 10 9 / 0.7);
-  --st-line: #4a382c;
-  --st-line-strong: #8f7b6b;
-  --st-ink: #fff6ec;
-  --st-ink-muted: #cdbcad;
-  --st-ink-subtle: #a3968b;
-  --st-brand: #ff6a2b;
-  --st-on-brand: #160f0b;
-  --st-accent: #f3c35c;
-  --st-danger: #ff7a7a;
-  --st-on-danger: #160f0b;
-  --st-success: #5fbf7a;
-  --st-warning: #f2c94c;
-  --st-focus: #ff6a2b;
-  --st-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+[data-st-mode] {
   /* The dev cue: a faint brass draughting grid, one 24px cell per tile. */
   --st-texture:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M24 .5H.5V24' fill='none' stroke='%23e2c48e' stroke-opacity='.08'/%3E%3C/svg%3E")
     0 0 / 24px 24px;
-  --st-font-body: "Hanken Grotesk", system-ui, sans-serif;
-  --st-font-display: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
   --st-font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --st-radius: 8px;
   --st-radius-lg: 10px;

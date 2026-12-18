@@ -382,6 +382,12 @@
         "default": "./dist/ui/status/index.js"
       }
     },
+    "./ui/lantern": {
+      "import": {
+        "types": "./dist/ui/lantern/index.d.ts",
+        "default": "./dist/ui/lantern/index.js"
+      }
+    },
     "./ui/react/account-menu": {
       "import": {
         "types": "./dist/ui/react/account-menu/index.d.ts",
@@ -1059,6 +1065,7 @@
     "./ui/astro/radio-group": "./files/ui/astro/RadioGroup.astro",
     "./ui/data-table.css": "./files/ui/css/data-table.css",
     "./ui/themes/sage.css": "./files/ui/themes/sage.css",
+    "./ui/themes/lantern.css": "./files/ui/themes/lantern.css",
     "./ui/prose.css": "./files/ui/css/prose.css",
     "./ui/button.css": "./files/ui/css/button.css",
     "./ui/field.css": "./files/ui/css/field.css",

@@ -1,6 +1,6 @@
 # @kithtown/bot
 
-The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`](https://randsum.dev/tools/discord-kit/). A site imports Discord from here, never from `@randsum/discord`: this package re-exports all of it (`createWorker`, `gameCommand`, `rollContainer`, `registerCommands`…) and adds:
+The Discord plumbing every SRD site's bot repeats, built on [`@randsum/discord`](https://randsum.dev/tools/discord-kit/). A site imports Discord from here, never from `@randsum/discord`: this package re-exports what a site needs of it by name (`createWorker`, `gameCommand`, `rollContainer`, `registerCommands`…, never `export *`, so a RANDSUM release changes the kit only through a kit change) and adds:
 
 | Export | What it does |
 | --- | --- |

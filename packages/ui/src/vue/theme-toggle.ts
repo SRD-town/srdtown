@@ -1,14 +1,15 @@
 // <ThemeToggle>: <st-theme-toggle> for Vue. Props are the element's properties; listen with `@st-…`.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrapVue } from '../internal/vue'
 import type { VueWrapper } from '../internal/vue'
 import type { ThemeChoice } from '../theme-toggle'
 import '../theme-toggle'
 
 export type ThemeToggleProps = {
-  readonly storageKey?: string
-  readonly fallback?: ThemeChoice
-  readonly lightColor?: string
-  readonly darkColor?: string
+  readonly storageKey?: string | undefined
+  readonly fallback?: ThemeChoice | undefined
+  readonly lightColor?: string | undefined
+  readonly darkColor?: string | undefined
 }
 
 export const ThemeToggle: VueWrapper<ThemeToggleProps> = wrapVue<ThemeToggleProps>(

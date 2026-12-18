@@ -9,6 +9,7 @@
  * packages' `dist/`; if it fails, the rest are skipped. `bun run check` runs
  * the rest one at a time (`--jobs=1`), as the old `&&` chain did.
  */
+import { FILE_SIZE_DEFAULTS, fileSize } from './packages/gates/src/file-size'
 import { defineGates } from './packages/gates/src/registry'
 
 const FULL = ['full'] as const
@@ -74,6 +75,34 @@ export default defineGates({
       cmd: ['bun', 'run', 'kith:check'],
       profiles: FULL
     },
+    fileSize({
+      // Files over 600 lines when the kit took on its own gate, each held at that size: lower an
+      // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
+      overBudget: {
+        'apps/kith/src/api/v1/schemas.ts': 949,
+        'apps/kith/src/attendance/render.ts': 729,
+        'apps/kith/src/db/schema.ts': 1570,
+        'apps/kith/src/discord/interactions.ts': 1127,
+        'apps/kith/src/http/app.ts': 891,
+        'apps/kith/src/hub/server-door.ts': 911,
+        'apps/kith/web/src/api.ts': 1654,
+        'apps/kith/web/src/pages/Account.tsx': 658,
+        'apps/kith/web/src/pages/GameHome.tsx': 638,
+        'packages/astro/src/index.ts': 753,
+        'packages/astro/src/sw.ts': 714,
+        'packages/core/src/search.ts': 1101,
+        'packages/ui/src/campaign-card.ts': 1020,
+        'packages/ui/src/dialog.ts': 719,
+        'packages/ui/src/live.ts': 796,
+        'packages/ui/src/sign-in.ts': 614,
+        'packages/worker/src/auth/store.ts': 821
+      },
+      // Kith's API client is generated from its OpenAPI document.
+      skipFile: new RegExp(`${FILE_SIZE_DEFAULTS.skipFile.source}|\\.generated\\.ts$`),
+      // ~80% of the 626 files scanned when the gate landed: a catastrophe floor.
+      floor: 500,
+      profiles: ALL
+    }),
     {
       id: 'kith-e2e',
       guards: "Kith's public pages in Chromium: WCAG 2.2 AA (axe) and No needless scrolling",

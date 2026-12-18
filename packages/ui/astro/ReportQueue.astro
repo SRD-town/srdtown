@@ -1,10 +1,12 @@
 ---
 // <st-report-queue> for Astro, server-rendered with its shadow root filled in, then
 // upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
+import type { ReportQueueData } from '../dist/report-queue.js'
 
 interface Props {
-  readonly queue?: unknown | undefined
+  readonly queue?: ReportQueueData | undefined
   readonly noun?: string | undefined
   readonly busy?: string | undefined
   readonly class?: string | undefined
