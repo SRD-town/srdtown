@@ -906,8 +906,9 @@ export const auditLog = sqliteTable(
 
 /**
  * Retired: the Discord token pair Kith kept before it moved onto the kit's
- * sign-in (blanked by migration 0042). Nothing reads or writes it; the next
- * migration drops it, once no deployed release does.
+ * sign-in (blanked by migration 0042). Nothing reads it, but `people-move.ts`
+ * still moves its rows; drop both together, in a release after the one that
+ * stops the move.
  */
 export const discordTokens = sqliteTable('discord_tokens', {
   userId: text('user_id')
@@ -918,25 +919,6 @@ export const discordTokens = sqliteTable('discord_tokens', {
   expiresAt: integer('expires_at').notNull(),
   updatedAt: integer('updated_at').notNull().default(now)
 })
-
-/**
- * Retired: old signed session cookies (before the kit's sign-in) that were
- * swapped or signed out with. Nothing reads or writes it; dropped with
- * `discord_tokens`.
- */
-export const retiredSessionCookies = sqliteTable(
-  'retired_session_cookies',
-  {
-    hash: text('hash').primaryKey(),
-    retiredAt: integer('retired_at').notNull(),
-    expiresAt: integer('expires_at').notNull(),
-    /** The kit session it was swapped for (derived from the cookie), so signing out of that retires it too. */
-    sessionId: text('session_id'),
-    /** Retired by a sign-out (not a swap's grace): no swap may open its session again. */
-    signedOut: integer('signed_out', { mode: 'boolean' }).notNull().default(false)
-  },
-  t => [index('retired_session_cookies_by_session').on(t.sessionId)]
-)
 
 /**
  * The kit's sign-in (`@kithtown/worker/auth`, `SIGN_IN_SQL`), under Kith's own

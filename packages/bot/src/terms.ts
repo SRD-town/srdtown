@@ -1,8 +1,8 @@
 /**
  * The terms a chat message names: what a "Look up" message menu answers with.
  *
- * Names match whole words, longest first, so "Reactor Overload" wins over
- * "Reactor". A name's own punctuation is part of it ("Light & Flame",
+ * Names match whole words, longest first, so "Coil Surge" wins over
+ * "Coil". A name's own punctuation is part of it ("Light & Flame",
  * "Warden: Ember-Born"), though a message may leave out or respace the punctuation between its
  * words (one-word hyphenations stay as written); any other
  * punctuation ends a name. Chat is full of ordinary words that are also game terms
@@ -148,7 +148,7 @@ export function createTermFinder<T>(
         const last = span[span.length - 1]
         if (!first || !last) continue
         // A name spans only the punctuation it has itself, and never a line:
-        // "the reactor. Overload it" names neither.
+        // "the coil. Surge it" names neither.
         const gaps = gapsOf(read, span)
         if (gaps === null) continue
         if (length === 1 && first.word.replace(/'s$/i, '').length < minLength) continue
