@@ -1,8 +1,14 @@
 # create-kithtown
 
-## 2.26.2
+## 2.27.0
 
-No changes in this release.
+### Patch Changes
+
+- [#344](https://github.com/kith-town/kith-town/pull/344) [`4b9197b`](https://github.com/kith-town/kith-town/commit/4b9197b3820c18b4c7b48db480c0822f74714e37) Thanks [@alxjrvs](https://github.com/alxjrvs)! - docs: the Kith.town section (`<st-campaign-card variant="member">`, or `<st-managed-by>` before a campaign is on Kith.town) leads a campaign's home, its Overview tab, on every game site; `st-campaign`, the card and a new site's AGENTS.md say so.
+
+- [#345](https://github.com/kith-town/kith-town/pull/345) [`2cb7c1e`](https://github.com/kith-town/kith-town/commit/2cb7c1e5d3fd4ae71677f6f23d9f3e48f2c71bbd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's gates now include `no-rules-text`, so private rules text can't be committed from day one. The term finder's examples use an invented game.
+
+- [#347](https://github.com/kith-town/kith-town/pull/347) [`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - docs: the framework is the Kith Framework; Kith.town is the site, the campaign hub at kith.town. Package descriptions, READMEs and a new site's README and AGENTS.md say so. Changelogs drop the empty entries every fixed-group release left behind.
 
 ## 2.25.0
 
