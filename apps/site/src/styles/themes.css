@@ -145,7 +145,7 @@
     --st-texture: none;
   }
 
-  /* Kith.town: Lantern. Warm dark, ember orange, Schibsted over Hanken Grotesk. */
+  /* Kith.town: Lantern, dark (@kithtown/ui/lantern's values). Warm dark, ember orange, Schibsted over Hanken Grotesk. */
   [data-theme="kith"] {
     --st-overlay: rgb(12 10 9 / 0.7);
     --st-danger: #ff7a7a;

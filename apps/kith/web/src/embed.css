@@ -1,25 +1,12 @@
 /*
- * The embedded campaign card: Lantern's roles for the kit, and nothing else on
- * the page, so the card is all an iframe shows. The same tokens as styles.css.
+ * The embedded campaign card: Lantern's roles for the kit (@kithtown/ui/themes/lantern.css,
+ * loaded first in embed.ts; embed.html keeps it dark), and nothing else on the page, so the
+ * card is all an iframe shows.
  */
 :root {
-  --st-ground: #160f0b;
-  --st-raised: #261b15;
-  --st-sunken: #100a07;
-  --st-line: #4a382c;
-  --st-line-strong: #8f7b6b;
-  --st-ink: #fff6ec;
-  --st-ink-muted: #cdbcad;
-  --st-brand: #ff6a2b;
-  --st-on-brand: #160f0b;
-  --st-success: #5fbf7a;
-  --st-focus: #ff6a2b;
-  --st-font-body: "Hanken Grotesk", system-ui, sans-serif;
-  --st-font-display: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
   --st-text-sm: 13px;
   --st-radius: 8px;
   --st-radius-lg: 10px;
-  color-scheme: dark;
 }
 html,
 body {

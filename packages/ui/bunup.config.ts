@@ -5,6 +5,7 @@ export default defineConfig({
     'src/vue/select.ts',
     'src/react/select.ts',
     'src/select.ts',
+    'src/lantern.ts',
     'src/vue/track.ts',
     'src/react/track.ts',
     'src/track.ts',

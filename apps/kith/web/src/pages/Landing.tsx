@@ -35,7 +35,7 @@ export function Landing() {
   useNoScroll()
 
   return (
-    <div className="show">
+    <div className="show" data-st-mode="dark">
       <Top about={!homes.isPending && slides.length > 0} />
       {homes.isPending ? null : slides.length === 0 ? <Empty /> : <Slides slides={slides} />}
     </div>
@@ -210,7 +210,7 @@ function Slides({ slides }: { slides: GameSummary[] }) {
 export function StillSlide({ game, action }: { game: GameSummary; action?: ReactNode }) {
   useNoScroll()
   return (
-    <div className="show">
+    <div className="show" data-st-mode="dark">
       <Top about />
       <section className="show-slides">
         <Slide game={game} current still position="" />

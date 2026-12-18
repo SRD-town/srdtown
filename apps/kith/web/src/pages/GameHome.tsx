@@ -49,7 +49,9 @@ export function GameHome() {
 
   // Wait for both: which page this is depends on who is looking.
   if (home.isPending || me.isPending)
-    return <div className={signedIn ? 'splash base' : 'show'} aria-busy="true" />
+    return (
+      <div className={signedIn ? 'splash base' : 'show'} data-st-mode="dark" aria-busy="true" />
+    )
   // An old address must never dead-end (Jrvs): a board game's page (retired
   // with game days) or a campaign this person cannot see goes to the list of
   // games, which the signed-out shell turns into the front page. Any other
@@ -169,7 +171,7 @@ function BaseHero({
   children?: ReactNode
 }) {
   return (
-    <div className="splash base">
+    <div className="splash base" data-st-mode="dark">
       {heroUrl ? (
         <div className="hero" style={{ backgroundImage: `url("${encodeURI(heroUrl)}")` }} />
       ) : null}

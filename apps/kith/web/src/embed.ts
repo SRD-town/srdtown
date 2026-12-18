@@ -6,6 +6,7 @@
  */
 import '@kithtown/ui/campaign-card'
 import type { CampaignCardData, StCampaignCard } from '@kithtown/ui/campaign-card'
+import '@kithtown/ui/themes/lantern.css'
 import './embed.css'
 
 const data = document.getElementById('campaign')?.textContent ?? 'null'
