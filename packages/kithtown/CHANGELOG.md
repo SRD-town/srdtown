@@ -1,5 +1,21 @@
 # kithtown
 
+## 2.27.0
+
+### Patch Changes
+
+- [#347](https://github.com/kith-town/kith-town/pull/347) [`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - docs: the framework is the Kith Framework; Kith.town is the site, the campaign hub at kith.town. Package descriptions, READMEs and a new site's README and AGENTS.md say so. Changelogs drop the empty entries every fixed-group release left behind.
+- Updated dependencies [[`4b9197b`](https://github.com/kith-town/kith-town/commit/4b9197b3820c18b4c7b48db480c0822f74714e37), [`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb), [`3e3c001`](https://github.com/kith-town/kith-town/commit/3e3c001a42f857224e6ef00fefafcb18502e1af2), [`2cb7c1e`](https://github.com/kith-town/kith-town/commit/2cb7c1e5d3fd4ae71677f6f23d9f3e48f2c71bbd), [`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb)]:
+  - @kithtown/ui@2.27.0
+  - @kithtown/worker@2.27.0
+  - @kithtown/bot@2.27.0
+  - @kithtown/core@2.27.0
+  - @kithtown/api@2.27.0
+  - @kithtown/astro@2.27.0
+  - @kithtown/client@2.27.0
+  - @kithtown/gates@2.27.0
+  - @kithtown/rules@2.27.0
+
 ## 2.26.2
 
 ### Patch Changes

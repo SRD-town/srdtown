@@ -1,11 +1,12 @@
 # @kithtown/api
 
-## 2.26.2
+## 2.27.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@2.26.2
+- [#347](https://github.com/kith-town/kith-town/pull/347) [`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - docs: the framework is the Kith Framework; Kith.town is the site, the campaign hub at kith.town. Package descriptions, READMEs and a new site's README and AGENTS.md say so. Changelogs drop the empty entries every fixed-group release left behind.
+- Updated dependencies [[`323d778`](https://github.com/kith-town/kith-town/commit/323d778b298a92b3c1a700a6fad4e8bd2282c0bb)]:
+  - @kithtown/core@2.27.0
 
 ## 2.25.0
 

@@ -1,5 +1,11 @@
 # @kithtown/bot
 
+## 2.27.0
+
+### Patch Changes
+
+- [#345](https://github.com/kith-town/kith-town/pull/345) [`2cb7c1e`](https://github.com/kith-town/kith-town/commit/2cb7c1e5d3fd4ae71677f6f23d9f3e48f2c71bbd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's gates now include `no-rules-text`, so private rules text can't be committed from day one. The term finder's examples use an invented game.
+
 ## 2.26.2
 
 ### Patch Changes
