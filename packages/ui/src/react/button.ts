@@ -1,4 +1,5 @@
 // <Button>: <st-button> for React. Props are the element's properties; see ../button.ts.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
 import type { ButtonVariant } from '../button'
@@ -23,4 +24,6 @@ export interface ButtonProps {
   readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 
-export const Button: Wrapper<ButtonProps> = wrap<ButtonProps>('st-button', { onClick: 'click' })
+export const Button: Wrapper<ButtonProps> = wrap<ButtonProps>('st-button', {
+  onClick: 'click'
+})

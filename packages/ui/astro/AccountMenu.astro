@@ -1,6 +1,7 @@
 ---
 // <st-account-menu> for Astro, server-rendered with its shadow root filled in, then
 // upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
 
 interface Props {
@@ -8,12 +9,16 @@ interface Props {
   readonly avatar?: string | undefined
   readonly signInHref?: string | undefined
   readonly signInLabel?: string | undefined
+  readonly signUpHref?: string | undefined
+  readonly signUpLabel?: string | undefined
   readonly signOutHref?: string | undefined
   readonly signOutLabel?: string | undefined
   readonly unavailable?: boolean | undefined
   readonly unavailableLabel?: string | undefined
   readonly open?: boolean | undefined
+  /** A menu of the site's own trigger (slot `trigger`) and `role="menuitem"` rows. */
   readonly native?: boolean | undefined
+  /** The menu's name, in `native`. */
   readonly label?: string | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined

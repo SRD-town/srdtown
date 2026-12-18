@@ -1,14 +1,16 @@
 ---
 // <st-track> for Astro, server-rendered with its shadow root filled in, then
 // upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
+import type { TrackShape } from '../dist/track.js'
 
 interface Props {
   readonly value?: number | undefined
   readonly max?: number | undefined
   readonly label?: string | undefined
   readonly valueText?: string | undefined
-  readonly shape?: 'box' | 'pip' | undefined
+  readonly shape?: TrackShape | undefined
   readonly editable?: boolean | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined

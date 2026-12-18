@@ -1,11 +1,13 @@
 ---
 // <st-live> for Astro, server-rendered with its shadow root filled in, then
 // upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../dist/ssr.js'
+import type { LiveMode, LiveTab } from '../dist/live.js'
 
 interface Props {
-  readonly open?: string | undefined
-  readonly mode?: 'play' | 'table' | undefined
+  readonly open?: LiveTab | undefined
+  readonly mode?: LiveMode | undefined
   readonly mainLabel?: string | undefined
   readonly sideLabel?: string | undefined
   readonly bottomLabel?: string | undefined

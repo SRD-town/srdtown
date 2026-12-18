@@ -1,41 +1,42 @@
 // <CampaignCard>: <st-campaign-card> for Vue. Props are the element's properties; listen with `@st-…`.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrapVue } from '../internal/vue'
 import type { VueWrapper } from '../internal/vue'
 import type { CampaignCardData, CampaignCardVariant } from '../campaign-card'
 import '../campaign-card'
 
 export type CampaignCardProps = {
-  readonly campaign?: CampaignCardData
-  readonly variant?: CampaignCardVariant
-  readonly href?: string
-  readonly target?: string
-  readonly openLabel?: string
-  readonly runningLabel?: string
-  readonly formingLabel?: string
-  readonly nextLabel?: string
-  readonly seatLabel?: string
-  readonly seatsLabel?: string
-  readonly fullLabel?: string
-  readonly byLabel?: string
-  readonly closed?: boolean
-  readonly sessionLabel?: string
-  readonly nothingLabel?: string
-  readonly setUpLabel?: string
-  readonly whoLabel?: string
-  readonly answerLabel?: string
-  readonly inLabel?: string
-  readonly maybeLabel?: string
-  readonly outLabel?: string
-  readonly channelLabel?: string
-  readonly channelOpenLabel?: string
-  readonly channelNameLabel?: string
-  readonly noChannelLabel?: string
-  readonly comingLabel?: string
-  readonly recapLabel?: string
-  readonly kithLabel?: string
-  readonly scheduleLabel?: string
-  readonly expandLabel?: string
-  readonly collapseLabel?: string
+  readonly campaign?: CampaignCardData | undefined
+  readonly variant?: CampaignCardVariant | undefined
+  readonly href?: string | undefined
+  readonly target?: string | undefined
+  readonly openLabel?: string | undefined
+  readonly runningLabel?: string | undefined
+  readonly formingLabel?: string | undefined
+  readonly nextLabel?: string | undefined
+  readonly seatLabel?: string | undefined
+  readonly seatsLabel?: string | undefined
+  readonly fullLabel?: string | undefined
+  readonly byLabel?: string | undefined
+  readonly closed?: boolean | undefined
+  readonly sessionLabel?: string | undefined
+  readonly nothingLabel?: string | undefined
+  readonly setUpLabel?: string | undefined
+  readonly whoLabel?: string | undefined
+  readonly answerLabel?: string | undefined
+  readonly inLabel?: string | undefined
+  readonly maybeLabel?: string | undefined
+  readonly outLabel?: string | undefined
+  readonly channelLabel?: string | undefined
+  readonly channelOpenLabel?: string | undefined
+  readonly channelNameLabel?: string | undefined
+  readonly noChannelLabel?: string | undefined
+  readonly comingLabel?: string | undefined
+  readonly recapLabel?: string | undefined
+  readonly kithLabel?: string | undefined
+  readonly scheduleLabel?: string | undefined
+  readonly expandLabel?: string | undefined
+  readonly collapseLabel?: string | undefined
 }
 
 export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardProps>(

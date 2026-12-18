@@ -1,4 +1,5 @@
 // <Search>: <st-search> for React. Props are the element's properties; see ../search.ts.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
 import type {
@@ -19,20 +20,20 @@ export type {
 } from '../search'
 
 export interface SearchProps {
-  readonly label?: string
-  readonly placeholder?: string
-  readonly query?: string
-  readonly results?: readonly SearchResult[]
-  readonly filter?: boolean
-  readonly autoactive?: boolean
+  readonly label?: string | undefined
+  readonly placeholder?: string | undefined
+  readonly query?: string | undefined
+  readonly results?: readonly SearchResult[] | undefined
+  readonly filter?: boolean | undefined
+  readonly autoactive?: boolean | undefined
   /** The children are the field and the list; the element drives them. */
-  readonly own?: boolean
-  readonly variant?: 'inline' | 'hero'
-  readonly emptyLabel?: string
-  readonly onStSearch?: (event: StSearchEvent) => void
-  readonly onStSelect?: (event: StSelectEvent) => void
-  readonly onStSubmit?: (event: StSubmitEvent) => void
-  readonly onStOption?: (event: StOptionEvent) => void
+  readonly own?: boolean | undefined
+  readonly variant?: 'inline' | 'hero' | undefined
+  readonly emptyLabel?: string | undefined
+  readonly onStSearch?: ((event: StSearchEvent) => void) | undefined
+  readonly onStSelect?: ((event: StSelectEvent) => void) | undefined
+  readonly onStSubmit?: ((event: StSubmitEvent) => void) | undefined
+  readonly onStOption?: ((event: StOptionEvent) => void) | undefined
 }
 
 export const Search: Wrapper<SearchProps> = wrap<SearchProps>('st-search', {

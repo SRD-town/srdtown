@@ -87,7 +87,7 @@ export default defineGates({
         'apps/kith/src/hub/server-door.ts': 911,
         'apps/kith/web/src/api.ts': 1654,
         'apps/kith/web/src/pages/Account.tsx': 658,
-        'apps/kith/web/src/pages/GameHome.tsx': 636,
+        'apps/kith/web/src/pages/GameHome.tsx': 638,
         'packages/astro/src/index.ts': 753,
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,
