@@ -1,4 +1,4 @@
-// The parts of a privacy policy every Kith.town family site says the same way:
+// The parts of a privacy policy every Kith Framework family site says the same way:
 // who runs it, what email it sends, what it never does with your data, your
 // rights, children and changes. Each site renders these sections in its own
 // dress beside the sections only it can write (what it stores, its cookies),

@@ -43,7 +43,7 @@ export function TablePage() {
 
 /**
  * A table's head and its tabs, around whichever tab is open: the layout every
- * campaign page in the Kith.town family shares (`<st-campaign>`), in the
+ * campaign page in the Kith Framework family shares (`<st-campaign>`), in the
  * dashboard's own look. The tabs sit to the right of the table's name; the
  * table opens on Sessions, which Kith.town keeps for every site.
  */
