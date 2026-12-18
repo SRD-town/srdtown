@@ -145,7 +145,10 @@ export function vueWrapper(el: ElementSpec): string {
       ? `export type ${el.name}Props = {\n${body.join('\n')}\n}`
       : `export type ${el.name}Props = Record<never, never>`,
     '',
+    // A hyphenated name (aria-label) stays out of the list: Vue would camelize it, and as a
+    // fallthrough attribute it reaches the element as written.
     `export const ${el.name}: VueWrapper<${el.name}Props> = wrapVue<${el.name}Props>('St${el.name}', '${el.tag}', [${el.props
+      .filter(prop => !prop.name.includes('-'))
       .map(prop => `'${prop.name}'`)
       .join(', ')}])`,
     ''
@@ -213,11 +216,10 @@ export function svelteTypes(elements: readonly ElementSpec[]): string {
       lines.push(...docLines(prop.doc, '      '))
       lines.push(`      readonly ${key(prop.attribute ?? prop.name)}?: ${orUndefined(prop.type)}`)
     }
-    for (const event of el.events) {
+    // A DOM event (click, change) is typed by HTMLAttributes already.
+    for (const event of el.events.filter(event => event.event.startsWith('st-'))) {
       lines.push(...docLines(event.doc, '      '))
-      lines.push(
-        `      readonly '${event.event === 'click' ? 'onclick' : `on${event.event}`}'?: (event: ${event.type}) => void`
-      )
+      lines.push(`      readonly 'on${event.event}'?: (event: ${event.type}) => void`)
     }
     for (const [module, names] of usedTypes(el, lines.join('\n'))) {
       const set = imports.get(module) ?? new Set<string>()

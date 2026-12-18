@@ -17,5 +17,5 @@ export type RadioGroupProps = {
 export const RadioGroup: VueWrapper<RadioGroupProps> = wrapVue<RadioGroupProps>(
   'StRadioGroup',
   'st-radio-group',
-  ['name', 'value', 'label', 'required', 'disabled', 'inline', 'aria-label']
+  ['name', 'value', 'label', 'required', 'disabled', 'inline']
 )

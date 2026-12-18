@@ -17,6 +17,5 @@ export const Radio: VueWrapper<RadioProps> = wrapVue<RadioProps>('StRadio', 'st-
   'value',
   'checked',
   'disabled',
-  'native',
-  'aria-label'
+  'native'
 ])

@@ -106,7 +106,6 @@ declare module 'svelte/elements' {
       readonly label?: string | undefined
       /** The control is the native <button> or <a> passed as the child. */
       readonly native?: boolean | undefined
-      readonly onclick?: (event: MouseEvent) => void
     }
     'st-campaign-card': Base & {
       readonly campaign?: CampaignCardData | undefined
@@ -160,8 +159,6 @@ declare module 'svelte/elements' {
       readonly native?: boolean | undefined
       /** Its name when it has no words. */
       readonly 'aria-label'?: string | undefined
-      readonly oninput?: (event: Event) => void
-      readonly onchange?: (event: Event) => void
     }
     'st-citation': Base & {
       readonly book?: string | undefined
@@ -239,8 +236,6 @@ declare module 'svelte/elements' {
       readonly multiline?: boolean | undefined
       readonly autocomplete?: string | undefined
       readonly native?: boolean | undefined
-      readonly oninput?: (event: Event) => void
-      readonly onchange?: (event: Event) => void
     }
     'st-footer': Base & {
       readonly label?: string | undefined
@@ -341,8 +336,6 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean | undefined
       readonly inline?: boolean | undefined
       readonly 'aria-label'?: string | undefined
-      readonly oninput?: (event: Event) => void
-      readonly onchange?: (event: Event) => void
     }
     'st-radio': Base & {
       readonly value?: string | undefined
@@ -351,9 +344,6 @@ declare module 'svelte/elements' {
       readonly native?: boolean | undefined
       /** Its name when it has no words. */
       readonly 'aria-label'?: string | undefined
-      /** A radio outside a group: it checked itself. */
-      readonly oninput?: (event: Event) => void
-      readonly onchange?: (event: Event) => void
     }
     'st-report-queue': Base & {
       readonly queue?: ReportQueueData | undefined
@@ -396,7 +386,6 @@ declare module 'svelte/elements' {
       readonly label?: string | undefined
       readonly name?: string | undefined
       readonly disabled?: boolean | undefined
-      readonly onchange?: (event: Event) => void
     }
     'st-select': Base & {
       readonly label?: string | undefined
@@ -409,7 +398,6 @@ declare module 'svelte/elements' {
       readonly required?: boolean | undefined
       readonly disabled?: boolean | undefined
       readonly native?: boolean | undefined
-      readonly onchange?: (event: Event) => void
     }
     'st-share': Base & {
       readonly value?: ShareVisibility | '' | undefined
@@ -476,7 +464,6 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean | undefined
       readonly name?: string | undefined
       readonly value?: string | undefined
-      readonly onchange?: (event: Event) => void
     }
     'st-tab-list': Base & {
       readonly label?: string | undefined

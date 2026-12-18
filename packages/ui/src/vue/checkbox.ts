@@ -18,5 +18,5 @@ export type CheckboxProps = {
 export const Checkbox: VueWrapper<CheckboxProps> = wrapVue<CheckboxProps>(
   'StCheckbox',
   'st-checkbox',
-  ['checked', 'disabled', 'name', 'value', 'required', 'native', 'aria-label']
+  ['checked', 'disabled', 'name', 'value', 'required', 'native']
 )
