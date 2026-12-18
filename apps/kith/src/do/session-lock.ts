@@ -242,8 +242,8 @@ export class SessionLock extends DurableObject<Env> {
      * The click path wrote JEOPARDY, so the click path can undo it — and only
      * while that is still all that happened. Once a poll is up the evening is
      * being discussed in the channel and taking the question back down is the
-     * organiser's, like every other reversal here; `docs/PHASE-8-STACK.md` says so
-     * and this does not change it.
+     * organiser's, like every other reversal here (phase 8 decided so), and this
+     * does not change it.
      *
      * Without this a withdrawal left the session marked for ever: nothing else
      * writes a session out of JEOPARDY under this rule — `crossesThreshold`

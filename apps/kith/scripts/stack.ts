@@ -1,7 +1,7 @@
 /**
  * The mechanics of a stacked PR train — see the kithtown plugin's `stack` skill
- * for the workflow this serves, and `docs/PHASE-1-STACK.md` for the phase-1
- * stack itself.
+ * for the workflow this serves, and `docs/PHASE-<n>-STACK.md` for a phase
+ * under way.
  *
  * A stack is just local branches named `<prefix>/<n>-<slug>`, ordered by `n`,
  * each based on the one before it and the first based on `main`. Nothing here
