@@ -76,4 +76,4 @@ bunx kithtown-rules manifest --check   # in a rules repo
 import { findHits, formatHit } from '@kithtown/rules'
 ```
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).

@@ -1,6 +1,6 @@
 # @kithtown/core
 
-Game-neutral contracts every Kith.town package and SRD site shares. No game text lives here.
+Game-neutral contracts every Kith Framework package and SRD site shares. No game text lives here.
 
 - `Source`, `formatCitation`, `isSource`: where a rule came from (`SRD 2.0 p.12`).
 - `slugify`, `isSlug`, `entityPath`: slugs are the only ids links use (`/classes/bard/`).
@@ -18,4 +18,4 @@ Game-neutral contracts every Kith.town package and SRD site shares. No game text
 import { defineGame, formatCitation } from '@kithtown/core'
 ```
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).

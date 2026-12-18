@@ -1,6 +1,6 @@
-# Kith.town agent plugin
+# The Kith Framework agent plugin
 
-The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town, scoundrel.town, Kith, Vellum, jrvs.works, Kith.town, RANDSUM). Each repo enables it and keeps its own skills, agents and hooks beside it.
+The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town, scoundrel.town, Kith, Vellum, jrvs.works, the Kith Framework, RANDSUM). Each repo enables it and keeps its own skills, agents and hooks beside it.
 
 ## What you get
 

@@ -2,7 +2,7 @@
   "name": "dev.kith.town",
   "private": true,
   "type": "module",
-  "description": "The Kith.town showcase at dev.kith.town: one page with a live themed specimen, the sites built on the framework, a map of the packages and their docs, and the @kithtown/ui Storybook",
+  "description": "The Kith Framework showcase at dev.kith.town: one page with a live themed specimen, the sites built on the framework, a map of the packages and their docs, and the @kithtown/ui Storybook",
   "scripts": {
     "dev": "bun run --filter kithtown-storybook build && astro dev",
     "build": "bun run --filter kithtown-storybook build && astro build",

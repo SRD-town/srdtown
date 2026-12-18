@@ -15,4 +15,4 @@ if (url.pathname === INFO_PATH) return infoResponse(request, info)
 
 The site's hosted connector endpoint (`/mcp`) will live here too.
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).

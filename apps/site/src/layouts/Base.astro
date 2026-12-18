@@ -1,7 +1,7 @@
 ---
 // Every dev.kith.town page: the Lantern Dev theme (Kith's own, after hours), its fonts, an st-page shell, and the
-// st-footer with its three stamps (Kith.town and JrvsWorks always; Rolls by
-// RANDSUM first, because Kith.town rolls with RANDSUM).
+// st-footer with its three stamps (the Kith Framework's and JrvsWorks always; Rolls by
+// RANDSUM first, because the framework rolls with RANDSUM).
 import '@fontsource/hanken-grotesk/400.css'
 import '@fontsource/hanken-grotesk/600.css'
 import '@fontsource/schibsted-grotesk/700.css'
@@ -24,12 +24,12 @@ interface Props {
 }
 
 const SITE_DESCRIPTION =
-  'Kith.town: tools for tables. Everything you need to get the rules out of the way for game time: rules pages, dice, a Discord bot and the server behind them, in one open-source TypeScript framework.'
+  'The Kith Framework: tools for tables. Everything you need to get the rules out of the way for game time: rules pages, dice, a Discord bot and the server behind them, in one open-source TypeScript framework.'
 const { title, description = SITE_DESCRIPTION, night = false } = Astro.props
-const pageTitle = title === undefined ? 'Kith.town' : `${title} · Kith.town`
+const pageTitle = title === undefined ? 'The Kith Framework' : `${title} · The Kith Framework`
 const path = Astro.url.pathname
 const nav = [
-  { href: '/#family', label: 'Built on Kith.town' },
+  { href: '/#family', label: 'Built on it' },
   { href: '/#map', label: 'Packages' },
   { href: '/#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
@@ -52,14 +52,14 @@ const nav = [
     <meta property="og:image" content={new URL(OG_PATH, Astro.site)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Kith.town: tools for tables" />
+    <meta property="og:image:alt" content="The Kith Framework: tools for tables" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <Page>
       <header slot="header" class="masthead" data-st-mode={night ? 'dark' : undefined}>
-        <a class="wordmark" href="/" aria-label="Kith.town home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="var(--st-brand)" fill-rule="evenodd"/></svg>Kith.town<span class="dev-tag">dev</span></a>
+        <a class="wordmark" href="/" aria-label="The Kith Framework home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="var(--st-brand)" fill-rule="evenodd"/></svg>Kith Framework<span class="dev-tag">dev</span></a>
         <nav aria-label="Site">
           <ul class="nav">
             {nav.map(item => (
@@ -74,7 +74,7 @@ const nav = [
         <slot />
       </div>
       <Footer slot="footer" label="Site links">
-        <a href="/#family">Built on Kith.town</a>
+        <a href="/#family">Built on it</a>
         <a href="/#map">Packages</a>
         <a href="/#ui">UI</a>
         <a href={repo}>Source (MIT)</a>

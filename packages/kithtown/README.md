@@ -1,6 +1,6 @@
 # kithtown
 
-Kith.town in one install: every `@kithtown` package, as a subpath of one package on one version.
+The Kith Framework in one install: every `@kithtown` package, as a subpath of one package on one version.
 
 ```bash
 bun add kithtown

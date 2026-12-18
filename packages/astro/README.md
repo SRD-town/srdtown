@@ -115,4 +115,4 @@ addEventListener('pagehide', event => {
 
 The checks are exported on their own too (`refusals`, `deadLinks`, `uuidLinks`, `homeProblems`, `headProblems`, `readBuild`, `redirectsFile`, `sitemapFilter`, `redirectProblems`), for a site that runs them from its own gates.
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).

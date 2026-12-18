@@ -1,10 +1,10 @@
 // <st-footer>: the site footer. The site's links go in the default slot, its
 // small print (licence, attribution) in the `note` slot, and the stamps, which
-// always include the Kith.town and JRVS.works stamps, sit at the end of the links' row
+// always include the Kith Framework and JRVS.works stamps, sit at the end of the links' row
 // (the note's, when there are no links), no taller than a link, so they add no height.
 // The tip jar (st-tip-jar) leads that row, at link height, once the kit has its address.
 // A site whose dice roll through RANDSUM adds the Rolls by RANDSUM stamp from
-// @randsum/ui to the `stamps` slot, which comes first: Rolls by RANDSUM, Kith.town,
+// @randsum/ui to the `stamps` slot, which comes first: Rolls by RANDSUM, the Kith Framework,
 // then JRVS.works.
 //
 //   <st-footer>
@@ -115,9 +115,9 @@ export class StFooter extends StElement {
 
   /** The links' accessible name. Defaults to "Site". */
   declare label: string
-  /** The JRVS.works stamp's finish: `framed` (the default) or `open`. The Kith.town stamp is always framed. */
+  /** The JRVS.works stamp's finish: `framed` (the default) or `open`. The Kith Framework stamp is always framed. */
   declare stamp: StampVariant
-  /** Where the tip jar and the Kith.town and JRVS.works stamps open, such as `_blank` on a screen a click must not leave. */
+  /** Where the tip jar and the Kith Framework and JRVS.works stamps open, such as `_blank` on a screen a click must not leave. */
   declare stampTarget: string | undefined
   declare hasLinks: boolean
   declare hasNote: boolean

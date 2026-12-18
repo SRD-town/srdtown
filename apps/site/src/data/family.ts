@@ -39,14 +39,14 @@ export interface FamilySite {
   readonly kind: string
   /** One sentence on what a visitor does there. */
   readonly pitch: string
-  /** The Kith.town packages it runs on, by slug. */
+  /** The Kith Framework packages it runs on, by slug. */
   readonly parts: readonly string[]
   /** Left off the page for now; drop the flag to show it again. */
   readonly hidden?: true
 }
 
 /**
- * The sites built on Kith.town, each shown in its own theme. On a wide screen
+ * The sites built on the Kith Framework, each shown in its own theme. On a wide screen
  * the first two lead a row of their own and the rest share rows of three
  * (site.css).
  */
@@ -83,7 +83,8 @@ const sites: readonly FamilySite[] = [
     href: 'https://vellumhud.com/',
     theme: 'vellum',
     kind: 'Character HUD',
-    pitch: "A heads-up display for a character at the table, built from Kith.town's UI alone.",
+    pitch:
+      "A heads-up display for a character at the table, built from the Kith Framework's UI alone.",
     parts: ['ui'],
     // Links to Vellum are hidden for now (Jrvs, 16 Dec 2026).
     hidden: true
@@ -94,7 +95,7 @@ const sites: readonly FamilySite[] = [
     theme: 'randsum',
     kind: 'Dice',
     pitch:
-      'Dice notation and rollers. It stands on its own; Kith.town, the rules sites and dev.kith.town roll with it.',
+      'Dice notation and rollers. It stands on its own; the Kith Framework, the rules sites and dev.kith.town roll with it.',
     parts: ['ui']
   }
 ]

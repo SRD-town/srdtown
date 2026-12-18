@@ -1,6 +1,6 @@
 # {{name}}
 
-A tabletop game site built on [Kith.town](https://dev.kith.town): an Astro static build served by the `{{worker}}` Cloudflare Worker at https://{{domain}}.
+A tabletop game site built on [the Kith Framework](https://dev.kith.town): an Astro static build served by the `{{worker}}` Cloudflare Worker at https://{{domain}}.
 
 ## Fill in first
 

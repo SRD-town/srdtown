@@ -4,7 +4,7 @@ For every coding agent. Instructions only: history is in git.
 
 ## What this is
 
-{{name}}: rules, builders and campaigns for a tabletop game, a Kith.town site
+{{name}}: rules, builders and campaigns for a tabletop game, built on the Kith Framework
 built on `kithtown`. Astro static output served as assets by the `{{worker}}`
 Worker at https://{{domain}}. `README.md` lists what to fill in first.
 

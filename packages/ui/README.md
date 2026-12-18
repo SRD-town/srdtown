@@ -57,7 +57,7 @@ selector in `:where()`), so a site keeps its current button styles by keeping
 its classes. `st-kithtown-stamp` and `st-jrvs-works-stamp` take `target` (and
 `st-footer` passes its `stamp-target` on), for a screen a click must not leave.
 `st-footer`'s `stamp` (`framed` or `open`) is the JRVS.works stamp's finish only;
-the Kith.town stamp is always framed, takes `mark-only` for a narrow row, and is
+the Kith Framework stamp is always framed, takes `mark-only` for a narrow row, and is
 the footer's `kithtown-stamp` part. The tip jar is its `tip-jar` part, link height, ahead of the stamps.
 
 `st-box native` is a site's own panel: the site's element goes in the slot,
@@ -110,4 +110,4 @@ a neutral fallback, so an unthemed page still reads.
 `@kithtown/ui/themes/sage.css` is dev.kith.town's theme (Sage, light and dark), and
 an example of a full set.
 
-MIT. Part of [Kith.town](https://dev.kith.town).
+MIT. Part of [the Kith Framework](https://dev.kith.town).
